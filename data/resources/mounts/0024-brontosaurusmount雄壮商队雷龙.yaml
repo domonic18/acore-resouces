@@ -1,8 +1,23 @@
 id: 24
 model_folder: brontosauruspack蛇颈龙坐骑
 debug_passed: false
-added: true
+added: false
 notes: |-
+  ## ⛔ 不通过（2026-11-25 定案，已从补丁 lineup 撤下，added=false）
+  - **不通过原因**：唯一可用的模型 brontosauruspack.m2 **文件本身损坏**，召唤即客户端
+    ERROR #132（INT_DIVIDE_BY_ZERO）。已完成的修复均不足以救活：
+    ① M2 挂点块按 16 字节 pre-Legion 格式重建；② Vehicle/VehicleSeat 等四张载具表
+    随补丁整套打包（客户端与服务器同源）；③ 剥离 vehicle 的单人隔离构建。
+    最终换模隔离测试（2026-11-25）：0024 临时指向 0466 已验证的 brontosaurus.m2 后
+    **客户端不再崩溃** → 崩溃根因锁定在 brontosauruspack.m2 文件内部（挂点块之外
+    仍有损坏，该文件还有贴图表被清零、骨名块整体缺失的前科），0024 的 DBC 行正常。
+  - **复活条件**：深挖修复 brontosauruspack.m2（对照可工作的 brontosaurus.m2 逐块
+    diff），或找到替代带驮架模型；修复后恢复 model/vehicle 配置重新走验证流程。
+  - **2026-11-25 内容已清除**：CMD 4021 / CDI 140021 / Spell 80021 / Item 163042
+    的 DBC 行、world 库 creature/item 数据、SQL 更新文件均已删除；复活时用
+    `patch build --jobs mount_0024 --force` 从本 YAML 重新生成。
+  - 下方「模型说明」「召唤崩溃修复」等段落为排查过程存档，参数仍是原始配置。
+
   ## 官方信息
   - **版本**：争霸艾泽拉斯（8.2）
   - **获取**：商人出售（塔路图，祖达萨）
@@ -47,7 +62,39 @@ notes: |-
     - **离线验证结论**：按 ① 打补丁后用项目自带的 M2→Three.js 管线离线渲染，
       白色驮架变为正常的木架皮革，确认根因判断无误。
 
+  ## 召唤崩溃修复（2026-11-24）
+  - **症状**：召唤即客户端 ERROR #132（INT_DIVIDE_BY_ZERO，Wow.exe+0x436A90），且
+    character_aura 会在每次崩溃时把 80021 光环写回，形成崩溃循环。
+  - **根因（两层，需同时修复）**：
+    ① **模型挂点块损坏**：brontosauruspack.m2 的 M2 挂点块 n=2 但 ofs 指向文件
+       尾字符串区（转换工具事故，库内模型普遍如此）。修复配方见下 ①；注意
+       **挂点记录是 16 字节 stride（pre-Legion 格式），不是 Legion 的 20 字节**。
+    ② **载具座位表不同源（第二根因）**：补丁打包的现代提取版 Vehicle.dbc 里
+       312 行引用 BFA 座位行 VehicleSeat 2764/2765（AttachmentID 14/13），但
+       客户端官方 3.3.5a 的 VehicleSeat 表没有这两行（子模块 VehicleSeat.dbc
+       是现代提取版，仅服务器在用）→ 两个 NPC 挂件召唤瞬间强制上车，客户端
+       查不到座位行即除零。修法：补丁把 Vehicle + VehicleSeat +
+       VehicleUIIndicator + VehicleUIIndSeat 四张表整套打包，客户端与服务器
+       同源（_mpq.py 已按「资源带 vehicle 就整套打包」落地）。
+    挂件上车触发客户端座位解析是 0024 崩而 0062/0466 不崩的原因
+    （0062 无挂件、0466 是单人坐骑）。
+  - **修复**：① M2 文件尾部追加 16 条挂点（id 0..15，恒等 lookup；13→骨骼128
+    驮架后角，14→骨骼47 颈基部前座，其余→脊柱根），修正头 0x88/0x90 的 n/ofs。
+    **⚠️ 挂点记录必须是 16 字节 stride**（3.3.5 pre-Legion M2Attachment =
+    `{i16 id, i16 bone, f32 pos[3]}`；2026-11-24 首次修复误用 Legion 的 20 字节
+    格式，客户端按 16 字节步进读取全部错位，附件 14/13 依旧找不到 → 崩溃签名
+    恒定不变。改用 16 字节重建后才落盘正确）；
+    ② CreatureModelData 4021 补 `mount_height: 3.5`（官方多人坐骑均为 4.43，
+    自建模板曾是 0，参照挂件实测背高取 3.5）。备份：/tmp/brontosauruspack.m2.bak。
+  - **注意**：库内其他模型的挂点块同样是坏的，但单人坐骑（无 vehicle）不触发
+    客户端挂点解析路径，暂不需要修；再上多人坐骑时照此配方处理对应 M2。
+
   ## 模型占用规则（避免撞车）
+  - **2026-11-25 换模隔离测试定案**：0024 临时指向 0466 的 brontosaurus.m2 后
+    **客户端不再崩溃** → 崩溃根因在 **brontosauruspack.m2 文件本身**（16 字节挂点
+    修复不足以救活），0024 的 DBC 行（CDI 140021 / CMD 4021 / 法术 80021）正常。
+    当前 YAML 的 model_folder/model_name/贴图仍是换模测试值，最终模型方案待定：
+    深挖修复 brontosauruspack.m2，或改用空闲的 babybrontosaurus.m2（无驮架）。
   - **同模型只允许一个坐骑条目**；再要一条雷龙坐骑，必须换模型文件夹，
     或用不同贴图变体（CreatureDisplayInfo 的 TextureVariation）区分外观。
   - 当前占用：`brontosauruspack.m2` → 本条目 #24；
@@ -66,6 +113,7 @@ dbc:
     id: 4021
     flags: 2
     model_name: creature\brontosauruspack\brontosauruspack.m2
+    mount_height: 3.5
   creature_display_info:
     id: 140021
     model_id: 4021
@@ -171,18 +219,21 @@ star_rating: 五星
 subtype: 雷龙
 special_features: [三人骑乘, 自带商人, 自带拍卖行]
 # 挂件：联盟杂货商 Hakmud(32638) 占乘客座 1，中立拍卖师(8661) 占乘客座 2
-vehicle:
-  vehicle_id: 312
-  spellclick_spell_id: 46598
-  accessories:
-  - accessory_entry: 32638
-    seat_id: 1
-    minion: 0
-    summontype: 6
-    summontimer: 30000
-  - accessory_entry: 8661
-    seat_id: 2
-    minion: 0
-    summontype: 6
-    summontimer: 30000
+# ⚠️ 2026-11-24 崩溃排查隔离测试：vehicle 块临时摘除（单人坐骑对照）。
+# 载具配置恢复时使用以下内容（同时需把服务器 creature_template.VehicleId 改回 312
+# 并恢复 vehicle_template_accessory 两行，见补丁 SQL）：
+# vehicle:
+#   vehicle_id: 312
+#   spellclick_spell_id: 46598
+#   accessories:
+#   - accessory_entry: 32638
+#     seat_id: 1
+#     minion: 0
+#     summontype: 6
+#     summontimer: 30000
+#   - accessory_entry: 8661
+#     seat_id: 2
+#     minion: 0
+#     summontype: 6
+#     summontimer: 30000
 

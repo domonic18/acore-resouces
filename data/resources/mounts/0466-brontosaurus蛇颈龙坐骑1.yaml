@@ -1,8 +1,23 @@
 id: 466
 model_folder: brontosaurus蛇颈龙坐骑1
 debug_passed: false
-added: true
+added: false
 notes: |-
+  ## ⛔ 调试不通过（2026-11-25 定案，已从补丁 lineup 撤下，added=false）
+  - **不通过原因**：brontosaurus.m2 原生是 ~3.2 米高的巨型模型，作为玩家坐骑的
+    体型比例在所有实测缩放档位下都不合理：
+    - scale 1.0/0.5：坐骑本体过大（官方比例，但观感像科多兽级别，用户不接受）；
+    - scale 0.3 及以下：骑手（恒 1.8 米、**从不随坐骑缩放**）相对坐骑过大，
+      比例失真；0.07/0.15 时形同脚边蜥蜴。
+    - 骑坐位置已修复（补 mount_height 3.5，骑手正确落背，且 MountHeight 随
+      CDI scale 乘算），但**体型比例无解**——模型先天不适合做等比坐骑。
+  - **复活条件**：找到原生体型接近常规坐骑的雷龙类模型，或接受官方巨型比例
+    （scale 1.0 + mount_height 3.5）再重新走验证。
+  - **2026-11-25 内容已清除**：CMD 104463 / CDI 140463 / Spell 80463 / Item 91463
+    的 DBC 行、world 库 creature/item 数据、SQL 更新文件均已删除；复活时用
+    `patch build --jobs mount_0466 --force` 从本 YAML 重新生成。
+  - 下方为排查过程存档。
+
   ## 官方信息
   - **版本**：待查
   - **获取**：待查（未找到确定的官方物品）
@@ -28,6 +43,26 @@ notes: |-
   - 随之删除自建 **Vehicle.dbc 90001** 与 **VehicleSeat.dbc 91001–91007**（换模后无引用；
     Vehicle 90000 归 #0062，保留）。
 
+  ## 缩放与骑坐修正（2026-11-25 定案方向）
+  - 缩放历程：1.0 → 0.4 → 0.2 → 0.07（过小）→ 0.15（仍过小）→ 0.5（骑坐修好
+    但整体仍偏大）→ **0.3**。
+  - **MountHeight 随 CDI scale 一起缩放已实机证实**（2026-11-25）：scale 0.5 +
+    mount_height 3.5 时骑手正好坐在 1.75 米背部 → 后续调体型只改 scale，
+    mount_height 恒保持原生值 3.5 即可。
+  - **骑手比例问题根因（2026-11-25 查明）**：此前所有「人物巨大、比例不对」的观感
+    是因为 CMD 104463 **缺 MountHeight**（=0），骑手坐在模型原点（地面）而非背部。
+    对照官方 3.3.5 坐骑行（科多兽 3.54、迅猛龙 2.52）与官方雷龙行 4021
+    （MountHeight=3.5、ModelScale=1.0、GeoBox 全高 ~3.2），补 `mount_height: 3.5`。
+    骑手从不随坐骑缩放，坐骑缩得越小人物相对越大 → 0.07/0.15 的「幼龙」路线
+    先天不成立。
+
+  ## 定位确认（2026-11-25）
+  - 本条目已确认为**普通单人陆地坐骑**（无 vehicle、无挂件，VehicleId=0 服务端
+    已核实），后续随补丁正常投放。
+  - #24 雄壮商队雷龙已于 2026-11-25 标记**不通过**（brontosauruspack.m2 文件
+    损坏，召唤必崩，详见 #24 备注）→ 本条目是当前**唯一在用的雷龙模型条目**，
+    brontosaurus.m2 由本条目独占。
+
   ## 兄弟条目备注
   - #24 雄壮商队雷龙 用 `brontosauruspack.m2`（**带驮架、贴图完好**），
     是库内唯一能撑起商队形态的雷龙模型 —— 别把本条目换成它，两条会撞模型。
@@ -43,12 +78,13 @@ dbc:
     id: 104463
     flags: 2
     model_name: creature\brontosaurus\brontosaurus.m2
+    mount_height: 3.5
   creature_display_info:
     id: 140463
     model_id: 104463
     sound_id: 0
     extra_display_information_id: 0
-    scale: 1.0
+    scale: 0.3
     opacity: 255
     texture_variation_1: brontosaurus_green
     texture_variation_2: brontosaurus_green
