@@ -1,8 +1,14 @@
 id: 75
 model_folder: basiliskmount拳手的健壮蜥蜴
 debug_passed: false
-added: true
+added: false
 notes: |-
+  ## ⛔ 已退役（2026-11-25 用户定案）：与 #14 重复登记
+  - 与 #14（basiliskmount拳手的健壮蜥蜴）同模型、同官方坐骑（物品 142403），
+    仅贴图不同（本条目 basilisk2_green 绿色变体，#14 为原版 basaliskmount）。
+  - #14 已调试通过且带掉落配置（祖尔法拉克·加兹瑞拉 1%），按冲突裁决保留 #14，
+    本条目退役（added: false），不再进全量包。
+
   ## 官方信息
   - **版本**：军团再临（7.x）
   - **获取**：商人出售（奎肯布什，矿道地铁）

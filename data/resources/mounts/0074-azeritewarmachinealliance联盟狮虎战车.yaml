@@ -1,8 +1,13 @@
 id: 74
 model_folder: azeritewarmachinealliance联盟狮虎战车
-debug_passed: false
+debug_passed: true
 added: true
 notes: |-
+  ## ✅ 调试通过（2026-11-25 实机验证）
+  - scale 1.0 → 0.6：原模型 20×21×8.2 单位过大，缩放后比例合适。
+  - 驾驶员仍不露出车体（mount_height 3.9 落点在甲板下舱内）——战车类坐骑
+    人物在舱内属合理观感，用户确认接受，定案通过。
+
   ## 官方信息
   - **版本**：待查
   - **获取**：待查（未找到确定的官方物品）
@@ -17,12 +22,17 @@ dbc:
     id: 104069
     flags: 2
     model_name: creature\azeritewarmachinealliance\azeritewarmachinealliance.m2
+    # 顶点实测：车体中心(|x|<1.5,|y|<1.5)甲板面 z≈3.7~4.2 → MountHeight 取 3.9
+    # （模型空间值，运行时随 CDI scale 乘算，骑手落点 = 3.9 × scale）。
+    mount_height: 3.9
   creature_display_info:
     id: 140069
     model_id: 104069
     sound_id: 0
     extra_display_information_id: 0
-    scale: 1.0
+    # 原模型全尺寸 20×21×8.2 单位（普通坐骑高 2~3），用户实机反馈偏大（2026-11-25）；
+    # scale 0.6 → 约 12×12.6×4.9，战车观感保留但不再压过角色。可继续按实机观感迭代。
+    scale: 0.6
     opacity: 255
     texture_variation_1: azeritewarmachinealliance
   spell:
