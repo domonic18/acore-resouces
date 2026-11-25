@@ -1,8 +1,11 @@
 id: 59
 model_folder: ShamanMount狂怒风暴图腾
-debug_passed: false
+debug_passed: true
 added: true
 notes: |-
+  ## ✅ 调试通过（2026-11-25 实机验证）
+  - 贴图改 shamanmount_bluewind 后显示效果良好（此前 fire 变体与 0057 火元素观感雷同）。
+
   ## 官方信息
   - **版本**：军团再临（7.x）
   - **获取**：待查
@@ -27,9 +30,12 @@ dbc:
     extra_display_information_id: 0
     scale: 1.0
     opacity: 255
-    texture_variation_1: shamanmount_fire
-    texture_variation_2: shamanmount_fire
-    texture_variation_3: shamanmount_fire
+    # shamanmount.m2 仅 TEX[0](type11) 可替换，TV2/3 无槽位引用，改 TV1 即换全身外观。
+    # 曾用 shamanmount_fire（暗甲+熔岩），与 0057 火元素坐骑观感雷同（2026-11-25 用户实机反馈），
+    # 改 bluewind（风暴灰白）与"狂怒风暴"主题相符且与 0057(fire模型+enhancement)/0058(blue) 区分。
+    texture_variation_1: shamanmount_bluewind
+    texture_variation_2: shamanmount_bluewind
+    texture_variation_3: shamanmount_bluewind
   spell:
     id: 231442
     visual_id: 9140056
@@ -37,6 +43,7 @@ dbc:
     name: 先知的狂怒风暴
     description: 召唤或解散你的先知的狂怒风暴。这是一种飞行坐骑。
     speed: 100
+    flight_speed: 280
   item:
     id: 143489
     class: 15
@@ -122,7 +129,7 @@ db:
     arcane_res: 0
     VerifiedBuild: 12340
 resource_type: mount
-mount_type: 陆地坐骑
+mount_type: 飞行坐骑
 star_rating: 四星
 subtype: 元素
 
