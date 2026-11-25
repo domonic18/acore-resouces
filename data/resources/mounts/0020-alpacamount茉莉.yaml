@@ -1,8 +1,15 @@
 id: 20
 model_folder: alpacamount茉莉
 debug_passed: false
-added: true
+added: false
 notes: |-
+  ## ⛔ 调试不通过（2026-11-25 实机验证，已从补丁 lineup 撤下，added=false）
+  - **不通过原因**：召唤后**贴图显示异常**（用户实机确认）。当前 CDI 用
+    `alpacamount_yellow` 变体，疑似贴图与模型 batch 不匹配或贴图文件本身
+    损坏，未深挖。
+  - **复活条件**：核对该模型 M2 贴图表与各 batch 的 textureLookup，换用文件夹内
+    正确贴图变体；复活时 `patch build --jobs mount_0020 --force` 重新生成。
+
   ## 官方信息
   - **版本**：待查
   - **获取**：待查（未找到确定的官方物品）

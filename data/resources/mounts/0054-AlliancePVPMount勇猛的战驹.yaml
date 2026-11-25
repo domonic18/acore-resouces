@@ -1,8 +1,23 @@
 id: 54
 model_folder: AlliancePVPMount勇猛的战驹
 debug_passed: false
-added: true
+added: false
 notes: |-
+  ## ⛔ 调试不通过（2026-11-25 实机验证，已从补丁 lineup 撤下，added=false）
+  - **不通过原因**：盔甲渲染颜色浑浊（金绿色），与官方蓝银盔甲相差甚远。
+    **根因在 M2 文件内部，YAML/DBC 无可调参数**：
+    ① 用审计引擎解析真实绑定：4 个 skin 的所有 batch 只引用 TV1（身体贴图）
+    和 TV3（骷髅细节），**盔甲贴图槽 TV2（Blue2 蓝银盔甲）没有任何 batch
+    引用** → 盔甲几何只能采样身体贴图 → 颜色浑浊；CDI 改 TV2/3 无视觉效果
+    （改了没人读的槽，2026-11-25 已实测确认）。
+    ② skin01 存在越界的损坏 batch 记录（textureLookup=272）——Cata 模型
+    转换质量缺陷。
+  - 贴图配置曾全填 Blue1（本就错误），已修正为 Blue1/Blue2/Blue3 语义正确值，
+    模型修复后无需再动 CDI。
+  - **复活条件**：M2 手术把盔甲 batch 重指到 TV2 槽（unit 3 → TEX2），需逐个
+    batch 做几何分析确认哪个是盔甲，并清理损坏 batch 记录；工作量不可控，
+    暂不值得。复活时 `patch build --jobs mount_0054 --force` 重新生成。
+
   ## 官方信息
   - **版本**：待查
   - **获取**：待查
@@ -26,9 +41,13 @@ dbc:
     extra_display_information_id: 0
     scale: 1.0
     opacity: 255
+    # M2 有三个可替换槽：TEX[0]=type11→TV1、TEX[2]=type12→TV2、TEX[4]=type13→TV3，
+    # 贴图按颜色组×槽位命名（Blue1/2/3、Black1/2/3、Copper、Red、Silver 同构），
+    # 三个槽必须分别填同色的 1/2/3 号贴图；全填 Blue1 会让甲片/细节错用身体贴图
+    #（2026-11-25 实机发现贴图异常后修正）。
     texture_variation_1: AlliancePVPMountBlue1
-    texture_variation_2: AlliancePVPMountBlue1
-    texture_variation_3: AlliancePVPMountBlue1
+    texture_variation_2: AlliancePVPMountBlue2
+    texture_variation_3: AlliancePVPMountBlue3
   spell:
     id: 80051
     visual_id: 9140051

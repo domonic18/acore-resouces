@@ -1,8 +1,14 @@
 id: 12
 model_folder: GiantBoar霜原野猪
 debug_passed: false
-added: true
+added: false
 notes: |-
+  ## ⛔ 调试不通过（2026-11-25 实机验证，已从补丁 lineup 撤下，added=false）
+  - **不通过原因**：召唤后**头部位置显示异常**（用户实机确认）。疑似模型骨骼/
+    头部 batch 损坏（现代模型转 3.3.5 的常见问题），未深挖。
+  - **复活条件**：对照同族可工作野猪模型排查头部几何/骨骼，或换模型文件夹；
+    复活时 `patch build --jobs mount_0012 --force` 重新生成。
+
   ## 官方信息
   - **版本**：德拉诺之王（6.x，要塞商人）
   - **获取**：商人出售（商人阿兰达，坠落之月）
