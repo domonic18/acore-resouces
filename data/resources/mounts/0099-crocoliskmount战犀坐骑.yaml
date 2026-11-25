@@ -1,13 +1,30 @@
 id: 99
 model_folder: crocoliskmount战犀坐骑
-debug_passed: false
+debug_passed: true
 added: true
 notes: |-
+  ## ✅ 调试通过（2026-11-25 实机验证）
+  - **症状**：背部/鞍部大块半透明甲片发白（用户截图）。
+  - **根因**：转换器清空了 m2 贴图表 2 个 type-0 硬编码槽的文件名
+    （tex[1]/tex[3]，与 #70 同款损坏），且 TV2 鞍甲槽未设置。
+  - **修复**：m2 恢复 `armorreflect4.blp`（tex[1]）与 `orbreflectbright.blp`
+    （tex[3]）文件名（文件夹内现成，备份 crocoliskmount.m2.bak-reflect）；
+    YAML 补 `texture_variation_2: crocoliskmount_armor_orange_2`。实机显示正常，定案通过。
+
   ## 官方信息
   - **版本**：争霸艾泽拉斯（8.0，海岛探险）
   - **获取**：待查
   - [Wowhead 物品页](https://www.wowhead.com/cn/item=166724/%E5%B8%83%E9%B2%81%E6%96%AF)
   - **多人骑乘挂点**：15/16/19/20/21（位置未实测，启用前需客户端验证乘客落座点）
+
+  ## SpellIconID 修复（2026-11-24）
+  - **问题**：YAML 缺 `dbc.spell.icon_id`，wave 导出时 Spell.dbc #80094 的 SpellIconID
+    被静默写 0，客户端图标解析路径会除零崩溃（#132 INT_DIVIDE_BY_ZERO，
+    2026-11-23 测试服事故同因）。
+  - **修复**：SpellIcon.dbc 新增 #34844 `INTERFACE\ICONS\inv_bruce`；
+    Spell.dbc #80094 SpellIconID 0 → 34844；YAML 补 `icon_id: 34844`。
+  - **遗留**：贴图 `inv_bruce.blp` 不在图标库（sources/icons 25843 张中无此名），
+    图标显示空白（不崩溃，仅显示降级），待补贴图后随图标包分发。
 drop: {}
 official_db:
   name: 布鲁斯
@@ -28,9 +45,13 @@ dbc:
     scale: 1.0
     opacity: 255
     texture_variation_1: crocoliskmount_body_1
+    # TV2 槽（m2 贴图[2] type12）是鞍甲，未设置 → 甲片白色；补橙色护甲变体
+    # （可选 orange/blue，实机观感不合适再换）。另有 m2 修复见 notes。
+    texture_variation_2: crocoliskmount_armor_orange_2
   spell:
     id: 80094
     visual_id: 9140094
+    icon_id: 34844
     name: 布鲁斯
     description: 召唤或解散布鲁斯。
     speed: 100
