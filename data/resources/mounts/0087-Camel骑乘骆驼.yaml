@@ -1,8 +1,11 @@
 id: 87
 model_folder: Camel骑乘骆驼
-debug_passed: false
+debug_passed: true
 added: true
 notes: |-
+  ## ✅ 调试通过（2026-11-25 实机验证）
+  - TV2 鞍具槽补 `CamelSaddle_black`（无灰鞍，黑鞍最接近灰色系），定案通过。
+
   ## 官方信息
   - **版本**：大地的裂变（4.x，骆驼狂人多尔穆斯）
   - **获取**：掉落（骆驼驭手多尔穆斯，菲拉斯）
@@ -28,6 +31,9 @@ dbc:
     scale: 1.0
     opacity: 255
     texture_variation_1: CAMELMOUNT_GRAY
+    # TV2 槽（m2 贴图[1] type12）是鞍具，未设置 → 鞍具挂件白色（2026-11-25 用户实机反馈）；
+    # 与 #85 同模型（CamelMount.m2），无灰鞍（black/blue/brown/green），黑鞍最接近灰色系。
+    texture_variation_2: CamelSaddle_black
   spell:
     id: 80082
     visual_id: 9140082
