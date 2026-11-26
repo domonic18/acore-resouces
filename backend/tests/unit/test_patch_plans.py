@@ -1708,3 +1708,45 @@ def test_next_free_id_vehicle() -> None:
     # 缺文件报错
     with pytest.raises(FileNotFoundError):
         dbc_query.next_free_id("NoSuchFile", 1)
+
+
+@_requires_dbc_source
+def test_validate_job_zero_ref_field_fails(
+    sample_mount: Mount,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """YAML 缺 icon_id → 计划将写 SpellIconID=0 → 零值校验失败（除零雷区）。"""
+    sample_mount.dbc.spell.icon_id = None
+    # 桩掉所有 DBC 记录查询：Spell #80000 不存在 → 构建时不会跳过该写入
+    _patch_spell_record(monkeypatch, 80000, None)
+
+    job_dir = tmp_path / "patch-jobs" / "mount_0003"
+    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+
+    result = mpb.validate_job(ctx, [])
+    zero_checks = [c for c in result.checks if c.name == "dbc_zero_ref_field"]
+    assert zero_checks, "缺少 SpellIconID 零值校验项"
+    assert all(c.passed is False for c in zero_checks)
+    assert result.passed is False
+
+
+@_requires_dbc_source
+def test_validate_job_zero_ref_skipped_when_record_exists(
+    sample_mount: Mount,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """记录已存在时构建跳过写入，零值校验不误报。"""
+    sample_mount.dbc.spell.icon_id = None
+    _patch_spell_record(
+        monkeypatch,
+        80000,
+        {"ID": 80000, "SpellIconID": 14357},
+    )
+
+    job_dir = tmp_path / "patch-jobs" / "mount_0003"
+    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+
+    result = mpb.validate_job(ctx, [])
+    assert not [c for c in result.checks if c.name == "dbc_zero_ref_field"]

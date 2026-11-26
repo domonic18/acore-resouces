@@ -171,6 +171,25 @@ def validate_job(ctx: JobContext, mpq_assets: list[Path]) -> JobValidation:
         _check_accessory_tag_consistency(mount, mount.vehicle, checks)
         _check_spell_feature_effects(mount, checks)
 
+    # 除零雷区（2026-11-23 客户端崩溃复盘）：计划将写入 0 的引用字段。
+    # 已存在的记录构建时会被跳过、不会真的写入 0，因此不报。
+    # 延迟导入：patch_exporter 依赖 build_runner → 本包，顶层导入成环。
+    from app.services.patch_exporter import scan_zero_ref_warnings
+
+    for finding in scan_zero_ref_warnings(ctx.dbc_plan):
+        existing = _facade._record_by_id(_facade.WOW_DBC_DIR / finding.dbc_file, finding.record_id)
+        if existing is not None:
+            continue
+        checks.append(
+            ValidationResult(
+                name="dbc_zero_ref_field",
+                passed=False,
+                expected=f"{finding.dbc_file} #{finding.record_id} {finding.field} 非 0",
+                actual=0,
+                message=finding.message,
+            )
+        )
+
     passed = all(c.passed or c.severity == "warning" for c in checks)
     return JobValidation(
         job_id=ctx.job_id,
