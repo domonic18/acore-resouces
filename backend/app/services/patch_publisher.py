@@ -201,6 +201,11 @@ def _max_published_number(dist_dir: Path) -> int:
     return best
 
 
+# Wow.exe 12340 的 MPQ 加载名单是硬编码白名单，patch-zhCN-10 起静默不加载
+#（2026-11-24 雷龙事故、2026-11-25 载具座位事故两次实锤）→ 编号硬上限 9。
+MAX_CLIENT_PATCH_NUMBER = 9
+
+
 def publish_patches(
     start_number: int = DEFAULT_START_NUMBER,
     dry_run: bool = False,
@@ -218,6 +223,12 @@ def publish_patches(
         包含 published, skipped, next_number 的字典。
     """
     start_number = max(start_number, _max_published_number(DIST_DIR) + 1)
+    if start_number > MAX_CLIENT_PATCH_NUMBER:
+        raise ValueError(
+            f"补丁编号将达 {start_number}，超过 3.3.5 客户端硬上限 "
+            f"{MAX_CLIENT_PATCH_NUMBER}（更大编号客户端静默不加载）。"
+            "请先下线/合并旧批次腾出 ≤9 的槽位，再用 --start-number 指定。"
+        )
     batches = collect_source_batches()
     if batch_ids:
         wanted = set(batch_ids)
@@ -241,6 +252,12 @@ def publish_patches(
         if is_batch_published(batch_dir, DIST_DIR):
             skipped.append(batch_dir.name)
             continue
+
+        if next_number > MAX_CLIENT_PATCH_NUMBER:
+            raise ValueError(
+                f"批次 {batch_dir.name} 将分到编号 {next_number}，超过客户端硬上限 "
+                f"{MAX_CLIENT_PATCH_NUMBER}；请分批发布并先合并/下线旧批次。"
+            )
 
         target_dir = DIST_DIR / batch_dir.name
         mpq_target = target_dir / f"patch-zhCN-{next_number}.mpq"
