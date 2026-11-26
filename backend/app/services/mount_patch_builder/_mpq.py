@@ -138,16 +138,19 @@ def build_mpq(
 
     dbc_staging = staging / "DBFilesClient"
     dbc_staging.mkdir(parents=True, exist_ok=True)
-    # Vehicle.dbc 不属必需集：仅当批次内存在自建载具记录的计划时才打包，
+    # Vehicle.dbc 不属必需集：仅当批次内存在载具坐骑（或自建载具记录的计划）时才打包，
     # 避免每个 MPQ 无条件携带 412 条官方载具记录。
     dbc_files = list(_facade.REQUIRED_DBC_FILES)
     plan_dbc_names = {plan_file.dbc_file for ctx in contexts for plan_file in ctx.dbc_plan.plans}
-    # Vehicle.dbc / VehicleSeat.dbc 不属必需集：仅当批次内存在自建载具记录
-    # （或自建座位记录）的计划时才打包，避免每个 MPQ 无条件携带官方载具数据。
-    if "Vehicle.dbc" in plan_dbc_names:
-        dbc_files.append("Vehicle.dbc")
-    if "VehicleSeat.dbc" in plan_dbc_names:
-        dbc_files.append("VehicleSeat.dbc")
+    any_vehicle = any(getattr(ctx.resource, "vehicle", None) is not None for ctx in contexts)
+    # 复用官方 312/315 的载具坐骑不生成 Vehicle.dbc 计划，但仍需整套发送：
+    # 客户端的 Vehicle.dbc 来自历史补丁（内容是现代提取版，312 行引用 BFA 座位
+    # 2764/2765），而 VehicleSeat 等表若仍用客户端官方版就找不到这些行 →
+    # 挂件上车即除零崩溃（2026-11-24 雷龙事故）。四张载具表必须同源配套。
+    if "Vehicle.dbc" in plan_dbc_names or any_vehicle:
+        for family in ("Vehicle.dbc", "VehicleSeat.dbc", "VehicleUIIndicator.dbc", "VehicleUIIndSeat.dbc"):
+            if family not in dbc_files:
+                dbc_files.append(family)
     for dbc_name in dbc_files:
         src = _facade.WOW_DBC_DIR / dbc_name
         if src.exists():
