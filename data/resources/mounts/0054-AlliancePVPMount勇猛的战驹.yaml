@@ -1,8 +1,11 @@
 id: 54
 model_folder: AlliancePVPMount勇猛的战驹
-debug_passed: false
-added: false
+debug_passed: true
+added: true
 notes: |-
+  ## ✅ 调试通过（2026-11-26 实机验证）
+  - 勇猛的战驹：`.add 91051` 学习、召唤、骑乘正常（坐骑法术 80051 / 物品 91051）。
+
   ## ⛔ 调试不通过（2026-11-25 实机验证，已从补丁 lineup 撤下，added=false）
   - **不通过原因**：盔甲渲染颜色浑浊（金绿色），与官方蓝银盔甲相差甚远。
     **根因在 M2 文件内部，YAML/DBC 无可调参数**：

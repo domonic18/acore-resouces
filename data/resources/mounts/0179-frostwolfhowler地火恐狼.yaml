@@ -1,8 +1,11 @@
 id: 179
 model_folder: frostwolfhowler地火恐狼
-debug_passed: false
+debug_passed: true
 added: true
 notes: |-
+  ## ✅ 调试通过（2026-11-26 实机验证）
+  - 地火恐狼：`.add 127140` 学习、召唤、骑乘正常（坐骑法术 80174 / 物品 127140）。
+
   ## 官方信息
   - **版本**：德拉诺之王（6.x）
   - **获取**：待查

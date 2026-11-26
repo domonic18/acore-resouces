@@ -1,8 +1,11 @@
 id: 66
 model_folder: ancientseaturtlefire熔岩火焰龟坐骑
-debug_passed: false
+debug_passed: true
 added: true
 notes: |-
+  ## ✅ 调试通过（2026-11-26 实机验证）
+  - 泰罗佩内：`.add 91061` 学习、召唤、骑乘正常（坐骑法术 80061 / 物品 91061）。
+
   ## 官方信息
   - **版本**：待查
   - **获取**：待查（未找到确定的官方物品）
