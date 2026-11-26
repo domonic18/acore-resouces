@@ -1,4 +1,5 @@
-import { apiFetch, apiGetJson } from "@/shared/api";
+import { API_BASE, apiFetch, apiGetJson } from "@/shared/api";
+import { getAccessToken } from "@/shared/token";
 
 /** dist 树节点（与旧分发站 /api/dist/tree 同形） */
 export interface DistTreeNode {
@@ -71,23 +72,19 @@ export function deleteDistBatch(
 }
 
 /**
- * 玩家下载补丁：fetch + Authorization 头取回后以 blob 触发浏览器保存。
- * 避免 JWT 进入 URL（服务器访问日志 / 浏览器历史），大文件 blob 由浏览器
- * 自行落盘缓存，不长期占用 JS 堆。
+ * 玩家下载补丁：构造带 ?token= 的链接交给浏览器原生下载。
+ * 不用 fetch+blob：全量包近 1GB，blob 会把整个文件读进内存，期间页面无任何
+ * 反馈，内存不足或中断时还静默失败；原生下载有进度条、断点续传、零 JS 堆压力。
+ * JWT 进 URL 是后端已接受的权衡（security.py ?token= 兜底，仅供下载/图片链接）。
  */
-export async function downloadDistFile(relativePath: string): Promise<void> {
-  const response = await apiFetch(`/api/dist/download/${relativePath}`, {
-    headers: { Accept: "*/*" },
-  });
-  const blob = await response.blob();
-  const filename =
-    decodeURIComponent(relativePath.split("/").pop() ?? "") || "patch.mpq";
-  const url = URL.createObjectURL(blob);
+export function downloadDistFile(relativePath: string): void {
+  const token = getAccessToken();
+  const url = `${API_BASE}/api/dist/download/${relativePath}${token ? `?token=${encodeURIComponent(token)}` : ""}`;
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = filename;
+  anchor.download =
+    decodeURIComponent(relativePath.split("/").pop() ?? "") || "patch.mpq";
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
-  URL.revokeObjectURL(url);
 }

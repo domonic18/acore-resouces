@@ -367,17 +367,13 @@ export function DistPage() {
   const treeQuery = useDistTree();
   const [changelogBatch, setChangelogBatch] = useState<string | null>(null);
   const [offlineBatch, setOfflineBatch] = useState<string | null>(null);
-  const [downloadError, setDownloadError] = useState<string | null>(null);
 
   const batches = useMemo(() => collectBatches(treeQuery.data), [treeQuery.data]);
   const latest = batches.slice(0, LATEST_COUNT);
   const history = batches.slice(LATEST_COUNT);
 
   const handleDownload = (path: string) => {
-    setDownloadError(null);
-    void downloadDistFile(path).catch((err: unknown) => {
-      setDownloadError(err instanceof Error ? err.message : "下载失败，请稍后重试");
-    });
+    downloadDistFile(path);
   };
 
   const shared = {
@@ -408,8 +404,6 @@ export function DistPage() {
               : "未知错误"}
           </p>
         )}
-
-        {downloadError && <p className="error-box">下载失败：{downloadError}</p>}
 
         {!treeQuery.isLoading && !treeQuery.isError && batches.length === 0 && (
           <div className="empty-state">
