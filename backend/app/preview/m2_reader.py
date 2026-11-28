@@ -42,8 +42,10 @@ TEXTURE_LOOKUP_OFFSETS: dict[int, tuple[int, int]] = {
 SKIN_BATCHES_COUNT_OFFSET = 0x24
 SKIN_BATCHES_OFFSET = 0x28
 
-# SKIN batch 记录长度（13 个 uint16），其中 textureLookup 位于第 9 个 uint16。
-SKIN_BATCH_SIZE = 26
+# SKIN batch 记录长度（12 个 uint16），其中 textureLookup 位于第 9 个 uint16。
+# 依据官方 3.3.5a 文件实测：OrcMale00.skin 61 条 batch × 24 字节，
+# 且各 batch 的 textureLookup 取值 {0,1,2,3} 与 M2 textureLookups 表完全对应。
+SKIN_BATCH_SIZE = 24
 SKIN_BATCH_TEXTURE_LOOKUP_OFFSET = 16
 
 
@@ -153,7 +155,7 @@ def _read_texture_lookups(data: bytes, version: int) -> list[int]:
     offset = struct.unpack_from("<I", data, table_offset)[0]
     if count == 0 or offset == 0 or offset + count * 2 > len(data):
         return []
-    return list(struct.unpack_from(f"<{count}h", data, offset))
+    return list(struct.unpack_from(f"<{count}H", data, offset))
 
 
 def _read_skin_batch_lookups(skin_path: Path) -> list[int]:
@@ -196,8 +198,11 @@ def read_skin_texture_usage(m2_path: Path, metadata: M2Metadata) -> set[int]:
     used: set[int] = set()
     for skin_path in sorted(m2_path.parent.glob(f"{m2_path.stem}*.skin")):
         for lookup in _read_skin_batch_lookups(skin_path):
-            if lookup < len(metadata.texture_lookups):
-                used.add(metadata.texture_lookups[lookup])
+            if lookup >= len(metadata.texture_lookups):
+                continue
+            texture_index = metadata.texture_lookups[lookup]
+            if texture_index < len(metadata.textures):
+                used.add(texture_index)
     return used
 
 

@@ -61,11 +61,11 @@ def _write_skin(path: Path, texture_lookups: list[int]) -> None:
         texture_lookups: 每个 batch 的 textureLookup 值。
     """
     batches_offset = 0x100
-    data = bytearray(batches_offset + len(texture_lookups) * 26)
+    data = bytearray(batches_offset + len(texture_lookups) * 24)
     data[0:4] = b"SKIN"
     struct.pack_into("<II", data, 0x24, len(texture_lookups), batches_offset)
     for index, lookup in enumerate(texture_lookups):
-        struct.pack_into("<H", data, batches_offset + index * 26 + 16, lookup)
+        struct.pack_into("<H", data, batches_offset + index * 24 + 16, lookup)
     path.write_bytes(bytes(data))
 
 
