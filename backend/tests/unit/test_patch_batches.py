@@ -187,6 +187,17 @@ def test_status_filter_and_failed_priority(batch_dirs: Path) -> None:
     assert generated == []
 
 
+def test_unknown_status_falls_back_to_failed(batch_dirs: Path) -> None:
+    """job.json 里出现枚举外状态（如 cancelled）时按 failed 处理，不让整个接口 500。"""
+    _write_job(batch_dirs, "mount_0003", status="cancelled")
+
+    batches = patch_batches.list_patch_batches()
+
+    assert [b.batch_id for b in batches] == [BATCH_TS]
+    assert batches[0].status == "failed"
+    assert [j.status for j in batches[0].jobs] == ["failed"]
+
+
 def test_sort_by_created_at_desc(batch_dirs: Path) -> None:
     """批次按创建时间倒序，新批次在前。"""
     _write_job(batch_dirs, "mount_0003", sql_files=["data/sql/a.sql"])
