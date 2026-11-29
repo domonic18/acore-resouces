@@ -223,12 +223,6 @@ def publish_patches(
         包含 published, skipped, next_number 的字典。
     """
     start_number = max(start_number, _max_published_number(DIST_DIR) + 1)
-    if start_number > MAX_CLIENT_PATCH_NUMBER:
-        raise ValueError(
-            f"补丁编号将达 {start_number}，超过 3.3.5 客户端硬上限 "
-            f"{MAX_CLIENT_PATCH_NUMBER}（更大编号客户端静默不加载）。"
-            "请先下线/合并旧批次腾出 ≤9 的槽位，再用 --start-number 指定。"
-        )
     batches = collect_source_batches()
     if batch_ids:
         wanted = set(batch_ids)
@@ -242,6 +236,12 @@ def publish_patches(
             "preview": [],
             "next_number": start_number,
         }
+    if start_number > MAX_CLIENT_PATCH_NUMBER:
+        raise ValueError(
+            f"补丁编号将达 {start_number}，超过 3.3.5 客户端硬上限 "
+            f"{MAX_CLIENT_PATCH_NUMBER}（更大编号客户端静默不加载）。"
+            "请先下线/合并旧批次腾出 ≤9 的槽位，再用 --start-number 指定。"
+        )
 
     published: list[tuple[str, Path]] = []
     skipped: list[str] = []

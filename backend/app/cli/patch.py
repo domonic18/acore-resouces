@@ -144,6 +144,9 @@ def publish_patch(
     except PatchPublisherError as e:
         console.print(f"[red]{e}[/red]")
         raise typer.Exit(1) from e
+    except ValueError as e:
+        console.print(f"[red]{e}[/red]")
+        raise typer.Exit(1) from e
 
     if result["published"]:
         console.print("[green]已发布批次:[/green]")

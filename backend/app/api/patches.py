@@ -211,6 +211,9 @@ def publish(body: PatchPublishRequest) -> dict[str, Any]:
         )
     except PatchPublisherError as e:
         raise HTTPException(500, f"发布失败: {e}") from e
+    except ValueError as e:
+        # 编号超过客户端硬上限等参数类问题——是 400，不是服务端故障
+        raise HTTPException(400, str(e)) from e
 
 
 @router.delete("/batches/{batch_id}")
