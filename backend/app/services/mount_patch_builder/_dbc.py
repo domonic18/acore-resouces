@@ -13,6 +13,7 @@ from typing import Any, cast
 
 from wow_dbc_tool import DBCFile
 from wow_dbc_tool.core.dbc_record import DBCRecord
+from wow_dbc_tool.core.exceptions import DBCSchemaError
 from wow_dbc_tool.schema.registry import SchemaRegistry
 
 import app.services.mount_patch_builder as _facade
@@ -113,6 +114,27 @@ def check_conflicts(
     return conflicts
 
 
+def _sort_records_by_id(dbc: DBCFile) -> None:
+    """按 ID 升序排列记录（稳定排序）。
+
+    WoW 客户端按 ID 列二分查找 DBC 行。新增记录若追加在文件末尾，会破坏
+    ID 升序——官方 DBC 全部按 ID 升序存放，我们追加的行落在升序区间之外，
+    客户端二分查找会查不到自定义行：坐骑的 CreatureDisplayInfo /
+    CreatureModelData 解析为空，客户端随即加载无效模型而崩溃。
+    写出前统一排序，保证每条记录都可达。
+
+    Args:
+        dbc: 待写出的 DBC 文件对象（就地排序其记录列表）。
+    """
+    if not dbc.records:
+        return
+    try:
+        dbc.records.sort(key=lambda record: int(record.get("ID")))
+    except DBCSchemaError:
+        # schema 无 ID 列（如无索引列的辅助表）：保持原顺序。
+        return
+
+
 def apply_dbc_operations(
     grouped_ops: dict[str, list[tuple[JobContext, dict[str, Any]]]],
     dry_run: bool = False,
@@ -179,6 +201,7 @@ def apply_dbc_operations(
             )
 
         if not dry_run:
+            _sort_records_by_id(dbc)
             dbc.save(dbc_path)
     return audit_records
 

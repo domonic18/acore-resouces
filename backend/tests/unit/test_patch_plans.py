@@ -1279,6 +1279,59 @@ def test_apply_dbc_operations_captures_audit_records(
     assert edited["after"]["BloodID"] == 9
 
 
+@_requires_dbc_source
+def test_apply_dbc_operations_sorts_records_by_id(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """写出的 DBC 按 ID 升序排列，保证客户端二分查找可达。"""
+    import shutil as sh
+
+    from wow_dbc_tool import DBCFile
+
+    dbc_dir = tmp_path / "dbc"
+    dbc_dir.mkdir()
+    sh.copy2(mpb.WOW_DBC_DIR / "CreatureModelData.dbc", dbc_dir / "CreatureModelData.dbc")
+    monkeypatch.setattr(mpb, "WOW_DBC_DIR", dbc_dir)
+
+    def _ops(record_id: int) -> dict[str, list[tuple[None, dict[str, Any]]]]:
+        return {
+            "CreatureModelData.dbc": [
+                (
+                    None,
+                    {
+                        "action": "add",
+                        "record_id": record_id,
+                        "fields": {
+                            "ID": record_id,
+                            "Flags": 2,
+                            "ModelName": rf"creature\test\sort_{record_id}.m2",
+                            "ModelScale": 1.0,
+                            "BloodID": 1,
+                            "CollisionWidth": 0.6111,
+                            "CollisionHeight": 2.031,
+                            "MountHeight": 0.0,
+                            "AttachedEffectScale": 1.0,
+                        },
+                    },
+                )
+            ]
+        }
+
+    mpb.apply_dbc_operations(_ops(499997))
+    mpb.apply_dbc_operations(_ops(499996))
+
+    dbc = DBCFile(dbc_dir / "CreatureModelData.dbc")
+    dbc.load()
+    ids = [int(record.get("ID")) for record in dbc.records]
+    assert ids == sorted(ids)
+    assert 499996 in ids and 499997 in ids
+
+    # 新增行按 ID 落到正确位置，而不是追加到文件末尾。
+    assert ids.index(499996) < ids.index(499997)
+    assert ids.index(499996) < len(ids) - 1
+
+
 def test_validate_job_checks_creature_template_model_link(
     sample_mount: Mount,
     tmp_path: Path,
