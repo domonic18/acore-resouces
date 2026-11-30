@@ -9,6 +9,7 @@ from __future__ import annotations
 from pydantic import BaseModel
 
 from app.schemas.dbc import CreatureDisplayInfo, CreatureModelData, Item, Spell
+from app.schemas.resource import AddedStatus, DebugStatus
 from app.schemas.sql import CreatureTemplate, ItemTemplate
 from app.schemas.vehicle import VehicleConfig
 
@@ -47,5 +48,5 @@ class ResourceUpdateRequest(BaseModel):
     dbc_creature_display_info: CreatureDisplayInfo | None = None
     db_item_template: ItemTemplate | None = None
     db_creature_template: CreatureTemplate | None = None
-    debug_passed: bool | None = None
-    added: bool | None = None
+    debug_status: DebugStatus | None = None
+    added_status: AddedStatus | None = None

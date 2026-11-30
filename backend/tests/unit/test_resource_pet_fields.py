@@ -45,14 +45,14 @@ def test_tags_default_empty_list() -> None:
 
 def test_tags_yaml_round_trip_preserved() -> None:
     pet = Pet(id=1, model_folder="folder", tags=["no_official_data", "retail_only"])
-    dumped = yaml.safe_load(yaml.safe_dump(pet.model_dump()))
+    dumped = yaml.safe_load(yaml.safe_dump(pet.model_dump(mode="json")))
     restored = Pet(**dumped)
     assert restored.tags == ["no_official_data", "retail_only"]
 
 
 def test_pet_type_yaml_round_trip_preserved() -> None:
     pet = Pet(id=1, model_folder="folder", pet_type="机械", subtype="机械鸟")
-    dumped = yaml.safe_load(yaml.safe_dump(pet.model_dump()))
+    dumped = yaml.safe_load(yaml.safe_dump(pet.model_dump(mode="json")))
     restored = Pet(**dumped)
     assert restored.pet_type == "机械"
     assert restored.subtype == "机械鸟"

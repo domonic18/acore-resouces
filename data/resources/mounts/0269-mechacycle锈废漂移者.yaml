@@ -1,7 +1,7 @@
 id: 269
 model_folder: mechacycle锈废漂移者
-debug_passed: false
-added: true
+debug_status: pending
+added_status: testing
 notes: |-
   ## 官方信息
   - **版本**：争霸艾泽拉斯（8.2，麦卡贡）

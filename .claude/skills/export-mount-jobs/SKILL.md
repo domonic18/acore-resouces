@@ -48,8 +48,8 @@ from app.services.patch_exporter import create_patch_job
 
 # —— 按用户条件逐项组装（未在命令行给出的条件不要加）——
 STAR  = '四星'        # --star
-DEBUG = False         # --debug
-ADDED = None          # --added
+DEBUG = None          # --debug：pending / passed / failed
+ADDED = None          # --added：not_added / testing / official
 MTYPE = None          # --type
 COUNT = 5             # --count
 
@@ -57,16 +57,16 @@ mounts = list_resources('mount')
 if STAR is not None:
     mounts = [m for m in mounts if m.star_rating == STAR]
 if DEBUG is not None:
-    mounts = [m for m in mounts if m.debug_passed is DEBUG]
+    mounts = [m for m in mounts if m.debug_status == DEBUG]
 if ADDED is not None:
-    mounts = [m for m in mounts if m.added is ADDED]
+    mounts = [m for m in mounts if m.added_status == ADDED]
 if MTYPE is not None:
     mounts = [m for m in mounts if m.mount_type == MTYPE]
 
 print(f'匹配坐骑总数: {len(mounts)}')
 for m in mounts[:COUNT]:
     create_patch_job('mount', m.id)
-    print(f'exported mount_{m.id:04d} {m.star_rating} added={m.added} '
+    print(f'exported mount_{m.id:04d} {m.star_rating} added={m.added_status} '
           f'{m.official_db.name if m.official_db else m.model_folder}')
 "
 ```

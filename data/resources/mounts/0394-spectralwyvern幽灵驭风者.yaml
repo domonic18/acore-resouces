@@ -1,7 +1,7 @@
 id: 394
 model_folder: spectralwyvern幽灵驭风者
-debug_passed: false
-added: true
+debug_status: passed
+added_status: official
 notes: |-
   ## 官方信息
   - **版本**：待查

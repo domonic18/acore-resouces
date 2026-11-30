@@ -1,7 +1,7 @@
 id: 434
 model_folder: ViciousHordeBearMount邪恶战熊
-debug_passed: false
-added: true
+debug_status: pending
+added_status: testing
 notes: |-
   ## 官方信息
   - **版本**：军团再临（7.x，PvP 邪恶鞍具）

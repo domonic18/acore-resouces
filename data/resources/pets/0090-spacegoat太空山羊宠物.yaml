@@ -1,8 +1,8 @@
 id: 90
 model_folder: spacegoat太空山羊宠物
 preview_image: null
-debug_passed: false
-added: false
+debug_status: pending
+added_status: not_added
 drop:
   entry: null
   instance: null

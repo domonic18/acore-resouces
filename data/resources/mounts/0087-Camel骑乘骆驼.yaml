@@ -1,7 +1,7 @@
 id: 87
 model_folder: Camel骑乘骆驼
-debug_passed: true
-added: true
+debug_status: passed
+added_status: official
 notes: |-
   ## ✅ 调试通过（2026-11-25 实机验证）
   - TV2 鞍具槽补 `CamelSaddle_black`（无灰鞍，黑鞍最接近灰色系），定案通过。

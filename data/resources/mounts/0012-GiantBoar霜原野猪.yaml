@@ -1,7 +1,7 @@
 id: 12
 model_folder: GiantBoar霜原野猪
-debug_passed: false
-added: false
+debug_status: failed
+added_status: not_added
 notes: |-
   ## ⛔ 调试不通过（2026-11-25 实机验证，已从补丁 lineup 撤下，added=false）
   - **不通过原因**：召唤后**头部位置显示异常**（用户实机确认）。疑似模型骨骼/

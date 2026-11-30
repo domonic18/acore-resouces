@@ -1,7 +1,7 @@
 id: 164
 model_folder: felhound3_shadow_mount安托兰阴暗恶犬
-debug_passed: true
-added: true
+debug_status: passed
+added_status: official
 notes: |-
   ## ✅ 调试通过（2026-11-26 实机验证）
   - 安托兰阴暗恶犬：`.add 152815` 学习、召唤、骑乘正常（坐骑法术 80159 / 物品 152815）。

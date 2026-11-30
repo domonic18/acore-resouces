@@ -1,7 +1,7 @@
 id: 205
 model_folder: goblintrike地精三轮摩托
-debug_passed: false
-added: true
+debug_status: passed
+added_status: official
 notes: |-
   ## 官方信息
   - **版本**：大地的裂变（4.x）

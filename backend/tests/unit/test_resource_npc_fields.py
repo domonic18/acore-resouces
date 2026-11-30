@@ -43,7 +43,7 @@ def test_npc_types_vocabulary() -> None:
 def test_npc_type_yaml_round_trip_preserved() -> None:
     npc = Npc(id=1, model_folder="folder", npc_type="亡灵", subtype="骷髅")
     npc.official_db.npc_wowhead_url = "https://www.wowhead.com/cn/npc=15438"
-    dumped = yaml.safe_load(yaml.safe_dump(npc.model_dump()))
+    dumped = yaml.safe_load(yaml.safe_dump(npc.model_dump(mode="json")))
     restored = Npc(**dumped)
     assert restored.npc_type == "亡灵"
     assert restored.subtype == "骷髅"

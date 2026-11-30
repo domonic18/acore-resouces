@@ -1,7 +1,7 @@
 id: 180
 model_folder: ghostlycharger幽灵军马
-debug_passed: true
-added: true
+debug_status: passed
+added_status: official
 notes: |-
   ## ✅ 调试通过（2026-11-26 实机验证）
   - 幽灵军马：`.add 93671` 学习、召唤、骑乘正常（坐骑法术 80175 / 物品 93671）。

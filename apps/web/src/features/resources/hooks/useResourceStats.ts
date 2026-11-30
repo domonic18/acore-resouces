@@ -18,15 +18,15 @@ export function useResourceStats() {
       },
       {
         queryKey: ["stats", "mount", "pending"],
-        queryFn: () => listResources("mount", { page_size: 1, debug_passed: false }),
+        queryFn: () => listResources("mount", { page_size: 1, debug_status: "pending" }),
       },
       {
         queryKey: ["stats", "pet", "pending"],
-        queryFn: () => listResources("pet", { page_size: 1, debug_passed: false }),
+        queryFn: () => listResources("pet", { page_size: 1, debug_status: "pending" }),
       },
       {
         queryKey: ["stats", "npc", "pending"],
-        queryFn: () => listResources("npc", { page_size: 1, debug_passed: false }),
+        queryFn: () => listResources("npc", { page_size: 1, debug_status: "pending" }),
       },
     ],
   });

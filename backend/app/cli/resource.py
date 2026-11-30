@@ -4,7 +4,15 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
-from app.schemas.resource import Mount, Npc, Pet
+from app.schemas.resource import (
+    ADDED_STATUS_LABELS,
+    DEBUG_STATUS_LABELS,
+    AddedStatus,
+    DebugStatus,
+    Mount,
+    Npc,
+    Pet,
+)
 from app.services import resource_store
 from app.services.resource_validation import (
     check_duplicate_resource_ids,
@@ -22,8 +30,12 @@ TYPE_MAP = {"mount": "mount", "pet": "pet", "npc": "npc"}
 def list_resources(
     type: str | None = typer.Option(None, "--type", "-t", help="资源类型：mount/pet/npc"),
     search: str | None = typer.Option(None, "--search", "-s", help="关键词搜索"),
-    added: bool | None = typer.Option(None, "--added", help="是否已添加"),
-    debug_passed: bool | None = typer.Option(None, "--debug-passed", help="是否调试通过"),
+    added_status: AddedStatus | None = typer.Option(
+        None, "--added-status", help="补丁添加状态：not_added/testing/official"
+    ),
+    debug_status: DebugStatus | None = typer.Option(
+        None, "--debug-status", help="实测状态：pending/passed/failed"
+    ),
 ) -> None:
     resources = resource_store.list_resources(type)
 
@@ -36,18 +48,18 @@ def list_resources(
             or (r.official_db.name and search_lower in r.official_db.name.lower())
         ]
 
-    if added is not None:
-        resources = [r for r in resources if r.added == added]
-    if debug_passed is not None:
-        resources = [r for r in resources if r.debug_passed == debug_passed]
+    if added_status is not None:
+        resources = [r for r in resources if r.added_status == added_status]
+    if debug_status is not None:
+        resources = [r for r in resources if r.debug_status == debug_status]
 
     table = Table(title="资源列表")
     table.add_column("ID", style="cyan")
     table.add_column("类型", style="green")
     table.add_column("名称", style="magenta")
     table.add_column("模型文件夹", style="yellow")
-    table.add_column("调试通过", style="blue")
-    table.add_column("已添加", style="blue")
+    table.add_column("调试状态", style="blue")
+    table.add_column("添加状态", style="blue")
 
     for r in resources:
         table.add_row(
@@ -55,8 +67,8 @@ def list_resources(
             r.resource_type,
             r.official_db.name or "-",
             r.model_folder,
-            "是" if r.debug_passed else "否",
-            "是" if r.added else "否",
+            DEBUG_STATUS_LABELS[r.debug_status],
+            ADDED_STATUS_LABELS[r.added_status],
         )
 
     console.print(table)

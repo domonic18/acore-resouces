@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import type { Resource, VehicleConfig } from "@/shared/types";
+import type {
+  AddedStatus,
+  DebugStatus,
+  Resource,
+  VehicleConfig,
+} from "@/shared/types";
 
 export interface FormState {
   name: string;
@@ -14,8 +19,8 @@ export interface FormState {
   drop_instance: string;
   drop_boss: string;
   drop_rate: string | number;
-  debug_passed: boolean;
-  added: boolean;
+  debug_status: DebugStatus;
+  added_status: AddedStatus;
   notes: string;
 }
 
@@ -39,8 +44,8 @@ export function buildForm(resource?: Resource): FormState {
       rateDecimal === null || rateDecimal === undefined
         ? ""
         : Number((rateDecimal * 100).toFixed(4)),
-    debug_passed: resource?.debug_passed ?? false,
-    added: resource?.added ?? false,
+    debug_status: resource?.debug_status ?? "pending",
+    added_status: resource?.added_status ?? "not_added",
     notes: resource?.notes || "",
   };
 }

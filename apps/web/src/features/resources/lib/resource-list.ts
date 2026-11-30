@@ -1,5 +1,9 @@
 import type { Resource } from "@/shared/types";
 import { z } from "zod";
+import {
+  ADDED_STATUS_OPTIONS,
+  DEBUG_STATUS_OPTIONS,
+} from "@/shared/resource-status";
 import { extractWowheadId } from "./id-origin";
 import { getMissingRequiredFields } from "../requiredFields";
 import { SPECIAL_FEATURE_META } from "./special-features";
@@ -13,12 +17,20 @@ export const TYPES: { key: "all" | "mount" | "pet" | "npc"; label: string }[] =
   ];
 
 export type StatusTagValue =
-  "passed" | "pending" | "added" | "not_added" | "conflict";
+  | "passed"
+  | "pending"
+  | "failed"
+  | "official"
+  | "testing"
+  | "not_added"
+  | "conflict";
 
 export const statusTagValueSchema = z.enum([
   "passed",
   "pending",
-  "added",
+  "failed",
+  "official",
+  "testing",
   "not_added",
   "conflict",
 ]);
@@ -28,10 +40,8 @@ export const STATUS_TAG_OPTIONS: {
   label: string;
   group: "debug" | "added" | "conflict";
 }[] = [
-  { value: "passed", label: "调试通过", group: "debug" },
-  { value: "pending", label: "待调试", group: "debug" },
-  { value: "added", label: "已添加", group: "added" },
-  { value: "not_added", label: "未添加", group: "added" },
+  ...DEBUG_STATUS_OPTIONS.map((o) => ({ ...o, group: "debug" as const })),
+  ...ADDED_STATUS_OPTIONS.map((o) => ({ ...o, group: "added" as const })),
   { value: "conflict", label: "冲突", group: "conflict" },
 ];
 
@@ -323,14 +333,12 @@ export function matchesStatusFilter(
     STATUS_TAG_OPTIONS.find((o) => o.value === s && o.group === "conflict"),
   );
 
-  // Within a group, selecting both options is equivalent to no filter for that group.
-  if (selectedDebug.length === 1) {
-    const expected = selectedDebug[0] === "passed";
-    if (resource.debug_passed !== expected) return false;
+  // 组内多选 = 或（选中该组任一状态即命中）；组内全不选 = 该组不过滤。
+  if (selectedDebug.length > 0) {
+    if (!selectedDebug.includes(resource.debug_status)) return false;
   }
-  if (selectedAdded.length === 1) {
-    const expected = selectedAdded[0] === "added";
-    if (resource.added !== expected) return false;
+  if (selectedAdded.length > 0) {
+    if (!selectedAdded.includes(resource.added_status)) return false;
   }
   if (selectedConflict.length > 0) {
     const hasConflict = (resource.duplicate_issues?.length ?? 0) > 0;

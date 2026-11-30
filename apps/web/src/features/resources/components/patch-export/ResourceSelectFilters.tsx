@@ -1,6 +1,7 @@
 import { Search } from "lucide-react";
+import { ADDED_STATUS_OPTIONS } from "@/shared/resource-status";
 
-export type ResourceStatusFilter = "" | "added" | "not_added";
+export type ResourceStatusFilter = "" | "not_added" | "testing" | "official";
 
 interface ResourceSelectFiltersProps {
   /** 资源类型：星级/仅载具筛选仅坐骑展示 */
@@ -54,11 +55,14 @@ export function ResourceSelectFilters({
           className="filter-select"
           value={status}
           onChange={(e) => onStatusChange(e.target.value as ResourceStatusFilter)}
-          title="按上线状态过滤"
+          title="按补丁添加状态过滤"
         >
           <option value="">全部状态</option>
-          <option value="added">已添加</option>
-          <option value="not_added">未添加</option>
+          {ADDED_STATUS_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
         </select>
         {isMount && (
           <>

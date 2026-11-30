@@ -1,7 +1,7 @@
 id: 452
 model_folder: WarNightSaberMount勇猛卡多雷作战刃豹
-debug_passed: false
-added: true
+debug_status: pending
+added_status: testing
 notes: |-
   ## 官方信息
   - **版本**：熊猫人之谜（5.4，PvP 邪恶鞍具）

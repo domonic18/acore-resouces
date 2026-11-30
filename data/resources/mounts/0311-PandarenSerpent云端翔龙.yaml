@@ -1,7 +1,7 @@
 id: 311
 model_folder: PandarenSerpent云端翔龙
-debug_passed: false
-added: true
+debug_status: pending
+added_status: testing
 notes: |-
   ## 官方信息
   - **版本**：熊猫人之谜（5.x）

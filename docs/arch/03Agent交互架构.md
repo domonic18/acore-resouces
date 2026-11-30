@@ -41,8 +41,8 @@ acore-resouces/
       "name": "梦光符文牡鹿",
       "model_folder": "ardenwealdstagmount影叶符文牡鹿",
       "file": "data/resources/mounts/0003-ardenwealdstagmount影叶符文牡鹿.yaml",
-      "debug_passed": true,
-      "added": true
+      "debug_status": "passed",
+      "added_status": "official"
     }
   ],
   "pets": [ /* ... */ ],
@@ -400,7 +400,7 @@ uv run --project backend python -m app.cli patch export --type mount --id 3
 
 | 端点 | 用途 |
 |------|------|
-| `GET /api/resources/{type}` | 分页列出资源（支持 `search` / `added` / `debug_passed` / `sort_by` / `sort_order`） |
+| `GET /api/resources/{type}` | 分页列出资源（支持 `search` / `added_status` / `debug_status` / `sort_by` / `sort_order`） |
 | `GET /api/resources/{type}/{id}` | 获取单个资源详情（含 `duplicate_issues`） |
 | `PUT /api/resources/{type}/{id}` | 更新资源字段（`ResourceUpdateRequest`） |
 | `PUT /api/resources/{type}/{id}/icon` | 更新资源图标字段 |

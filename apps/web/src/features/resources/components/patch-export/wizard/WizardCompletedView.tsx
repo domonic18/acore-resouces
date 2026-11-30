@@ -96,8 +96,8 @@ export function WizardCompletedView({
             <span>
               <span className="text-text-primary">实测并标记上线</span>
               <br />
-              在资源详情页确认模型、召唤与特性都正常，勾选「调试通过」与
-              「已添加」后保存——这两个标记是流程第 9 步的完成判据
+              在资源详情页确认模型、召唤与特性都正常，把调试状态设为「调试通过」、
+              添加状态设为「正式添加」后保存——这两个状态是流程第 9 步的完成判据
             </span>
           </li>
         </ol>
@@ -111,7 +111,7 @@ export function WizardCompletedView({
           className="btn btn-sm"
           onClick={onGoToResources}
         >
-          去资源管理勾选「调试通过」
+          去资源管理标记「调试通过」
         </button>
       </div>
     </div>

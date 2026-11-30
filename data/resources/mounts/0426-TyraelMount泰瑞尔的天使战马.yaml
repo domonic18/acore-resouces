@@ -1,7 +1,7 @@
 id: 426
 model_folder: TyraelMount泰瑞尔的天使战马
-debug_passed: false
-added: true
+debug_status: failed
+added_status: testing
 notes: |-
   ## 官方信息
   - **版本**：大地的裂变（4.3，年费通行证赠品）

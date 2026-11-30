@@ -1,6 +1,8 @@
 import { API_BASE, apiFetch, apiGetJson } from "@/shared/api";
 import { getAccessToken } from "@/shared/token";
 import type {
+  AddedStatus,
+  DebugStatus,
   ItemDisplayInfoEntry,
   ItemDisplayInfoPage,
   PaginatedResources,
@@ -24,8 +26,8 @@ export function listResources(
   resourceType: string,
   params: {
     search?: string;
-    added?: boolean;
-    debug_passed?: boolean;
+    added_status?: AddedStatus;
+    debug_status?: DebugStatus;
     page?: number;
     page_size?: number;
     sort_by?: string;
@@ -34,9 +36,10 @@ export function listResources(
 ): Promise<PaginatedResources> {
   const query = new URLSearchParams();
   if (params.search) query.set("search", params.search);
-  if (params.added !== undefined) query.set("added", String(params.added));
-  if (params.debug_passed !== undefined)
-    query.set("debug_passed", String(params.debug_passed));
+  if (params.added_status !== undefined)
+    query.set("added_status", params.added_status);
+  if (params.debug_status !== undefined)
+    query.set("debug_status", params.debug_status);
   if (params.page) query.set("page", String(params.page));
   if (params.page_size) query.set("page_size", String(params.page_size));
   if (params.sort_by) query.set("sort_by", params.sort_by);
@@ -118,7 +121,7 @@ export function getResourceCount(resourceType: string): Promise<number> {
 
 export async function fetchAllResources(
   resourceType: "all" | "mount" | "pet" | "npc",
-  opts?: { added?: boolean },
+  opts?: { addedOnly?: boolean },
 ): Promise<Resource[]> {
   const types =
     resourceType === "all" ? ["mount", "pet", "npc"] : [resourceType];
@@ -132,7 +135,6 @@ export async function fetchAllResources(
         const res = await listResources(type, {
           page,
           page_size: 100,
-          added: opts?.added,
         });
         items.push(...res.items);
         if (res.items.length < res.page_size || page >= 100) {
@@ -144,7 +146,10 @@ export async function fetchAllResources(
       all.push(...items);
     }),
   );
-  return all.sort((a, b) => b.id - a.id);
+  const filtered = opts?.addedOnly
+    ? all.filter((r) => r.added_status !== "not_added")
+    : all;
+  return filtered.sort((a, b) => b.id - a.id);
 }
 
 export async function getAllIcons(): Promise<string[]> {

@@ -1,7 +1,7 @@
 id: 113
 model_folder: devourersmallmount末日迷沼飞虫
-debug_passed: false
-added: true
+debug_status: failed
+added_status: testing
 notes: |-
   ## ⛔ 调试不通过（2026-11-25 用户定案）：整体显示白色
   - **症状**：坐骑显示白色（用户实机反馈）。二星坐骑，按用户指示不做修复尝试。

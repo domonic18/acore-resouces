@@ -1,7 +1,7 @@
 id: 404
 model_folder: StormDragonMount2瓦拉加尔风暴之翼幼龙
-debug_passed: false
-added: true
+debug_status: pending
+added_status: testing
 notes: |-
   ## 官方信息
   - **版本**：军团再临（7.0，瓦拉加尔）

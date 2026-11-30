@@ -1,7 +1,7 @@
 id: 381
 model_folder: SIBERIANTIGERGOD狮子2
-debug_passed: false
-added: true
+debug_status: failed
+added_status: testing
 notes: |-
   ## 官方信息
   - **版本**：经典旧世（TCG 卡牌兑换）

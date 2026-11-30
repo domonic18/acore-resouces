@@ -1,7 +1,7 @@
 id: 274
 model_folder: mechanicalparrotmount奇迹之翼2.0版
-debug_passed: false
-added: true
+debug_status: passed
+added_status: official
 notes: |-
   ## 官方信息
   - **版本**：争霸艾泽拉斯（8.1）

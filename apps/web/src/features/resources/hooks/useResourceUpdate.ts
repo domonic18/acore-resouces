@@ -83,11 +83,11 @@ export function useResourceUpdate(resourceType: string, resourceId: number) {
       }
     }
     if (
-      form.debug_passed !== baseline.debug_passed ||
-      form.added !== baseline.added
+      form.debug_status !== baseline.debug_status ||
+      form.added_status !== baseline.added_status
     ) {
-      update.debug_passed = form.debug_passed;
-      update.added = form.added;
+      update.debug_status = form.debug_status;
+      update.added_status = form.added_status;
     }
 
     const dropUpdate: ResourceUpdate["drop"] = {};

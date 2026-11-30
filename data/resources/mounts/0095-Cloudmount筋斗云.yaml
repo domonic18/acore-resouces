@@ -1,7 +1,7 @@
 id: 95
 model_folder: Cloudmount筋斗云
-debug_passed: true
-added: true
+debug_status: passed
+added_status: official
 notes: |-
   - **多人骑乘挂点**：19/20（位置未实测，启用前需客户端验证乘客落座点）
 drop:

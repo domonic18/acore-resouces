@@ -1,7 +1,7 @@
 id: 466
 model_folder: brontosaurus蛇颈龙坐骑1
-debug_passed: false
-added: false
+debug_status: failed
+added_status: not_added
 notes: |-
   ## ⛔ 调试不通过（2026-11-25 定案，已从补丁 lineup 撤下，added=false）
   - **不通过原因**：brontosaurus.m2 原生是 ~3.2 米高的巨型模型，作为玩家坐骑的

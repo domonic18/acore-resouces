@@ -1,7 +1,7 @@
 id: 38
 model_folder: druidbearzandalaritroll_noarmor深蓝恐角熊坐骑
-debug_passed: true
-added: true
+debug_status: passed
+added_status: official
 notes: |-
   ## ✅ 调试通过（2026-11-25 实机验证）
   - 召唤、模型贴图、骑坐、移动均正常。

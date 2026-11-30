@@ -10,7 +10,7 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from app.schemas.resource import DropInfo, Mount
+from app.schemas.resource import AddedStatus, DebugStatus, DropInfo, Mount
 from app.schemas.vehicle import VehicleAccessory, VehicleConfig
 from app.services import dbc_query
 from app.services import mount_patch_builder as mpb
@@ -31,8 +31,8 @@ def sample_mount() -> Mount:
         id=3,
         model_folder="ardenwealdstagmount_test",
         preview_image=None,
-        debug_passed=True,
-        added=True,
+        debug_status=DebugStatus.PASSED,
+        added_status=AddedStatus.OFFICIAL,
         official_db={
             "name": "测试符文牡鹿",
             "spell_icon_name": "inv_ardenwealdstagmount_blue",

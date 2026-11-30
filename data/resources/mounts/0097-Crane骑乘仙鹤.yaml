@@ -1,7 +1,7 @@
 id: 97
 model_folder: Crane骑乘仙鹤
-debug_passed: false
-added: true
+debug_status: failed
+added_status: testing
 notes: |-
   ## ⛔ 调试不通过（2026-11-25 定案）：挂件白色，修复尝试导致颜色不对
   - **症状**：挂件白色（TV2 槽未设置）。

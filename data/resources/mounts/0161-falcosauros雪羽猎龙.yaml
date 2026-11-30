@@ -1,7 +1,7 @@
 id: 161
 model_folder: falcosauros雪羽猎龙
-debug_passed: false
-added: true
+debug_status: pending
+added_status: testing
 notes: |-
   ## 官方信息
   - **版本**：军团再临（7.1，小盗龙养成任务线）

@@ -4,6 +4,11 @@
 > 适用：`acore-resoures` 坐骑/宠物资源库 + AzerothCore 3.3.5a 测试服
 > 数据基线：本地 `acore_world` 实测（2026-11-22，docker `acore-mysql`）+ nfuwow 3.3.5 库交叉核对
 > 本文取代 2026-09-11 的《坐骑 WLK 副本掉落规划（调研数据源）》：该稿的副本清单混入 BC 副本、尾王译名与本库不符，且未区分「BOSS 直掉 / 宝箱」两种奖励来源。
+>
+> **字段名变更提示（2026-12-01）**：库内状态字段已由布尔 `added` 拆成三态
+> `added_status`（`not_added` / `testing` / `official`），本文中的 `added: true` 对应
+> 当时的「已进补丁包」语义，现写作 `added_status != "not_added"`；文中的数量均为
+> 撰写时（2026-11-22）的快照。
 
 ---
 

@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import yaml
+from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -57,16 +58,6 @@ def _save_yaml(path: Path, data: dict[str, Any]) -> None:
         yaml.safe_dump(data, f, allow_unicode=True, sort_keys=False)
 
 
-def _model_to_dict(model: Any) -> dict[str, Any]:
-    data = cast(dict[str, Any], json.loads(model.raw_yaml))
-    data["id"] = model.id
-    data["model_folder"] = model.model_folder
-    data["preview_image"] = model.preview_image
-    data["debug_passed"] = model.debug_passed
-    data["added"] = model.added
-    return data
-
-
 def load_resource(resource_type: str, resource_id: int) -> Resource | None:
     _ensure_dirs()
     plural = TYPE_TO_DIR.get(resource_type, resource_type + "s")
@@ -92,7 +83,7 @@ def list_resources(resource_type: str | None = None) -> list[Resource]:
 
 def save_resource(resource: Resource, *, filename_suffix: str | None = None) -> Path:
     _ensure_dirs()
-    data = resource.model_dump(exclude_none=False)
+    data = resource.model_dump(exclude_none=False, mode="json")
     data.pop("resource_type", None)
     data.pop("created_at", None)
     data.pop("updated_at", None)
@@ -137,8 +128,8 @@ def _update_registry() -> None:
                     "name": obj.official_db.name or obj.model_folder,
                     "model_folder": obj.model_folder,
                     "file": str(path.relative_to(settings.project_root)),
-                    "debug_passed": obj.debug_passed,
-                    "added": obj.added,
+                    "debug_status": obj.debug_status.value,
+                    "added_status": obj.added_status.value,
                 }
             )
     settings.registry_file.parent.mkdir(parents=True, exist_ok=True)
@@ -148,6 +139,47 @@ def _update_registry() -> None:
 
 def init_db() -> None:
     Base.metadata.create_all(bind=engine)
+    _migrate_status_columns()
+
+
+def _migrate_status_columns() -> None:
+    """存量库迁移：布尔状态列 debug_passed/added → 三态列 debug_status/added_status。
+
+    旧布尔值无法区分「调试不通过」与「待调试」，迁移时按等价映射回填：
+    调试通过 → passed；已添加且调试通过 → official；已添加但未调试通过 → testing。
+    """
+    # 列信息必须在写事务之外读取：inspector 用独立连接，事务内读会撞上 SQLite 写锁
+    inspector = inspect(engine)
+    table_columns = {
+        table: {col["name"] for col in inspector.get_columns(table)}
+        for table in ("mounts", "pets", "npcs")
+        if table in inspector.get_table_names()
+    }
+    with engine.begin() as conn:
+        for table, columns in table_columns.items():
+            if "debug_status" not in columns:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN debug_status VARCHAR(16)"))
+            if "added_status" not in columns:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN added_status VARCHAR(16)"))
+            if "debug_passed" in columns:
+                conn.execute(
+                    text(
+                        f"UPDATE {table} SET debug_status = "
+                        "CASE WHEN debug_passed = 1 THEN 'passed' ELSE 'pending' END "
+                        "WHERE debug_status IS NULL"
+                    )
+                )
+                conn.execute(text(f"ALTER TABLE {table} DROP COLUMN debug_passed"))
+            if "added" in columns:
+                conn.execute(
+                    text(
+                        f"UPDATE {table} SET added_status = CASE "
+                        "WHEN added = 0 THEN 'not_added' "
+                        "WHEN debug_status = 'passed' THEN 'official' "
+                        "ELSE 'testing' END WHERE added_status IS NULL"
+                    )
+                )
+                conn.execute(text(f"ALTER TABLE {table} DROP COLUMN added"))
 
 
 def _sync_to_sqlite(resource: Resource) -> None:
@@ -156,7 +188,7 @@ def _sync_to_sqlite(resource: Resource) -> None:
     try:
         plural = TYPE_TO_DIR.get(resource.resource_type, resource.resource_type + "s")
         model_cls, _ = RESOURCE_TYPE_MAP[plural]
-        data = resource.model_dump(exclude_none=False)
+        data = resource.model_dump(exclude_none=False, mode="json")
         data.pop("resource_type", None)
         data.pop("created_at", None)
         data.pop("updated_at", None)
@@ -164,8 +196,8 @@ def _sync_to_sqlite(resource: Resource) -> None:
         if existing:
             existing.model_folder = resource.model_folder  # type: ignore[assignment]
             existing.preview_image = resource.preview_image  # type: ignore[assignment]
-            existing.debug_passed = resource.debug_passed  # type: ignore[assignment]
-            existing.added = resource.added  # type: ignore[assignment]
+            existing.debug_status = resource.debug_status.value  # type: ignore[assignment]
+            existing.added_status = resource.added_status.value  # type: ignore[assignment]
             existing.raw_yaml = yaml.safe_dump(data, allow_unicode=True, sort_keys=False)
             for attr in SQLITE_EXTRA_COLUMNS:
                 if hasattr(existing, attr) and attr in data:
@@ -175,8 +207,8 @@ def _sync_to_sqlite(resource: Resource) -> None:
                 "id": resource.id,
                 "model_folder": resource.model_folder,
                 "preview_image": resource.preview_image,
-                "debug_passed": resource.debug_passed,
-                "added": resource.added,
+                "debug_status": resource.debug_status.value,
+                "added_status": resource.added_status.value,
                 "raw_yaml": yaml.safe_dump(data, allow_unicode=True, sort_keys=False),
             }
             for attr in SQLITE_EXTRA_COLUMNS:
@@ -210,7 +242,7 @@ def sync_all_to_sqlite() -> None:
             for path in sorted(dir_path.glob("*.yaml")):
                 data = _load_yaml(path)
                 obj = schema_cls(**data)
-                data_dump = obj.model_dump(exclude_none=False)
+                data_dump = obj.model_dump(exclude_none=False, mode="json")
                 data_dump.pop("resource_type", None)
                 data_dump.pop("created_at", None)
                 data_dump.pop("updated_at", None)
@@ -218,8 +250,8 @@ def sync_all_to_sqlite() -> None:
                     "id": obj.id,
                     "model_folder": obj.model_folder,
                     "preview_image": obj.preview_image,
-                    "debug_passed": obj.debug_passed,
-                    "added": obj.added,
+                    "debug_status": obj.debug_status.value,
+                    "added_status": obj.added_status.value,
                     "raw_yaml": yaml.safe_dump(data_dump, allow_unicode=True, sort_keys=False),
                 }
                 for attr in SQLITE_EXTRA_COLUMNS:

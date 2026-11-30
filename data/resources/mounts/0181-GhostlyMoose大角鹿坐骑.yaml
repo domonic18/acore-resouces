@@ -1,7 +1,7 @@
 id: 181
 model_folder: GhostlyMoose大角鹿坐骑
-debug_passed: true
-added: true
+debug_status: pending
+added_status: testing
 notes: |-
   ## ✅ 调试通过（2026-11-26 实机验证）
   - 艾特洛之魂：`.add 131734` 学习、召唤、骑乘正常（坐骑法术 80176 / 物品 131734）。

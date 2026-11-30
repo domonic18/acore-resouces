@@ -1,7 +1,7 @@
 id: 325
 model_folder: protodrakegladiatormount始祖幼龙
-debug_passed: false
-added: true
+debug_status: pending
+added_status: testing
 notes: |-
   ## 官方信息
   - **版本**：巫妖王之怒（3.0，五人本成就）

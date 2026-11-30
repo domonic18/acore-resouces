@@ -1,7 +1,7 @@
 id: 125
 model_folder: DRAGONHAWK阿曼尼龙鹰
-debug_passed: true
-added: true
+debug_status: passed
+added_status: official
 notes: |-
   ## ✅ 调试通过（2026-11-26 实机验证）
   - 红色装甲龙鹰：`.add 98104` 学习、召唤、骑乘正常（坐骑法术 80120 / 物品 98104）。

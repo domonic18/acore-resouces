@@ -1,7 +1,7 @@
 id: 129
 model_folder: DragonSkywall东风幼龙
-debug_passed: false
-added: true
+debug_status: pending
+added_status: testing
 notes: |-
   ## 官方信息
   - **版本**：大地的裂变（4.x）

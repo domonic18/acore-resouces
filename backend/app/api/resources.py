@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Query
 
 from app.preview.asset_resolver import resolve_resource_assets
 from app.schemas.flow import ResourceFlowState, ResourceRelationshipReport
-from app.schemas.resource import Resource
+from app.schemas.resource import AddedStatus, DebugStatus, Resource
 from app.schemas.resource_update import IconUpdateRequest, ResourceUpdateRequest
 from app.services.mount_flow import get_mount_flow_state
 from app.services.resource_store import list_resources, load_resource, save_resource
@@ -44,8 +44,8 @@ def _resource_to_dict(
 def list_resources_endpoint(
     resource_type: str,
     search: str | None = Query(None, description="关键词搜索"),
-    added: bool | None = Query(None, description="是否已添加"),
-    debug_passed: bool | None = Query(None, description="是否调试通过"),
+    added_status: AddedStatus | None = Query(None, description="补丁添加状态"),
+    debug_status: DebugStatus | None = Query(None, description="客户端实测状态"),
     page: int = Query(1, ge=1, description="页码"),
     page_size: int = Query(20, ge=1, le=100, description="每页数量"),
     sort_by: str | None = Query(None, description="排序字段，如 updated_at"),
@@ -71,10 +71,10 @@ def list_resources_endpoint(
             or (r.notes and search_lower in r.notes.lower())
         ]
 
-    if added is not None:
-        resources = [r for r in resources if r.added == added]
-    if debug_passed is not None:
-        resources = [r for r in resources if r.debug_passed == debug_passed]
+    if added_status is not None:
+        resources = [r for r in resources if r.added_status == added_status]
+    if debug_status is not None:
+        resources = [r for r in resources if r.debug_status == debug_status]
 
     if sort_by:
         reverse = sort_order.lower() == "desc"

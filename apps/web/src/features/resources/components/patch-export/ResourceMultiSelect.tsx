@@ -54,8 +54,7 @@ export function ResourceMultiSelect({
         ].join(" ");
         if (!haystack.toLowerCase().includes(q)) return false;
       }
-      if (status === "added" && !r.added) return false;
-      if (status === "not_added" && r.added) return false;
+      if (status && r.added_status !== status) return false;
       if (tier) {
         const value = resourceType === "pet" ? r.rarity : r.star_rating;
         if (value !== tier) return false;

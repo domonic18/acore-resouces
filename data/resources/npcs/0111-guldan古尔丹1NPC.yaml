@@ -1,8 +1,8 @@
 id: 111
 model_folder: guldan古尔丹1NPC
 preview_image: null
-debug_passed: false
-added: false
+debug_status: pending
+added_status: not_added
 drop:
   entry: null
   instance: null

@@ -16,7 +16,7 @@ from app.schemas.flow import (
     FlowStepState,
     ResourceFlowState,
 )
-from app.schemas.resource import Mount
+from app.schemas.resource import ADDED_STATUS_LABELS, DEBUG_STATUS_LABELS, AddedStatus, Mount
 from app.services.mount_preview import build_patch_preview
 from app.services.patch_exporter import get_patch_job
 from app.services.patch_reports import load_validation_report_by_job
@@ -147,15 +147,15 @@ def get_mount_flow_state(resource: Mount) -> ResourceFlowState:
 
     # 9 发布部署与验收
     published = job_status == "applied"
-    accepted = resource.debug_passed and resource.added
+    accepted = resource.debug_passed and resource.added_status is AddedStatus.OFFICIAL
     deploy_ready = published and accepted
     deploy_message_parts = []
     if not published:
         deploy_message_parts.append("尚未发布")
     if not resource.debug_passed:
-        deploy_message_parts.append("未标记调试通过")
-    if not resource.added:
-        deploy_message_parts.append("未标记已添加")
+        deploy_message_parts.append(f"调试状态：{DEBUG_STATUS_LABELS[resource.debug_status]}")
+    if resource.added_status is not AddedStatus.OFFICIAL:
+        deploy_message_parts.append(f"添加状态：{ADDED_STATUS_LABELS[resource.added_status]}")
     steps.append(
         {
             "completed": deploy_ready,

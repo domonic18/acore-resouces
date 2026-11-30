@@ -1,7 +1,7 @@
 id: 443
 model_folder: viciouswarmechanostrider勇猛的战斗机械陆行鸟
-debug_passed: false
-added: true
+debug_status: pending
+added_status: testing
 notes: |-
   ## 官方信息
   - **版本**：德拉诺之王（PvP 邪恶鞍具）

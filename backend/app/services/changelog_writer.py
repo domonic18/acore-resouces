@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from app.core.config import settings
+from app.schemas.resource import AddedStatus
 from app.services.ai_config_service import (
     EffectiveAiConfig,
     chat_completions,
@@ -66,7 +67,7 @@ def build_context(
                 "mount_type": res.mount_type,
                 "subtype": res.subtype,
                 "star_rating": res.star_rating,
-                "already_in_game": bool(res.added),
+                "already_in_game": res.added_status is AddedStatus.OFFICIAL,
                 "item_wowhead_url": res.official_db.item_wowhead_url,
                 "acquisition": drop,
             }

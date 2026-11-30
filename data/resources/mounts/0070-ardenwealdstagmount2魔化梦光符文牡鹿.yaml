@@ -1,7 +1,7 @@
 id: 70
 model_folder: ardenwealdstagmount2魔化梦光符文牡鹿
-debug_passed: false
-added: true
+debug_status: failed
+added_status: testing
 notes: |-
   ## ⛔ 调试不通过（2026-11-25 定案）：鹿角配件发白，修复尝试无效
   - **症状**：鹿角等配件游戏内发白，官方预览应为蓝紫发光（见 model_folder 预览图）。

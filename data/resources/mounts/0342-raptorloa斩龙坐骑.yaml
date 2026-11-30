@@ -1,7 +1,7 @@
 id: 342
 model_folder: raptorloa斩龙坐骑
-debug_passed: false
-added: true
+debug_status: pending
+added_status: testing
 notes: |-
   ## 官方信息
   - **版本**：待查

@@ -1,7 +1,7 @@
 id: 115
 model_folder: DKMount死亡领主的邪嗣征服者
-debug_passed: false
-added: true
+debug_status: pending
+added_status: testing
 notes: |-
   ## 官方信息
   - **版本**：军团再临（7.2，职业坐骑）

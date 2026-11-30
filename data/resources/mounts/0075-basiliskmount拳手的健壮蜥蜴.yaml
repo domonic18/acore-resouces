@@ -1,7 +1,7 @@
 id: 75
 model_folder: basiliskmount拳手的健壮蜥蜴
-debug_passed: false
-added: false
+debug_status: pending
+added_status: not_added
 notes: |-
   ## ⛔ 已退役（2026-11-25 用户定案）：与 #14 重复登记
   - 与 #14（basiliskmount拳手的健壮蜥蜴）同模型、同官方坐骑（物品 142403），

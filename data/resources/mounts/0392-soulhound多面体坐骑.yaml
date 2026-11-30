@@ -1,7 +1,7 @@
 id: 392
 model_folder: soulhound多面体坐骑
-debug_passed: false
-added: true
+debug_status: pending
+added_status: testing
 notes: |-
   ## 官方信息
   - **版本**：待查

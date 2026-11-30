@@ -1,7 +1,7 @@
 id: 74
 model_folder: azeritewarmachinealliance联盟狮虎战车
-debug_passed: true
-added: true
+debug_status: passed
+added_status: official
 notes: |-
   ## ✅ 调试通过（2026-11-25 实机验证）
   - scale 1.0 → 0.6：原模型 20×21×8.2 单位过大，缩放后比例合适。

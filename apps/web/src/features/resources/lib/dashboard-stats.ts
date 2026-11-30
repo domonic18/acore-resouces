@@ -123,14 +123,20 @@ export function computeMountStats(mounts: Resource[]): {
     byStarRating: groupStarRating(mounts),
     byAdded: [
       {
-        label: "已添加",
-        value: mounts.filter((r) => r.added).length,
-        to: mountFilterUrl({ status: "added" }),
+        label: "正式添加",
+        value: mounts.filter((r) => r.added_status === "official").length,
+        to: mountFilterUrl({ status: "official" }),
         colorClass: "bg-green-500",
       },
       {
+        label: "测试添加",
+        value: mounts.filter((r) => r.added_status === "testing").length,
+        to: mountFilterUrl({ status: "testing" }),
+        colorClass: "bg-blue-500",
+      },
+      {
         label: "未添加",
-        value: mounts.filter((r) => !r.added).length,
+        value: mounts.filter((r) => r.added_status === "not_added").length,
         to: mountFilterUrl({ status: "not_added" }),
         colorClass: "bg-cyan-500",
       },
@@ -138,15 +144,21 @@ export function computeMountStats(mounts: Resource[]): {
     byDebug: [
       {
         label: "调试通过",
-        value: mounts.filter((r) => r.debug_passed).length,
+        value: mounts.filter((r) => r.debug_status === "passed").length,
         to: mountFilterUrl({ status: "passed" }),
         colorClass: "bg-green-500",
       },
       {
         label: "待调试",
-        value: mounts.filter((r) => !r.debug_passed).length,
+        value: mounts.filter((r) => r.debug_status === "pending").length,
         to: mountFilterUrl({ status: "pending" }),
         colorClass: "bg-orange-500",
+      },
+      {
+        label: "调试不通过",
+        value: mounts.filter((r) => r.debug_status === "failed").length,
+        to: mountFilterUrl({ status: "failed" }),
+        colorClass: "bg-red-500",
       },
     ],
     health: [
