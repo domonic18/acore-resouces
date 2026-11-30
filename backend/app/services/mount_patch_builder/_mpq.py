@@ -17,6 +17,8 @@ from typing import Any
 import app.services.mount_patch_builder as _facade
 from app.core.config import settings
 from app.schemas.resource import Resource
+from app.services.client_state import ClientState, get_client_state
+from app.services.dbc_merge import DbcMergeError, merge_client_table
 from app.services.icon_infrastructure import stage_icon_infrastructure
 from app.services.mpq_obfuscator import MpqObfuscationError, obfuscate_mpq_file
 
@@ -27,22 +29,38 @@ from ._logging import _log
 _GAME_ASSET_EXTENSIONS = {".m2", ".blp", ".anim", ".skin", ".phys"}
 _NON_GAME_ASSET_EXTENSIONS = {".png", ".gif", ".jpg", ".jpeg", ".txt", ".md", ".ini"}
 
+# 图标在 MPQ 内的目录（与客户端一致，路径大小写不敏感）
+MPQ_ICON_DIR = Path("Interface") / "icons"
 
-def _copy_assets_to_staging(assets: dict[str, Any], staging: Path) -> list[Path]:
-    """将任务的客户端资源按原始目录结构复制到 MPQ staging，返回写入的相对路径列表。"""
+
+def _copy_assets_to_staging(
+    assets: dict[str, Any],
+    staging: Path,
+    client_state: ClientState | None = None,
+) -> tuple[list[Path], list[dict[str, Any]]]:
+    """将任务的客户端资源按原始目录结构复制到 MPQ staging。
+
+    只复制**客户端真正会读的文件**（assets.json 里的 client_files 闭包）：
+    模型 → 皮肤 → 贴图 → 外部动画。素材目录里其余文件（同一家族的其它模型
+    变体、客户端不加载的 `*_lod01.skin`、下划线命名的动画）不发——它们会
+    覆盖客户端官方档案里的同名资源（坐骑 0323 曾连带替换掉官方原龙的四套
+    模型）。闭包解析不出来时才退回整目录复制。
+
+    客户端（发行方档案）已有的图标不再重复打包——补丁里的同名文件会覆盖
+    客户端版本，白白把客户端的贴图换掉。我们自己的旧补丁不算「客户端已有」：
+    玩家删掉旧补丁换新补丁后，那些图标就没人提供了。
+
+    Returns:
+        (写入的相对路径列表, 跳过的图标清单)。
+    """
     written: list[Path] = []
+    skipped: list[dict[str, Any]] = []
 
     source_dir = settings.project_root / (assets.get("source_dir") or "")
     if source_dir.exists():
         creature_root = staging / "creature"
         creature_root.mkdir(parents=True, exist_ok=True)
-        for src in sorted(source_dir.rglob("*")):
-            if not src.is_file():
-                continue
-            ext = src.suffix.lower()
-            if ext in _NON_GAME_ASSET_EXTENSIONS or ext not in _GAME_ASSET_EXTENSIONS:
-                continue
-            rel = src.relative_to(source_dir)
+        for src, rel in _closure_sources(assets, source_dir):
             dst = creature_root / rel
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dst)
@@ -58,12 +76,51 @@ def _copy_assets_to_staging(assets: dict[str, Any], staging: Path) -> list[Path]
         src = settings.project_root / rel_path
         if not src.exists() or src in copied_icons:
             continue
+        if client_state is not None:
+            existing = client_state.resolve_asset(f"Interface/icons/{src.name}", scope="publisher")
+            if existing is not None:
+                skipped.append(
+                    {
+                        "path": f"Interface/icons/{src.name}",
+                        "reason": "client_already_has",
+                        "source": existing.archive.label,
+                    }
+                )
+                continue
         dst = icon_root / src.name
         shutil.copy2(src, dst)
         copied_icons.add(src)
         written.append(Path("Interface") / "icons" / src.name)
 
-    return written
+    return written, skipped
+
+
+def _closure_sources(assets: dict[str, Any], source_dir: Path) -> list[tuple[Path, Path]]:
+    """要复制进 staging 的客户端文件（源路径 → 相对素材目录的路径）。
+
+    闭包可用时只取闭包内文件；闭包解析不出来（模型找不到）时退回整目录复制，
+    保持旧行为。
+    """
+    client_files = assets.get("client_files") or []
+    if assets.get("closure_resolved") and client_files:
+        pairs: list[tuple[Path, Path]] = []
+        for entry in client_files:
+            src = settings.project_root / entry["relative_path"]
+            if not src.is_file():
+                continue
+            rel = Path(entry["mpq_path"]).relative_to("creature")
+            pairs.append((src, rel))
+        return pairs
+
+    pairs = []
+    for src in sorted(source_dir.rglob("*")):
+        if not src.is_file():
+            continue
+        ext = src.suffix.lower()
+        if ext in _NON_GAME_ASSET_EXTENSIONS or ext not in _GAME_ASSET_EXTENSIONS:
+            continue
+        pairs.append((src, src.relative_to(source_dir)))
+    return pairs
 
 
 def _manifest_kind(rel: Path) -> str:
@@ -74,6 +131,33 @@ def _manifest_kind(rel: Path) -> str:
     if parts[:2] == ("Interface", "icons"):
         return "icon"
     return "asset"
+
+
+def _verify_closure(contexts: Sequence[JobContext], job_assets: dict[str, list[Path]]) -> None:
+    """校验每个任务的闭包文件都进了 staging。
+
+    闭包决定「客户端会读哪些文件」，少一个就等于白模或读不到动画。这道闸
+    兜的是打包环节自己的错漏（复制路径写错、文件被跳过），不是素材本身
+    的问题（素材缺文件由 `verify mounts` 审计）。
+
+    Raises:
+        MountPatchBuilderError: 有闭包文件没进 staging。
+    """
+    for ctx in contexts:
+        expected = {
+            entry["mpq_path"]
+            for entry in (ctx.assets.get("client_files") or [])
+            if entry.get("mpq_path")
+        }
+        if not expected:
+            continue
+        staged = {path.as_posix() for path in job_assets.get(ctx.job_id, [])}
+        absent = sorted(expected - staged)
+        if absent:
+            raise MountPatchBuilderError(
+                f"资源闭包不完整，客户端会读的文件没进补丁：{ctx.job_id} 缺 {absent}",
+                job_ids=[ctx.job_id],
+            )
 
 
 def _manifest_files(staging: Path) -> list[dict[str, Any]]:
@@ -104,6 +188,7 @@ def build_mpq(
     dry_run: bool = False,
     resources: Sequence[Resource] | None = None,
     obfuscation: str = "none",
+    client_state: ClientState | None = None,
 ) -> tuple[Path, dict[str, list[Path]], dict[str, Any]]:
     """构建批次 MPQ 并持久化 manifest.json。
 
@@ -114,6 +199,9 @@ def build_mpq(
         resources: 全量资源（mount + pet），用于确定图标基础设施要携带的贴图；
             缺省时从资源仓库加载全部受支持类型。
         obfuscation: 混淆等级，"basic" 时打包后剥除档案内 (listfile)/(attributes)。
+        client_state: 客户端状态视图；缺省取进程级单例。用于把客户端生效的
+            DBC 行并入我们发布的表（补丁不能让客户端内容变少），以及跳过
+            客户端已有的图标。
 
     Returns:
         (mpq_path, {job_id: [相对路径列表]}, 批次清单 dict)
@@ -135,6 +223,7 @@ def build_mpq(
         return mpq_path, {}, manifest
 
     mpq_dir.mkdir(parents=True, exist_ok=True)
+    state = client_state if client_state is not None else get_client_state()
 
     dbc_staging = staging / "DBFilesClient"
     dbc_staging.mkdir(parents=True, exist_ok=True)
@@ -148,13 +237,31 @@ def build_mpq(
     # 2764/2765），而 VehicleSeat 等表若仍用客户端官方版就找不到这些行 →
     # 挂件上车即除零崩溃（2026-11-24 雷龙事故）。四张载具表必须同源配套。
     if "Vehicle.dbc" in plan_dbc_names or any_vehicle:
-        for family in ("Vehicle.dbc", "VehicleSeat.dbc", "VehicleUIIndicator.dbc", "VehicleUIIndSeat.dbc"):
+        for family in (
+            "Vehicle.dbc",
+            "VehicleSeat.dbc",
+            "VehicleUIIndicator.dbc",
+            "VehicleUIIndSeat.dbc",
+        ):
             if family not in dbc_files:
                 dbc_files.append(family)
+    dbc_merge_results: list[dict[str, Any]] = []
     for dbc_name in dbc_files:
         src = _facade.WOW_DBC_DIR / dbc_name
-        if src.exists():
-            shutil.copy2(src, dbc_staging / dbc_name)
+        if not src.exists():
+            continue
+        # MPQ 的 DBC 是整文件覆盖：我们发布的表必须是客户端生效表的超集，
+        # 否则补丁会把客户端已有的行删掉（2026-11-29 远征补给包图标消失即此因）。
+        try:
+            merged = merge_client_table(dbc_name, src, dbc_staging / dbc_name, state)
+        except DbcMergeError as exc:
+            raise MountPatchBuilderError(f"DBC 合并失败：{exc}") from exc
+        dbc_merge_results.append(merged.to_dict())
+    manifest["client_state"] = {
+        "available": state.available,
+        "client_dir": str(state.client_dir),
+        "tables": dbc_merge_results,
+    }
 
     if resources is None:
         from app.services.patch_exporter import SUPPORTED_PATCH_RESOURCE_TYPES
@@ -165,13 +272,36 @@ def build_mpq(
             for resource_type in SUPPORTED_PATCH_RESOURCE_TYPES
             for resource in list_resources(resource_type)
         ]
-    icon_infra = stage_icon_infrastructure(staging, resources)
+    icon_infra = stage_icon_infrastructure(staging, resources, client_state=state)
     if icon_infra["missing"]:
         manifest["missing_icons"] = icon_infra["missing"]
+    if icon_infra.get("skipped"):
+        manifest["skipped_existing_icons"] = icon_infra["skipped"]
+    # 图标基础设施表（SpellIcon/ItemDisplayInfo）同样并入了客户端的行
+    manifest["client_state"]["tables"].extend(icon_infra.get("dbc_merged", []))
 
     job_assets: dict[str, list[Path]] = {}
+    skipped_icons: list[dict[str, Any]] = list(icon_infra.get("skipped", []))
+    closure_summary: list[dict[str, Any]] = []
     for ctx in contexts:
-        job_assets[ctx.job_id] = _copy_assets_to_staging(ctx.assets, staging)
+        written, skipped = _copy_assets_to_staging(ctx.assets, staging, client_state=state)
+        job_assets[ctx.job_id] = written
+        skipped_icons.extend(skipped)
+        closure_summary.append(
+            {
+                "job_id": ctx.job_id,
+                "model": ctx.resource.dbc.creature_model_data.model_name,
+                "resolved": bool(ctx.assets.get("closure_resolved")),
+                "files": len(ctx.assets.get("client_files") or []),
+                "missing": ctx.assets.get("closure_missing") or [],
+                "excluded": ctx.assets.get("closure_excluded") or [],
+            }
+        )
+    if skipped_icons:
+        manifest["skipped_existing_icons"] = skipped_icons
+
+    _verify_closure(contexts, job_assets)
+    manifest["closure"] = closure_summary
 
     manifest["files"] = _manifest_files(staging)
 

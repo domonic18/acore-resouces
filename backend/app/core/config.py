@@ -27,6 +27,12 @@ class Settings(BaseSettings):
     # wow-dbc 子模块内的源 DBC 目录（ItemDisplayInfo/SpellIcon 等查询与补丁构建共用）。
     wow_dbc_dir: Path = Path("data/wow-dbc/src/dbc")
 
+    # 3.3.5a 客户端的 Data 目录（补丁构建时用于感知客户端当前生效的内容：
+    # 客户端已有的 DBC 行不能被我们的整表覆盖删掉，客户端已有的图标不重复打包）。
+    # 目录不存在时降级为「只用本地 DBC 快照」，发布环节会拦截。
+    wow_client_data_dir: Path = Path("/Volumes/魔兽世界/_classic_/Data")
+    wow_client_locale: str = "zhCN"
+
     thumbnails_dir: Path = Path("workspace/assets/thumbnails")
     gltf_dir: Path = Path("workspace/assets/gltf")
     logs_dir: Path = Path("workspace/logs")
@@ -74,6 +80,9 @@ class Settings(BaseSettings):
         self.resources_dir = self.data_dir / "resources"
         self.schemas_dir = self.data_dir / "schemas"
         self.wow_dbc_dir = self.data_dir / "wow-dbc" / "src" / "dbc"
+
+        if not self.wow_client_data_dir.is_absolute():
+            self.wow_client_data_dir = root / self.wow_client_data_dir
 
         self.thumbnails_dir = self.assets_dir / "thumbnails"
         self.gltf_dir = self.assets_dir / "gltf"

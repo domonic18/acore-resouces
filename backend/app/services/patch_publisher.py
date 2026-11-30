@@ -202,14 +202,64 @@ def _max_published_number(dist_dir: Path) -> int:
 
 
 # Wow.exe 12340 的 MPQ 加载名单是硬编码白名单，patch-zhCN-10 起静默不加载
-#（2026-11-24 雷龙事故、2026-11-25 载具座位事故两次实锤）→ 编号硬上限 9。
+# （2026-11-24 雷龙事故、2026-11-25 载具座位事故两次实锤）→ 编号硬上限 9。
 MAX_CLIENT_PATCH_NUMBER = 9
+
+
+def check_client_preservation(
+    batch_dir: Path,
+    *,
+    allow_missing_client_state: bool = False,
+) -> list[str]:
+    """发布前校验：补丁里的表必须是客户端生效表的超集。
+
+    MPQ 的 DBC 是整文件覆盖：补丁里的表少了客户端已有的行，客户端就会
+    「丢内容」（2026-11-29 远征补给包 90007 图标消失即此因）。这里是出包
+    的最后一道闸——校验不通过就不许发布。
+
+    Args:
+        batch_dir: 构建侧批次目录。
+        allow_missing_client_state: 客户端目录不可用时是否放行。
+
+    Returns:
+        问题描述列表（空列表表示通过）。
+
+    Raises:
+        PatchPublisherError: 校验不通过，或客户端状态不可用且未放行。
+    """
+    from app.services.client_state import ClientStateError, get_client_state
+    from app.services.dbc_merge import verify_mpq_preserves_client_rows
+
+    state = get_client_state()
+    if not state.available:
+        message = f"客户端目录不可用（{state.client_dir}），无法校验补丁是否让客户端丢失内容。"
+        if allow_missing_client_state:
+            print(f"[警告] {message} 已按 --allow-missing-client-state 放行。")
+            return []
+        raise PatchPublisherError(
+            f"{message}请挂载客户端后重试，或显式加 --allow-missing-client-state 放行。"
+        )
+
+    mpq = next(batch_dir.glob("patch-*.mpq"), None)
+    if mpq is None:
+        return []
+    try:
+        problems = verify_mpq_preserves_client_rows(mpq, state)
+    except ClientStateError as exc:
+        raise PatchPublisherError(f"无法读取补丁内容，无法校验行保全：{exc}") from exc
+    if problems:
+        raise PatchPublisherError(
+            "补丁会让客户端丢失内容，已阻止发布：\n"
+            + "\n".join(f"  - {problem}" for problem in problems)
+        )
+    return problems
 
 
 def publish_patches(
     start_number: int = DEFAULT_START_NUMBER,
     dry_run: bool = False,
     batch_ids: list[str] | None = None,
+    allow_missing_client_state: bool = False,
 ) -> dict[str, Any]:
     """发布 MPQ 补丁到分发目录。
 
@@ -218,6 +268,8 @@ def publish_patches(
             dist 现有最大序号 + 1) 起编，确保新补丁序号始终大于已发布补丁。
         dry_run: 为 True 时只预览，不执行发布。
         batch_ids: 指定要发布的批次；为 None 时发布所有未发布批次。
+        allow_missing_client_state: 客户端目录不可用时是否跳过行保全校验
+            （默认否——校验不通过就不许出包）。
 
     Returns:
         包含 published, skipped, next_number 的字典。
@@ -276,6 +328,7 @@ def publish_patches(
             next_number += 1
             continue
 
+        check_client_preservation(batch_dir, allow_missing_client_state=allow_missing_client_state)
         mpq_target = publish_batch(batch_dir, DIST_DIR, next_number)
         published.append((batch_dir.name, mpq_target))
         preview.append(

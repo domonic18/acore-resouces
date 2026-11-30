@@ -27,6 +27,8 @@ from typing import Any
 from app.core.config import settings
 from app.preview.icon_index import find_icon_path
 from app.schemas.resource import Resource
+from app.services.client_state import ClientState
+from app.services.dbc_merge import merge_client_table
 from app.services.dbc_query import load_item_display_icons, load_spell_icon_names
 
 WOW_DBC_DIR = settings.wow_dbc_dir
@@ -120,6 +122,7 @@ def stage_icon_infrastructure(
     icon_lookup: Callable[[str | None], Path | None] = find_icon_path,
     spell_icon_names: dict[int, str] | None = None,
     item_display_icons: dict[int, str] | None = None,
+    client_state: ClientState | None = None,
 ) -> dict[str, Any]:
     """把图标表与被引用的图标贴图写入 MPQ staging。
 
@@ -130,10 +133,13 @@ def stage_icon_infrastructure(
         icon_lookup: 图标名 → 本地 .blp 路径；缺省用图标索引。
         spell_icon_names: SpellIcon 行号 → 图标名；缺省时从本地 DBC 加载。
         item_display_icons: ItemDisplayInfo 行号 → 图标名；缺省时从本地 DBC 加载。
+        client_state: 客户端状态视图；发行方已有的图标不再打包（补丁里的同名
+            文件会覆盖客户端版本）。只按发行方档案判断——我们自己的旧补丁
+            不算「客户端已有」，否则换了补丁就没人提供这些图标了。
 
     Returns:
-        ``{"dbc": [归档内路径], "icons": [归档内路径], "missing": [缺失清单]}``，
-        供 manifest 记录。
+        ``{"dbc": [归档内路径], "icons": [归档内路径], "missing": [缺失清单],
+        "skipped": [客户端已有而跳过的图标]}``，供 manifest 记录。
     """
     dbc_dir = dbc_dir or WOW_DBC_DIR
     referenced = collect_referenced_icon_names(
@@ -141,6 +147,7 @@ def stage_icon_infrastructure(
     )
 
     dbc_written: list[Path] = []
+    dbc_merged: list[dict[str, Any]] = []
     dbc_target = staging / MPQ_DBC_DIR
     dbc_target.mkdir(parents=True, exist_ok=True)
     for dbc_name in ICON_INFRA_DBC_FILES:
@@ -150,13 +157,34 @@ def stage_icon_infrastructure(
                 {"source": f"DBFilesClient/{dbc_name}", "ref_id": None, "reason": "源文件不存在"}
             )
             continue
-        shutil.copy2(src, dbc_target / dbc_name)
+        # 图标基础设施表同样是整文件覆盖：必须并入客户端已有的行，否则
+        # 补丁会让客户端的图标引用查不到（2026-11-29 远征补给包即此因）。
+        if client_state is not None and client_state.available:
+            merged = merge_client_table(dbc_name, src, dbc_target / dbc_name, client_state)
+            dbc_merged.append(merged.to_dict())
+        else:
+            shutil.copy2(src, dbc_target / dbc_name)
         dbc_written.append(MPQ_DBC_DIR / dbc_name)
 
     icon_written: list[Path] = []
+    skipped: list[dict[str, Any]] = []
     icon_target = staging / MPQ_ICON_DIR
     icon_target.mkdir(parents=True, exist_ok=True)
     for name in sorted(referenced.icon_names):
+        # 发行方已有的图标不重复打包：补丁里的同名文件会覆盖客户端版本。
+        # 只看发行方档案——我们自己的旧补丁不算，玩家删掉旧补丁换新补丁后
+        # 这些图标就没人提供了（那正是本次要修的「图标消失」事故）。
+        if client_state is not None:
+            existing = client_state.resolve_asset(f"Interface/icons/{name}.blp", scope="publisher")
+            if existing is not None:
+                skipped.append(
+                    {
+                        "path": f"Interface/icons/{name}.blp",
+                        "reason": "client_already_has",
+                        "source": existing.archive.label,
+                    }
+                )
+                continue
         icon_src = icon_lookup(name)
         if icon_src is None or not icon_src.exists():
             referenced.missing.append(
@@ -170,7 +198,13 @@ def stage_icon_infrastructure(
         shutil.copy2(icon_src, icon_target / icon_src.name)
         icon_written.append(MPQ_ICON_DIR / icon_src.name)
 
-    return {"dbc": dbc_written, "icons": icon_written, "missing": referenced.missing}
+    return {
+        "dbc": dbc_written,
+        "dbc_merged": dbc_merged,
+        "icons": icon_written,
+        "missing": referenced.missing,
+        "skipped": skipped,
+    }
 
 
 def _normalize_icon_name(name: str) -> str:

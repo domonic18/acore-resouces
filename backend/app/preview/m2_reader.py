@@ -28,7 +28,13 @@ TEXTURE_TABLE_OFFSETS: dict[int, tuple[int, int]] = {
 
 # 各版本共有且位置固定的表头字段。
 ANIMATIONS_COUNT_OFFSET = 0x1C
+ANIMATIONS_TABLE_OFFSET = 0x20
 VERTICES_COUNT_OFFSET = 0x3C
+
+# 动画表记录长度（64 字节）：+0x00 animID, +0x04 ofs, +0x08 length, +0x0C count。
+# count == 0 表示动画数据不在 M2 内，客户端改读外部 <stem><animID:04d>-00.anim。
+ANIM_RECORD_SIZE = 64
+EXTERNAL_ANIM_SUFFIX = "-00.anim"
 
 # 各版本 textureLookups 表在文件头中的字节位置（count, offset）。
 # 该表把 skin 的 batch 编号映射到 M2 贴图表下标。
@@ -56,6 +62,28 @@ class M2TextureInfo:
     texture_type: int
     flags: int
     filename: str
+
+
+@dataclass(frozen=True)
+class M2Animation:
+    """M2 动画表的一条记录。
+
+    Attributes:
+        anim_id: 动画 ID。
+        offset: 动画数据在文件内的偏移。
+        length: 动画长度（毫秒）。
+        count: 关键帧数；为 0 表示动画数据不在 M2 内，客户端去读外部 .anim。
+    """
+
+    anim_id: int
+    offset: int
+    length: float
+    count: int
+
+    @property
+    def external(self) -> bool:
+        """动画数据是否位于外部 .anim 文件。"""
+        return self.count == 0
 
 
 @dataclass
@@ -240,6 +268,61 @@ def _read_skin_files(m2_path: Path) -> list[dict[str, Any]]:
             skin_files.append(info)
 
     return skin_files
+
+
+def read_animations(data: bytes) -> list[M2Animation]:
+    """解析 M2 动画表。
+
+    动画表位置由头字段给出（不在 0x130 组头时也成立），记录固定 64 字节。
+
+    Args:
+        data: M2 文件内容。
+
+    Returns:
+        动画记录列表；头字段不可信时返回空列表。
+    """
+    if len(data) < ANIMATIONS_TABLE_OFFSET + 4:
+        return []
+    count = struct.unpack_from("<I", data, ANIMATIONS_COUNT_OFFSET)[0]
+    offset = struct.unpack_from("<I", data, ANIMATIONS_TABLE_OFFSET)[0]
+    if count == 0 or offset == 0 or offset + count * ANIM_RECORD_SIZE > len(data):
+        return []
+
+    animations: list[M2Animation] = []
+    for i in range(count):
+        base = offset + i * ANIM_RECORD_SIZE
+        anim_id, ofs, length, keyframes = struct.unpack_from("<IIfI", data, base)
+        animations.append(M2Animation(anim_id=anim_id, offset=ofs, length=length, count=keyframes))
+    return animations
+
+
+def read_external_anim_files(m2_path: Path) -> list[str]:
+    """列出 M2 引用的外部 .anim 文件名。
+
+    动画记录的 count 为 0 时数据不在 M2 内，客户端去读模型目录下的
+    ``<模型名><animID:04d>-00.anim``。这些文件必须进补丁，否则客户端读到
+    越界偏移会崩溃。
+
+    Args:
+        m2_path: M2 文件路径。
+
+    Returns:
+        外部 .anim 文件名列表（不含目录）。
+    """
+    if not m2_path.is_file():
+        return []
+    try:
+        data = m2_path.read_bytes()
+    except OSError:
+        return []
+    if data[:4] != M2_MAGIC:
+        return []
+    stem = m2_path.stem
+    return [
+        f"{stem}{anim.anim_id:04d}{EXTERNAL_ANIM_SUFFIX}"
+        for anim in read_animations(data)
+        if anim.external
+    ]
 
 
 def read_m2_metadata(m2_path: Path) -> M2Metadata:

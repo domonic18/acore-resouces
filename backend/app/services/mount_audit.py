@@ -29,6 +29,18 @@ from typing import Any
 from app.core.config import settings
 from app.preview.asset_resolver import resolve_resource_dir
 from app.preview.m2_reader import M2Metadata, read_m2_metadata, read_skin_texture_usage
+from app.preview.model_paths import (
+    MPQ_CREATURE_ROOT,
+)
+from app.preview.model_paths import (
+    build_file_index as _build_file_index,
+)
+from app.preview.model_paths import (
+    resolve_model_file as _resolve_model_file,
+)
+from app.preview.model_paths import (
+    split_mpq_path as _split_mpq_path,
+)
 from app.schemas.resource import Mount
 from app.services.dbc_reader import DbcFileNotFoundError, DbcUnreadableError, query_records
 
@@ -42,9 +54,6 @@ SEVERITY_WARNING = "warning"
 
 # M2 贴图类型 → CreatureDisplayInfo 的 TextureVariation 槽位序号
 TEXTURE_VARIATION_SLOTS: dict[int, int] = {11: 1, 12: 2, 13: 3}
-
-# 客户端资源根前缀：MPQ 内模型路径形如 creature\<子目录>\<模型>.m2
-MPQ_CREATURE_ROOT = "creature"
 
 
 @dataclass(frozen=True)
@@ -151,61 +160,6 @@ class DbcLookup:
                 break
             page += 1
         return index
-
-
-def _split_mpq_path(path: str) -> tuple[str, str]:
-    """把客户端资源路径拆成 (目录, 文件名)，目录统一用反斜杠小写。"""
-    normalized = path.replace("/", "\\").strip("\\")
-    if "\\" in normalized:
-        directory, _, filename = normalized.rpartition("\\")
-    else:
-        directory, filename = "", normalized
-    return directory.lower(), filename
-
-
-def _build_file_index(directory: Path) -> dict[str, str]:
-    """建立目录内文件名（小写）→ 实际文件名的索引。
-
-    客户端按大小写不敏感的方式解析 MPQ 内的文件名，而本地文件系统区分大小写，
-    因此校验 .blp 是否存在必须走这个索引，否则 CAMELMOUNT_WHITE 与
-    camelmount_white.blp 会被误判成缺失。
-    """
-    index: dict[str, str] = {}
-    try:
-        entries = list(directory.iterdir())
-    except OSError:
-        return index
-    for entry in entries:
-        if entry.is_file():
-            index.setdefault(entry.name.lower(), entry.name)
-    return index
-
-
-def _resolve_model_file(model_dir: Path, model_name: str) -> tuple[Path | None, Path]:
-    """定位模型目录内的 .m2 文件。
-
-    Args:
-        model_dir: 原始资源目录（sources/mounts/<model_folder>）。
-        model_name: YAML 声明的模型路径（creature\\<子目录>\\<模型>.m2）。
-
-    Returns:
-        (模型文件路径或 None, 模型文件相对 model_dir 的目录)。文件找不到时
-        路径为 None。
-    """
-    parts = [part for part in model_name.replace("/", "\\").split("\\") if part]
-    if not parts:
-        return None, model_dir
-
-    relative = Path(*parts[1:]) if parts[0].lower() == MPQ_CREATURE_ROOT else Path(*parts)
-    candidate = model_dir / relative
-    if candidate.is_file():
-        return candidate, candidate.parent.relative_to(model_dir)
-
-    # 回退：模型子目录名与 MPQ 路径不一致时，按文件名在模型目录内查找。
-    matches = [path for path in model_dir.rglob(parts[-1]) if path.is_file()]
-    if len(matches) == 1:
-        return matches[0], matches[0].parent.relative_to(model_dir)
-    return None, model_dir
 
 
 def _audit_dbc(

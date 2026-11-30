@@ -129,6 +129,11 @@ def publish_patch(
     batch: list[str] = typer.Option(
         None, "--batch", help="只发布指定批次（可重复）；不指定则发布全部未发布批次"
     ),
+    allow_missing_client_state: bool = typer.Option(
+        False,
+        "--allow-missing-client-state",
+        help="客户端目录不可用时跳过行保全校验（默认拦截）",
+    ),
 ) -> None:
     """将 workspace/mpq/ 下未发布的批次移动发布到 workspace/dist/。
 
@@ -136,10 +141,17 @@ def publish_patch(
     复制到 dist，发布成功后清理构建侧批次目录。
 
     发布即上架：dist 下带 manifest 的批次会立即出现在玩家「补丁下载」页。
+
+    发布前会校验补丁里的表是否覆盖客户端当前生效的全部行——MPQ 的 DBC 是
+    整文件覆盖，少一行客户端就丢一件东西（2026-11-29 远征补给包图标消失
+    即此因）。校验不通过会阻止发布。
     """
     try:
         result = publish_patches(
-            start_number=start_number, dry_run=dry_run, batch_ids=list(batch) if batch else None
+            start_number=start_number,
+            dry_run=dry_run,
+            batch_ids=list(batch) if batch else None,
+            allow_missing_client_state=allow_missing_client_state,
         )
     except PatchPublisherError as e:
         console.print(f"[red]{e}[/red]")

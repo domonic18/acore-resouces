@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import struct
 from pathlib import Path
 
 from app.schemas.resource import Mount
@@ -12,6 +13,13 @@ from app.services.icon_infrastructure import (
     collect_referenced_icon_names,
     stage_icon_infrastructure,
 )
+
+
+def _wdbc(records: list[tuple[int, ...]], *, field_count: int = 8) -> bytes:
+    """构造 WDBC 字节流（字段全为 int32，无字符串块）。"""
+    record_size = field_count * 4
+    body = b"".join(struct.pack(f"<{field_count}I", *record) for record in records)
+    return b"WDBC" + struct.pack("<4I", len(records), field_count, record_size, 0) + body
 
 
 def _make_mount(
@@ -181,3 +189,104 @@ class TestStageIconInfrastructure:
         assert MPQ_DBC_DIR / "SpellIcon.dbc" in result["dbc"]
         missing_sources = {entry["source"] for entry in result["missing"]}
         assert "DBFilesClient/ItemDisplayInfo.dbc" in missing_sources
+
+
+class _FakeClientState:
+    """按 scope 返回不同结果的客户端状态替身。"""
+
+    available = True
+
+    def __init__(self, publisher_assets: set[str], all_assets: set[str]) -> None:
+        self._publisher = publisher_assets
+        self._all = all_assets
+
+    def resolve_asset(self, rel_path: str, *, scope: str = "all"):
+        source = self._publisher if scope == "publisher" else self._all
+        if rel_path.lower() not in source:
+            return None
+        archive = type("A", (), {"label": "patch-zhCN-5.mpq"})()
+        return type("R", (), {"archive": archive, "inner_path": rel_path, "form": "asset"})()
+
+    def resolve_dbc_copies(self, table_name: str, *, reference=None, scope: str = "publisher"):
+        # 客户端没有这些表：合并退化为「原样拷贝我们的文件」
+        return []
+
+
+class TestStageIconInfrastructureClientScope:
+    """图标跳过只看发行方档案——我们自己的旧补丁不算「客户端已有」。"""
+
+    def _setup(self, tmp_path: Path) -> tuple[Path, Path]:
+        dbc_dir = tmp_path / "dbc-src"
+        dbc_dir.mkdir()
+        for name in ICON_INFRA_DBC_FILES:
+            # 合并路径要求源文件是合法 WDBC
+            (dbc_dir / name).write_bytes(_wdbc([(1, 0, 0, 0, 0, 0, 0, 0)]))
+        lib_icon = tmp_path / "icons" / "inv_brontosaurusmount.blp"
+        lib_icon.parent.mkdir()
+        lib_icon.write_bytes(b"BLP")
+        staging = tmp_path / "staging"
+        staging.mkdir()
+        return staging, lib_icon
+
+    def test_icon_only_in_our_old_patch_is_still_shipped(self, tmp_path: Path) -> None:
+        staging, lib_icon = self._setup(tmp_path)
+        mounts = [_make_mount(24, icon_id=17130, display_id=0)]
+        client_state = _FakeClientState(
+            publisher_assets=set(),
+            all_assets={"interface/icons/inv_brontosaurusmount.blp"},
+        )
+
+        result = stage_icon_infrastructure(
+            staging,
+            mounts,
+            dbc_dir=tmp_path / "dbc-src",
+            icon_lookup=lambda name: lib_icon if name == "inv_brontosaurusmount" else None,
+            spell_icon_names=SPELL_ICONS,
+            item_display_icons=ITEM_ICONS,
+            client_state=client_state,
+        )
+
+        assert result["skipped"] == []
+        assert MPQ_ICON_DIR / "inv_brontosaurusmount.blp" in result["icons"]
+
+    def test_icon_in_publisher_archive_is_skipped(self, tmp_path: Path) -> None:
+        staging, lib_icon = self._setup(tmp_path)
+        mounts = [_make_mount(24, icon_id=17130, display_id=0)]
+        client_state = _FakeClientState(
+            publisher_assets={"interface/icons/inv_brontosaurusmount.blp"},
+            all_assets={"interface/icons/inv_brontosaurusmount.blp"},
+        )
+
+        result = stage_icon_infrastructure(
+            staging,
+            mounts,
+            dbc_dir=tmp_path / "dbc-src",
+            icon_lookup=lambda name: lib_icon if name == "inv_brontosaurusmount" else None,
+            spell_icon_names=SPELL_ICONS,
+            item_display_icons=ITEM_ICONS,
+            client_state=client_state,
+        )
+
+        assert result["icons"] == []
+        assert result["skipped"][0]["source"] == "patch-zhCN-5.mpq"
+
+    def test_publisher_icon_missing_locally_is_not_reported_missing(self, tmp_path: Path) -> None:
+        staging, _lib_icon = self._setup(tmp_path)
+        mounts = [_make_mount(24, icon_id=17130, display_id=0)]
+        client_state = _FakeClientState(
+            publisher_assets={"interface/icons/inv_brontosaurusmount.blp"},
+            all_assets=set(),
+        )
+
+        result = stage_icon_infrastructure(
+            staging,
+            mounts,
+            dbc_dir=tmp_path / "dbc-src",
+            icon_lookup=lambda _name: None,
+            spell_icon_names=SPELL_ICONS,
+            item_display_icons=ITEM_ICONS,
+            client_state=client_state,
+        )
+
+        assert result["missing"] == []
+        assert result["skipped"][0]["reason"] == "client_already_has"

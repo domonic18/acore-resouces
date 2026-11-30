@@ -150,6 +150,31 @@ def validate_job(ctx: JobContext, mpq_assets: list[Path]) -> JobValidation:
         )
     )
 
+    closure_resolved = bool(assets.get("closure_resolved"))
+    checks.append(
+        ValidationResult(
+            name="asset_closure_resolved",
+            passed=closure_resolved,
+            expected="客户端文件闭包可解析（模型 → 皮肤 → 贴图 → 外部动画）",
+            actual="已解析" if closure_resolved else "模型文件缺失或无法解析",
+            message="闭包解析不出来时补丁会退回整目录复制；模型路径对不上的问题由 "
+            "creature_model_data_path_matches_mpq 报错",
+            severity="warning",
+        )
+    )
+
+    excluded = assets.get("closure_excluded") or []
+    checks.append(
+        ValidationResult(
+            name="asset_closure_no_excluded_files",
+            passed=not excluded,
+            expected="没有需要排除的文件",
+            actual=excluded,
+            message="越界的外部动画已排除出补丁（发进去会让客户端崩溃）",
+            severity="warning",
+        )
+    )
+
     raw_folder = assets.get("model_folder") or ""
     sanitized = sanitize_model_folder(raw_folder)
     checks.append(

@@ -31,6 +31,7 @@ from app.schemas.patch import (
 )
 from app.schemas.resource import Mount, Resource
 from app.schemas.vehicle import OFFICIAL_MULTI_SEAT_VEHICLE_IDS
+from app.services.asset_closure import compute_closure
 from app.services.build_runner import BuildAlreadyRunningError, get_build_status
 from app.services.patch_reports import find_batch_for_job
 from app.services.resource_store import load_resource
@@ -263,6 +264,7 @@ def build_assets_json(resource: Resource) -> dict[str, Any]:
         if assets.resource_dir.exists()
         else None
     )
+    closure = compute_closure(resource)
 
     return {
         "resource_type": resource.resource_type,
@@ -281,6 +283,19 @@ def build_assets_json(resource: Resource) -> dict[str, Any]:
         "image_files": [_asset_file_to_dict(f) for f in assets.image_files],
         "icon_files": [_asset_file_to_dict(f) for f in assets.icon_files],
         "anim_files": [_asset_file_to_dict(f) for f in assets.anim_files],
+        # 客户端文件闭包：补丁只发这些（模型 → 皮肤 → 贴图 → 外部动画）。
+        # 闭包解析不出来时 resolved=False，打包退回整目录复制（旧行为）。
+        "closure_resolved": closure.model_file is not None,
+        "client_files": [
+            {
+                "relative_path": str(item.source.relative_to(settings.project_root)),
+                "mpq_path": item.mpq_path,
+            }
+            for item in closure.files
+        ],
+        "closure_missing": closure.missing,
+        "closure_unused_missing": closure.unused_missing,
+        "closure_excluded": closure.excluded,
     }
 
 

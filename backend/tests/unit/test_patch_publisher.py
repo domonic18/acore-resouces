@@ -12,6 +12,7 @@ from app.core.config import settings
 from app.services import patch_publisher
 from app.services.patch_publisher import (
     PatchPublisherError,
+    check_client_preservation,
     publish_batch,
     publish_patches,
 )
@@ -27,6 +28,9 @@ def pub_dirs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Path]
     monkeypatch.setattr(patch_publisher, "MPQ_DIR", mpq_dir)
     monkeypatch.setattr(patch_publisher, "DIST_DIR", dist_dir)
     monkeypatch.setattr(settings, "project_root", tmp_path)
+    # 行保全校验需要真实客户端与真实 MPQ，单独由 TestClientPreservation 覆盖；
+    # 这里只测发布机制本身。
+    monkeypatch.setattr(patch_publisher, "check_client_preservation", lambda *a, **k: [])
     return {"mpq": mpq_dir, "dist": dist_dir}
 
 
@@ -245,3 +249,60 @@ def test_publish_batch_updates_mpq_path_registration(
     assert captured[0] is not None
     assert captured[0]["mpq"].endswith("patch-zhCN-6.mpq")
     assert "dist" in captured[0]["mpq"]
+
+
+class _FakeClientState:
+    """只提供行保全校验需要的字段。"""
+
+    def __init__(self, available: bool = True) -> None:
+        self.available = available
+        self.client_dir = Path("/Volumes/魔兽世界/_classic_/Data")
+
+
+class TestClientPreservation:
+    """发布前的行保全闸门：补丁不能让客户端内容变少。"""
+
+    def test_blocks_when_client_state_unavailable(
+        self, monkeypatch: pytest.MonkeyPatch, pub_dirs: dict[str, Path]
+    ) -> None:
+        monkeypatch.setattr(
+            "app.services.client_state.get_client_state", lambda: _FakeClientState(available=False)
+        )
+        batch = _make_batch(pub_dirs["mpq"])
+        with pytest.raises(PatchPublisherError, match="客户端目录不可用"):
+            check_client_preservation(batch)
+
+    def test_allows_unavailable_client_state_when_explicit(
+        self, monkeypatch: pytest.MonkeyPatch, pub_dirs: dict[str, Path]
+    ) -> None:
+        monkeypatch.setattr(
+            "app.services.client_state.get_client_state", lambda: _FakeClientState(available=False)
+        )
+        batch = _make_batch(pub_dirs["mpq"])
+        assert check_client_preservation(batch, allow_missing_client_state=True) == []
+
+    def test_blocks_when_patch_drops_client_rows(
+        self, monkeypatch: pytest.MonkeyPatch, pub_dirs: dict[str, Path]
+    ) -> None:
+        monkeypatch.setattr(
+            "app.services.client_state.get_client_state", lambda: _FakeClientState()
+        )
+        monkeypatch.setattr(
+            "app.services.dbc_merge.verify_mpq_preserves_client_rows",
+            lambda _mpq, _state: ["Item.dbc 缺少客户端的 19 行（前 10 条：[90007]）"],
+        )
+        batch = _make_batch(pub_dirs["mpq"])
+        with pytest.raises(PatchPublisherError, match="丢失内容"):
+            check_client_preservation(batch)
+
+    def test_passes_when_patch_keeps_client_rows(
+        self, monkeypatch: pytest.MonkeyPatch, pub_dirs: dict[str, Path]
+    ) -> None:
+        monkeypatch.setattr(
+            "app.services.client_state.get_client_state", lambda: _FakeClientState()
+        )
+        monkeypatch.setattr(
+            "app.services.dbc_merge.verify_mpq_preserves_client_rows", lambda _mpq, _state: []
+        )
+        batch = _make_batch(pub_dirs["mpq"])
+        assert check_client_preservation(batch) == []
