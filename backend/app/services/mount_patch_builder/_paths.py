@@ -24,4 +24,5 @@ REQUIRED_DBC_FILES = [
     "CreatureDisplayInfo.dbc",
     "Spell.dbc",
     "Item.dbc",
+    "ItemExtendedCost.dbc",
 ]
