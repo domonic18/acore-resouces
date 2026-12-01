@@ -1,7 +1,7 @@
 id: 272
 model_folder: mechagonspidertank麦卡贡维和者
 debug_status: passed
-added_status: official
+added_status: testing
 notes: |-
   ## ✅ 调试通过（2026-11-26 实机验证）
   ## ⚠️ 2026-11-28 召唤/登录崩溃（工具误伤，2026-11-29 已修复）

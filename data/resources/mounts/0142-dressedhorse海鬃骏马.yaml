@@ -1,7 +1,7 @@
 id: 142
 model_folder: dressedhorse海鬃骏马
 debug_status: passed
-added_status: official
+added_status: testing
 notes: |-
   ## ✅ 调试通过（2026-11-25 实机验证）
   ## ⚠️ 2026-11-28 M2 被工具误伤（2026-11-29 已修复）

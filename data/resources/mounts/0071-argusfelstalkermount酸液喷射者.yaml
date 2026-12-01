@@ -1,7 +1,7 @@
 id: 71
 model_folder: argusfelstalkermount酸液喷射者
 debug_status: passed
-added_status: official
+added_status: testing
 notes: |-
   ## ✅ 调试通过（2026-11-25 实机验证）
   - **症状**：脖子一圈白色（用户实机反馈）。

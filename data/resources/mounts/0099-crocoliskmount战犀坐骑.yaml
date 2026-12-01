@@ -1,7 +1,7 @@
 id: 99
 model_folder: crocoliskmount战犀坐骑
 debug_status: passed
-added_status: official
+added_status: testing
 notes: |-
   ## ✅ 调试通过（2026-11-25 实机验证）
   - **症状**：背部/鞍部大块半透明甲片发白（用户截图）。
