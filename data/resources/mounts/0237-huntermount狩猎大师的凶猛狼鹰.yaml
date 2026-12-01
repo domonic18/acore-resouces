@@ -33,6 +33,7 @@ dbc:
   spell:
     id: 80233
     visual_id: 9140233
+    spell_visual_id: 8505
     icon_id: 21801
     name: 狩猎大师的恐怖狼鹰
     description: 召唤或解散你的狩猎大师的恐怖狼鹰。这是一种飞行坐骑。

@@ -33,6 +33,7 @@ dbc:
   spell:
     id: 80400
     visual_id: 9140400
+    spell_visual_id: 13342
     icon_id: 31604
     name: 瓦拉加尔风暴之翼幼龙
     description: 召唤或解散你的瓦拉加尔风暴之翼幼龙。

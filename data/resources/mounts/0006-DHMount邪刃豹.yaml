@@ -31,6 +31,7 @@ dbc:
   spell:
     id: 80003
     visual_id: 9140003
+    spell_visual_id: 1708
     icon_id: 18892
     name: 邪刃豹
     description: 召唤或解散一只可供骑乘的邪刃豹。这是一种速度非常快的坐骑。

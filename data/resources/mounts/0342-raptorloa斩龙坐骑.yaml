@@ -30,6 +30,7 @@ dbc:
   spell:
     id: 80338
     visual_id: 9140338
+    spell_visual_id: 1705
     icon_id: 14379
     name: 奢华暴掠龙
     description: 召唤或解散你的奢华暴掠龙。

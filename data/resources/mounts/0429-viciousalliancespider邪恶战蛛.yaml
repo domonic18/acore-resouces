@@ -3,6 +3,9 @@ model_folder: viciousalliancespider邪恶战蛛
 debug_status: failed
 added_status: testing
 notes: |-
+  ## ⛔ 调试不通过（2026-11-27 用户定案）
+  ## 备注
+  - 失败表现未记录，后续复测时补录原因
   ## 官方信息
   - **版本**：暗影国度（PvP 邪恶鞍具）
   - **获取**：待查

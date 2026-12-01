@@ -3,6 +3,11 @@ model_folder: PandarenSerpent云端翔龙
 debug_status: failed
 added_status: testing
 notes: |-
+  ## ⛔ 调试不通过（2026-11-26 用户定案）：白色挂件（翔龙系通病，整类暂停调试）
+  ## 根因（与 0309 同族病例，见 0309 notes）
+  - M2 硬编码 type 0 贴图槽 bigglow.blp / Flare.blp 是白色 glow 卡片，3.3.5 无动画驱动渲染为不透明白件
+  - 磁盘上每只颜色有专属 `_glow` 贴图但未挂入 CDI 替换槽，黑色底上白件最刺眼
+  - 用户定案：此类翔龙坐骑太多，整类暂不调试
   ## 官方信息
   - **版本**：熊猫人之谜（5.x）
   - **获取**：商人出售（需 云端翔龙骑士团 崇拜 声望）
@@ -32,6 +37,7 @@ dbc:
   spell:
     id: 80309
     visual_id: 9140309
+    spell_visual_id: 8505
     icon_id: 27742
     name: 翠绿云端翔龙
     description: 召唤或解散一条可供骑乘的翠绿云端翔龙。这是一种飞行坐骑。需要学习云端翔龙骑士团的云端翔龙骑术。

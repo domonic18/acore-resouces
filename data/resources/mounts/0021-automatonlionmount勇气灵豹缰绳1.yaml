@@ -31,6 +31,7 @@ dbc:
   spell:
     id: 80018
     visual_id: 9140018
+    spell_visual_id: 1708
     icon_id: 14472
     name: 勇气灵豹
     description: 召唤或解散一只可供骑乘的勇气灵豹。这是一种速度非常快的坐骑。

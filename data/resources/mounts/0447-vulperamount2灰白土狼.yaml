@@ -33,6 +33,7 @@ dbc:
   spell:
     id: 80443
     visual_id: 9140443
+    spell_visual_id: 1709
     icon_id: 21807
     name: 灰白土狼
     description: 召唤或解散你的灰白土狼。

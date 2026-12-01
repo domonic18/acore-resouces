@@ -31,6 +31,7 @@ dbc:
   spell:
     id: 80423
     visual_id: 9140423
+    spell_visual_id: 9886
     icon_id: 27405
     name: 邪恶战熊
     description: 召唤或解散你的邪恶战熊。

@@ -44,6 +44,7 @@ dbc:
   spell:
     id: 80065
     visual_id: 9140065
+    spell_visual_id: 10006
     icon_id: 14356
     name: 魔化梦光符文牡鹿
     description: 召唤或解散这种坐骑。

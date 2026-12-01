@@ -33,6 +33,7 @@ dbc:
   spell:
     id: 80125
     visual_id: 9140125
+    spell_visual_id: 13342
     icon_id: 18923
     name: 四风幼龙
     description: 召唤或解散这种坐骑。

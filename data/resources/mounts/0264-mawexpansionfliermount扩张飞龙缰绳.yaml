@@ -31,6 +31,7 @@ dbc:
   spell:
     id: 80260
     visual_id: 9140260
+    spell_visual_id: 8505
     icon_id: 24454
     name: 黯光刀翼兽
     description: 召唤或解散这种坐骑。

@@ -32,6 +32,7 @@ dbc:
   spell:
     id: 80456
     visual_id: 9140456
+    spell_visual_id: 1709
     icon_id: 33036
     name: 装甲霜狼
     description: 召唤或解散你的装甲霜狼。

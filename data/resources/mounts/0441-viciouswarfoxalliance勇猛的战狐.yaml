@@ -33,6 +33,7 @@ dbc:
   spell:
     id: 80437
     visual_id: 9140437
+    spell_visual_id: 1709
     icon_id: 32588
     name: 勇猛的战狐
     description: 召唤或解散你的勇猛的战狐

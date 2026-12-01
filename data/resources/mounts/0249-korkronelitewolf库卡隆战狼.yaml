@@ -31,6 +31,7 @@ dbc:
   spell:
     id: 80245
     visual_id: 9140245
+    spell_visual_id: 1709
     icon_id: 9951
     name: 库卡隆战狼
     description: 召唤或解散一头可供骑乘的库卡隆战狼。

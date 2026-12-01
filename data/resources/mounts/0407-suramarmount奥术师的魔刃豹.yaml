@@ -30,6 +30,7 @@ dbc:
   spell:
     id: 80403
     visual_id: 9140403
+    spell_visual_id: 1708
     icon_id: 31628
     name: 奥术师的魔刃豹
     description: 召唤或解散你的奥术师的魔刃豹。

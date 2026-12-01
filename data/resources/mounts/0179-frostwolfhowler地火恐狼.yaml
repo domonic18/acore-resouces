@@ -35,6 +35,7 @@ dbc:
   spell:
     id: 80174
     visual_id: 9140174
+    spell_visual_id: 1709
     icon_id: 33041
     name: 地火恐狼
     description: 召唤或解散你的地火恐狼。

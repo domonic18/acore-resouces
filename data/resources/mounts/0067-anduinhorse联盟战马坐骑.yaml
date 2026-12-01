@@ -28,6 +28,7 @@ dbc:
   spell:
     id: 80062
     visual_id: 9140062
+    spell_visual_id: 1703
     icon_id: 1716
     name: 安度因的战马
     speed: 100

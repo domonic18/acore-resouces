@@ -3,6 +3,9 @@ model_folder: SIBERIANTIGERGOD狮子2
 debug_status: failed
 added_status: testing
 notes: |-
+  ## ⛔ 调试不通过（2026-11-26 用户定案）：模型上有绿色挂件，观感非常难看
+  ## 备注
+  - 与翔龙系白件同属「硬编码 glow 卡片」类问题嫌疑，待后续统一排查
   ## 官方信息
   - **版本**：经典旧世（TCG 卡牌兑换）
   - **获取**：待查
@@ -30,6 +33,7 @@ dbc:
   spell:
     id: 80377
     visual_id: 9140377
+    spell_visual_id: 1708
     icon_id: 3891
     name: 幽灵虎
     description: 召唤或解散一头可供骑乘的幽灵虎。

@@ -33,6 +33,7 @@ dbc:
   spell:
     id: 80364
     visual_id: 9140364
+    spell_visual_id: 9451
     icon_id: 30020
     name: 艾萨莉膨水鳐
     description: 召唤或解散一只可供骑乘的艾萨莉膨水鳐。只能在外域或诺森德召唤这种坐骑。

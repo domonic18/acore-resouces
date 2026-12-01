@@ -31,6 +31,7 @@ dbc:
   spell:
     id: 80225
     visual_id: 9140225
+    spell_visual_id: 1703
     icon_id: 21714
     name: 野生梦境角马
     description: 召唤或解散你的野生梦境角马。

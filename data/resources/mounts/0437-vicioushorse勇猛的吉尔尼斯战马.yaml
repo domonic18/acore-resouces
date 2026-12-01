@@ -31,6 +31,7 @@ dbc:
   spell:
     id: 80433
     visual_id: 9140433
+    spell_visual_id: 1703
     icon_id: 27407
     name: 勇猛的吉尔尼斯战马
     description: 召唤或解散一只可供骑乘的勇猛的吉尔尼斯战马

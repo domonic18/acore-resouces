@@ -27,6 +27,7 @@ dbc:
   spell:
     id: 80039
     visual_id: 9140039
+    spell_visual_id: 1708
     icon_id: 2865
     name: 拉风豹子
     description: 召唤或解散一只可供骑乘的拉风豹子。这是一种速度非常快的坐骑。

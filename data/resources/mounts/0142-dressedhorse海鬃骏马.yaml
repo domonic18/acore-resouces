@@ -4,6 +4,12 @@ debug_status: passed
 added_status: official
 notes: |-
   ## ✅ 调试通过（2026-11-25 实机验证）
+  ## ⚠️ 2026-11-28 M2 被工具误伤（2026-11-29 已修复）
+  - 2026-11-28 的 `tools/m2_repair_anim_dummy.py` 误把 MD20 的 0x130 组头当成「哑记录」改写，
+    `dressedhorse.m2` 的组头 count 被写成 0 → 客户端解析出 NULL 组基址 → blend 空指针解引用 → 召唤即崩。
+  - 2026-11-29 用 `tools/m2_repair_anim_stand.py` 恢复为规范值 (count=2, offset=0x88组偏移−4)，
+    修复后与 11-25 实机验证通过时的字节完全一致（原件备份在 `workspace/m2-repair-backup/20261128_203209`）。
+  - 已随 patch-zhCN-9（批次 20261129_100320）发布；复测前先删掉本地所有 patch-zhCN-*.mpq 再重下。
 
   ## 官方信息
   - **版本**：军团再临（7.3）
@@ -33,6 +39,7 @@ dbc:
   spell:
     id: 80137
     visual_id: 9140137
+    spell_visual_id: 1703
     icon_id: 18961
     name: 海鬃骏马
     description: 召唤或解散你的海鬃骏马。

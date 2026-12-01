@@ -3,6 +3,7 @@ model_folder: zeppelinmount暗月飞船
 debug_status: passed
 added_status: official
 notes: |-
+  ## ✅ 调试通过（2026-11-27 实机验证）
   ## 官方信息
   - **版本**：待查
   - **获取**：商人出售（兰拉，暗月岛）
@@ -32,6 +33,7 @@ dbc:
   spell:
     id: 80461
     visual_id: 9140461
+    spell_visual_id: 10092
     icon_id: 33065
     name: 暗月飞船
     description: 召唤或解散你的暗月飞船。这种坐骑会依据你的骑乘技能和地区而改变。

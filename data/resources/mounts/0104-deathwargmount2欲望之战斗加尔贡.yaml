@@ -33,6 +33,7 @@ dbc:
   spell:
     id: 80099
     visual_id: 9140099
+    spell_visual_id: 9886
     icon_id: 18844
     name: 战斗加尔贡弗雷德尼克
     description: 召唤或解散这种坐骑。

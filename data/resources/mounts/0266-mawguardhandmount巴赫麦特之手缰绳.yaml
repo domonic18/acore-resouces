@@ -3,6 +3,7 @@ model_folder: mawguardhandmount巴赫麦特之手缰绳
 debug_status: passed
 added_status: official
 notes: |-
+  ## ✅ 调试通过（2026-11-26 实机验证）
   ## 官方信息
   - **版本**：暗影国度（9.1）
   - **获取**：掉落（托加斯特的折磨者，噬渊）

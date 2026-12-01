@@ -33,6 +33,7 @@ dbc:
   spell:
     id: 80335
     visual_id: 9140335
+    spell_visual_id: 1708
     icon_id: 11651
     name: 秦薛的永恒魁麟
     description: 召唤或解散秦薛的永恒魁麟。

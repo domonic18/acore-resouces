@@ -32,6 +32,7 @@ dbc:
   spell:
     id: 80154
     visual_id: 9140154
+    spell_visual_id: 1705
     icon_id: 19395
     name: 翠绿利爪龙
     description: 召唤或解散你的翠绿利爪龙。

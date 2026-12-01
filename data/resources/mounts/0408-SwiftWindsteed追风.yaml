@@ -32,6 +32,7 @@ dbc:
   spell:
     id: 80404
     visual_id: 9140404
+    spell_visual_id: 10091
     icon_id: 10056
     name: 追风
     description: 召唤或解散追风。这种坐骑的速度会根据你的骑术等级和所在区域改变。

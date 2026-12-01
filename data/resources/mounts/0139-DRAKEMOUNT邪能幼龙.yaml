@@ -33,6 +33,7 @@ dbc:
   spell:
     id: 80134
     visual_id: 9140134
+    spell_visual_id: 13342
     icon_id: 3667
     name: 蓝色幼龙
     description: 召唤或解散一条可供骑乘的蓝色幼龙。这是一种速度非常快的坐骑。

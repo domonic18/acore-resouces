@@ -3,6 +3,7 @@ model_folder: nbsabermount夜之子魔刃豹
 debug_status: passed
 added_status: official
 notes: |-
+  ## ✅ 调试通过（2026-11-26 实机验证）
   ## 官方信息
   - **版本**：军团再临（7.x，苏拉玛）
   - **获取**：待查
@@ -31,6 +32,7 @@ dbc:
   spell:
     id: 80284
     visual_id: 9140284
+    spell_visual_id: 1708
     icon_id: 27488
     name: 夜之子魔刃豹
     description: 召唤或解散你的夜之子魔刃豹。

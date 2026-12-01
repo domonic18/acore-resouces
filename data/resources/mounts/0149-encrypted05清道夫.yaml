@@ -54,6 +54,7 @@ dbc:
   spell:
     id: 80144
     visual_id: 9140144
+    spell_visual_id: 1707
     icon_id: 34846
     name: 清道夫
     description: 召唤或解散一架可以骑乘的清道夫。

@@ -33,6 +33,7 @@ dbc:
   spell:
     id: 80102
     visual_id: 9140102
+    spell_visual_id: 9886
     icon_id: 18854
     name: 地穴加尔贡
     description: 召唤或解散这种坐骑。

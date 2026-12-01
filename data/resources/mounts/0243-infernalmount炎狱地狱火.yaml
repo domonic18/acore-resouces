@@ -3,6 +3,11 @@ model_folder: infernalmount炎狱地狱火
 debug_status: failed
 added_status: testing
 notes: |-
+  ## ⛔ 调试不通过（2026-11-26 用户定案）：观感不佳（塑料感），移除 fx_ice 特效层后仍不满意
+  ## 调试历程
+  - 原始状态（rock_ice + metal_ice + fx_ice 三层）：特效层在 3.3.5 退化为平铺不透明贴图，整体呈塑料感
+  - 修复尝试（patch-8）：移除 texture_variation_3（fx 层），仅留 rock_ice + metal_ice 两层 → 用户实机确认仍不通过
+  - 遗留选项：叠 opacity 微调（如 220）；或接受现状不上线
   ## 官方信息
   - **版本**：军团再临（7.x）
   - **获取**：待查
@@ -29,10 +34,10 @@ dbc:
     opacity: 255
     texture_variation_1: infernalmount_rock_ice
     texture_variation_2: infernalmount_metal_ice
-    texture_variation_3: infernalmount_fx_ice
   spell:
     id: 80239
     visual_id: 9140239
+    spell_visual_id: 1707
     icon_id: 21953
     name: 霜裂地狱火
     description: 召唤或解散你的霜裂地狱火。

@@ -8,6 +8,24 @@ notes: |-
   - **获取**：待查
   - [Wowhead 物品页](https://www.wowhead.com/cn/item=204091/%E7%81%AB%E7%AE%AD%E4%BC%90%E6%9C%A8%E6%9C%BA9001%E5%9E%8B)
   - **多人骑乘挂点**：1/2/15/16/19/20/21（位置未实测，启用前需客户端验证乘客落座点）
+
+  ## SpellIconID 修复（2026-11-24）
+  - **问题**：YAML 缺 `dbc.spell.icon_id`，wave 导出时 Spell.dbc #80381 的 SpellIconID
+    被静默写 0，客户端图标解析路径会除零崩溃（#132 INT_DIVIDE_BY_ZERO，
+    2026-11-23 测试服事故同因）。
+  - **修复**：SpellIcon.dbc 新增 #34847 `INTERFACE\ICONS\inv_goblinshredderrocketmount`；
+    Spell.dbc #80381 SpellIconID 0 → 34847；YAML 补 `icon_id: 34847`。
+  - **遗留**：贴图 `inv_goblinshredderrocketmount.blp` 不在图标库，
+    图标显示空白（不崩溃，仅显示降级），待补贴图后随图标包分发。
+
+  ## 物品图标链修复（2026-11-29）
+  - **问题**：`dbc.item.display_id: 0` 且 `item_template` 缺 `displayid`
+    → Item.dbc 的 DisplayInfoID 写 0，客户端解析物品图标时引用悬空
+    → #132 INT_DIVIDE_BY_ZERO 崩溃（见 patch_exporter DBC_ZERO_REF_FIELDS）。
+  - **修复**：引用已有 ItemDisplayInfo 行 **#91040**
+    （InventoryIcon=`ability_mount_shreddermount`，贴图在本地图标库中；
+    与 0196/0379/0380 三个地精伐木机系坐骑共用同一图标行）；
+    YAML 补 `display_id: 91040` + `displayid: 91040`。
 drop: {}
 official_db:
   name: 火箭伐木机9001型
@@ -30,6 +48,8 @@ dbc:
   spell:
     id: 80381
     visual_id: 9140381
+    spell_visual_id: 1707
+    icon_id: 34847
     name: 火箭伐木机9001型
     description: 召唤或解散这种坐骑。
     speed: 100
@@ -37,7 +57,7 @@ dbc:
     id: 204091
     class: 15
     subclass: 5
-    display_id: 0
+    display_id: 91040
     inventory_type: 0
     sheath: 0
 db:
@@ -77,6 +97,7 @@ db:
     name: 火箭伐木机9001型
     class: 15
     subclass: 5
+    displayid: 91040
     spellid_1: 55884
     spelltrigger_1: 0
     spellcharges_1: -1

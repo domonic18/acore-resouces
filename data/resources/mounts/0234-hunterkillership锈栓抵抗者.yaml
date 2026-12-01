@@ -32,6 +32,7 @@ dbc:
   spell:
     id: 80230
     visual_id: 9140230
+    spell_visual_id: 10092
     icon_id: 21799
     name: R-21/X型空中单位
     description: 召唤或解散这种坐骑。

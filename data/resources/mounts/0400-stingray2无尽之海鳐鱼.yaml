@@ -32,6 +32,7 @@ dbc:
   spell:
     id: 80396
     visual_id: 9140396
+    spell_visual_id: 9451
     icon_id: 31567
     name: 无尽之海鳐鱼
     description: 召唤或解散一条可供骑乘的无尽之海鳐鱼。

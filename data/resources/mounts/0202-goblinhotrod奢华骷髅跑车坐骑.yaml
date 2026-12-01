@@ -3,6 +3,7 @@ model_folder: goblinhotrod奢华骷髅跑车坐骑
 debug_status: passed
 added_status: official
 notes: |-
+  ## ✅ 调试通过（2026-11-26 实机验证）
   ## 官方信息
   - **版本**：待查
   - **获取**：待查（未找到确定的官方物品）
@@ -29,6 +30,7 @@ dbc:
   spell:
     id: 80197
     visual_id: 9140197
+    spell_visual_id: 1707
     icon_id: 3773
     name: 地精改装车
     speed: 100

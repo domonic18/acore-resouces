@@ -34,6 +34,7 @@ dbc:
   spell:
     id: 80439
     visual_id: 9140439
+    spell_visual_id: 1707
     icon_id: 10079
     name: 勇猛的战斗机械陆行鸟
     description: 召唤或解散一部可供骑乘的勇猛的战斗机械陆行鸟。

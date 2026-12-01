@@ -3,6 +3,7 @@ model_folder: infernalmount炎狱地狱火
 debug_status: passed
 added_status: official
 notes: |-
+  ## ✅ 调试通过（2026-11-26 实机验证）
   ## 官方信息
   - **版本**：军团再临（7.x）
   - **获取**：待查
@@ -33,6 +34,7 @@ dbc:
   spell:
     id: 80240
     visual_id: 9140240
+    spell_visual_id: 1707
     icon_id: 21954
     name: 邪焰地狱火
     description: 召唤或解散你的邪焰地狱火。

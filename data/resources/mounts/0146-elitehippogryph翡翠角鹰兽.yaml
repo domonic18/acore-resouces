@@ -32,6 +32,7 @@ dbc:
   spell:
     id: 80141
     visual_id: 9140141
+    spell_visual_id: 10091
     icon_id: 21658
     name: 云翼角鹰兽
     description: 召唤或解散一只可供骑乘的云翼角鹰兽。只能在外域或诺森德召唤这种坐骑。

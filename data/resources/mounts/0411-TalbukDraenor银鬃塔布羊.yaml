@@ -33,6 +33,7 @@ dbc:
   spell:
     id: 80407
     visual_id: 9140407
+    spell_visual_id: 9337
     icon_id: 32268
     name: 苍白食棘者
     description: 召唤或解散你的苍白食棘者。

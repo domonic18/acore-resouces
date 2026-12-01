@@ -33,6 +33,7 @@ dbc:
   spell:
     id: 80397
     visual_id: 9140397
+    spell_visual_id: 9451
     icon_id: 31564
     name: 暗水鳐鱼
     description: 召唤或解散一条可供骑乘的暗水鳐鱼。

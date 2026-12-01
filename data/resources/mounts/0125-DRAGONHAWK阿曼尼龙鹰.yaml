@@ -35,6 +35,7 @@ dbc:
   spell:
     id: 80120
     visual_id: 9140120
+    spell_visual_id: 13342
     icon_id: 9920
     name: 红色装甲龙鹰
     description: 召唤或解散一只可供骑乘的红色装甲龙鹰。这是一种飞行坐骑。

@@ -32,6 +32,7 @@ dbc:
   spell:
     id: 80194
     visual_id: 9140194
+    spell_visual_id: 1704
     icon_id: 9944
     name: 棕色骑乘山羊
     description: 召唤或解散一只可供骑乘的棕色骑乘山羊。

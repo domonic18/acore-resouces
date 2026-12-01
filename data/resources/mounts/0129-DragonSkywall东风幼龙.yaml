@@ -34,6 +34,7 @@ dbc:
   spell:
     id: 80124
     visual_id: 9140124
+    spell_visual_id: 13342
     icon_id: 27100
     name: 西风幼龙
     description: 召唤或解散一条可供骑乘的西风幼龙。这是一种飞行坐骑。

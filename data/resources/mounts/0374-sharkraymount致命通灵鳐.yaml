@@ -33,6 +33,7 @@ dbc:
   spell:
     id: 80370
     visual_id: 9140370
+    spell_visual_id: 9451
     icon_id: 24428
     name: 群居通灵鳐
     description: 召唤或解散这种坐骑。

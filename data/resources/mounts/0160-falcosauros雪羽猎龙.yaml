@@ -32,6 +32,7 @@ dbc:
   spell:
     id: 80155
     visual_id: 9140155
+    spell_visual_id: 1705
     icon_id: 19400
     name: 火羽恐嘴龙
     description: 召唤或解散你的火羽恐嘴龙。

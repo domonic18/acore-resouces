@@ -36,6 +36,7 @@ dbc:
   spell:
     id: 80175
     visual_id: 9140175
+    spell_visual_id: 1706
     icon_id: 19982
     name: 幽灵军马
     description: 召唤或解散一只可供骑乘的幽灵军马。这是一种速度非常快的坐骑。

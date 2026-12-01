@@ -33,6 +33,7 @@ dbc:
   spell:
     id: 80116
     visual_id: 9140116
+    spell_visual_id: 13342
     icon_id: 27082
     name: 磷光石幼龙
     description: 召唤或解散一只可供骑乘的磷光石幼龙。只能在外域或诺森德召唤这种坐骑。

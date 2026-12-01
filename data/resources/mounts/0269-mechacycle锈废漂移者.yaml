@@ -33,6 +33,7 @@ dbc:
   spell:
     id: 296788
     visual_id: 9140265
+    spell_visual_id: 1707
     icon_id: 24494
     name: 机轮车W型
     description: 召唤或解散这种坐骑。

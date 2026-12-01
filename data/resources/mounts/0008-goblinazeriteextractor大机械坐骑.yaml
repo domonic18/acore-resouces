@@ -31,6 +31,7 @@ dbc:
   spell:
     id: 80005
     visual_id: 9140005
+    spell_visual_id: 1707
     icon_id: 3766
     name: 地精岩石挖掘机
     description: 召唤或解散一个可供骑乘的地精岩石挖掘机。这是一种速度非常快的坐骑。

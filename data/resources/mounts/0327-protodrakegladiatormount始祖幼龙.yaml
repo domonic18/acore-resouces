@@ -33,6 +33,7 @@ dbc:
   spell:
     id: 80323
     visual_id: 9140323
+    spell_visual_id: 13342
     icon_id: 3442
     name: 绿色始祖幼龙
     description: 召唤或解散一头可供骑乘的绿色始祖幼龙。这是一种速度非常快的坐骑。

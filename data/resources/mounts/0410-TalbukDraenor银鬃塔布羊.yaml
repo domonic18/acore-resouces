@@ -33,6 +33,7 @@ dbc:
   spell:
     id: 80406
     visual_id: 9140406
+    spell_visual_id: 9337
     icon_id: 10058
     name: 暗鬃冲锋者
     description: 召唤或解散你的暗鬃冲锋者。

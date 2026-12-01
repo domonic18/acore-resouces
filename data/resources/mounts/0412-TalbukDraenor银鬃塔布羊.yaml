@@ -33,6 +33,7 @@ dbc:
   spell:
     id: 80408
     visual_id: 9140408
+    spell_visual_id: 9337
     icon_id: 10058
     name: 风蹄公羊
     description: 召唤或解散你的风蹄公羊。

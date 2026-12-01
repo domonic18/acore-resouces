@@ -33,6 +33,7 @@ dbc:
   spell:
     id: 80121
     visual_id: 9140121
+    spell_visual_id: 13342
     icon_id: 27101
     name: 北风幼龙
     description: 召唤或解散一条可供骑乘的北风幼龙。这是一种飞行坐骑。

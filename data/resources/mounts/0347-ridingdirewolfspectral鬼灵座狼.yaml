@@ -3,6 +3,7 @@ model_folder: ridingdirewolfspectral鬼灵座狼
 debug_status: passed
 added_status: official
 notes: |-
+  ## ✅ 调试通过（2026-11-26 实机验证）
   ## 官方信息
   - **版本**：待查
   - **获取**：商人出售（普格，托尔巴拉德半岛，需 地狱咆哮近卫军 崇拜）
@@ -31,6 +32,7 @@ dbc:
   spell:
     id: 80343
     visual_id: 9140343
+    spell_visual_id: 1709
     icon_id: 27404
     name: 鬼灵座狼
     description: 召唤或解散一头可供骑乘的鬼灵座狼。

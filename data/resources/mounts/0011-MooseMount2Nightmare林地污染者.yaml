@@ -31,6 +31,7 @@ dbc:
   spell:
     id: 80008
     visual_id: 9140008
+    spell_visual_id: 10006
     icon_id: 27389
     name: 林地污染者
     description: 召唤或解散一只可供骑乘的林地污染者。这是一种速度非常快的坐骑。

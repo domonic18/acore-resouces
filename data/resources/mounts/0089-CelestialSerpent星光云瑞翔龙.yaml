@@ -29,6 +29,7 @@ dbc:
   spell:
     id: 80084
     visual_id: 9140084
+    spell_visual_id: 8505
     icon_id: 17587
     name: 星光云端翔龙
     description: 召唤或解散一只可供骑乘的星光云端翔龙。只能在外域或诺森德召唤这种坐骑。

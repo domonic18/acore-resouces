@@ -31,6 +31,7 @@ dbc:
   spell:
     id: 80224
     visual_id: 9140224
+    spell_visual_id: 1703
     icon_id: 21711
     name: 晋升天鬃马
     description: 召唤或解散这种坐骑。

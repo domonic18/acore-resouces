@@ -32,6 +32,7 @@ dbc:
   spell:
     id: 80163
     visual_id: 9140163
+    spell_visual_id: 7313
     icon_id: 19451
     name: 伊利达雷魔犬
     description: 召唤或解散你的伊利达雷魔犬。

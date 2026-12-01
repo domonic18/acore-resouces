@@ -33,6 +33,7 @@ dbc:
   spell:
     id: 80363
     visual_id: 9140363
+    spell_visual_id: 9451
     icon_id: 24429
     name: 致命通灵鳐
     description: 召唤或解散这种坐骑。

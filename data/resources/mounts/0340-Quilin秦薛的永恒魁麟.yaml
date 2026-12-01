@@ -33,6 +33,7 @@ dbc:
   spell:
     id: 80336
     visual_id: 9140336
+    spell_visual_id: 1708
     icon_id: 29557
     name: 任衙的忠犬
     description: 召唤或解散这种坐骑。

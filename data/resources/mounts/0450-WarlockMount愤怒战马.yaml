@@ -33,6 +33,7 @@ dbc:
   spell:
     id: 80446
     visual_id: 9140446
+    spell_visual_id: 1703
     icon_id: 32705
     name: 虚空领主的硫磺愤怒战马
     description: 召唤或解散一只可供骑乘的虚空领主的硫磺愤怒战马。这是一种速度非常快的坐骑。

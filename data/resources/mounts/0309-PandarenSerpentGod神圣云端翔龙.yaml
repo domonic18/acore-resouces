@@ -3,6 +3,13 @@ model_folder: PandarenSerpentGod神圣云端翔龙
 debug_status: failed
 added_status: testing
 notes: |-
+  ## ⛔ 调试不通过（2026-11-26 用户定案）：模型上有白色挂件（占位/未加载的挂件模型）
+  ## 排查结论（层 A 审计通过，M2 贴图表手工解析定位）
+  - M2（pandarenserpentgodmount.m2）8 个贴图槽中，type 0 硬编码槽含 bigglow.blp / Flare.blp —— 白色 glow 卡片，3.3.5 无动画驱动渲染为不透明白件（即「白色挂件」）
+  - 磁盘上有每只颜色专属 `pandarenserpentgod_<color>_glow.blp` 与鞍具 `pandarenserpentgodmountsaddle_<color>.blp`，均未挂入 CDI 替换槽（当前 TV1/2/3 全是身体贴图）
+  - 黑底上白件最刺眼，其余三色兄弟（0306/0307/0310）白件不显眼故通过 —— 属同族通病
+  - 用户定案：翔龙系此类问题太多，整类暂不调试（同批 0312-0316 一并判不通过）
+  - 翻案路径（未验证）：TV3 → `_glow` 贴图、TV2 → saddle 贴图，或 M2 手术剔除 bigglow/Flare 表面
   ## 官方信息
   - **版本**：熊猫人之谜（5.x）
   - **获取**：待查
@@ -33,6 +40,7 @@ dbc:
   spell:
     id: 80305
     visual_id: 9140305
+    spell_visual_id: 8505
     icon_id: 27736
     name: 神圣玛瑙云端翔龙
     description: 召唤或解散一条可供骑乘的神圣玛瑙云端翔龙。这是一种飞行坐骑。需要学习云端翔龙骑士团的云端翔龙骑术。

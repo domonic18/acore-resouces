@@ -32,6 +32,7 @@ dbc:
   spell:
     id: 80139
     visual_id: 9140139
+    spell_visual_id: 8504
     icon_id: 25205
     name: 重装狮鹫
     description: 召唤或解散一头可供骑乘的重装狮鹫坐骑。这种坐骑的性能会根据你的骑术等级和所在区域改变。

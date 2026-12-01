@@ -33,6 +33,7 @@ dbc:
   spell:
     id: 80322
     visual_id: 9140322
+    spell_visual_id: 13342
     icon_id: 3442
     name: 蓝色始祖幼龙
     description: 召唤或解散一条可供骑乘的蓝色始祖幼龙。这是一种速度非常快的坐骑。

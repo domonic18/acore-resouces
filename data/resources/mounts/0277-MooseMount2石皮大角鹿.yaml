@@ -32,6 +32,7 @@ dbc:
   spell:
     id: 80273
     visual_id: 9140273
+    spell_visual_id: 10006
     icon_id: 26422
     name: 石皮大角鹿
     description: 召唤或解散你的石皮大角鹿。

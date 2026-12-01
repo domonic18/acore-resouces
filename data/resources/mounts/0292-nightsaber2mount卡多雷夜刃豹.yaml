@@ -31,6 +31,7 @@ dbc:
   spell:
     id: 80288
     visual_id: 9140288
+    spell_visual_id: 1708
     icon_id: 27492
     name: 卡多雷夜刃豹
     description: 召唤或解散一头可供骑乘的卡多雷夜刃豹。

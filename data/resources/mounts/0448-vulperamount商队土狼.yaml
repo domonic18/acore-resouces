@@ -32,6 +32,7 @@ dbc:
   spell:
     id: 80444
     visual_id: 9140444
+    spell_visual_id: 1709
     icon_id: 32594
     name: 商队土狼
     description: 召唤或解散这种坐骑。
