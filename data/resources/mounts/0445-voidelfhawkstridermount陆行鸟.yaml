@@ -8,6 +8,15 @@ notes: |-
   - **获取**：待查
   - [Wowhead 物品页](https://www.wowhead.com/cn/item=156486/%E6%98%9F%E6%80%A8%E8%99%9A%E7%A9%BA%E9%99%86%E8%A1%8C%E9%B8%9F)
   - **多人骑乘挂点**：1/2/15/16/19/20/21（位置未实测，启用前需客户端验证乘客落座点）
+
+  ## SpellIconID 修复（2026-11-24）
+  - **问题**：YAML 缺 `dbc.spell.icon_id`，wave 导出时 Spell.dbc #80441 的 SpellIconID
+    被静默写 0，客户端图标解析路径会除零崩溃（#132 INT_DIVIDE_BY_ZERO，
+    2026-11-23 测试服事故同因）。
+  - **修复**：SpellIcon.dbc 新增 #34848 `INTERFACE\ICONS\inv_dragonhawk2voidmount`；
+    Spell.dbc #80441 SpellIconID 0 → 34848；YAML 补 `icon_id: 34848`。
+  - **遗留**：贴图 `inv_dragonhawk2voidmount.blp` 不在图标库，
+    图标显示空白（不崩溃，仅显示降级），待补贴图后随图标包分发。
 drop: {}
 official_db:
   name: 星怨虚空陆行鸟
@@ -30,6 +39,8 @@ dbc:
   spell:
     id: 80441
     visual_id: 9140441
+    spell_visual_id: 1707
+    icon_id: 34848
     name: 星怨虚空陆行鸟
     speed: 100
   item:

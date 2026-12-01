@@ -8,6 +8,15 @@ notes: |-
   - **获取**：待查
   - [Wowhead 物品页](https://www.wowhead.com/cn/item=118676/%E7%BF%A1%E7%BF%A0%E5%B9%BC%E9%BE%99%E7%9A%84%E7%BC%B0%E7%BB%B3)
   - **多人骑乘挂点**：15/16/19/20/21（位置未实测，启用前需客户端验证乘客落座点）
+
+  ## SpellIconID 修复（2026-11-24）
+  - **问题**：YAML 缺 `dbc.spell.icon_id`，wave 导出时 Spell.dbc #80133 的 SpellIconID
+    被静默写 0，客户端图标解析路径会除零崩溃（#132 INT_DIVIDE_BY_ZERO，
+    2026-11-23 测试服事故同因）。
+  - **修复**：SpellIcon.dbc 新增 #34845 `INTERFACE\ICONS\ability_mount_drake_emerald`；
+    Spell.dbc #80133 SpellIconID 0 → 34845；YAML 补 `icon_id: 34845`。
+  - **遗留**：贴图 `ability_mount_drake_emerald.blp` 不在图标库，
+    图标显示空白（不崩溃，仅显示降级），待补贴图后随图标包分发。
 drop: {}
 official_db:
   name: 翡翠幼龙
@@ -33,6 +42,8 @@ dbc:
   spell:
     id: 80133
     visual_id: 9140133
+    spell_visual_id: 13342
+    icon_id: 34845
     name: 翡翠幼龙
     description: 召唤或解散一头可供骑乘的翡翠幼龙。这是一种飞行坐骑。
     speed: 100
