@@ -3,6 +3,7 @@ model_folder: PegasusMount炉石天马
 debug_status: failed
 added_status: testing
 notes: |-
+  ## ⛔ 调试不通过（2026-11-26 用户定案）：观感不佳（样子不好看）
   ## 官方信息
   - **版本**：熊猫人之谜（5.4，炉石传说活动赠品）
   - **获取**：待查
