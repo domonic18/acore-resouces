@@ -3,6 +3,7 @@ model_folder: PandarenSerpentGod神圣云端翔龙
 debug_status: passed
 added_status: official
 notes: |-
+  ## ✅ 调试通过（2026-11-26 实机验证）
   ## 官方信息
   - **版本**：熊猫人之谜（5.x）
   - **获取**：商人出售（织雾者夏儿，永恒岛）
@@ -34,6 +35,7 @@ dbc:
   spell:
     id: 80302
     visual_id: 9140302
+    spell_visual_id: 8505
     icon_id: 9868
     name: 玉蕾，青龙之女
     description: 召唤或解散玉蕾，青龙之女。这是一种飞行坐骑。

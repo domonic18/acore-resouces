@@ -32,6 +32,7 @@ dbc:
   spell:
     id: 80097
     visual_id: 9140097
+    spell_visual_id: 9886
     icon_id: 18847
     name: 墓碑战斗加尔贡
     description: 召唤或解散这种坐骑。

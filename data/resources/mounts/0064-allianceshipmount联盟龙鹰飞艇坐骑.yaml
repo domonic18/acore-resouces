@@ -34,6 +34,7 @@ dbc:
   spell:
     id: 80059
     visual_id: 9140059
+    spell_visual_id: 10092
     icon_id: 14236
     name: 暴风城逐天战机
     description: 召唤或解散你的暴风城逐天战机。这是一种飞行坐骑。

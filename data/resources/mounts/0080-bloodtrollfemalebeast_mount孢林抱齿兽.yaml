@@ -3,6 +3,9 @@ model_folder: bloodtrollfemalebeast_mount孢林抱齿兽
 debug_status: passed
 added_status: official
 notes: |-
+  ## ✅ 调试通过（2026-11-25 实机验证）
+  - TV2 鞍具槽补 `bloodtrollbeast_saddle_pale` 后白色挂件消失，定案通过。
+
   ## 官方信息
   - **版本**：争霸艾泽拉斯（8.0，地渊孢林）
   - **获取**：掉落（不羁畸变怪，地渊孢林（史诗难度））

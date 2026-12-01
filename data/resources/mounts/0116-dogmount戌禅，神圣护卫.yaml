@@ -35,6 +35,7 @@ dbc:
   spell:
     id: 80111
     visual_id: 9140111
+    spell_visual_id: 1709
     icon_id: 18895
     name: 戌禅，神圣护卫
     description: 召唤或解散一只可供骑乘的戌禅，神圣护卫。这是一种速度非常快的坐骑。

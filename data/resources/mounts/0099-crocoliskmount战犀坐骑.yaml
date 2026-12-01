@@ -25,6 +25,15 @@ notes: |-
     Spell.dbc #80094 SpellIconID 0 → 34844；YAML 补 `icon_id: 34844`。
   - **遗留**：贴图 `inv_bruce.blp` 不在图标库（sources/icons 25843 张中无此名），
     图标显示空白（不崩溃，仅显示降级），待补贴图后随图标包分发。
+
+  ## 物品图标链修复（2026-11-29）
+  - **问题**：`dbc.item.display_id: 0` 且 `item_template` 缺 `displayid`
+    → Item.dbc 的 DisplayInfoID 写 0，客户端解析物品图标时引用悬空
+    → #132 INT_DIVIDE_BY_ZERO 崩溃（见 patch_exporter DBC_ZERO_REF_FIELDS）。
+  - **修复**：引用已有 ItemDisplayInfo 行 **#99793**
+    （InventoryIcon=`inv_crocoliskmount_blue`，贴图在本地图标库中，未被其它坐骑占用）；
+    YAML 补 `display_id: 99793` + `displayid: 99793`。
+    `inv_bruce` 仍是 SpellIcon 的官方图标名，物品图标暂用同族鳄鱼坐骑图标替代。
 drop: {}
 official_db:
   name: 布鲁斯
@@ -59,7 +68,7 @@ dbc:
     id: 166724
     class: 15
     subclass: 5
-    display_id: 0
+    display_id: 99793
     inventory_type: 0
     sheath: 0
 db:
@@ -99,6 +108,7 @@ db:
     name: 布鲁斯
     class: 15
     subclass: 5
+    displayid: 99793
     spellid_1: 55884
     spelltrigger_1: 0
     spellcharges_1: -1

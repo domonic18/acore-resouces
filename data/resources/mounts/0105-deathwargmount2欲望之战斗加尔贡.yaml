@@ -33,6 +33,7 @@ dbc:
   spell:
     id: 80100
     visual_id: 9140100
+    spell_visual_id: 9886
     icon_id: 18846
     name: 战斗加尔贡西勒莎
     description: 召唤或解散这种坐骑。

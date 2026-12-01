@@ -3,6 +3,7 @@ model_folder: viciousgoldenking邪恶战狮
 debug_status: passed
 added_status: official
 notes: |-
+  ## ✅ 调试通过（2026-11-27 实机验证）
   ## 官方信息
   - **版本**：军团再临（PvP 邪恶鞍具）
   - **获取**：商人出售（通灵领主赛普，暴风城）
@@ -33,6 +34,7 @@ dbc:
   spell:
     id: 80428
     visual_id: 9140428
+    spell_visual_id: 1708
     icon_id: 32578
     name: 邪恶战狮
     description: 召唤或解散你的邪恶战狮。

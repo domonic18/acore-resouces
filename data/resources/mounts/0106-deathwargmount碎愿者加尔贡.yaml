@@ -33,6 +33,7 @@ dbc:
   spell:
     id: 80101
     visual_id: 9140101
+    spell_visual_id: 9886
     icon_id: 18851
     name: 裁决加尔贡
     description: 召唤或解散这种坐骑。

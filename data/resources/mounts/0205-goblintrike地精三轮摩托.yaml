@@ -3,6 +3,7 @@ model_folder: goblintrike地精三轮摩托
 debug_status: passed
 added_status: official
 notes: |-
+  ## ✅ 调试通过（2026-11-26 实机验证）
   ## 官方信息
   - **版本**：大地的裂变（4.x）
   - **获取**：商人出售（卡尔·万金，奥格瑞玛）
@@ -33,6 +34,7 @@ dbc:
   spell:
     id: 80200
     visual_id: 9140200
+    spell_visual_id: 1707
     icon_id: 343
     name: 地精三轮摩托涡轮增压型
     description: 召唤或解散一辆地精三轮摩托涡轮增压型。

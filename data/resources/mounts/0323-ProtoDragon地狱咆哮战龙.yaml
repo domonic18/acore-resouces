@@ -3,6 +3,7 @@ model_folder: ProtoDragon地狱咆哮战龙
 debug_status: passed
 added_status: official
 notes: |-
+  ## ✅ 调试通过（2026-11-26 实机验证）
   ## 官方信息
   - **版本**：待查
   - **获取**：待查（未找到确定的官方物品）

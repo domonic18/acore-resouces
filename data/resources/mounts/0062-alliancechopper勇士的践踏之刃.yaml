@@ -57,7 +57,7 @@ dbc:
   spell:
     id: 80057
     visual_id: 9140057
-    spell_visual_id: null
+    spell_visual_id: 1707
     icon_id: 18356
     name: 勇士的践踏之刃
     description: 召唤或解散你的勇士的践踏之刃。
@@ -98,7 +98,7 @@ db:
     ArmorModifier: 1.0
     ExperienceModifier: 1.0
     RegenHealth: 1
-    VehicleId: 0
+    VehicleId: 90000
     flags_extra: 2
     BaseVariance: 0.0
     RangeVariance: 0.0

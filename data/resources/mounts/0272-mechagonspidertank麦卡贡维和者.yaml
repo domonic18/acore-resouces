@@ -3,6 +3,16 @@ model_folder: mechagonspidertank麦卡贡维和者
 debug_status: passed
 added_status: official
 notes: |-
+  ## ✅ 调试通过（2026-11-26 实机验证）
+  ## ⚠️ 2026-11-28 召唤/登录崩溃（工具误伤，2026-11-29 已修复）
+  - 2026-11-28 的 `tools/m2_repair_anim_dummy.py` 误把 MD20 的 0x130 组头当成「哑记录」改写，
+    `mechagonspidertank.m2` 的组头 count 被写成 0 → 客户端解析出 NULL 组基址 → blend 空指针解引用，
+    **召唤坐骑即崩**；同模型还缺失站姿（animID=0），客户端查找失败后越界读记录[65535]。
+  - 2026-11-29 用 `tools/m2_repair_anim_stand.py` 修复：组头恢复为 (count=2, offset=0x88组偏移−4)，
+    并把未被查找表引用的变体记录（animID=0x10010）提升为站姿 animID=0（查找表 slot0 指向它）→
+    **零动画损失**。
+  - 原件备份在 `workspace/m2-repair-backup/20261129_180015`；已随 patch-zhCN-9（批次 20261129_100320）发布。
+  - ⚠️ 复测前必须**删掉本地所有 patch-zhCN-*.mpq 再重新下载**（旧补丁会按文件压过新补丁）。
   ## 官方信息
   - **版本**：争霸艾泽拉斯（8.2，麦卡贡）
   - **获取**：待查
@@ -31,6 +41,7 @@ dbc:
   spell:
     id: 80268
     visual_id: 9140268
+    spell_visual_id: 1707
     icon_id: 24510
     name: 废铁机甲蛛
     description: 召唤或解散这种坐骑。

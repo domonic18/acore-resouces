@@ -33,6 +33,7 @@ dbc:
   spell:
     id: 80098
     visual_id: 9140098
+    spell_visual_id: 9886
     icon_id: 18845
     name: 欲望之战斗加尔贡
     description: 召唤或解散这种坐骑。

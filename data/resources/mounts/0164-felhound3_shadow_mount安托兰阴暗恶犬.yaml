@@ -36,6 +36,7 @@ dbc:
   spell:
     id: 80159
     visual_id: 9140159
+    spell_visual_id: 7313
     icon_id: 19446
     name: 安托兰阴暗恶犬
     description: 召唤或解散你的安托兰阴暗恶犬。

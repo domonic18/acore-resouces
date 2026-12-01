@@ -33,6 +33,7 @@ dbc:
   spell:
     id: 80104
     visual_id: 9140104
+    spell_visual_id: 9886
     icon_id: 18848
     name: 碎愿者加尔贡
     description: 召唤或解散这种坐骑。

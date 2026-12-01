@@ -3,6 +3,7 @@ model_folder: Saber2秘魔刃豹
 debug_status: passed
 added_status: official
 notes: |-
+  ## ✅ 调试通过（2026-11-26 实机验证）
   ## 官方信息
   - **版本**：待查
   - **获取**：待查
@@ -30,6 +31,7 @@ dbc:
   spell:
     id: 80357
     visual_id: 9140357
+    spell_visual_id: 1708
     icon_id: 29949
     name: 秘魔刃豹
     description: 召唤或解散你的秘魔刃豹。

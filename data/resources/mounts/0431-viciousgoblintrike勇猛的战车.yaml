@@ -3,6 +3,12 @@ model_folder: viciousgoblintrike勇猛的战车
 debug_status: passed
 added_status: official
 notes: |-
+  ## ✅ 调试通过（2026-11-27 实机验证）
+  ## 备注
+  - 召唤音效已修（2026-11-28）：根因不在模型也不在 `CreatureDisplayInfo.sound_id`，
+    而在召唤法术的 SpellVisual 链（Spell.dbc.SpellVisualID_1 → CastKit → SoundID）。
+    本只改 `dbc.spell.spell_visual_id = 1707`（SummonMechanicalTallstrider，机械声），
+    已随 patch-zhCN-7 下发，待实机确认。副作用：召唤特效（VFX）也随之变为陆行鸟机械特效。
   ## 官方信息
   - **版本**：军团再临（PvP 邪恶鞍具）
   - **获取**：商人出售（亡灵卫兵奈萨里安，奥格瑞玛）
@@ -31,6 +37,7 @@ dbc:
   spell:
     id: 80427
     visual_id: 9140427
+    spell_visual_id: 1707
     icon_id: 32577
     name: 勇猛的战车
     description: 召唤或解散你的勇猛的战车。

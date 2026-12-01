@@ -3,6 +3,7 @@ model_folder: mechanicalparrotmount奇迹之翼2.0版
 debug_status: passed
 added_status: official
 notes: |-
+  ## ✅ 调试通过（2026-11-26 实机验证）
   ## 官方信息
   - **版本**：争霸艾泽拉斯（8.1）
   - **获取**：待查
@@ -30,6 +31,7 @@ dbc:
   spell:
     id: 80270
     visual_id: 9140270
+    spell_visual_id: 8505
     icon_id: 24517
     name: 奇迹之翼2.0版
     description: 召唤或解散这种坐骑。
