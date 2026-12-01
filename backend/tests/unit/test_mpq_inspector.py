@@ -129,7 +129,7 @@ class TestListFiles:
     def test_manifest_source_priority(
         self, env: dict[str, Path], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        archive = _make_archive(env["mpq"], "b1")
+        _make_archive(env["mpq"], "b1")
         _write_manifest(
             env["mpq"],
             "b1",
@@ -172,7 +172,7 @@ class TestListFiles:
         assert result["total_files"] == 1
 
     def test_listfile_fallback(self, env: dict[str, Path], monkeypatch: pytest.MonkeyPatch) -> None:
-        archive = _make_archive(env["mpq"], "b2")
+        _make_archive(env["mpq"], "b2")
         (env["mpq"] / "b2" / "listfile.txt").write_text("a.txt\nb.txt\n", encoding="utf-8")
         monkeypatch.setattr(
             mpq_inspector,
@@ -302,7 +302,7 @@ class TestExtractAndPreview:
     def test_extract_caches_and_reuses(
         self, env: dict[str, Path], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        archive = _make_archive(env["mpq"], "b8")
+        _make_archive(env["mpq"], "b8")
         counter = {"n": 0}
 
         def _run(args: list[str]) -> subprocess.CompletedProcess[str]:

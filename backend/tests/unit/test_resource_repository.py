@@ -70,9 +70,7 @@ def test_external_delete_detected(resources_dir: Path) -> None:
     assert names == ["乙"]
 
 
-def test_directory_isolation(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_directory_isolation(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     dir_a = tmp_path / "a"
     dir_b = tmp_path / "b"
     for d in (dir_a, dir_b):
