@@ -150,6 +150,31 @@ def validate_job(ctx: JobContext, mpq_assets: list[Path]) -> JobValidation:
         )
     )
 
+    closure_resolved = bool(assets.get("closure_resolved"))
+    checks.append(
+        ValidationResult(
+            name="asset_closure_resolved",
+            passed=closure_resolved,
+            expected="客户端文件闭包可解析（模型 → 皮肤 → 贴图 → 外部动画）",
+            actual="已解析" if closure_resolved else "模型文件缺失或无法解析",
+            message="闭包解析不出来时补丁会退回整目录复制；模型路径对不上的问题由 "
+            "creature_model_data_path_matches_mpq 报错",
+            severity="warning",
+        )
+    )
+
+    excluded = assets.get("closure_excluded") or []
+    checks.append(
+        ValidationResult(
+            name="asset_closure_no_excluded_files",
+            passed=not excluded,
+            expected="没有需要排除的文件",
+            actual=excluded,
+            message="越界的外部动画已排除出补丁（发进去会让客户端崩溃）",
+            severity="warning",
+        )
+    )
+
     raw_folder = assets.get("model_folder") or ""
     sanitized = sanitize_model_folder(raw_folder)
     checks.append(
@@ -170,6 +195,25 @@ def validate_job(ctx: JobContext, mpq_assets: list[Path]) -> JobValidation:
         _check_vehicle_consistency(mount, sql_plan, checks)
         _check_accessory_tag_consistency(mount, mount.vehicle, checks)
         _check_spell_feature_effects(mount, checks)
+
+    # 除零雷区（2026-11-23 客户端崩溃复盘）：计划将写入 0 的引用字段。
+    # 已存在的记录构建时会被跳过、不会真的写入 0，因此不报。
+    # 延迟导入：patch_exporter 依赖 build_runner → 本包，顶层导入成环。
+    from app.services.patch_exporter import scan_zero_ref_warnings
+
+    for finding in scan_zero_ref_warnings(ctx.dbc_plan):
+        existing = _facade._record_by_id(_facade.WOW_DBC_DIR / finding.dbc_file, finding.record_id)
+        if existing is not None:
+            continue
+        checks.append(
+            ValidationResult(
+                name="dbc_zero_ref_field",
+                passed=False,
+                expected=f"{finding.dbc_file} #{finding.record_id} {finding.field} 非 0",
+                actual=0,
+                message=finding.message,
+            )
+        )
 
     passed = all(c.passed or c.severity == "warning" for c in checks)
     return JobValidation(

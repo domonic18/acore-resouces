@@ -118,8 +118,8 @@ uv run --project backend python -m app.cli patch build --jobs mount_0003 --jobs 
 # 仅校验冲突，现场生成的计划写入各任务 plans/ 子目录供审查
 uv run --project backend python -m app.cli patch build --all-requested --dry-run
 
-# 4. 本地发布（workspace/dist/，可逆；编号必须显式传 ≥6，缺省 5 会覆盖官方 patch-zhCN-5.mpq）
-uv run --project backend python -m app.cli patch publish --batch {batch_dir} --start-number 6
+# 4. 本地发布（workspace/dist/，可逆；编号必须显式传 9，缺省 5 会覆盖官方 patch-zhCN-5.mpq）
+uv run --project backend python -m app.cli patch publish --batch {batch_dir} --start-number 9
 
 # 5. 推送到分发端（对玩家可见、不可逆；成功后本地 dist 副本自动删除）
 uv run --project backend python -m app.cli patch distro-push --batch {batch_dir}
@@ -425,7 +425,11 @@ DBC 同步到部署侧沿用 `acore-update-dbc.sh --local-path data/wow-dbc/src/
 
 - 编号在本地 publish 时分配，distro-push 沿用不改号。
 - 客户端 MPQ **高编号胜出**：同路径文件以编号最大的补丁为准；同编号重复推送会互相覆盖。
-- 官方客户端 `Data/` 已存在 `patch-zhCN-5.mpq`——2026-11-22 事故：`--start-number` 用缺省值 5 直接覆盖了官方补丁。**必须显式传 `--start-number` 且 ≥6**。
+- 官方客户端 `Data/zhCN/` 已存在 `patch-zhCN.MPQ`…`patch-zhCN-6.mpq`——2026-11-22 事故：
+  `--start-number` 用缺省值 5 直接覆盖了官方补丁。**必须显式传 `--start-number 9`**：
+  编号要大于官方链的最大号（发行方每期补丁都会往上加，6 号是 2026-11-20 发布的），
+  同时不能超过客户端硬上限 9。
+- 我们只用 9 号槽位、靠同名覆盖顶掉玩家磁盘上的旧文件；发行方编号追上来时要重新评估。
 - 安全值查询：`GET /api/patches/distro/status` 的 `pushed_details[].patch_number` 取最大值 +1。
 
 ### 16.2 下线与改号（HTTP API，无 CLI 入口）

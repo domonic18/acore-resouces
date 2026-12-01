@@ -1,8 +1,8 @@
 id: 10
 model_folder: babyhippo小河马宠物
 preview_image: null
-debug_passed: false
-added: false
+debug_status: pending
+added_status: not_added
 drop:
   entry: null
   instance: null

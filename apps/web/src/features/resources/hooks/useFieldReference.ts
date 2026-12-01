@@ -97,7 +97,7 @@ function computeReferenceStats(
 export function useFieldReference(resourceType: Resource["resource_type"]) {
   const { data } = useQuery({
     queryKey: ["field-reference", resourceType],
-    queryFn: () => fetchAllResources(resourceType, { added: true }),
+    queryFn: () => fetchAllResources(resourceType, { addedOnly: true }),
     staleTime: 5 * 60 * 1000,
   });
 

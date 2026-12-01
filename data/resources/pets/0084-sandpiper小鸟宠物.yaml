@@ -1,8 +1,8 @@
 id: 84
 model_folder: sandpiper小鸟宠物
 preview_image: null
-debug_passed: false
-added: false
+debug_status: pending
+added_status: not_added
 notes: |-
   ## 官方信息
   - 自定义模型，Wowhead 无对应宠物条目（已查询 Sandpiper / 滨鹬，仅命中食物物品，非宠物）

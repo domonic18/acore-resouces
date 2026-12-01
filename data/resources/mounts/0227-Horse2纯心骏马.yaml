@@ -1,7 +1,7 @@
 id: 227
 model_folder: Horse2纯心骏马
-debug_passed: false
-added: true
+debug_status: pending
+added_status: testing
 notes: |-
   ## 官方信息
   - **版本**：争霸艾泽拉斯（8.2）

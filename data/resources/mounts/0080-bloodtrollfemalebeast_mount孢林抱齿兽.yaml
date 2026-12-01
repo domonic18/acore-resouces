@@ -1,7 +1,7 @@
 id: 80
 model_folder: bloodtrollfemalebeast_mount孢林抱齿兽
-debug_passed: false
-added: true
+debug_status: passed
+added_status: official
 notes: |-
   ## 官方信息
   - **版本**：争霸艾泽拉斯（8.0，地渊孢林）
@@ -28,6 +28,9 @@ dbc:
     scale: 1.0
     opacity: 255
     texture_variation_1: bloodtrollbeast_mount_pale
+    # TV2 槽（m2 贴图[0] type12）是鞍具，此前未设置 → 鞍具挂件白色（2026-11-25 用户
+    # 实机反馈"白色挂件"）；补同名系鞍具贴图（可选 pale/dark/blue/green）。
+    texture_variation_2: bloodtrollbeast_saddle_pale
   spell:
     id: 80075
     visual_id: 9140075

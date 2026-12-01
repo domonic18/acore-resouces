@@ -1,7 +1,7 @@
 id: 407
 model_folder: suramarmount奥术师的魔刃豹
-debug_passed: false
-added: true
+debug_status: pending
+added_status: testing
 notes: |-
   ## 官方信息
   - **版本**：军团再临（7.1，苏拉玛起义任务线）

@@ -137,14 +137,14 @@ export function DashboardPage() {
           />
           <DistributionCard
             title="添加状态"
-            subtitle="是否已导入游戏库"
+            subtitle="按 added_status 分布"
             rows={mountStats.byAdded}
             total={mounts?.length ?? 0}
             isLoading={mountsLoading}
           />
           <DistributionCard
             title="调试状态"
-            subtitle="debug_passed 校验结果"
+            subtitle="debug_status 校验结果"
             rows={mountStats.byDebug}
             total={mounts?.length ?? 0}
             isLoading={mountsLoading}

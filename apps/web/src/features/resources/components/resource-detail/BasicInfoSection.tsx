@@ -2,7 +2,11 @@ import { SectionCard } from "@/components/form/SectionCard";
 import { FormGroup } from "@/components/form/FormGroup";
 import { cn } from "@/shared/utils";
 import { ExternalLink } from "lucide-react";
-import type { Resource } from "@/shared/types";
+import {
+  ADDED_STATUS_OPTIONS,
+  DEBUG_STATUS_OPTIONS,
+} from "@/shared/resource-status";
+import type { AddedStatus, DebugStatus, Resource } from "@/shared/types";
 import { SPECIAL_FEATURE_META } from "../../lib/special-features";
 import { PET_TYPES, NPC_TYPES } from "../../constants";
 import type { FormState } from "../../hooks/useResourceForm";
@@ -229,23 +233,35 @@ export function BasicInfoSection({
           </>
         )}
         <FormGroup label="状态" compact={compact}>
-          <div className="flex h-[34px] items-center gap-4">
-            <label className="flex items-center gap-1.5 text-xs text-text-secondary">
-              <input
-                type="checkbox"
-                checked={form.debug_passed}
-                onChange={(e) => updateField("debug_passed", e.target.checked)}
-              />{" "}
-              调试通过
-            </label>
-            <label className="flex items-center gap-1.5 text-xs text-text-secondary">
-              <input
-                type="checkbox"
-                checked={form.added}
-                onChange={(e) => updateField("added", e.target.checked)}
-              />{" "}
-              已添加
-            </label>
+          <div className="flex h-[34px] items-center gap-3">
+            <select
+              className={selectCls}
+              value={form.debug_status}
+              onChange={(e) =>
+                updateField("debug_status", e.target.value as DebugStatus)
+              }
+              title="客户端实测状态"
+            >
+              {DEBUG_STATUS_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            <select
+              className={selectCls}
+              value={form.added_status}
+              onChange={(e) =>
+                updateField("added_status", e.target.value as AddedStatus)
+              }
+              title="补丁添加状态"
+            >
+              {ADDED_STATUS_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
           </div>
         </FormGroup>
       </div>

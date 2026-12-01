@@ -1,7 +1,7 @@
 id: 454
 model_folder: waterelemental2水元素坐骑
-debug_passed: false
-added: true
+debug_status: pending
+added_status: testing
 notes: |-
   ## 官方信息
   - **版本**：争霸艾泽拉斯（8.1.5，达萨罗之战）

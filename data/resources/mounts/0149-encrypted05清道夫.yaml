@@ -1,18 +1,40 @@
 id: 149
 model_folder: encrypted05清道夫
-debug_passed: false
-added: true
+debug_status: passed
+added_status: official
 notes: |-
+  ## ✅ 验证通过（2026-11-25 实机验证）
+  - 物品图标（战车图标 ability_garrosh_siege_engine）与物品名（乱码修复后）实机显示正常。
+
   ## 官方信息
   - **版本**：争霸艾泽拉斯（8.2）
   - **获取**：待查
   - [Wowhead 物品页](https://www.wowhead.com/cn/item=164571/%E6%B8%85%E9%81%93%E5%A4%AB)
   - **多人骑乘挂点**：1/2/19/20/21（位置未实测，启用前需客户端验证乘客落座点）
+
+  ## SpellIconID 修复（2026-11-24）
+  - **问题**：YAML 缺 `dbc.spell.icon_id`，wave 导出时 Spell.dbc #80144 的 SpellIconID
+    被静默写 0，客户端图标解析路径会除零崩溃（#132 INT_DIVIDE_BY_ZERO，
+    2026-11-23 测试服事故同因）。
+  - **修复**：SpellIcon.dbc 新增 #34846；Spell.dbc #80144 SpellIconID 0 → 34846；
+    YAML 补 `icon_id: 34846`。图标名现指向 ability_garrosh_siege_engine（见下节）。
+
+  ## 物品图标链修复（2026-11-25）
+  - **问题**：YAML `dbc.item.display_id: 0` 且 `item_template` 缺 `displayid` 字段
+    → Item.dbc/SQL 都写 0，物品在客户端无 ItemDisplayInfo 行 → 无图标。
+  - **修复**：ItemDisplayInfo.dbc 新增 #115844（备份 ItemDisplayInfo.dbc.bak-meatwagon）；
+    YAML 补 `display_id: 115844` + `displayid: 115844`；SQL 已导入测试服
+    （item_template.displayid=115844 已验证；首次导入因缺 utf8mb4 字符集致中文乱码，
+    已重新导入修复）。
+  - **图标贴图改用现有图标（2026-11-25）**：`inv_meatwagon.blp` 本地图标库没有且
+    CDN 被区域封锁拉不到 → SpellIcon #34846 与 ItemDisplayInfo #115844 改指
+    `ability_garrosh_siege_engine`（加尔鲁什攻城战车，外形同为战车，
+    备份 *.bak-iconswap）。图标链闭环，不再依赖外部贴图。
 drop: {}
 official_db:
   name: 清道夫
-  spell_icon_name: inv_meatwagon
-  icon_name: inv_meatwagon
+  spell_icon_name: ability_garrosh_siege_engine
+  icon_name: ability_garrosh_siege_engine
   spell_wowhead_url: https://www.wowhead.com/cn/spell=281554
   item_wowhead_url: https://www.wowhead.com/cn/item=164571
 dbc:
@@ -32,6 +54,7 @@ dbc:
   spell:
     id: 80144
     visual_id: 9140144
+    icon_id: 34846
     name: 清道夫
     description: 召唤或解散一架可以骑乘的清道夫。
     speed: 100
@@ -39,7 +62,7 @@ dbc:
     id: 164571
     class: 15
     subclass: 5
-    display_id: 0
+    display_id: 115844
     inventory_type: 0
     sheath: 0
 db:
@@ -79,6 +102,9 @@ db:
     name: 清道夫
     class: 15
     subclass: 5
+    # ItemDisplayInfo.dbc 行号（TrinityCore 约定）；115844 = 2026-11-25 新增行，
+    # InventoryIcon=inv_meatwagon（贴图本地图标库没有，见 notes）。
+    displayid: 115844
     spellid_1: 55884
     spelltrigger_1: 0
     spellcharges_1: -1

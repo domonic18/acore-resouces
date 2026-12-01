@@ -1,8 +1,10 @@
 id: 101
 model_folder: deathelementalmount罪触死亡行者
-debug_passed: false
-added: true
+debug_status: passed
+added_status: official
 notes: |-
+  ## ✅ 调试通过（2026-11-25 实机验证）
+
   ## 官方信息
   - **版本**：暗影国度（9.0）
   - **获取**：待查

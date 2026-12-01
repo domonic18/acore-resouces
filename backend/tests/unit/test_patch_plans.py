@@ -10,7 +10,7 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from app.schemas.resource import DropInfo, Mount
+from app.schemas.resource import AddedStatus, DebugStatus, DropInfo, Mount
 from app.schemas.vehicle import VehicleAccessory, VehicleConfig
 from app.services import dbc_query
 from app.services import mount_patch_builder as mpb
@@ -31,8 +31,8 @@ def sample_mount() -> Mount:
         id=3,
         model_folder="ardenwealdstagmount_test",
         preview_image=None,
-        debug_passed=True,
-        added=True,
+        debug_status=DebugStatus.PASSED,
+        added_status=AddedStatus.OFFICIAL,
         official_db={
             "name": "测试符文牡鹿",
             "spell_icon_name": "inv_ardenwealdstagmount_blue",
@@ -1279,6 +1279,59 @@ def test_apply_dbc_operations_captures_audit_records(
     assert edited["after"]["BloodID"] == 9
 
 
+@_requires_dbc_source
+def test_apply_dbc_operations_sorts_records_by_id(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """写出的 DBC 按 ID 升序排列，保证客户端二分查找可达。"""
+    import shutil as sh
+
+    from wow_dbc_tool import DBCFile
+
+    dbc_dir = tmp_path / "dbc"
+    dbc_dir.mkdir()
+    sh.copy2(mpb.WOW_DBC_DIR / "CreatureModelData.dbc", dbc_dir / "CreatureModelData.dbc")
+    monkeypatch.setattr(mpb, "WOW_DBC_DIR", dbc_dir)
+
+    def _ops(record_id: int) -> dict[str, list[tuple[None, dict[str, Any]]]]:
+        return {
+            "CreatureModelData.dbc": [
+                (
+                    None,
+                    {
+                        "action": "add",
+                        "record_id": record_id,
+                        "fields": {
+                            "ID": record_id,
+                            "Flags": 2,
+                            "ModelName": rf"creature\test\sort_{record_id}.m2",
+                            "ModelScale": 1.0,
+                            "BloodID": 1,
+                            "CollisionWidth": 0.6111,
+                            "CollisionHeight": 2.031,
+                            "MountHeight": 0.0,
+                            "AttachedEffectScale": 1.0,
+                        },
+                    },
+                )
+            ]
+        }
+
+    mpb.apply_dbc_operations(_ops(499997))
+    mpb.apply_dbc_operations(_ops(499996))
+
+    dbc = DBCFile(dbc_dir / "CreatureModelData.dbc")
+    dbc.load()
+    ids = [int(record.get("ID")) for record in dbc.records]
+    assert ids == sorted(ids)
+    assert 499996 in ids and 499997 in ids
+
+    # 新增行按 ID 落到正确位置，而不是追加到文件末尾。
+    assert ids.index(499996) < ids.index(499997)
+    assert ids.index(499996) < len(ids) - 1
+
+
 def test_validate_job_checks_creature_template_model_link(
     sample_mount: Mount,
     tmp_path: Path,
@@ -1708,3 +1761,45 @@ def test_next_free_id_vehicle() -> None:
     # 缺文件报错
     with pytest.raises(FileNotFoundError):
         dbc_query.next_free_id("NoSuchFile", 1)
+
+
+@_requires_dbc_source
+def test_validate_job_zero_ref_field_fails(
+    sample_mount: Mount,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """YAML 缺 icon_id → 计划将写 SpellIconID=0 → 零值校验失败（除零雷区）。"""
+    sample_mount.dbc.spell.icon_id = None
+    # 桩掉所有 DBC 记录查询：Spell #80000 不存在 → 构建时不会跳过该写入
+    _patch_spell_record(monkeypatch, 80000, None)
+
+    job_dir = tmp_path / "patch-jobs" / "mount_0003"
+    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+
+    result = mpb.validate_job(ctx, [])
+    zero_checks = [c for c in result.checks if c.name == "dbc_zero_ref_field"]
+    assert zero_checks, "缺少 SpellIconID 零值校验项"
+    assert all(c.passed is False for c in zero_checks)
+    assert result.passed is False
+
+
+@_requires_dbc_source
+def test_validate_job_zero_ref_skipped_when_record_exists(
+    sample_mount: Mount,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """记录已存在时构建跳过写入，零值校验不误报。"""
+    sample_mount.dbc.spell.icon_id = None
+    _patch_spell_record(
+        monkeypatch,
+        80000,
+        {"ID": 80000, "SpellIconID": 14357},
+    )
+
+    job_dir = tmp_path / "patch-jobs" / "mount_0003"
+    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+
+    result = mpb.validate_job(ctx, [])
+    assert not [c for c in result.checks if c.name == "dbc_zero_ref_field"]

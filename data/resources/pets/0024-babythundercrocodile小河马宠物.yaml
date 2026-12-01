@@ -1,8 +1,8 @@
 id: 24
 model_folder: babythundercrocodile小河马宠物
 preview_image: null
-debug_passed: false
-added: false
+debug_status: pending
+added_status: not_added
 notes: |-
   ## 官方信息
   - 自定义模型（babythundercrocodile），文件名"小河马"与实际物种不符

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from enum import StrEnum
 from typing import Annotated, Any, Literal, get_type_hints
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -8,6 +9,35 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from app.schemas.dbc import CreatureDisplayInfo, CreatureModelData, Item, Spell
 from app.schemas.sql import CreatureModelInfo, CreatureTemplate, ItemTemplate
 from app.schemas.vehicle import VehicleConfig
+
+
+class DebugStatus(StrEnum):
+    """客户端实测状态。"""
+
+    PENDING = "pending"  # 待调试
+    PASSED = "passed"  # 调试通过
+    FAILED = "failed"  # 调试不通过
+
+
+class AddedStatus(StrEnum):
+    """补丁添加状态。"""
+
+    NOT_ADDED = "not_added"  # 未添加
+    TESTING = "testing"  # 测试添加：已进补丁包，仅供测试
+    OFFICIAL = "official"  # 正式添加：随游戏补丁发布
+
+
+DEBUG_STATUS_LABELS: dict[DebugStatus, str] = {
+    DebugStatus.PENDING: "待调试",
+    DebugStatus.PASSED: "调试通过",
+    DebugStatus.FAILED: "调试不通过",
+}
+
+ADDED_STATUS_LABELS: dict[AddedStatus, str] = {
+    AddedStatus.NOT_ADDED: "未添加",
+    AddedStatus.TESTING: "测试添加",
+    AddedStatus.OFFICIAL: "正式添加",
+}
 
 
 def _normalize_optional_field(value: Any, hint: Any | None) -> Any:
@@ -77,8 +107,8 @@ class ResourceBase(BaseModel):
     id: int
     model_folder: str
     preview_image: str | None = None
-    debug_passed: bool = False
-    added: bool = False
+    debug_status: DebugStatus = DebugStatus.PENDING
+    added_status: AddedStatus = AddedStatus.NOT_ADDED
     created_at: datetime | None = None
     updated_at: datetime | None = None
     notes: str | None = None
@@ -87,6 +117,16 @@ class ResourceBase(BaseModel):
     official_db: OfficialDbInfo = Field(default_factory=OfficialDbInfo)
     dbc: DbcInfo = Field(default_factory=DbcInfo)
     db: DbInfo = Field(default_factory=DbInfo)
+
+    @property
+    def debug_passed(self) -> bool:
+        """是否调试通过（仅通过态为真；「调试不通过」不算通过）。"""
+        return self.debug_status is DebugStatus.PASSED
+
+    @property
+    def added(self) -> bool:
+        """是否已进入补丁包（正式添加与测试添加都算）。"""
+        return self.added_status is not AddedStatus.NOT_ADDED
 
     @field_validator("notes")
     @classmethod

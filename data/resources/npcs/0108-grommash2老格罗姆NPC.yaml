@@ -1,8 +1,8 @@
 id: 108
 model_folder: grommash2老格罗姆NPC
 preview_image: null
-debug_passed: false
-added: false
+debug_status: pending
+added_status: not_added
 drop:
   entry: null
   instance: null

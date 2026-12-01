@@ -78,3 +78,6 @@ backend/.env
 
 # Claude Code 本地配置（不入 Git）；.claude/skills/ 是项目资产，需入库
 .claude/settings.local.json
+
+# cc-connect 消息桥接运行时数据（不入 Git）
+.cc-connect/

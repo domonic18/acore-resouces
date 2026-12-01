@@ -1,7 +1,7 @@
 id: 465
 model_folder: zeppelinmount暗月飞船
-debug_passed: false
-added: true
+debug_status: passed
+added_status: official
 notes: |-
   ## 官方信息
   - **版本**：待查

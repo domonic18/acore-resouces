@@ -180,6 +180,7 @@ def run_mysql(sql: str) -> str:
             f"MYSQL_PWD={password}",
             settings.acore_mysql_container,
             "mysql",
+            "--default-character-set=utf8mb4",
             "-u",
             user,
             database,

@@ -13,6 +13,8 @@ from __future__ import annotations
 import json
 import re
 import shutil
+import struct
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -29,6 +31,7 @@ from app.schemas.patch import (
 )
 from app.schemas.resource import Mount, Resource
 from app.schemas.vehicle import OFFICIAL_MULTI_SEAT_VEHICLE_IDS
+from app.services.asset_closure import compute_closure
 from app.services.build_runner import BuildAlreadyRunningError, get_build_status
 from app.services.patch_reports import find_batch_for_job
 from app.services.resource_store import load_resource
@@ -190,6 +193,10 @@ CUSTOM_VEHICLE_FIELD_DEFAULTS: dict[str, Any] = {
 # 自建 VehicleSeat.dbc 记录的字段默认值取原版 2764（官方 312 的乘客位）实测；
 # 只改 ID / AttachmentID / 三个偏移，其余沿用。
 CUSTOM_VEHICLE_SEAT_DEFAULTS: dict[str, Any] = {
+    # m_flags 列被 wow-dbc-tool schema 误标为 float（Field_3_3_5_12213_001），
+    # 按位写入官方 2764 的 0xDE00800B（含 CAN_ENTER_OR_EXIT，缺它 AC 不认座位）；
+    # 不填会被 add 补零，乘客将无法上座。
+    "Field_3_3_5_12213_001": struct.unpack("<f", struct.pack("<I", 0xDE00800B))[0],
     "EnterSpeed": 10.0,
     "EnterGravity": 19.29,
     "EnterMinDuration": 0.6,
@@ -215,8 +222,10 @@ CUSTOM_VEHICLE_SEAT_DEFAULTS: dict[str, Any] = {
     "VehicleEnterAnim": 226,
     "VehicleExitAnim": 107,
     "VehicleRideAnimLoop": 158,
+    "Field_3_3_5_12213_034": 1,
     "VehicleExitAnimBone": 1,
     "VehicleEnterAnimBone": 1,
+    "Field_3_3_5_12213_043": 2.000011444091797,
     "VehicleAbilityDisplay": 1,
 }
 
@@ -255,6 +264,7 @@ def build_assets_json(resource: Resource) -> dict[str, Any]:
         if assets.resource_dir.exists()
         else None
     )
+    closure = compute_closure(resource)
 
     return {
         "resource_type": resource.resource_type,
@@ -273,6 +283,19 @@ def build_assets_json(resource: Resource) -> dict[str, Any]:
         "image_files": [_asset_file_to_dict(f) for f in assets.image_files],
         "icon_files": [_asset_file_to_dict(f) for f in assets.icon_files],
         "anim_files": [_asset_file_to_dict(f) for f in assets.anim_files],
+        # 客户端文件闭包：补丁只发这些（模型 → 皮肤 → 贴图 → 外部动画）。
+        # 闭包解析不出来时 resolved=False，打包退回整目录复制（旧行为）。
+        "closure_resolved": closure.model_file is not None,
+        "client_files": [
+            {
+                "relative_path": str(item.source.relative_to(settings.project_root)),
+                "mpq_path": item.mpq_path,
+            }
+            for item in closure.files
+        ],
+        "closure_missing": closure.missing,
+        "closure_unused_missing": closure.unused_missing,
+        "closure_excluded": closure.excluded,
     }
 
 
@@ -405,6 +428,7 @@ def build_dbc_plan(resource: Resource) -> DBCPlan:
                 **SPELL_COMMON_FIELDS,
                 **spell_template,
                 "EffectMiscValue_1": int(ct_entry),
+                # 缺 icon_id 静默取 0 是客户端除零雷区（见 DBC_ZERO_REF_FIELDS）
                 "SpellIconID": int(spell.get("icon_id", 0)),
                 "Name_Lang_deDE": spell_name,
                 "Description_Lang_deDE": description,
@@ -467,6 +491,7 @@ def build_dbc_plan(resource: Resource) -> DBCPlan:
                             "ClassID": int(item.get("class", 15)),
                             "SubclassID": int(item.get("subclass", 5)),
                             "Material": int(item.get("material", 4)),
+                            # 缺 display_id 静默取 0 是客户端除零雷区（见 DBC_ZERO_REF_FIELDS）
                             "DisplayInfoID": int(item.get("display_id", 0)),
                             "InventoryType": int(item.get("inventory_type", 0)),
                             "SheatheType": int(item.get("sheath", 0)),
@@ -533,6 +558,56 @@ def build_dbc_plan(resource: Resource) -> DBCPlan:
         spell_profile=spell_profile,
         plans=plans,
     )
+
+
+# 客户端除零雷区字段：写入 0 会让客户端在图标/模型解析路径触发
+# #132 INT_DIVIDE_BY_ZERO（2026-11-23 测试服崩溃复盘：YAML 缺 icon_id /
+# display_id 时导出静默取 0，SpellIcon.dbc / ItemDisplayInfo.dbc 引用悬空）。
+# 两个 scale 字段为防御项（0 缩放必异常）。导出层不拦截（保持数据不全
+# 仍可建任务的工作流），由预检 issue 与构建校验统一亮红灯；
+# wow-dbc-tool 侧写入时另有 warnings 提示，不设门禁。
+DBC_ZERO_REF_FIELDS: dict[str, str] = {
+    "SpellIconID": "dbc.spell.icon_id",
+    "DisplayInfoID": "dbc.item.display_id",
+    "CreatureModelScale": "dbc.creature_display_info.scale",
+    "ModelScale": "dbc.creature_model_data.model_scale",
+}
+
+
+@dataclass(frozen=True)
+class ZeroRefFinding:
+    """DBC 计划中将写入 0 的雷区字段。"""
+
+    dbc_file: str
+    record_id: int
+    field: str
+    message: str
+
+
+def scan_zero_ref_warnings(dbc_plan: DBCPlan) -> list[ZeroRefFinding]:
+    """扫描 DBC 计划中写入 0 的除零雷区字段。
+
+    预检（mount_preview）与构建校验（mount_patch_builder）共用本扫描，
+    保证两处判定一致。
+    """
+    findings: list[ZeroRefFinding] = []
+    for plan_file in dbc_plan.plans:
+        for op in plan_file.operations:
+            for field in DBC_ZERO_REF_FIELDS:
+                if op.fields.get(field) == 0:
+                    findings.append(
+                        ZeroRefFinding(
+                            dbc_file=plan_file.dbc_file,
+                            record_id=op.record_id,
+                            field=field,
+                            message=(
+                                f"{plan_file.dbc_file} #{op.record_id} 的 {field} 将写入 0"
+                                f"（YAML 缺少 {DBC_ZERO_REF_FIELDS[field]}），"
+                                "客户端解析时有除零崩溃风险，请补全数据后再构建"
+                            ),
+                        )
+                    )
+    return findings
 
 
 def build_sql_plan(resource: Resource) -> SQLPlan:

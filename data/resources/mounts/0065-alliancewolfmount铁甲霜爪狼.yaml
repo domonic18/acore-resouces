@@ -1,7 +1,7 @@
 id: 65
 model_folder: alliancewolfmount铁甲霜爪狼
-debug_passed: false
-added: true
+debug_status: passed
+added_status: official
 notes: |-
   ## 官方信息
   - **版本**：争霸艾泽拉斯（8.3）

@@ -1,8 +1,8 @@
 id: 35
 model_folder: cenarius2_nightmare3大红塞纳刘斯NPC
 preview_image: null
-debug_passed: false
-added: false
+debug_status: pending
+added_status: not_added
 drop:
   entry: null
   instance: null

@@ -1,8 +1,14 @@
 id: 23
 model_folder: bloodtickmount跃泽吮血蛛
-debug_passed: false
-added: true
+debug_status: failed
+added_status: not_added
 notes: |-
+  ## ⛔ 调试不通过（2026-11-25 实机验证，已从补丁 lineup 撤下，added=false）
+  - **不通过原因**：召唤后**口部特效显示异常**（用户实机确认）。疑似模型附带的
+    粒子/特效发射器在 3.3.5 客户端下渲染异常（现代模型特效格式不兼容），未深挖。
+  - **复活条件**：剥离或修复口部粒子发射器（M2 特效块），或换模型；复活时
+    `patch build --jobs mount_0023 --force` 重新生成。
+
   ## 官方信息
   - **版本**：争霸艾泽拉斯（8.2）
   - **获取**：地图掉落（纳兹米尔）

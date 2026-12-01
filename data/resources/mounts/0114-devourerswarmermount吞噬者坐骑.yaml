@@ -1,8 +1,10 @@
 id: 114
 model_folder: devourerswarmermount吞噬者坐骑
-debug_passed: false
-added: true
+debug_status: passed
+added_status: official
 notes: |-
+  ## ✅ 调试通过（2026-11-25 实机验证）
+
   ## 官方信息
   - **版本**：暗影国度（9.1）
   - **获取**：掉落（歼灭者孔斯罗格兹，刻希亚）

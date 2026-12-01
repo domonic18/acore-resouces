@@ -1,0 +1,212 @@
+"""dbc_merge 单元测试（用构造出来的 WDBC 夹具，不依赖真实客户端）。"""
+
+from __future__ import annotations
+
+import struct
+from pathlib import Path
+
+import pytest
+
+from app.services.client_state import dbc_ids
+from app.services.dbc_merge import (
+    DbcMergeError,
+    merge_table,
+    verify_mpq_preserves_client_rows,
+    verify_row_preservation,
+)
+
+
+def _wdbc(records: list[tuple[int, ...]], *, field_count: int = 8) -> bytes:
+    """构造 WDBC 字节流（字段全为 int32，无字符串块）。"""
+    record_size = field_count * 4
+    body = b"".join(struct.pack(f"<{field_count}I", *record) for record in records)
+    header = b"WDBC" + struct.pack("<4I", len(records), field_count, record_size, 0)
+    return header + body
+
+
+def _item_row(item_id: int, display_id: int = 100) -> tuple[int, ...]:
+    """一条 Item.dbc 记录（ID + 7 个 int32 字段）。"""
+    return (item_id, 0, 0, 0, 0, display_id, 0, 0)
+
+
+def _write(tmp_path: Path, name: str | Path, data: bytes) -> Path:
+    """按逻辑表名落盘——wow-dbc-tool 按文件名查 schema，名字不能随意改。"""
+    path = tmp_path / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+    return path
+
+
+class TestMergeTable:
+    def test_copies_our_table_when_client_has_none(self, tmp_path: Path) -> None:
+        ours = _write(tmp_path, "Item.dbc", _wdbc([_item_row(1), _item_row(2)]))
+        out = tmp_path / "out" / "Item.dbc"
+        result = merge_table("Item.dbc", ours, out, None)
+        assert out.read_bytes() == ours.read_bytes()
+        assert result.client_rows == 0
+        assert result.our_rows == 2
+        assert result.merged_rows == 2
+        assert result.restored_ids == []
+
+    def test_keeps_our_file_verbatim_when_client_rows_are_subset(self, tmp_path: Path) -> None:
+        ours = _write(tmp_path, "Item.dbc", _wdbc([_item_row(1), _item_row(2)]))
+        client = _write(tmp_path, Path("client") / "Item.dbc", _wdbc([_item_row(1)]))
+        out = tmp_path / "out" / "Item.dbc"
+        result = merge_table("Item.dbc", ours, out, [client])
+        # 不重写：字符串块顺序不动，客户端有而我们没有的行数为 0
+        assert out.read_bytes() == ours.read_bytes()
+        assert result.restored_ids == []
+        assert result.merged_rows == 2
+
+    def test_records_conflicts_when_same_id_differs(self, tmp_path: Path) -> None:
+        ours = _write(tmp_path, "Item.dbc", _wdbc([_item_row(1, 100), _item_row(2, 101)]))
+        client = _write(tmp_path, Path("client") / "Item.dbc", _wdbc([_item_row(2, 999)]))
+        out = tmp_path / "out" / "Item.dbc"
+        result = merge_table("Item.dbc", ours, out, [client])
+        assert result.conflict_ids == [2]
+        # 冲突保留我们的值
+        assert out.read_bytes() == ours.read_bytes()
+
+    def test_restores_client_only_rows(self, tmp_path: Path) -> None:
+        ours = _write(tmp_path, "Item.dbc", _wdbc([_item_row(1), _item_row(2)]))
+        client = _write(
+            tmp_path,
+            Path("client") / "Item.dbc",
+            _wdbc([_item_row(1), _item_row(2), _item_row(90007)]),
+        )
+        out = tmp_path / "out" / "Item.dbc"
+        result = merge_table("Item.dbc", ours, out, [client], client_source="patch-zhCN-5.mpq")
+        assert result.restored_ids == [90007]
+        assert result.merged_rows == 3
+        assert dbc_ids(out.read_bytes()) == {1, 2, 90007}
+
+    def test_merged_rows_sorted_by_id(self, tmp_path: Path) -> None:
+        # 客户端按 ID 二分查找，追加行落在升序区间外会查不到
+        ours = _write(tmp_path, "Item.dbc", _wdbc([_item_row(10)]))
+        client = _write(tmp_path, Path("client") / "Item.dbc", _wdbc([_item_row(5), _item_row(10)]))
+        out = tmp_path / "out" / "Item.dbc"
+        merge_table("Item.dbc", ours, out, [client])
+        data = out.read_bytes()
+        record_count = struct.unpack_from("<I", data, 4)[0]
+        record_size = struct.unpack_from("<I", data, 12)[0]
+        ids = [
+            struct.unpack_from("<I", data, 20 + index * record_size)[0]
+            for index in range(record_count)
+        ]
+        assert ids == sorted(ids)
+
+    def test_shape_mismatch_raises(self, tmp_path: Path) -> None:
+        ours = _write(tmp_path, "Item.dbc", _wdbc([_item_row(1)]))
+        client = _write(tmp_path, Path("client") / "Item.dbc", _wdbc([(1, 2)], field_count=2))
+        with pytest.raises(DbcMergeError, match="字段布局不一致"):
+            merge_table("Item.dbc", ours, tmp_path / "out.dbc", [client])
+
+    def test_missing_rows_without_schema_raises(self, tmp_path: Path) -> None:
+        # SpellIcon.dbc 的 schema 是空壳，没有注册 schema 就不能补行
+        ours = _write(tmp_path, "SpellIcon.dbc", _wdbc([(1, 0, 0, 0, 0, 0, 0, 0)]))
+        client = _write(
+            tmp_path,
+            Path("client") / "SpellIcon.dbc",
+            _wdbc([(1, 0, 0, 0, 0, 0, 0, 0), (2, 0, 0, 0, 0, 0, 0, 0)]),
+        )
+        with pytest.raises(DbcMergeError, match="schema"):
+            merge_table("SpellIcon.dbc", ours, tmp_path / "out.dbc", [client])
+
+    def test_result_dict_shape(self, tmp_path: Path) -> None:
+        ours = _write(tmp_path, "Item.dbc", _wdbc([_item_row(1)]))
+        client = _write(tmp_path, Path("client") / "Item.dbc", _wdbc([_item_row(1), _item_row(2)]))
+        result = merge_table(
+            "Item.dbc",
+            ours,
+            tmp_path / "out.dbc",
+            [client],
+            client_source="patch-zhCN-5.mpq",
+            client_form="numeric",
+        )
+        payload = result.to_dict()
+        assert payload["table"] == "Item.dbc"
+        assert payload["client_source"] == "patch-zhCN-5.mpq"
+        assert payload["client_form"] == "numeric"
+        assert payload["restored_count"] == 1
+        assert payload["restored_ids"] == [2]
+        assert payload["missing_ids"] == []
+
+
+class TestVerifyRowPreservation:
+    def test_reports_missing_ids(self, tmp_path: Path) -> None:
+        merged = _write(tmp_path, Path("merged") / "Item.dbc", _wdbc([_item_row(1)]))
+        client = _write(
+            tmp_path, Path("client") / "Item.dbc", _wdbc([_item_row(1), _item_row(90007)])
+        )
+        assert verify_row_preservation(merged, client) == [90007]
+
+    def test_passes_when_superset(self, tmp_path: Path) -> None:
+        merged = _write(tmp_path, Path("merged") / "Item.dbc", _wdbc([_item_row(1), _item_row(2)]))
+        client = _write(tmp_path, Path("client") / "Item.dbc", _wdbc([_item_row(1)]))
+        assert verify_row_preservation(merged, client) == []
+
+
+class TestVerifyMpqPreservesClientRows:
+    """校验 MPQ 里的表是否覆盖客户端表的全部行（发布前的最后一道闸）。"""
+
+    def _patch_mpq(self, monkeypatch: pytest.MonkeyPatch, tables: dict[str, bytes]) -> Path:
+        """伪造 MPQ 读取：清单与文件内容由测试给定。"""
+        from app.services import dbc_merge
+
+        listing = {f"dbfilesclient\\{name}".lower(): name for name in tables}
+        monkeypatch.setattr(dbc_merge, "mpq_listing", lambda _path: listing)
+        monkeypatch.setattr(dbc_merge, "mpq_read", lambda _path, inner: tables[inner])
+        return Path("fake-patch.mpq")
+
+    def test_reports_table_missing_client_rows(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        client = _write(
+            tmp_path, Path("client") / "Item.dbc", _wdbc([_item_row(1), _item_row(90007)])
+        )
+
+        class _Resolved:
+            def __init__(self) -> None:
+                self.archive = type("A", (), {"label": "patch-zhCN-5.mpq"})()
+                self.form = "numeric"
+
+        class _State:
+            available = True
+
+            def resolve_dbc_copies(
+                self, _table: str, *, reference: object = None, scope: str = "publisher"
+            ) -> list[_Resolved]:
+                return [_Resolved()]
+
+            def extract_table(self, _resolved: object, name: str | None = None) -> Path:
+                return client
+
+        mpq = self._patch_mpq(monkeypatch, {"Item.dbc": _wdbc([_item_row(1)])})
+        problems = verify_mpq_preserves_client_rows(mpq, _State())  # type: ignore[arg-type]
+        assert len(problems) == 1
+        assert "90007" in problems[0]
+
+    def test_passes_when_mpq_table_is_superset(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        client = _write(tmp_path, Path("client") / "Item.dbc", _wdbc([_item_row(1)]))
+        client_bytes = client.read_bytes()
+
+        class _Resolved:
+            def __init__(self) -> None:
+                self.archive = type("A", (), {"label": "patch-zhCN-5.mpq"})()
+                self.form = "path"
+
+        class _State:
+            available = True
+
+            def resolve_dbc_copies(
+                self, _table: str, *, reference: object = None, scope: str = "publisher"
+            ) -> list[_Resolved]:
+                return [_Resolved()]
+
+            def extract_table(self, _resolved: object, name: str | None = None) -> Path:
+                return client
+
+        mpq = self._patch_mpq(monkeypatch, {"Item.dbc": client_bytes})
+        assert verify_mpq_preserves_client_rows(mpq, _State()) == []  # type: ignore[arg-type]

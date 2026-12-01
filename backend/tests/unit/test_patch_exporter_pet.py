@@ -14,7 +14,7 @@ import pytest
 from app.schemas.resource import Pet
 from app.services import mount_patch_builder as mpb
 from app.services.mount_preview import build_patch_preview
-from app.services.patch_exporter import build_dbc_plan, build_sql_plan
+from app.services.patch_exporter import build_dbc_plan, build_sql_plan, scan_zero_ref_warnings
 
 
 @pytest.fixture
@@ -216,3 +216,45 @@ def test_generate_sql_writes_to_pet_subdir(
     assert "-- Resource ID: 0001" in content
     assert "自定义小宠物：测试小奶牛" in content
     assert "INSERT INTO `item_template`" in content
+
+
+def test_scan_zero_ref_warnings_flags_missing_refs(sample_pet: Pet) -> None:
+    """YAML 缺 icon_id/display_id 时扫描器命中 SpellIconID/DisplayInfoID。"""
+    sample_pet.dbc.spell.icon_id = None
+    sample_pet.dbc.item.display_id = None
+    findings = scan_zero_ref_warnings(build_dbc_plan(sample_pet))
+
+    flagged = {(f.dbc_file, f.field) for f in findings}
+    assert ("Spell.dbc", "SpellIconID") in flagged
+    assert ("Item.dbc", "DisplayInfoID") in flagged
+    assert all("除零" in f.message for f in findings)
+
+
+def test_scan_zero_ref_warnings_clean_plan(sample_pet: Pet) -> None:
+    """字段齐全的计划零命中。"""
+    assert scan_zero_ref_warnings(build_dbc_plan(sample_pet)) == []
+
+
+def test_preview_zero_ref_blocks_ready(sample_pet: Pet) -> None:
+    """预检对将写入 0 的引用字段报 error issue，ready 置 False。
+
+    改用基线中不存在的 spell/item ID，避免命中「记录已存在 → 构建跳过」
+    的抑制逻辑。
+    """
+    sample_pet.dbc.spell.icon_id = None
+    sample_pet.dbc.spell.id = 88010
+    sample_pet.dbc.item.id = 99010
+    preview = build_patch_preview(sample_pet)
+
+    zero_issues = [i for i in preview.issues if i.code == "dbc_zero_ref"]
+    assert any("SpellIconID" in i.message for i in zero_issues)
+    assert all(i.severity == "error" for i in zero_issues)
+    assert preview.ready is False
+
+
+def test_preview_zero_ref_skipped_when_record_exists(sample_pet: Pet) -> None:
+    """记录已存在时构建会跳过写入，零值引用不再报（避免误拦）。"""
+    sample_pet.dbc.spell.icon_id = None
+    preview = build_patch_preview(sample_pet, id_cache={"Spell.dbc": {80010}})
+
+    assert not [i for i in preview.issues if i.code == "dbc_zero_ref"]

@@ -42,14 +42,20 @@ export interface VehicleConfig {
   accessories: VehicleAccessory[];
 }
 
+/** 客户端实测状态：待调试 / 调试通过 / 调试不通过 */
+export type DebugStatus = "pending" | "passed" | "failed";
+
+/** 补丁添加状态：未添加 / 测试添加（仅进补丁包测试）/ 正式添加（随游戏补丁发布） */
+export type AddedStatus = "not_added" | "testing" | "official";
+
 export interface Resource {
   id: number;
   resource_type: "mount" | "pet" | "npc";
   model_folder: string;
   name: string;
   preview_image: string | null;
-  debug_passed: boolean;
-  added: boolean;
+  debug_status: DebugStatus;
+  added_status: AddedStatus;
   created_at: string | null;
   updated_at: string | null;
   notes?: string | null;
@@ -92,8 +98,8 @@ export interface ResourceUpdate {
   dbc_creature_display_info?: Record<string, unknown>;
   db_item_template?: Record<string, unknown>;
   db_creature_template?: Record<string, unknown>;
-  debug_passed?: boolean;
-  added?: boolean;
+  debug_status?: DebugStatus;
+  added_status?: AddedStatus;
 }
 
 export interface DuplicateIssueResource {

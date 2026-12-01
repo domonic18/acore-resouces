@@ -36,7 +36,7 @@ def test_yaml_round_trip_preserves_features() -> None:
         model_folder="folder",
         special_features=["双人骑乘", "修理"],
     )
-    dumped = yaml.safe_load(yaml.safe_dump(resource.model_dump()))
+    dumped = yaml.safe_load(yaml.safe_dump(resource.model_dump(mode="json")))
     restored = Mount(**dumped)
     assert restored.special_features == ["双人骑乘", "修理"]
 

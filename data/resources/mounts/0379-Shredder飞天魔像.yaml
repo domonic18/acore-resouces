@@ -1,7 +1,7 @@
 id: 379
 model_folder: Shredder飞天魔像
-debug_passed: false
-added: true
+debug_status: pending
+added_status: testing
 notes: |-
   ## 官方信息
   - **版本**：熊猫人之谜（5.4，工程学制造）

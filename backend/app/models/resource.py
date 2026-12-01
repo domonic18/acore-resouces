@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, Integer, String, Text
+from sqlalchemy import Column, Integer, String, Text
 from sqlalchemy.orm import declarative_mixin, declared_attr
 
 from app.db.session import Base
@@ -11,8 +11,8 @@ class ResourceMixin:
     id = Column(Integer, primary_key=True)
     model_folder = Column(String, nullable=False, index=True)
     preview_image = Column(String, nullable=True)
-    debug_passed = Column(Boolean, default=False)
-    added = Column(Boolean, default=False)
+    debug_status = Column(String, nullable=True)
+    added_status = Column(String, nullable=True)
     tags = Column(Text, nullable=True)
     raw_yaml = Column(Text, nullable=False)
 

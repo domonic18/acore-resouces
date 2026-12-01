@@ -24,6 +24,26 @@ from app.services.patch_reports import find_batch_for_job
 
 PENDING_BATCH_ID = "pending"
 
+_JOB_STATUSES: frozenset[str] = frozenset({"requested", "generated", "applied", "failed"})
+
+
+def _job_status(job: dict[str, Any]) -> PatchJobStatus:
+    """任务状态归一化。
+
+    job.json 由 builder/外部脚本裸写，可能出现枚举外的状态（如 cancelled），
+    直接透传会让 Pydantic 校验失败、整个批次列表接口 500。未知状态按 failed 处理。
+
+    Args:
+        job: 裸读的任务字典。
+
+    Returns:
+        合法的任务状态。
+    """
+    raw = str(job.get("status") or "requested")
+    if raw in _JOB_STATUSES:
+        return cast(PatchJobStatus, raw)
+    return "failed"
+
 
 def _job_has_validation_report(job: dict[str, Any]) -> bool:
     """该任务是否查得到校验报告。
@@ -80,7 +100,7 @@ def _batch_created_at(key: str, jobs: list[dict[str, Any]]) -> str | None:
 
 def _aggregate_status(jobs: list[dict[str, Any]]) -> PatchJobStatus:
     """聚合批次状态：含 failed 优先 failed；全部 generated/applied 才算 generated。"""
-    statuses = {str(j.get("status") or "requested") for j in jobs}
+    statuses = {_job_status(j) for j in jobs}
     if "failed" in statuses:
         return "failed"
     if statuses and statuses <= {"generated", "applied"}:
@@ -195,7 +215,7 @@ def list_patch_batches(status: PatchJobStatus | None = None) -> list[PatchBatch]
                 job_id=str(j.get("job_id") or "?"),
                 resource_id=int(j.get("resource_id") or 0),
                 resource_name=str(j.get("resource_name") or j.get("resource_model_folder") or "?"),
-                status=cast(PatchJobStatus, str(j.get("status") or "requested")),
+                status=_job_status(j),
                 completed_at=j.get("completed_at"),
                 summary=j.get("summary"),
                 audit=audits.get(str(j.get("job_id"))),

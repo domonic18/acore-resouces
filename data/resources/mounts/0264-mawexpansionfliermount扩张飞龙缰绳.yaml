@@ -1,7 +1,7 @@
 id: 264
 model_folder: mawexpansionfliermount扩张飞龙缰绳
-debug_passed: false
-added: true
+debug_status: pending
+added_status: testing
 notes: |-
   ## 官方信息
   - **版本**：暗影国度（9.1）

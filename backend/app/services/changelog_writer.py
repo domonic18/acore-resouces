@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from app.core.config import settings
+from app.schemas.resource import AddedStatus
 from app.services.ai_config_service import (
     EffectiveAiConfig,
     chat_completions,
@@ -66,7 +67,7 @@ def build_context(
                 "mount_type": res.mount_type,
                 "subtype": res.subtype,
                 "star_rating": res.star_rating,
-                "already_in_game": bool(res.added),
+                "already_in_game": res.added_status is AddedStatus.OFFICIAL,
                 "item_wowhead_url": res.official_db.item_wowhead_url,
                 "acquisition": drop,
             }
@@ -167,7 +168,14 @@ def render_template(ctx: dict[str, Any]) -> str:
     else:
         lines.append("- SQL：无新增（所有坐骑 SQL 均已存在）")
     lines += [
-        "- MPQ 应用：发布后的 `patch-zhCN-*.mpq` 放入客户端 `Data/` 目录即可生效",
+        "- MPQ 应用：把 `patch-zhCN-*.mpq` 放进客户端 `Data/zhCN/` 目录",
+        "- 清理旧补丁：删掉 `Data/zhCN/` 下**我们之前发的**旧补丁（7/8 号，"
+        "以及从我们这里下载过的 6 号）；**官方发行方的 `patch-zhCN.MPQ`、"
+        "`patch-zhCN-2.MPQ`…`patch-zhCN-6.mpq` 必须保留**"
+        "（游戏原有自定义物品的行在这些补丁里，删了会丢图标）",
+        "- 若 `patch-zhCN-6.mpq` 位置上是我们旧的同名补丁，删掉它后启动一次游戏，"
+        "启动器会自动重新下载官方 6 号",
+        "- 重新下载本次补丁（同名覆盖），必要时清 `Data/cache/` 后重启客户端",
         "",
     ]
     return "\n".join(lines)

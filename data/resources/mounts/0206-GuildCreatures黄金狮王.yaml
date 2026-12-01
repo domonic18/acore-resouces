@@ -1,7 +1,7 @@
 id: 206
 model_folder: GuildCreatures黄金狮王
-debug_passed: false
-added: true
+debug_status: pending
+added_status: testing
 notes: |-
   ## 官方信息
   - **版本**：大地的裂变（4.1，公会商人）

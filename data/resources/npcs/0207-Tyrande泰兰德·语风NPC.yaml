@@ -1,8 +1,8 @@
 id: 207
 model_folder: Tyrande泰兰德·语风NPC
 preview_image: null
-debug_passed: false
-added: false
+debug_status: pending
+added_status: not_added
 drop:
   entry: null
   instance: null

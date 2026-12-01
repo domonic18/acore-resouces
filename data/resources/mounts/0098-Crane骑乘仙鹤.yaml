@@ -1,8 +1,13 @@
 id: 98
 model_folder: Crane骑乘仙鹤
-debug_passed: false
-added: true
+debug_status: failed
+added_status: testing
 notes: |-
+  ## ⛔ 调试不通过（2026-11-25 定案）：挂件白色
+  - **症状**：挂件白色，与 #97 同模型同问题——TV2 槽（m2 贴图[1] type12）未设置，
+    文件夹无对应挂件贴图，未做修复尝试（#97 同色补法已实测颜色不对）。
+  - 后续如需修复需官方贴图或美术制作，成本高。
+
   ## 官方信息
   - **版本**：熊猫人之谜（5.0）
   - **获取**：商人出售（锦绣谷）

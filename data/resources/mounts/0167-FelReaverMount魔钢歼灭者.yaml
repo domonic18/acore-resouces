@@ -1,8 +1,11 @@
 id: 167
 model_folder: FelReaverMount魔钢歼灭者
-debug_passed: false
-added: true
+debug_status: passed
+added_status: official
 notes: |-
+  ## ✅ 调试通过（2026-11-26 实机验证）
+  - 魔钢歼灭者：`.add 123890` 学习、召唤、骑乘正常（坐骑法术 80162 / 物品 123890）。
+
   ## 官方信息
   - **版本**：德拉诺之王（6.2，地狱火堡垒）
   - **获取**：掉落（阿克蒙德，地狱火堡垒）

@@ -1,7 +1,7 @@
 id: 139
 model_folder: DRAKEMOUNT邪能幼龙
-debug_passed: false
-added: true
+debug_status: pending
+added_status: testing
 notes: |-
   ## 官方信息
   - **版本**：巫妖王之怒（3.x，玛里苟斯）

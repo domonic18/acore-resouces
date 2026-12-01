@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.schemas.dbc import CreatureDisplayInfo, CreatureModelData, Item, Spell
-from app.schemas.resource import Resource
+from app.schemas.resource import AddedStatus, DebugStatus, Resource
 from app.schemas.resource_update import ResourceUpdateRequest
 from app.schemas.sql import CreatureTemplate, ItemTemplate
 from app.services.resource_store import list_resources, load_resource, save_resource
@@ -174,10 +174,10 @@ def update_resource_fields(
         resource.db.item_template = body.db_item_template or ItemTemplate()
     if "db_creature_template" in body.model_fields_set:
         resource.db.creature_template = body.db_creature_template or CreatureTemplate()
-    if "debug_passed" in body.model_fields_set:
-        resource.debug_passed = body.debug_passed or False
-    if "added" in body.model_fields_set:
-        resource.added = body.added or False
+    if "debug_status" in body.model_fields_set:
+        resource.debug_status = body.debug_status or DebugStatus.PENDING
+    if "added_status" in body.model_fields_set:
+        resource.added_status = body.added_status or AddedStatus.NOT_ADDED
 
     duplicate_issues = check_duplicate_resource_ids(
         [r for r in list_resources("mount") if r.id != resource.id] + [resource],

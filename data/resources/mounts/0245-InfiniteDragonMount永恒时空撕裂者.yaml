@@ -1,7 +1,7 @@
 id: 245
 model_folder: InfiniteDragonMount永恒时空撕裂者
-debug_passed: false
-added: true
+debug_status: pending
+added_status: testing
 notes: |-
   ## 官方信息
   - **版本**：待查

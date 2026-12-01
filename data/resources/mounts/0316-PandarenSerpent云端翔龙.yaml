@@ -1,7 +1,7 @@
 id: 316
 model_folder: PandarenSerpent云端翔龙
-debug_passed: false
-added: true
+debug_status: failed
+added_status: testing
 notes: |-
   ## 官方信息
   - **版本**：争霸艾泽拉斯（8.3）

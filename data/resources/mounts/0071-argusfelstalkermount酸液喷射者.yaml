@@ -1,8 +1,15 @@
 id: 71
 model_folder: argusfelstalkermount酸液喷射者
-debug_passed: false
-added: true
+debug_status: passed
+added_status: official
 notes: |-
+  ## ✅ 调试通过（2026-11-25 实机验证）
+  - **症状**：脖子一圈白色（用户实机反馈）。
+  - **根因**：m2 贴图表健康，但 TV2 槽（贴图[5] type12）被批次引用而 YAML
+    未设置 → 脖子护甲圈采样空贴图发白。
+  - **修复**：补 `texture_variation_2: argusfelstalkermountgrey`（与 bodygrey
+    对应的灰系护甲贴图变体），实机显示正常，定案通过。
+
   ## 官方信息
   - **版本**：军团再临（7.3，阿古斯）
   - **获取**：掉落（吞噬者斯克里格，艾瑞达斯）
@@ -28,6 +35,9 @@ dbc:
     scale: 1.0
     opacity: 255
     texture_variation_1: argusfelstalkermount_bodygrey
+    # TV2 槽（m2 贴图[5] type12）被批次引用但此前未设置 → 脖子护甲圈采样空贴图发白；
+    # 补同名护甲贴图变体（灰系，与 bodygrey 对应）后实机显示正常（2026-11-25 验证通过）。
+    texture_variation_2: argusfelstalkermountgrey
   spell:
     id: 80066
     visual_id: 9140066

@@ -30,6 +30,7 @@ from app.services.patch_exporter import (
     build_assets_json,
     build_dbc_plan,
     build_sql_plan,
+    scan_zero_ref_warnings,
 )
 from app.services.resource_store import list_resources
 from app.services.resource_validation import (
@@ -74,7 +75,12 @@ def build_patch_preview(
 
     dbc_plan, sql_plan = _build_plans(resource, issues)
 
-    for occupied in find_existing_dbc_records(dbc_plan, id_cache):
+    existing_records = find_existing_dbc_records(dbc_plan, id_cache)
+    existing_refs = {
+        (rec["dbc_file"], rec["record_id"]) for rec in existing_records if rec["exists"]
+    }
+
+    for occupied in existing_records:
         if occupied["exists"]:
             issues.append(
                 PreviewIssue(
@@ -87,6 +93,19 @@ def build_patch_preview(
                     actual=occupied["record_id"],
                 )
             )
+
+    # 除零雷区：计划中将写入 0 的引用字段。已存在的记录构建时会跳过、
+    # 不会真的写入 0，因此不报。
+    for finding in scan_zero_ref_warnings(dbc_plan):
+        if (finding.dbc_file, finding.record_id) in existing_refs:
+            continue
+        issues.append(
+            PreviewIssue(
+                severity="error",
+                code="dbc_zero_ref",
+                message=finding.message,
+            )
+        )
 
     assets = PreviewAssets(**build_assets_json(resource))
     _check_assets(assets, issues)

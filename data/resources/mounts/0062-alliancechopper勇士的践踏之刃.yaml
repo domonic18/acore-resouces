@@ -1,8 +1,8 @@
 id: 62
 model_folder: alliancechopper勇士的践踏之刃
 preview_image: null
-debug_passed: false
-added: true
+debug_status: passed
+added_status: official
 notes: '## 官方信息
 
   - **版本**：德拉诺之王（6.0，Azeroth Choppers 活动）
@@ -13,7 +13,9 @@ notes: '## 官方信息
 
   - [Wowhead 物品页](https://www.wowhead.com/cn/item=116789/%E5%8B%87%E5%A3%AB%E7%9A%84%E8%B7%B5%E8%B8%8F%E4%B9%8B%E5%88%83)
 
-  - **多人骑乘挂点**：19/20（原版即双人坐骑（Cata 侧斗摩托），挂点位置可信）'
+  - **多人骑乘**：双人（原版 Cata 侧斗摩托）。2026-11-25 实机调试通过：乘客坐驾驶员
+    身后（offset -1.0/0.15/0.78）、坐姿正确、跟随转向。挂点/偏移的完整踩坑记录见
+    vehicle 块注释。✅ 调试通过'
 drop:
   source: creature
   entry: null
@@ -159,6 +161,25 @@ special_features:
 vehicle:
   vehicle_id: 90000
   seat_ids:
-  - 2764
+  - 90001
   spellclick_spell_id: 46598
   accessories: []
+  # 官方座位 2764 的 AttachmentID=14 是猛犸象挂点，本模型挂点集合为
+  # 0/18/19/20/34/39（无 13/14）。实测三轮（2764/挂19/挂20）乘客都站车身正中
+  # 纹丝不动 → 3.3.5 乘客位置由服务端 VehicleSeat.AttachmentOffset 三分量决定
+  # （AC CalculatePassengerPosition 只取 offset，M2 挂点不参与定位）。
+  # offset 第一轮 (0.35,0.8,0.5) 实机：乘客落在车身左侧 → 确认 +Y=左、offset
+  # 在载具局部系生效。第二轮 (-0.6,0.15,0.7)：位置到驾驶员身后但偏低陷入、
+  # 与驾驶员重叠；顶点直方图显示后挡泥板座面 z≈0.9~1.1 → 第三轮 X=-1.0/Z=0.95
+  # 实机偏高悬浮 → 第四轮 Z=0.78。
+  # 转向问题（2026-11-25 定案）：本模型挂点表干净可解析（0xF0 头，40 字节
+  # 记录），挂点 20 会解析到骨骼 24 → 客户端把乘客绑到该骨骼节点，只跟位置
+  # 不跟朝向；牦牛 travelersyak.m2 挂点表损坏、13/14 解析失败 → 客户端回退
+  # 整机跟随（位置+朝向都继承载具）反而正常。故 attachment_id 故意写模型里
+  # 不存在的 13，复刻牦牛回退路径。
+  seats:
+  - id: 90001
+    attachment_id: 13
+    offset_x: -1.0
+    offset_y: 0.15
+    offset_z: 0.78

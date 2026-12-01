@@ -1,7 +1,7 @@
 id: 110
 model_folder: deathwingdungeon死亡飞龙坐骑
-debug_passed: false
-added: true
+debug_status: pending
+added_status: testing
 notes: |-
   ## 官方信息
   - **版本**：军团再临（7.x）
