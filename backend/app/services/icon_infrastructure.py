@@ -159,7 +159,9 @@ def stage_icon_infrastructure(
             continue
         # 图标基础设施表同样是整文件覆盖：必须并入客户端已有的行，否则
         # 补丁会让客户端的图标引用查不到（2026-11-29 远征补给包即此因）。
-        if client_state is not None and client_state.available:
+        # 合并基线 = 发行方档案（含 patch-5 基线）+ 正式补丁快照，不依赖
+        # 客户端卷挂载（resolve_merge_copies 自带解析链）。
+        if client_state is not None:
             merged = merge_client_table(dbc_name, src, dbc_target / dbc_name, client_state)
             dbc_merged.append(merged.to_dict())
         else:

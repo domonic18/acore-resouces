@@ -43,8 +43,6 @@ from app.services.client_state import (
     dbc_shape,
     mpq_listing,
     mpq_read,
-    read_table_identity,
-    table_identity,
 )
 
 logger = logging.getLogger(__name__)
@@ -267,42 +265,35 @@ def merge_table(
 
 def resolve_client_tables(
     table: str,
-    our_path: Path,
     state: ClientState,
 ) -> list[ResolvedFile]:
-    """解析客户端各档案里这张表的全部副本（生效的那份在最前）。
+    """解析发行方各档案里这张表的全部副本（生效的那份在最前）。
 
-    数字形态的文件名不含表名，只有拿**我们自己那张表**当参照物才认得出
-    哪个数字文件是这张表；认不出就当作没有。
+    发行方档案不依赖客户端卷挂载：patch-5 全量内容基线由
+    ``get_client_state`` 注册为发行方档案，卷未挂载时合并照样并入它的行。
 
     Args:
         table: 逻辑表名（如 ``Item.dbc``）。
-        our_path: 我们维护的源表路径（用作参照物）。
         state: 客户端状态视图。
 
     Returns:
         副本列表；客户端没有该表时为空。
     """
-    if not state.available:
-        return []
-    return state.resolve_dbc_copies(
-        table, reference=read_table_identity(our_path), scope="publisher"
-    )
+    return state.resolve_dbc_copies(table, scope="publisher")
 
 
 def resolve_merge_copies(
     table: str,
-    our_path: Path,
     state: ClientState,
 ) -> list[ResolvedFile]:
-    """解析补丁合并的基线副本：客户端卷发行方档案 + 正式补丁基线。
+    """解析补丁合并的基线副本：发行方档案 + 正式补丁基线。
 
     正式补丁基线（workspace/baseline 快照 + dist 现存批次）不依赖挂载
     客户端卷：玩家装上我们正式补丁后的生效状态就是它的表内容，且每期
-    发布都经过行保全校验（基线 ⊇ 当时客户端状态）。卷可用时发行方档案
-    在前（含第三方补丁行），基线档案殿后补并集。
+    发布都经过行保全校验（基线 ⊇ 当时客户端状态）。发行方档案在前
+    （含第三方补丁行），基线档案殿后补并集。
     """
-    copies = resolve_client_tables(table, our_path, state)
+    copies = resolve_client_tables(table, state)
     seen = {(copy.archive.path, copy.inner_path) for copy in copies}
     for copy in state.baseline_table_copies(table):
         if (copy.archive.path, copy.inner_path) not in seen:
@@ -337,7 +328,7 @@ def merge_client_table(
     Raises:
         DbcMergeError: 表无法装载、缺 schema 无法补行或写出失败。
     """
-    copies = resolve_merge_copies(table, our_path, state)
+    copies = resolve_merge_copies(table, state)
     if not copies:
         return merge_table(table, our_path, out_path, None)
     paths = [state.extract_table(copy, name=table) for copy in copies]
@@ -396,7 +387,7 @@ def merge_with_client_state(
         our_path = our_dir / table
         if not our_path.is_file():
             continue
-        copies = resolve_merge_copies(table, our_path, state)
+        copies = resolve_merge_copies(table, state)
         client_paths = [state.extract_table(copy, name=table) for copy in copies]
         result = merge_table(
             table,
@@ -443,10 +434,7 @@ def verify_mpq_preserves_client_rows(mpq_path: Path, state: ClientState) -> list
         if merged_shape is None:
             problems.append(f"{table} 在 MPQ 中不是有效的 WDBC 文件")
             continue
-        # 用补丁里这张表当参照物去认客户端的数字形态副本。
-        copies = state.resolve_dbc_copies(
-            table, reference=table_identity(merged_bytes), scope="publisher"
-        )
+        copies = state.resolve_dbc_copies(table, scope="publisher")
         # 正式补丁基线（自存快照 + dist 现存批次）：客户端卷不可用时校验
         # 仍有依据——新补丁不得比我们已发布的补丁少任何行。
         seen = {(copy.archive.path, copy.inner_path) for copy in copies}

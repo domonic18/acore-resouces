@@ -132,7 +132,7 @@ def publish_patch(
     allow_missing_client_state: bool = typer.Option(
         False,
         "--allow-missing-client-state",
-        help="客户端目录不可用时跳过行保全校验（默认拦截）",
+        help="发行方基线不可用时跳过行保全校验（默认拦截）",
     ),
 ) -> None:
     """将 workspace/mpq/ 下未发布的批次移动发布到 workspace/dist/。

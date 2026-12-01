@@ -249,7 +249,7 @@ def check_client_preservation(
 
     Args:
         batch_dir: 构建侧批次目录。
-        allow_missing_client_state: 客户端目录不可用时是否放行。
+        allow_missing_client_state: 发行方基线不可用时是否放行。
 
     Returns:
         问题描述列表（空列表表示通过）。
@@ -263,15 +263,15 @@ def check_client_preservation(
     state = get_client_state()
     if not state.available and not state.has_baseline():
         message = (
-            f"客户端目录不可用（{state.client_dir}）且没有正式补丁基线"
-            f"（workspace/baseline 快照与 dist 现存批次均为空），"
-            f"无法校验补丁是否让客户端丢失内容。"
+            "发行方基线不可用（workspace/patch5-baseline/patch-zhCN-5.mpq 缺失）"
+            "且没有正式补丁基线（workspace/baseline 快照与 dist 现存批次均为空），"
+            "无法校验补丁是否让客户端丢失内容。"
         )
         if allow_missing_client_state:
             print(f"[警告] {message} 已按 --allow-missing-client-state 放行。")
             return []
         raise PatchPublisherError(
-            f"{message}请挂载客户端后重试，或显式加 --allow-missing-client-state 放行。"
+            f"{message}请补齐 patch-5 基线后重试，或显式加 --allow-missing-client-state 放行。"
         )
 
     mpq = next(batch_dir.glob("patch-*.mpq"), None)
@@ -302,7 +302,7 @@ def publish_patches(
             dist 现有最大序号 + 1) 起编，确保新补丁序号始终大于已发布补丁。
         dry_run: 为 True 时只预览，不执行发布。
         batch_ids: 指定要发布的批次；为 None 时发布所有未发布批次。
-        allow_missing_client_state: 客户端目录不可用时是否跳过行保全校验
+        allow_missing_client_state: 发行方基线不可用时是否跳过行保全校验
             （默认否——校验不通过就不许出包）。
 
     Returns:

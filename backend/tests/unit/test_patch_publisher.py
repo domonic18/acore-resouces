@@ -260,7 +260,6 @@ class _FakeClientState:
 
     def __init__(self, available: bool = True, *, has_baseline: bool = False) -> None:
         self.available = available
-        self.client_dir = Path("/Volumes/魔兽世界/_classic_/Data")
         self._has_baseline = has_baseline
 
     def has_baseline(self) -> bool:
@@ -278,14 +277,14 @@ class TestClientPreservation:
             lambda: _FakeClientState(available=False),
         )
         batch = _make_batch(pub_dirs["mpq"])
-        with pytest.raises(PatchPublisherError, match="客户端目录不可用"):
+        with pytest.raises(PatchPublisherError, match="发行方基线不可用"):
             check_client_preservation(batch)
 
-    def test_passes_when_baseline_exists_without_client_dir(
+    def test_passes_when_baseline_exists_without_publisher_baseline(
         self, monkeypatch: pytest.MonkeyPatch, pub_dirs: dict[str, Path]
     ) -> None:
-        # 客户端卷没挂载但有正式补丁基线（publish 滚动快照 / dist 现存批次）
-        # → 校验仍有依据，不放行豁免也能过
+        # patch-5 发行方基线缺失但有正式补丁基线（publish 滚动快照 /
+        # dist 现存批次）→ 校验仍有依据，不放行豁免也能过
         monkeypatch.setattr(
             "app.services.client_state.get_client_state",
             lambda: _FakeClientState(available=False, has_baseline=True),

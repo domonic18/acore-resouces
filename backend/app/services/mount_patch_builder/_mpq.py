@@ -2,6 +2,8 @@
 
 将 DBC 必需集、图标基础设施与各任务客户端资源复制到 staging 目录，
 调用 tools/wow-mpq-cli 打包为批次 MPQ，并持久化 manifest.json 与 readme.txt。
+补丁在 patch-5 全量内容基线上打包（_baseline.py）：基线文件先铺满 staging，
+管线文件按同路径覆盖，产物单补丁自足。
 """
 
 from __future__ import annotations
@@ -22,6 +24,7 @@ from app.services.dbc_merge import DbcMergeError, merge_client_table
 from app.services.icon_infrastructure import stage_icon_infrastructure
 from app.services.mpq_obfuscator import MpqObfuscationError, obfuscate_mpq_file
 
+from ._baseline import stage_patch5_baseline
 from ._context import JobContext, save_json
 from ._errors import MountPatchBuilderError
 from ._logging import _log
@@ -223,6 +226,10 @@ def build_mpq(
         return mpq_path, {}, manifest
 
     mpq_dir.mkdir(parents=True, exist_ok=True)
+    # patch-6 在 patch-5 全量内容基线上打包：基线文件先铺满 staging，管线文件
+    # （DBC 合并结果 / 图标 / 资产闭包）按同路径覆盖。玩家删掉 patch-5 后
+    # 最新补丁单包自足，1 年的 MCC 历史内容不丢。
+    manifest["patch5_baseline"] = stage_patch5_baseline(staging)
     state = client_state if client_state is not None else get_client_state()
 
     dbc_staging = staging / "DBFilesClient"
@@ -259,7 +266,10 @@ def build_mpq(
         dbc_merge_results.append(merged.to_dict())
     manifest["client_state"] = {
         "available": state.available,
-        "client_dir": str(state.client_dir),
+        "publisher_archives": [
+            {"label": a.label, "role": a.role.value, "path": str(a.path)}
+            for a in state.publisher_archives()
+        ],
         "baseline": [
             {"label": a.label, "patch_number": a.priority, "path": str(a.path)}
             for a in state.published_archives()
@@ -340,6 +350,7 @@ def build_mpq(
     readme.write_text(
         f"Patch: {_facade.MPQ_FILENAME}\n"
         f"Generated: {datetime.now(UTC).isoformat()}\n"
+        f"Baseline: patch-zhCN-5.mpq（全量内容基线，本补丁已含其全部内容）\n"
         f"{sql_section}\n"
         f"Jobs: {', '.join(ctx.job_id for ctx in contexts)}\n"
         f"Mounts: {mount_names}\n",

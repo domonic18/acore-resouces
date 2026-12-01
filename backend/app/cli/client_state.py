@@ -7,7 +7,6 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from typing import Any
 
 import typer
@@ -15,8 +14,8 @@ from rich.console import Console
 from rich.table import Table
 
 from app.core.config import settings
-from app.services.client_state import ClientState, dbc_ids, get_client_state, read_table_identity
-from app.services.dbc_merge import merge_table
+from app.services.client_state import dbc_ids, get_client_state
+from app.services.dbc_merge import merge_table, resolve_merge_copies
 
 app = typer.Typer(help="客户端状态")
 console = Console()
@@ -38,24 +37,19 @@ def report(
         None, "--table", help="只检查指定表（可重复）；不指定则检查常用表"
     ),
     as_json: bool = typer.Option(False, "--json", help="输出机读 JSON"),
-    client_dir: str = typer.Option(
-        "", "--client-dir", help="客户端 Data 目录；缺省用配置 wow_client_data_dir"
-    ),
 ) -> None:
     """列出客户端档案链、生效的表来源，以及合并后能补回多少行。
 
     补回数为 0 说明我们的表已经覆盖客户端；补回数大于 0 说明当前直接打包
     会让客户端丢内容（构建流程会自动合并，这里只是提前告知）。
     """
-    state = ClientState(Path(client_dir)) if client_dir else get_client_state()
+    state = get_client_state()
     targets = list(tables) if tables else list(DEFAULT_TABLES)
 
-    if not state.available:
-        message = f"客户端目录不可用：{state.client_dir}"
+    if not state.available and not state.has_baseline():
+        message = "发行方基线不可用（workspace/patch5-baseline/patch-zhCN-5.mpq 缺失）"
         if as_json:
-            console.print_json(
-                json.dumps({"available": False, "client_dir": str(state.client_dir)})
-            )
+            console.print_json(json.dumps({"available": False}))
         else:
             console.print(f"[red]{message}[/red]")
         raise typer.Exit(1)
@@ -66,10 +60,7 @@ def report(
         our_path = settings.wow_dbc_dir / table
         if not our_path.is_file():
             continue
-        # 我们自己那张表当参照物：数字形态的文件名不含表名，靠它辨认。
-        copies = state.resolve_dbc_copies(
-            table, reference=read_table_identity(our_path), scope="publisher"
-        )
+        copies = resolve_merge_copies(table, state)
         client_paths = [state.extract_table(copy, name=table) for copy in copies]
         details = [
             {
@@ -88,14 +79,16 @@ def report(
             client_form=copies[0].form if copies else None,
             client_copies=details,
         )
-        entry = merged.to_dict()
-        entry["client_dir"] = str(state.client_dir)
-        results.append(entry)
+        results.append(merged.to_dict())
 
     if as_json:
         console.print_json(
             json.dumps(
-                {"available": True, "archives": state.describe()["archives"], "tables": results},
+                {
+                    "available": state.available,
+                    "archives": state.describe()["archives"],
+                    "tables": results,
+                },
                 ensure_ascii=False,
             )
         )
@@ -140,20 +133,15 @@ def report(
 
 
 @app.command("archives", help="列出客户端档案链与加载优先级")
-def archives(
-    client_dir: str = typer.Option(
-        "", "--client-dir", help="客户端 Data 目录；缺省用配置 wow_client_data_dir"
-    ),
-) -> None:
+def archives() -> None:
     """按客户端加载顺序列出全部 MPQ 档案（越大越后加载、越优先）。"""
-    state = ClientState(Path(client_dir)) if client_dir else get_client_state()
-    if not state.available:
-        console.print(f"[red]客户端目录不可用：{state.client_dir}[/red]")
-        raise typer.Exit(1)
+    state = get_client_state()
     view = Table(title="客户端档案链（加载顺序由低到高）")
     view.add_column("组")
     view.add_column("角色")
     view.add_column("文件")
     for archive in state.archives():
+        view.add_row(str(archive.order_key[0]), archive.role.value, archive.label)
+    for archive in state.published_archives():
         view.add_row(str(archive.order_key[0]), archive.role.value, archive.label)
     console.print(view)

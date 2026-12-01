@@ -27,11 +27,12 @@ class Settings(BaseSettings):
     # wow-dbc 子模块内的源 DBC 目录（ItemDisplayInfo/SpellIcon 等查询与补丁构建共用）。
     wow_dbc_dir: Path = Path("data/wow-dbc/src/dbc")
 
-    # 3.3.5a 客户端的 Data 目录（补丁构建时用于感知客户端当前生效的内容：
-    # 客户端已有的 DBC 行不能被我们的整表覆盖删掉，客户端已有的图标不重复打包）。
-    # 目录不存在时降级为「只用本地 DBC 快照」，发布环节会拦截。
-    wow_client_data_dir: Path = Path("/Volumes/魔兽世界/_classic_/Data")
-    wow_client_locale: str = "zhCN"
+    # patch-5 全量内容基线（1 年前自制 MCC 全量内容包，29441 文件：发行方图标
+    # 库、历史坐骑资产、Map/CurrencyTypes 等 18 张 DBC）。自 patch-6 起每次发版
+    # 在它基础上打包：整包文件铺进 staging 底层 + 以发行方档案身份并入 DBC
+    # 合并链——产物单补丁自足，玩家删掉 patch-5 不丢内容。客户端卷加载逻辑
+    # 已移除：发行方内容只来自这份自存基线，不扫描 /Volumes 客户端目录。
+    patch5_baseline_mpq: Path = Path("workspace/patch5-baseline/patch-zhCN-5.mpq")
 
     thumbnails_dir: Path = Path("workspace/assets/thumbnails")
     gltf_dir: Path = Path("workspace/assets/gltf")
@@ -81,8 +82,8 @@ class Settings(BaseSettings):
         self.schemas_dir = self.data_dir / "schemas"
         self.wow_dbc_dir = self.data_dir / "wow-dbc" / "src" / "dbc"
 
-        if not self.wow_client_data_dir.is_absolute():
-            self.wow_client_data_dir = root / self.wow_client_data_dir
+        if not self.patch5_baseline_mpq.is_absolute():
+            self.patch5_baseline_mpq = root / self.patch5_baseline_mpq
 
         self.thumbnails_dir = self.assets_dir / "thumbnails"
         self.gltf_dir = self.assets_dir / "gltf"

@@ -207,7 +207,7 @@ class _FakeClientState:
         archive = type("A", (), {"label": "patch-zhCN-5.mpq"})()
         return type("R", (), {"archive": archive, "inner_path": rel_path, "form": "asset"})()
 
-    def resolve_dbc_copies(self, table_name: str, *, reference=None, scope: str = "publisher"):
+    def resolve_dbc_copies(self, table_name: str, *, scope: str = "publisher"):
         # 客户端没有这些表：合并退化为「原样拷贝我们的文件」
         return []
 
