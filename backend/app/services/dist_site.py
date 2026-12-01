@@ -274,6 +274,75 @@ def resolve_download(path: str) -> Path:
     return target
 
 
+# --------------------------------------------------------------- 调试补丁
+
+# 构建产物（调试补丁）目录与固定文件名：publish 前的批次落在这里，
+# 供测试客户端下载验证；转正（publish）后才进入 dist 对玩家可见。
+DEBUG_MPQ_FILENAME = "patch-mounts.mpq"
+# 下载时可选的保存名：必须是客户端会加载的编号槽位（1-9）
+DEBUG_SAVE_NAME_RE = re.compile(r"^patch-zhCN-[1-9]\.mpq$")
+
+
+def list_debug_batches() -> list[dict[str, Any]]:
+    """列出 workspace/mpq/ 下的调试批次摘要（按批次名升序）。
+
+    只列带 patch-mounts.mpq 的批次——清单的意义是供测试者下载，
+    没有产物的构建残留列出来只会误导。
+    """
+    mpq_dir = settings.mpq_output_dir
+    if not mpq_dir.exists():
+        return []
+    items: list[dict[str, Any]] = []
+    for batch_dir in sorted(mpq_dir.iterdir()):
+        if not batch_dir.is_dir() or not BATCH_NAME_RE.match(batch_dir.name):
+            continue
+        mpq = batch_dir / DEBUG_MPQ_FILENAME
+        if not mpq.is_file():
+            continue
+        meta: dict[str, Any] = {
+            "batch": batch_dir.name,
+            "generated_at": None,
+            "mount_count": None,
+            "file_count": None,
+            "has_mpq": True,
+            "size_bytes": mpq.stat().st_size,
+        }
+        manifest = batch_dir / "manifest.json"
+        if manifest.is_file():
+            try:
+                data = json.loads(manifest.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                data = None
+            if isinstance(data, dict):
+                meta["generated_at"] = data.get("generated_at")
+                meta["mount_count"] = data.get("mount_count")
+                meta["file_count"] = data.get("file_count")
+        items.append(meta)
+    return items
+
+
+def resolve_debug_download(batch: str, filename: str | None = None) -> tuple[Path, str]:
+    """解析调试补丁下载：返回 (真实文件路径, 附件保存名)。
+
+    Args:
+        batch: 构建批次名（workspace/mpq/ 下）。
+        filename: 可选保存名，必须是客户端会加载的编号槽位名
+            （``patch-zhCN-[1-9].mpq``），方便测试者用可加载名直接保存；
+            缺省用构建产物名 patch-mounts.mpq。
+
+    Raises:
+        BatchNotFoundError: 批次名非法或不存在。
+        DistSiteError: 调试 MPQ 不存在或保存名不合法。
+    """
+    _validate_batch_name(batch)
+    mpq = settings.mpq_output_dir / batch / DEBUG_MPQ_FILENAME
+    if not mpq.is_file():
+        raise BatchNotFoundError(f"调试批次 {batch} 没有 {DEBUG_MPQ_FILENAME}")
+    if filename is not None and not DEBUG_SAVE_NAME_RE.match(filename):
+        raise DistSiteError(f"非法保存名（须为 patch-zhCN-[1-9].mpq）：{filename}")
+    return mpq, (filename or DEBUG_MPQ_FILENAME)
+
+
 def _validate_batch_name(batch: str) -> None:
     if not BATCH_NAME_RE.match(batch):
         raise BatchNotFoundError(f"非法批次名：{batch}")

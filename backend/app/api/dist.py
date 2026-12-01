@@ -27,7 +27,9 @@ from app.services.dist_site import (
     delete_batch,
     get_batch,
     list_admin_batches,
+    list_debug_batches,
     read_changelog,
+    resolve_debug_download,
     resolve_download,
     update_batch_meta,
 )
@@ -63,6 +65,28 @@ def dist_download(path: str) -> FileResponse:
     except DistSiteError as e:
         raise HTTPException(403, str(e)) from e
     return FileResponse(target, media_type="application/octet-stream", filename=target.name)
+
+
+@router.get("/debug/batches")
+def dist_debug_batches() -> dict[str, Any]:
+    """调试补丁批次清单（workspace/mpq 构建产物，测试下载用）。"""
+    return {"batches": list_debug_batches()}
+
+
+@router.get("/debug/download/{batch}")
+def dist_debug_download(batch: str, filename: str | None = None) -> FileResponse:
+    """下载调试补丁（构建产物，未发布）。
+
+    ``filename`` 参数可选保存名（``patch-zhCN-[1-9].mpq``），测试者可用
+    客户端会加载的编号名直接保存，省去手动改名。
+    """
+    try:
+        target, save_name = resolve_debug_download(batch, filename)
+    except BatchNotFoundError as e:
+        raise HTTPException(404, str(e)) from e
+    except DistSiteError as e:
+        raise HTTPException(403, str(e)) from e
+    return FileResponse(target, media_type="application/octet-stream", filename=save_name)
 
 
 @router.get("/batches", response_model=DistAdminBatchesOut)
