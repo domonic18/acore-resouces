@@ -1,32 +1,36 @@
 id: 75
 model_folder: basiliskmount拳手的健壮蜥蜴
+preview_image: null
 debug_status: pending
 added_status: not_added
-notes: |-
-  ## ⛔ 已退役（2026-11-25 用户定案）：与 #14 重复登记
-  - 与 #14（basiliskmount拳手的健壮蜥蜴）同模型、同官方坐骑（物品 142403），
-    仅贴图不同（本条目 basilisk2_green 绿色变体，#14 为原版 basaliskmount）。
-  - #14 已调试通过且带掉落配置（祖尔法拉克·加兹瑞拉 1%），按冲突裁决保留 #14，
-    本条目退役（added: false），不再进全量包。
-
-  ## 官方信息
-  - **版本**：军团再临（7.x）
-  - **获取**：商人出售（奎肯布什，矿道地铁）
-  - **售价**：待查
-  - [Wowhead 物品页](https://www.wowhead.com/cn/item=142403/%E6%8B%B3%E6%89%8B%E7%9A%84%E5%81%A5%E5%A3%AE%E8%9C%A5%E8%9C%B4)
-  - **多人骑乘挂点**：15/16/19/20/21（位置未实测，启用前需客户端验证乘客落座点）
-drop: {}
+notes: "## ⛔ 已退役（2026-11-25 用户定案）：与 #14 重复登记\n- 与 #14（basiliskmount拳手的健壮蜥蜴）同模型、同官方坐骑（物品\
+  \ 142403），\n  仅贴图不同（本条目 basilisk2_green 绿色变体，#14 为原版 basaliskmount）。\n- #14 已调试通过且带掉落配置（祖尔法拉克·加兹瑞拉\
+  \ 1%），按冲突裁决保留 #14，\n  本条目退役（added: false），不再进全量包。\n\n## 官方信息\n- **版本**：军团再临（7.x）\n\
+  - **获取**：商人出售（奎肯布什，矿道地铁）\n- **售价**：待查\n- [Wowhead 物品页](https://www.wowhead.com/cn/item=142403/%E6%8B%B3%E6%89%8B%E7%9A%84%E5%81%A5%E5%A3%AE%E8%9C%A5%E8%9C%B4)\n\
+  - **多人骑乘挂点**：15/16/19/20/21（位置未实测，启用前需客户端验证乘客落座点）"
+tags: []
+drop:
+  source: creature
+  entry: null
+  instance: null
+  boss: null
+  rate: null
 official_db:
   name: 拳手的健壮蜥蜴
   spell_icon_name: inv_basaliskmount
   icon_name: inv_basaliskmount
   spell_wowhead_url: https://www.wowhead.com/cn/spell=230844
   item_wowhead_url: https://www.wowhead.com/cn/item=142403
+  npc_wowhead_url: null
 dbc:
   creature_model_data:
     id: 104070
     flags: 2
     model_name: creature\basiliskmount\basiliskmount.m2
+    model_scale: null
+    collision_width: 0.6111
+    collision_height: 2.031
+    mount_height: 0.0
   creature_display_info:
     id: 140070
     model_id: 104070
@@ -35,17 +39,30 @@ dbc:
     scale: 1.0
     opacity: 255
     texture_variation_1: basilisk2_green
+    texture_variation_2: null
+    texture_variation_3: null
+    portrait_texture_name: null
+    size_class: 1
+    blood_id: null
+    npc_sound_id: 47
+    particle_color_id: null
+    creature_geoset_data: null
+    object_effect_package_id: null
   spell:
     id: 80070
     visual_id: 9140070
+    spell_visual_id: null
     icon_id: 14877
     name: 拳手的健壮蜥蜴
     description: 召唤或解散一头可供骑乘的拳手的健壮蜥蜴。
     speed: 100
+    flight_speed: null
+    swim_speed: null
   item:
     id: 142403
-    class: 15
+    class_: 15
     subclass: 5
+    material: 4
     display_id: 0
     inventory_type: 0
     sheath: 0
@@ -75,16 +92,21 @@ db:
     ArmorModifier: 1.0
     ExperienceModifier: 1.0
     RegenHealth: 1
+    VehicleId: 0
     flags_extra: 2
     BaseVariance: 0.0
     RangeVariance: 0.0
     VerifiedBuild: 0
   creature_model_info:
     display_id: 140070
+    bounding_radius: null
+    combat_reach: null
+    gender: null
+    display_id_other_gender: null
   item_template:
     entry: 142403
     name: 拳手的健壮蜥蜴
-    class: 15
+    class_: 15
     subclass: 5
     displayid: 59435
     spellid_1: 55884
@@ -125,8 +147,8 @@ db:
     shadow_res: 0
     arcane_res: 0
     VerifiedBuild: 12340
-resource_type: mount
 mount_type: 陆地坐骑
 star_rating: 三星
 subtype: 蜥蜴
-
+special_features: []
+vehicle: null
