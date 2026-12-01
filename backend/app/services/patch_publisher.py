@@ -23,7 +23,9 @@ from app.core.config import settings
 
 MPQ_DIR = settings.project_root / "workspace" / "mpq"
 DIST_DIR = settings.project_root / "workspace" / "dist"
-DEFAULT_START_NUMBER = 5
+# 补丁编号系列起点（2026-12-01 定案）：5 号是我们 1 年前自制的旧补丁（玩家客户端
+# 保留），新系列从 6 号开始递增，9 号为 3.3.5 客户端硬上限。
+DEFAULT_START_NUMBER = 6
 _HASH_CHUNK = 1024 * 1024
 
 
