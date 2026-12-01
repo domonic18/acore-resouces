@@ -1,8 +1,20 @@
 id: 452
 model_folder: WarNightSaberMount勇猛卡多雷作战刃豹
 debug_status: pending
-added_status: testing
+added_status: not_added
 notes: |-
+  ## ⚠️ 2026-11-28 M2 被工具误伤 + 站姿缺失（2026-11-29 已修复，待实机调试）
+  - 2026-11-28 的 `tools/m2_repair_anim_dummy.py` 误把 MD20 的 0x130 组头当成「哑记录」改写，
+    `warnightsabermount.m2` / `warnightsabermountbasic.m2` 的组头 count 被写成 0 →
+    客户端解析出 NULL 组基址 → blend 空指针解引用 → 召唤即崩。
+  - 两个 M2 还**导出时缺失站姿（animID=0）**；客户端查找失败后越界读记录[65535]（≈ ofsAnim+4MB）→ 崩溃。
+  - 2026-11-29 用 `tools/m2_repair_anim_stand.py` 修复：组头恢复为规范值 (count=2, offset=0x88组偏移−4)，
+    并把未被查找表引用的变体记录（animID=0x10000）提升为站姿 animID=0（查找表 slot0 指向它）→ 零动画损失。
+  - 已随 patch-zhCN-9（批次 20261129_100320）发布；复测前先删掉本地所有 patch-zhCN-*.mpq 再重下。
+  ## ⚠️ 已知外部 .anim 缺陷（与崩溃无关，未解决）
+  - 本坐骑与 0382/0383/0384（影踪派骑乘虎）同属「外部 .anim 被截断」样本：
+    M2 记录无内嵌数据（count=0），而包内 .anim 是残桩、记录偏移越界 →
+    客户端读这些动画时可能表现异常。本坐骑尚未实机调试，日后上架前需同样排除。
   ## 官方信息
   - **版本**：熊猫人之谜（5.4，PvP 邪恶鞍具）
   - **获取**：商人出售（暴风城）
@@ -33,6 +45,7 @@ dbc:
   spell:
     id: 80448
     visual_id: 9140448
+    spell_visual_id: 1708
     icon_id: 10083
     name: 勇猛卡多雷作战刃豹
     description: 召唤或解散一头可供骑乘的勇猛卡多雷作战刃豹。
