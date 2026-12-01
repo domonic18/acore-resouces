@@ -1,8 +1,13 @@
 id: 426
 model_folder: TyraelMount泰瑞尔的天使战马
-debug_status: failed
-added_status: testing
+debug_status: passed
+added_status: official
 notes: |-
+  ## ✅ 调试通过（2026-12-01 用户定案）
+  - 2026-11-27 曾因绿色挂件观感差判不通过，2026-12-01 复验通过
+  ## ⛔ 调试不通过（2026-11-27 用户定案）：模型上存在大量绿色挂件，观感很差
+  ## 备注
+  - 与翔龙系白件、幽灵虎绿件同属「硬编码 glow 卡片」类问题嫌疑，待后续统一排查
   ## 官方信息
   - **版本**：大地的裂变（4.3，年费通行证赠品）
   - **获取**：待查
