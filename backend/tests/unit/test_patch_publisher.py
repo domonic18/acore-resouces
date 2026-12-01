@@ -27,6 +27,10 @@ def pub_dirs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Path]
     dist_dir.mkdir()
     monkeypatch.setattr(patch_publisher, "MPQ_DIR", mpq_dir)
     monkeypatch.setattr(patch_publisher, "DIST_DIR", dist_dir)
+    # BASELINE_DIR 是 import 时按真实 project_root 算出的常量，patch
+    # settings 不影响它；不显式 patch 的话发布测试会把假快照写进真实
+    # workspace/baseline（2026-12-01 实际发生过）。
+    monkeypatch.setattr(patch_publisher, "BASELINE_DIR", dist_dir.parent / "baseline")
     monkeypatch.setattr(settings, "project_root", tmp_path)
     # 行保全校验需要真实客户端与真实 MPQ，单独由 TestClientPreservation 覆盖；
     # 这里只测发布机制本身。
