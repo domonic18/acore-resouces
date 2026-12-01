@@ -12,7 +12,12 @@ notes: |-
   - **版本**：待查
   - **获取**：待查（未找到确定的官方物品）
   - **多人骑乘挂点**：1/2/15/16/19/20/21（位置未实测，启用前需客户端验证乘客落座点）
-drop: {}
+drop:
+  source: creature
+  entry: 30061
+  instance: 纳克萨玛斯
+  boss: 克尔苏加德（25N）
+  rate: 0.03
 official_db:
   name: 联盟狮虎战车
   spell_icon_name: inv_automatonlionmount

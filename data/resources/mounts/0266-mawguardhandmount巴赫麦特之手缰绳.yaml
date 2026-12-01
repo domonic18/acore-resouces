@@ -9,7 +9,12 @@ notes: |-
   - **获取**：掉落（托加斯特的折磨者，噬渊）
   - [Wowhead 物品页](https://www.wowhead.com/cn/item=185973/%E8%8A%AD%E7%BE%8E%E5%85%B9%E6%8B%89%E4%B9%8B%E9%93%BE)
   - **多人骑乘挂点**：1/2/15/16/19/20/21（位置未实测，启用前需客户端验证乘客落座点）
-drop: {}
+drop:
+  source: creature
+  entry: 33288
+  instance: 奥杜尔
+  boss: 尤格-萨隆（10N）
+  rate: 0.02
 official_db:
   name: 芭美兹拉之手
   spell_icon_name: inv_mawguardhandmountpurple

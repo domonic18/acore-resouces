@@ -34,7 +34,12 @@ notes: |-
     （InventoryIcon=`inv_crocoliskmount_blue`，贴图在本地图标库中，未被其它坐骑占用）；
     YAML 补 `display_id: 99793` + `displayid: 99793`。
     `inv_bruce` 仍是 SpellIcon 的官方图标名，物品图标暂用同族鳄鱼坐骑图标替代。
-drop: {}
+drop:
+  source: creature
+  entry: 31360
+  instance: 达克萨隆要塞
+  boss: 先知萨隆亚（英雄）
+  rate: 0.02
 official_db:
   name: 布鲁斯
   spell_icon_name: inv_bruce

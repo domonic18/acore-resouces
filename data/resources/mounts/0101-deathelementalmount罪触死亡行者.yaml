@@ -10,7 +10,12 @@ notes: |-
   - **获取**：待查
   - [Wowhead 物品页](https://www.wowhead.com/cn/item=182717/%E7%BD%AA%E8%A7%A6%E6%AD%BB%E4%BA%A1%E8%A1%8C%E8%80%85)
   - **多人骑乘挂点**：1/2/15/16/19/20/21（位置未实测，启用前需客户端验证乘客落座点）
-drop: {}
+drop:
+  source: creature
+  entry: 462
+  instance: 旧世界
+  boss: 乌尔图斯（稀有精英）
+  rate: 0.005
 official_db:
   name: 罪触死亡行者
   spell_icon_name: inv_deathelementalmount_black

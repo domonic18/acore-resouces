@@ -10,7 +10,12 @@ notes: |-
   - **版本**：待查
   - **获取**：待查（未找到确定的官方物品）
   - **多人骑乘挂点**：15/16/19/20/21（位置未实测，启用前需客户端验证乘客落座点）
-drop: {}
+drop:
+  source: creature
+  entry: 31386
+  instance: 岩石大厅
+  boss: 塑铁者斯约尼尔（英雄）
+  rate: 0.02
 official_db:
   name: 地精挖掘机
   spell_icon_name: ability_mount_shreddermount

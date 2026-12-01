@@ -11,7 +11,12 @@ notes: |-
   - **获取**：待查
   - [Wowhead 物品页](https://www.wowhead.com/cn/item=151618/%E6%9A%B4%E9%A3%8E%E5%9F%8E%E9%80%90%E5%A4%A9%E6%88%98%E6%9C%BA)
   - **多人骑乘挂点**：15/16/19/20（位置未实测，启用前需客户端验证乘客落座点）
-drop: {}
+drop:
+  source: creature
+  entry: 39167
+  instance: 冰冠堡垒
+  boss: 巫妖王（10H）
+  rate: 0.04
 official_db:
   name: 暴风城逐天战机
   spell_icon_name: inv_allianceshipmount

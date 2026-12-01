@@ -18,7 +18,12 @@ notes: |-
   - **获取**：掉落（麦卡贡）
   - [Wowhead 物品页](https://www.wowhead.com/cn/item=168823/%E7%94%9F%E9%94%88%E7%9A%84%E6%9C%BA%E6%A2%B0%E7%88%AC%E8%9B%9B)
   - **多人骑乘挂点**：15/16/19/20/21（位置未实测，启用前需客户端验证乘客落座点）
-drop: {}
+drop:
+  source: creature
+  entry: 15990
+  instance: 纳克萨玛斯
+  boss: 克尔苏加德（10N）
+  rate: 0.02
 official_db:
   name: 生锈的机械爬蛛
   spell_icon_name: inv_mechagonspidertank_junker
