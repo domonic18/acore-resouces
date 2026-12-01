@@ -67,6 +67,12 @@ LISTING_CACHE_DIR = CLIENT_STATE_DIR / "listings"
 TABLE_CACHE_DIR = CLIENT_STATE_DIR / "tables"
 DIST_DIR = settings.project_root / "workspace" / "dist"
 DIST_SUPERSEDED_DIR = settings.project_root / "workspace" / "dist-superseded"
+# 正式补丁基线快照：publish 成功时滚动更新（补丁本体 + 元数据）。
+# dist 批次可能被下线删除（复用槽位流程先删后发），快照保证删除后
+# 行保全校验与补丁合并仍有客户端基线可依——不依赖挂载客户端卷。
+BASELINE_DIR = settings.project_root / "workspace" / "baseline"
+BASELINE_MPQ_NAME = "baseline.mpq"
+BASELINE_META_NAME = "baseline.json"
 
 MPQCLI_TIMEOUT = 300
 
@@ -257,6 +263,7 @@ class ClientState:
         self._listings: dict[Path, dict[str, str]] = {}
         self._numeric_tables: dict[Path, dict[str, TableIdentity]] = {}
         self._identities: dict[tuple[Path, str], TableIdentity | None] = {}
+        self._published: list[ClientArchive] | None = None
 
     # ---------------------------------------------------------------- 档案
 
@@ -274,6 +281,71 @@ class ClientState:
     def publisher_archives(self) -> list[ClientArchive]:
         """发行方档案（排除我们自己的补丁）——补丁合并的基线。"""
         return [a for a in self.archives() if a.role is not ArchiveRole.OURS]
+
+    # ------------------------------------------------- 正式补丁基线（自存）
+
+    def published_archives(self) -> list[ClientArchive]:
+        """正式补丁基线档案：workspace/baseline 快照 + dist 现存批次。
+
+        基线语义：玩家客户端在装上我们的正式补丁后的生效状态。快照
+        baseline.mpq 由 publish 成功时滚动写入；dist 现存批次是冗余保险
+        （快照缺失时兜底，例如老版本升级上来还没跑过新 publish）。
+        两者并存时行集合取并集，快照通常已覆盖 dist 批次。
+        """
+        if self._published is None:
+            archives: list[ClientArchive] = []
+            snapshot = BASELINE_DIR / BASELINE_MPQ_NAME
+            if snapshot.is_file():
+                number = 0
+                label = BASELINE_MPQ_NAME
+                meta_path = BASELINE_DIR / BASELINE_META_NAME
+                if meta_path.is_file():
+                    try:
+                        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+                    except (OSError, json.JSONDecodeError):
+                        meta = None
+                    if isinstance(meta, dict):
+                        number = int(meta.get("patch_number") or 0)
+                        label = str(meta.get("patch_file") or label)
+                archives.append(ClientArchive(snapshot, ArchiveRole.OURS, number, label))
+            for manifest_path in sorted(DIST_DIR.glob("*/manifest.json")):
+                try:
+                    data = json.loads(manifest_path.read_text(encoding="utf-8"))
+                except (OSError, json.JSONDecodeError):
+                    continue
+                name = data.get("patch_file")
+                number = data.get("patch_number")
+                if not isinstance(name, str) or not isinstance(number, int):
+                    continue
+                mpq = manifest_path.parent / name
+                if mpq.is_file() and mpq != snapshot:
+                    archives.append(ClientArchive(mpq, ArchiveRole.OURS, number, name))
+            archives.sort(key=lambda a: a.priority)
+            self._published = archives
+        return self._published
+
+    def has_baseline(self) -> bool:
+        """是否存在正式补丁基线（自存快照或 dist 现存批次）。"""
+        return bool(self.published_archives())
+
+    def baseline_table_copies(self, table: str) -> list[ResolvedFile]:
+        """各正式补丁基线档案里该表（路径形态）的副本，编号降序（最新在前）。
+
+        我们的正式补丁用路径形态存 DBC（实测 patch-zhCN-9），因此只查
+        路径形态、不做数字形态识别。
+
+        Args:
+            table: 逻辑表名（如 ``Item.dbc``）。
+
+        Returns:
+            副本列表；基线里没有该表时为空。
+        """
+        copies: list[ResolvedFile] = []
+        for archive in sorted(self.published_archives(), key=lambda a: a.priority, reverse=True):
+            original = self.listing(archive).get(normalize_path(f"DBFilesClient\\{table}"))
+            if original is not None:
+                copies.append(ResolvedFile(archive, original, "path"))
+        return copies
 
     def _discover_archives(self) -> list[ClientArchive]:
         """扫描客户端目录，按角色与编号排出加载顺序。"""
@@ -597,6 +669,16 @@ class ClientState:
                 }
                 for a in self.archives()
             ],
+            "baseline": {
+                "patches": [
+                    {
+                        "label": a.label,
+                        "patch_number": a.priority,
+                        "path": str(a.path),
+                    }
+                    for a in self.published_archives()
+                ],
+            },
         }
 
 

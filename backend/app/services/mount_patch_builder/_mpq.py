@@ -260,6 +260,10 @@ def build_mpq(
     manifest["client_state"] = {
         "available": state.available,
         "client_dir": str(state.client_dir),
+        "baseline": [
+            {"label": a.label, "patch_number": a.priority, "path": str(a.path)}
+            for a in state.published_archives()
+        ],
         "tables": dbc_merge_results,
     }
 

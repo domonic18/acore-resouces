@@ -211,6 +211,10 @@ class _FakeClientState:
         # 客户端没有这些表：合并退化为「原样拷贝我们的文件」
         return []
 
+    def baseline_table_copies(self, table_name: str):
+        # 测试环境无正式补丁基线
+        return []
+
 
 class TestStageIconInfrastructureClientScope:
     """图标跳过只看发行方档案——我们自己的旧补丁不算「客户端已有」。"""

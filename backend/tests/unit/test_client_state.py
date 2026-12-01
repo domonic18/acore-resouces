@@ -6,6 +6,9 @@ import json
 import struct
 from pathlib import Path
 
+import pytest
+
+from app.services import client_state
 from app.services.client_state import (
     ArchiveRole,
     ClientState,
@@ -438,3 +441,117 @@ class TestResolveDbc:
         client_dir = _make_client_dir(tmp_path, ["patch-zhCN-5.MPQ"])
         state = _FakeState(client_dir, {"patch-zhCN-5.MPQ": {}})
         assert state.resolve_dbc("Item.dbc") is None
+
+
+def _write_baseline_snapshot(
+    baseline_dir: Path, *, number: int = 9, patch_file: str = "patch-zhCN-9.mpq"
+) -> None:
+    baseline_dir.mkdir(parents=True, exist_ok=True)
+    (baseline_dir / "baseline.mpq").write_bytes(b"MPQ\x1a baseline")
+    (baseline_dir / "baseline.json").write_text(
+        json.dumps({"patch_file": patch_file, "patch_number": number}), encoding="utf-8"
+    )
+
+
+def _write_dist_batch(dist_dir: Path, number: int, *, releasable: bool = True) -> None:
+    batch = dist_dir / "20261123_040000"
+    batch.mkdir(parents=True)
+    name = f"patch-zhCN-{number}.mpq" if releasable else "patch-mounts.mpq"
+    (batch / name).write_bytes(b"MPQ\x1a batch")
+    manifest: dict[str, object] = {"obfuscation": "none"}
+    if releasable:
+        manifest |= {"patch_file": name, "patch_number": number}
+    (batch / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+
+class TestPublishedBaseline:
+    """正式补丁基线：workspace/baseline 快照 + dist 现存批次。
+
+    基线不依赖挂载的客户端卷——dist 批次可能被下线删除（复用槽位流程
+    先删后发），publish 时滚动写入的快照保证删除后合并与校验仍有依据。
+    """
+
+    def _patched_roots(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> tuple[Path, Path]:
+        baseline = tmp_path / "workspace" / "baseline"
+        dist = tmp_path / "workspace" / "dist"
+        monkeypatch.setattr(client_state, "BASELINE_DIR", baseline)
+        monkeypatch.setattr(client_state, "DIST_DIR", dist)
+        return baseline, dist
+
+    def test_snapshot_recognized_with_meta(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        baseline, _ = self._patched_roots(monkeypatch, tmp_path)
+        _write_baseline_snapshot(baseline)
+        state = _isolated_state(tmp_path / "Data")
+        archives = state.published_archives()
+        assert [(a.label, a.priority) for a in archives] == [("patch-zhCN-9.mpq", 9)]
+        assert archives[0].role is ArchiveRole.OURS
+        assert state.has_baseline()
+
+    def test_dist_batch_recognized_without_snapshot(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        # 快照缺失时 dist 现存批次兜底（老版本升级上来还没跑过新 publish）
+        _, dist = self._patched_roots(monkeypatch, tmp_path)
+        _write_dist_batch(dist, 8)
+        state = _isolated_state(tmp_path / "Data")
+        assert [(a.label, a.priority) for a in state.published_archives()] == [
+            ("patch-zhCN-8.mpq", 8)
+        ]
+
+    def test_snapshot_and_dist_sorted_ascending(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        baseline, dist = self._patched_roots(monkeypatch, tmp_path)
+        _write_baseline_snapshot(baseline, number=9)
+        _write_dist_batch(dist, 8)
+        state = _isolated_state(tmp_path / "Data")
+        assert [a.priority for a in state.published_archives()] == [8, 9]
+
+    def test_unreleased_dist_dir_ignored(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        # 无发布信息（patch_number）的目录不算基线——构建产物没转正
+        _, dist = self._patched_roots(monkeypatch, tmp_path)
+        _write_dist_batch(dist, 6, releasable=False)
+        state = _isolated_state(tmp_path / "Data")
+        assert state.published_archives() == []
+        assert not state.has_baseline()
+
+    def test_corrupt_meta_falls_back_to_defaults(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        baseline, _ = self._patched_roots(monkeypatch, tmp_path)
+        baseline.mkdir(parents=True)
+        (baseline / "baseline.mpq").write_bytes(b"MPQ")
+        (baseline / "baseline.json").write_text("not json", encoding="utf-8")
+        state = _isolated_state(tmp_path / "Data")
+        assert [(a.label, a.priority) for a in state.published_archives()] == [("baseline.mpq", 0)]
+
+    def test_baseline_table_copies_newest_first(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        # 基线档案里的表按路径形态解析，编号降序（最新在前）
+        baseline, dist = self._patched_roots(monkeypatch, tmp_path)
+        _write_baseline_snapshot(baseline, number=9)
+        _write_dist_batch(dist, 8)
+        state = _FakeState(
+            tmp_path / "Data",
+            {
+                "patch-zhCN-9.mpq": {"dbfilesclient\\item.dbc": "DBFilesClient\\Item.dbc"},
+                "patch-zhCN-8.mpq": {"dbfilesclient\\item.dbc": "DBFilesClient\\Item.dbc"},
+            },
+        )
+        copies = state.baseline_table_copies("Item.dbc")
+        assert [(c.archive.label, c.form) for c in copies] == [
+            ("patch-zhCN-9.mpq", "path"),
+            ("patch-zhCN-8.mpq", "path"),
+        ]
+
+    def test_baseline_table_copies_empty_when_absent(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        self._patched_roots(monkeypatch, tmp_path)
+        state = _FakeState(tmp_path / "Data", {})
+        assert state.baseline_table_copies("Item.dbc") == []

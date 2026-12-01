@@ -254,9 +254,13 @@ def test_publish_batch_updates_mpq_path_registration(
 class _FakeClientState:
     """只提供行保全校验需要的字段。"""
 
-    def __init__(self, available: bool = True) -> None:
+    def __init__(self, available: bool = True, *, has_baseline: bool = False) -> None:
         self.available = available
         self.client_dir = Path("/Volumes/魔兽世界/_classic_/Data")
+        self._has_baseline = has_baseline
+
+    def has_baseline(self) -> bool:
+        return self._has_baseline
 
 
 class TestClientPreservation:
@@ -266,11 +270,28 @@ class TestClientPreservation:
         self, monkeypatch: pytest.MonkeyPatch, pub_dirs: dict[str, Path]
     ) -> None:
         monkeypatch.setattr(
-            "app.services.client_state.get_client_state", lambda: _FakeClientState(available=False)
+            "app.services.client_state.get_client_state",
+            lambda: _FakeClientState(available=False),
         )
         batch = _make_batch(pub_dirs["mpq"])
         with pytest.raises(PatchPublisherError, match="客户端目录不可用"):
             check_client_preservation(batch)
+
+    def test_passes_when_baseline_exists_without_client_dir(
+        self, monkeypatch: pytest.MonkeyPatch, pub_dirs: dict[str, Path]
+    ) -> None:
+        # 客户端卷没挂载但有正式补丁基线（publish 滚动快照 / dist 现存批次）
+        # → 校验仍有依据，不放行豁免也能过
+        monkeypatch.setattr(
+            "app.services.client_state.get_client_state",
+            lambda: _FakeClientState(available=False, has_baseline=True),
+        )
+        monkeypatch.setattr(
+            "app.services.dbc_merge.verify_mpq_preserves_client_rows",
+            lambda _mpq, _state: [],
+        )
+        batch = _make_batch(pub_dirs["mpq"])
+        assert check_client_preservation(batch) == []
 
     def test_allows_unavailable_client_state_when_explicit(
         self, monkeypatch: pytest.MonkeyPatch, pub_dirs: dict[str, Path]
@@ -306,3 +327,34 @@ class TestClientPreservation:
         )
         batch = _make_batch(pub_dirs["mpq"])
         assert check_client_preservation(batch) == []
+
+
+class TestBaselineSnapshot:
+    """发布成功后滚动正式补丁基线快照（不依赖客户端卷的行保全依据）。"""
+
+    def test_publish_rolls_baseline_snapshot(
+        self, monkeypatch: pytest.MonkeyPatch, pub_dirs: dict[str, Path]
+    ) -> None:
+        baseline_dir = pub_dirs["dist"].parent / "baseline"
+        monkeypatch.setattr(patch_publisher, "BASELINE_DIR", baseline_dir)
+        batch = _make_batch(pub_dirs["mpq"])
+
+        publish_batch(batch, pub_dirs["dist"], 6)
+
+        assert (baseline_dir / "baseline.mpq").read_bytes() == b"MPQ\x1a fake"
+        meta = json.loads((baseline_dir / "baseline.json").read_text(encoding="utf-8"))
+        assert meta == {"patch_file": "patch-zhCN-6.mpq", "patch_number": 6}
+
+    def test_snapshot_failure_does_not_block_publish(
+        self, monkeypatch: pytest.MonkeyPatch, pub_dirs: dict[str, Path]
+    ) -> None:
+        # 快照写不进去只降级（校验退回 dist 现存批次），不阻断发布
+        occupied = pub_dirs["dist"].parent / "baseline"
+        occupied.write_text("occupied", encoding="utf-8")
+        monkeypatch.setattr(patch_publisher, "BASELINE_DIR", occupied)
+        batch = _make_batch(pub_dirs["mpq"])
+
+        mpq_target = publish_batch(batch, pub_dirs["dist"], 6)
+
+        assert mpq_target.exists()
+        assert (pub_dirs["dist"] / batch.name / "patch-zhCN-6.mpq").exists()

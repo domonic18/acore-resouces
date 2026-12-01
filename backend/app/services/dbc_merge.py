@@ -290,6 +290,27 @@ def resolve_client_tables(
     )
 
 
+def resolve_merge_copies(
+    table: str,
+    our_path: Path,
+    state: ClientState,
+) -> list[ResolvedFile]:
+    """解析补丁合并的基线副本：客户端卷发行方档案 + 正式补丁基线。
+
+    正式补丁基线（workspace/baseline 快照 + dist 现存批次）不依赖挂载
+    客户端卷：玩家装上我们正式补丁后的生效状态就是它的表内容，且每期
+    发布都经过行保全校验（基线 ⊇ 当时客户端状态）。卷可用时发行方档案
+    在前（含第三方补丁行），基线档案殿后补并集。
+    """
+    copies = resolve_client_tables(table, our_path, state)
+    seen = {(copy.archive.path, copy.inner_path) for copy in copies}
+    for copy in state.baseline_table_copies(table):
+        if (copy.archive.path, copy.inner_path) not in seen:
+            copies.append(copy)
+            seen.add((copy.archive.path, copy.inner_path))
+    return copies
+
+
 def merge_client_table(
     table: str,
     our_path: Path,
@@ -316,7 +337,7 @@ def merge_client_table(
     Raises:
         DbcMergeError: 表无法装载、缺 schema 无法补行或写出失败。
     """
-    copies = resolve_client_tables(table, our_path, state)
+    copies = resolve_merge_copies(table, our_path, state)
     if not copies:
         return merge_table(table, our_path, out_path, None)
     paths = [state.extract_table(copy, name=table) for copy in copies]
@@ -375,7 +396,7 @@ def merge_with_client_state(
         our_path = our_dir / table
         if not our_path.is_file():
             continue
-        copies = resolve_client_tables(table, our_path, state)
+        copies = resolve_merge_copies(table, our_path, state)
         client_paths = [state.extract_table(copy, name=table) for copy in copies]
         result = merge_table(
             table,
@@ -426,6 +447,12 @@ def verify_mpq_preserves_client_rows(mpq_path: Path, state: ClientState) -> list
         copies = state.resolve_dbc_copies(
             table, reference=table_identity(merged_bytes), scope="publisher"
         )
+        # 正式补丁基线（自存快照 + dist 现存批次）：客户端卷不可用时校验
+        # 仍有依据——新补丁不得比我们已发布的补丁少任何行。
+        seen = {(copy.archive.path, copy.inner_path) for copy in copies}
+        for copy in state.baseline_table_copies(table):
+            if (copy.archive.path, copy.inner_path) not in seen:
+                copies.append(copy)
         merged_ids = dbc_ids(merged_bytes)
         for copy in copies:
             client_path = state.extract_table(copy, name=table)
@@ -450,6 +477,7 @@ __all__ = [
     "merge_table",
     "merge_with_client_state",
     "resolve_client_tables",
+    "resolve_merge_copies",
     "verify_mpq_preserves_client_rows",
     "verify_row_preservation",
 ]
