@@ -12,6 +12,8 @@ from pathlib import Path
 
 import pytest
 import yaml
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
 
 from app.core.config import settings
 from app.schemas.resource import (
@@ -21,6 +23,7 @@ from app.schemas.resource import (
     DebugStatus,
     Mount,
 )
+from app.services import resource_store
 from app.services.resource_store import save_resource
 
 
@@ -58,6 +61,11 @@ def resources_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(settings, "resources_dir", tmp_path)
     monkeypatch.setattr(settings, "project_root", tmp_path)
     monkeypatch.setattr(settings, "registry_file", tmp_path / "registry.json")
+    # resource_store 的 engine/SessionLocal 在 import 时绑定真实缓存库，
+    # 不隔离会把测试资源写进 workspace/data/acore_resource.db
+    test_engine = create_engine(f"sqlite:///{tmp_path / 'cache.db'}")
+    monkeypatch.setattr(resource_store, "engine", test_engine)
+    monkeypatch.setattr(resource_store, "SessionLocal", sessionmaker(bind=test_engine))
     return tmp_path
 
 
