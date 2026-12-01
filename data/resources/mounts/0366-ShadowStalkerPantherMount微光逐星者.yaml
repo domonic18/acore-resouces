@@ -34,6 +34,7 @@ dbc:
     name: 微光逐星者
     description: 召唤或解散你的微光逐星者。
     speed: 100
+    flight_speed: 310
   item:
     id: 147901
     class: 15
@@ -118,7 +119,7 @@ db:
     arcane_res: 0
     VerifiedBuild: 12340
 resource_type: mount
-mount_type: 陆地坐骑
+mount_type: 飞行坐骑
 star_rating: 四星
 subtype: 豹子
 
