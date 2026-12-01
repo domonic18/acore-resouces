@@ -33,6 +33,7 @@ dbc:
   spell:
     id: 80365
     visual_id: 9140365
+    spell_visual_id: 9451
     icon_id: 24428
     name: 暗孢法力鳐
     description: 召唤或解散一头暗孢法力鳐。这种坐骑的速度会根据你的骑术等级和所在区域改变。

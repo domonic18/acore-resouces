@@ -27,6 +27,7 @@ dbc:
   spell:
     id: 80055
     visual_id: 9140055
+    spell_visual_id: 11731
     icon_id: 2579
     name: 水元素
     description: 召唤或解散一只可供骑乘的水元素。这是一种速度非常快的坐骑。

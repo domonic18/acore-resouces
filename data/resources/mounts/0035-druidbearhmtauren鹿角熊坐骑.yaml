@@ -27,6 +27,7 @@ dbc:
   spell:
     id: 80032
     visual_id: 9140032
+    spell_visual_id: 9886
     icon_id: 957
     name: 鹿角熊
     description: 召唤或解散一只可供骑乘的鹿角熊。这是一种速度非常快的坐骑。

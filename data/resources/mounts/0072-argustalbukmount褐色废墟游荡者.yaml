@@ -32,6 +32,7 @@ dbc:
   spell:
     id: 80067
     visual_id: 9140067
+    spell_visual_id: 9337
     icon_id: 14367
     name: 棕色废墟游荡者
     description: 召唤或解散你的棕色废墟游荡者。

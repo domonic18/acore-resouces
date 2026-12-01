@@ -32,6 +32,7 @@ dbc:
   spell:
     id: 80307
     visual_id: 9140307
+    spell_visual_id: 8505
     icon_id: 27740
     name: 玛瑙云端翔龙
     description: 召唤或解散一条可供骑乘的玛瑙云端翔龙。这是一种飞行坐骑。需要学习云端翔龙骑士团的云端翔龙骑术。

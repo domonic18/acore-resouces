@@ -31,6 +31,7 @@ dbc:
   spell:
     id: 80221
     visual_id: 9140221
+    spell_visual_id: 1703
     icon_id: 21708
     name: 闪雾奔行者
     description: 召唤或解散这种坐骑。

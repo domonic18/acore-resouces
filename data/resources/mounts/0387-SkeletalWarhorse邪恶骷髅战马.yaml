@@ -32,6 +32,7 @@ dbc:
   spell:
     id: 80383
     visual_id: 9140383
+    spell_visual_id: 1706
     icon_id: 31083
     name: 邪恶骷髅战马
     description: 召唤或解散一匹可供骑乘的邪恶骷髅战马。

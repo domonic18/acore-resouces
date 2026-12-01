@@ -33,6 +33,7 @@ dbc:
   spell:
     id: 80334
     visual_id: 9140334
+    spell_visual_id: 1708
     icon_id: 10017
     name: 皇家魁麟
     description: 召唤或解散一只可供骑乘的皇家魁麟。这是一种速度非常快的坐骑。

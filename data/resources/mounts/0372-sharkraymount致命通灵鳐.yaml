@@ -34,6 +34,7 @@ dbc:
   spell:
     id: 80368
     visual_id: 9140368
+    spell_visual_id: 9451
     icon_id: 30017
     name: 剑鱼人海波鳐
     description: 召唤或解散这种坐骑。

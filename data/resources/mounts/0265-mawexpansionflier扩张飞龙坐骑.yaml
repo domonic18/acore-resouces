@@ -32,6 +32,7 @@ dbc:
   spell:
     id: 80261
     visual_id: 9140261
+    spell_visual_id: 8505
     icon_id: 24457
     name: 翔天刀翼兽
     description: 召唤或解散这种坐骑。

@@ -32,6 +32,7 @@ dbc:
   spell:
     id: 80382
     visual_id: 9140382
+    spell_visual_id: 1705
     icon_id: 9940
     name: 化石迅猛龙
     description: 召唤或解散一头化石迅猛龙。

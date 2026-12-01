@@ -33,6 +33,7 @@ dbc:
   spell:
     id: 80049
     visual_id: 9140049
+    spell_visual_id: 1709
     icon_id: 1178
     name: 雷电狼
     description: 召唤或解散一只可供骑乘的雷电狼。这是一种速度非常快的坐骑。

@@ -33,6 +33,7 @@ dbc:
   spell:
     id: 80158
     visual_id: 9140158
+    spell_visual_id: 7313
     icon_id: 19445
     name: 安托兰灼焦恶犬
     description: 召唤或解散一只可供骑乘的安托兰灼焦恶犬。只能在外域或诺森德召唤这种坐骑。

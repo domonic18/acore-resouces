@@ -33,6 +33,7 @@ dbc:
   spell:
     id: 80118
     visual_id: 9140118
+    spell_visual_id: 13342
     icon_id: 27081
     name: 沙石幼龙
     description: 召唤或解散一只可供骑乘的沙石幼龙。只能在外域或诺森德召唤这种坐骑。

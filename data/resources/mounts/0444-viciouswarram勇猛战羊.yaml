@@ -31,6 +31,7 @@ dbc:
   spell:
     id: 80440
     visual_id: 9140440
+    spell_visual_id: 1704
     icon_id: 1177
     name: 勇猛战羊
     description: 召唤或解散你的勇猛战羊。

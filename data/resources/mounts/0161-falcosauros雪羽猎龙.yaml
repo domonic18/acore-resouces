@@ -32,6 +32,7 @@ dbc:
   spell:
     id: 80156
     visual_id: 9140156
+    spell_visual_id: 1705
     icon_id: 19394
     name: 掠食血眼龙
     description: 召唤或解散你的掠食血眼龙。

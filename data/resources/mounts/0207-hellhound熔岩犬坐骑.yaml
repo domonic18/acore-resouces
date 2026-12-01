@@ -29,6 +29,7 @@ dbc:
   spell:
     id: 80202
     visual_id: 9140202
+    spell_visual_id: 1709
     icon_id: 27400
     name: 熔岩犬的缰绳
     speed: 100

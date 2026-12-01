@@ -32,6 +32,7 @@ dbc:
   spell:
     id: 80195
     visual_id: 9140195
+    spell_visual_id: 10092
     icon_id: 11277
     name: 机甲大亨MK2型
     description: 召唤或解散一只可供骑乘的机甲大亨MK2型。只能在外域或诺森德召唤这种坐骑。

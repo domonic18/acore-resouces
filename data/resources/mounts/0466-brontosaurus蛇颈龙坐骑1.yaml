@@ -92,6 +92,7 @@ dbc:
   spell:
     id: 80463
     visual_id: 9140463
+    spell_visual_id: 12813
     icon_id: 17130
     name: 幼年商队雷龙
     description: 召唤或解散一只可供骑乘的幼年商队雷龙。这是一种速度非常快的坐骑。

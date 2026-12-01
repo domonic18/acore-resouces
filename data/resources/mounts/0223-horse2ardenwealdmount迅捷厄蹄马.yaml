@@ -31,6 +31,7 @@ dbc:
   spell:
     id: 80219
     visual_id: 9140219
+    spell_visual_id: 1703
     icon_id: 21709
     name: 迅捷厄蹄马
     description: 召唤或解散这种坐骑。

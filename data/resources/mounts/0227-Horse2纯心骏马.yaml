@@ -31,6 +31,7 @@ dbc:
   spell:
     id: 80223
     visual_id: 9140223
+    spell_visual_id: 1703
     icon_id: 21723
     name: 纯心骏马
     description: 召唤或解散你的纯心骏马。

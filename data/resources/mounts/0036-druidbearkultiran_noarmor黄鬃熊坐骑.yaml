@@ -34,6 +34,7 @@ dbc:
   spell:
     id: 80033
     visual_id: 9140033
+    spell_visual_id: 9886
     icon_id: 957
     description: 召唤或解散一只可供骑乘的黄鬃熊。这是一种速度非常快的坐骑。
     speed: 100

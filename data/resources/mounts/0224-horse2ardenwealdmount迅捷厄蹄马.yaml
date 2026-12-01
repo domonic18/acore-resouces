@@ -31,6 +31,7 @@ dbc:
   spell:
     id: 80220
     visual_id: 9140220
+    spell_visual_id: 1703
     icon_id: 21713
     name: 日舞者
     description: 召唤或解散这种坐骑。

@@ -32,6 +32,7 @@ dbc:
   spell:
     id: 80405
     visual_id: 9140405
+    spell_visual_id: 9337
     icon_id: 10058
     name: 驯养的银鬃塔布羊
     description: 召唤或解散你的驯养的银鬃塔布羊。

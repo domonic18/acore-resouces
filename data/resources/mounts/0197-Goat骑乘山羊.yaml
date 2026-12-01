@@ -32,6 +32,7 @@ dbc:
   spell:
     id: 80192
     visual_id: 9140192
+    spell_visual_id: 1704
     icon_id: 9945
     name: 白色骑乘山羊
     description: 召唤或解散一只可供骑乘的白色骑乘山羊。

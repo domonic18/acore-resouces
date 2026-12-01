@@ -33,6 +33,7 @@ dbc:
   spell:
     id: 80394
     visual_id: 9140394
+    spell_visual_id: 1706
     icon_id: 10051
     name: 铁箍鬼灵战马
     description: 召唤或解散一只可供骑乘的铁箍鬼灵战马。这是一种速度非常快的坐骑。

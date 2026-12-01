@@ -32,6 +32,7 @@ dbc:
   spell:
     id: 80206
     visual_id: 9140206
+    spell_visual_id: 10091
     icon_id: 2554
     name: 失落已久的角鹰兽
     description: 召唤或解散一匹可骑乘的失落已久的角鹰兽。这是飞行坐骑。

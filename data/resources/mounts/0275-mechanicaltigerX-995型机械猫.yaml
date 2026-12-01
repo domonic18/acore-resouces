@@ -33,6 +33,7 @@ dbc:
   spell:
     id: 80271
     visual_id: 9140271
+    spell_visual_id: 1707
     icon_id: 24532
     name: X-995型机械猫
     description: 召唤或解散这种坐骑。

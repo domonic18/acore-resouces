@@ -31,6 +31,7 @@ dbc:
   spell:
     id: 80227
     visual_id: 9140227
+    spell_visual_id: 1703
     icon_id: 21790
     name: 库尔提拉斯军马
     description: 召唤或解散你的库尔提拉斯军马。

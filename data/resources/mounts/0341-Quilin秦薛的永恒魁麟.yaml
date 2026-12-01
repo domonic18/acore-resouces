@@ -33,6 +33,7 @@ dbc:
   spell:
     id: 80337
     visual_id: 9140337
+    spell_visual_id: 1708
     icon_id: 29556
     name: 馨劳
     description: 召唤或解散这种坐骑。

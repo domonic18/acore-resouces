@@ -34,6 +34,7 @@ dbc:
   spell:
     id: 80229
     visual_id: 9140229
+    spell_visual_id: 10092
     icon_id: 21798
     name: 锈栓抵抗者
     description: 召唤或解散一只可供骑乘的锈栓抵抗者。只能在外域或诺森德召唤这种坐骑。

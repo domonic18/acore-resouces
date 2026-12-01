@@ -30,6 +30,7 @@ dbc:
   spell:
     id: 80349
     visual_id: 9140349
+    spell_visual_id: 10092
     icon_id: 10037
     name: 对地同步世界旋转器
     speed: 100

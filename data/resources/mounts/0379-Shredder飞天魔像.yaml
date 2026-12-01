@@ -49,6 +49,7 @@ dbc:
   spell:
     id: 80375
     visual_id: 9140375
+    spell_visual_id: 10092
     icon_id: 10040
     name: 飞天魔像
     speed: 100

@@ -33,6 +33,7 @@ dbc:
   spell:
     id: 80366
     visual_id: 9140366
+    spell_visual_id: 9451
     icon_id: 24432
     name: 浑圆通灵鳐
     description: 召唤或解散这种坐骑。

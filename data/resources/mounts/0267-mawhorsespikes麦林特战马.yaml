@@ -32,6 +32,7 @@ dbc:
   spell:
     id: 80263
     visual_id: 9140263
+    spell_visual_id: 1703
     icon_id: 9971
     name: 灵魂羁绊阴郁军马
     description: 召唤或解散这种坐骑。

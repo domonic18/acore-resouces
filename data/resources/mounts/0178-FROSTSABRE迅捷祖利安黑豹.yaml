@@ -31,6 +31,7 @@ dbc:
   spell:
     id: 80173
     visual_id: 9140173
+    spell_visual_id: 1708
     icon_id: 836
     name: 迅捷祖利安黑豹
     description: 召唤或解散一头迅捷祖利安黑豹。

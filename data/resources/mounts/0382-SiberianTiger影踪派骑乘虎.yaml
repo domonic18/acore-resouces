@@ -32,6 +32,7 @@ dbc:
   spell:
     id: 80378
     visual_id: 9140378
+    spell_visual_id: 1708
     icon_id: 10041
     name: 红色影踪派骑乘虎
     description: 召唤或解散一只可供骑乘的红色影踪派骑乘虎。

@@ -30,6 +30,7 @@ dbc:
   spell:
     id: 80402
     visual_id: 9140402
+    spell_visual_id: 1704
     icon_id: 1177
     name: 迅捷美酒节赛羊
     description: 召唤或解散一头可以骑乘的迅捷美酒节赛羊。这是一种速度非常快的坐骑。

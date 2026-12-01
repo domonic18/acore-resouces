@@ -27,6 +27,7 @@ dbc:
   spell:
     id: 80048
     visual_id: 9140048
+    spell_visual_id: 10092
     icon_id: 23873
     name: 光铸战争机甲
     description: 召唤或解散一只可供骑乘的光铸战争机甲。只能在外域或诺森德召唤这种坐骑。

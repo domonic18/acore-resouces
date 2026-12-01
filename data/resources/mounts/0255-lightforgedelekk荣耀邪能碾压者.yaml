@@ -31,6 +31,7 @@ dbc:
   spell:
     id: 80251
     visual_id: 9140251
+    spell_visual_id: 1707
     icon_id: 23867
     name: 复仇邪能碾压者
     description: 召唤或解散你的复仇邪能碾压者。

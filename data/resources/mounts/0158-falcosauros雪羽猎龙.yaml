@@ -32,6 +32,7 @@ dbc:
   spell:
     id: 80153
     visual_id: 9140153
+    spell_visual_id: 1705
     icon_id: 19401
     name: 雪羽猎龙
     description: 召唤或解散你的雪羽猎龙。

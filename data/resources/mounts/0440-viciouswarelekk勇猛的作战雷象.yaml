@@ -31,6 +31,7 @@ dbc:
   spell:
     id: 80436
     visual_id: 9140436
+    spell_visual_id: 12813
     icon_id: 10077
     name: 勇猛的作战雷象
     description: 召唤或解散一只可供骑乘的勇猛的作战雷象。

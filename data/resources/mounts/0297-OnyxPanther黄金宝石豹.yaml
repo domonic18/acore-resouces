@@ -32,6 +32,7 @@ dbc:
   spell:
     id: 80293
     visual_id: 9140293
+    spell_visual_id: 1708
     icon_id: 9983
     name: 日长石猎豹
     description: 召唤或解散一只可供骑乘的黎明石猎豹。

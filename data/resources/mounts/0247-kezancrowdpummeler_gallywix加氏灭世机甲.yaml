@@ -29,6 +29,7 @@ dbc:
   spell:
     id: 80243
     visual_id: 9140243
+    spell_visual_id: 10092
     icon_id: 11194
     name: 加氏灭世机甲
     description: 召唤或解散一只可供骑乘的加氏灭世机甲。只能在外域或诺森德召唤这种坐骑。

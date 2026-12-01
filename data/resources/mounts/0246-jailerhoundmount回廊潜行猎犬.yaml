@@ -32,6 +32,7 @@ dbc:
   spell:
     id: 80242
     visual_id: 9140242
+    spell_visual_id: 1709
     icon_id: 22336
     name: 回廊潜行猎犬
     description: 召唤或解散这种坐骑。

@@ -33,6 +33,7 @@ dbc:
   spell:
     id: 80356
     visual_id: 9140356
+    spell_visual_id: 10091
     icon_id: 29942
     name: 暗影之刃的致命预兆
     description: 召唤或解散你的暗影之刃的致命预兆。这是一种飞行坐骑。

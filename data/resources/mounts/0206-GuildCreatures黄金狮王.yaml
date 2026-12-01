@@ -33,6 +33,7 @@ dbc:
   spell:
     id: 80201
     visual_id: 9140201
+    spell_visual_id: 1708
     icon_id: 27395
     name: 黄金狮王
     description: 召唤或解散一个可供骑乘的黄金狮王。

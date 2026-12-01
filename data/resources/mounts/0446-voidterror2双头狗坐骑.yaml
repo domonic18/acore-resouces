@@ -31,6 +31,7 @@ dbc:
   spell:
     id: 80442
     visual_id: 9140442
+    spell_visual_id: 7313
     icon_id: 4062
     name: 虚空恐魔
     description: 召唤或解散一只可供骑乘的虚空恐魔。这是一种速度非常快的坐骑。
