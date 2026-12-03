@@ -96,6 +96,20 @@ jobs:
       - name: Init wow-dbc-tool submodule / 初始化 wow-dbc-tool 子模块
         run: git submodule update --init --depth 1 tools/wow-dbc-tool
 
+      # test_patch5_baseline.py 用真实 mpqcli 生成微型档案（client_state.MPQCLI 固定
+      # 指向 tools/wow-mpq-cli/build/bin/mpqcli，本地编译产物）；CI 必须现编译，
+      # 嵌套 extern/StormLib / extern/CLI11 子模块须 --recursive，
+      # 配方与 docker/web/Dockerfile 的 mpqcli-builder 阶段一致
+      - name: Build mpqcli / 编译测试依赖 mpqcli
+        run: |
+          git submodule update --init --depth 1 --recursive tools/wow-mpq-cli
+          cmake -S tools/wow-mpq-cli -B tools/wow-mpq-cli/build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_MPQCLI=ON \
+            -DBUILD_STATIC=ON
+          cmake --build tools/wow-mpq-cli/build
+          strip tools/wow-mpq-cli/build/bin/mpqcli
+
       - name: Install uv / 安装 uv
         uses: astral-sh/setup-uv@v3
         with:
