@@ -1,7 +1,7 @@
 id: 86
 model_folder: Camel骑乘骆驼
 debug_status: passed
-added_status: official
+added_status: testing
 notes: |-
   ## ✅ 调试通过（2026-11-25 实机验证）
   - TV2 鞍具槽补 `CamelSaddle_brown`（与 #85 同修法），定案通过。

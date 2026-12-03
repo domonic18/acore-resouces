@@ -73,15 +73,11 @@ def client(secret: str) -> TestClient:
     return TestClient(app, raise_server_exceptions=False)
 
 
-def _token(
-    secret: str, role: str = "viewer", perms: frozenset[str] = frozenset()
-) -> str:
+def _token(secret: str, role: str = "viewer", perms: frozenset[str] = frozenset()) -> str:
     return create_token(1, "tester", role, perms)
 
 
-def _auth(
-    secret: str, role: str = "viewer", perms: frozenset[str] = frozenset()
-) -> dict[str, str]:
+def _auth(secret: str, role: str = "viewer", perms: frozenset[str] = frozenset()) -> dict[str, str]:
     return {"Authorization": f"Bearer {_token(secret, role, perms)}"}
 
 
@@ -155,9 +151,7 @@ def test_viewer_with_mount_perm_only(client: TestClient, secret: str) -> None:
     """mount 权限：坐骑资源与预览可用，宠物/补丁下载不可用。"""
     headers = _auth(secret, perms=_perms("mount"))
     assert client.get("/api/resources/mount", headers=headers).status_code == 200
-    assert (
-        client.get("/api/resources/mount/42/relationships", headers=headers).status_code == 200
-    )
+    assert client.get("/api/resources/mount/42/relationships", headers=headers).status_code == 200
     assert client.get("/api/preview/icon/inv_check", headers=headers).status_code == 200
     assert client.get("/api/resources/pet", headers=headers).status_code == 403
     assert client.get("/api/dist/tree", headers=headers).status_code == 403
@@ -181,10 +175,11 @@ def test_admin_access_everywhere(client: TestClient, secret: str) -> None:
 def test_query_param_token_fallback(client: TestClient, secret: str) -> None:
     """浏览器 <a href> 下载带不了 Header，?token= 兜底鉴权。"""
     token = _token(secret, "viewer", _perms("dist"))
-    assert client.get(f"/api/dist/download/20261123_040000/patch-zhCN-6.mpq?token={token}").status_code == 200
     assert (
-        client.get("/api/dist/download/x.mpq", params={"token": "not-a-jwt"}).status_code == 401
+        client.get(f"/api/dist/download/20261123_040000/patch-zhCN-6.mpq?token={token}").status_code
+        == 200
     )
+    assert client.get("/api/dist/download/x.mpq", params={"token": "not-a-jwt"}).status_code == 401
 
 
 def test_header_token_takes_precedence_over_query(client: TestClient, secret: str) -> None:

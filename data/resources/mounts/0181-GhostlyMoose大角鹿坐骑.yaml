@@ -6,6 +6,12 @@ notes: |-
   ## ✅ 调试通过（2026-11-26 实机验证）
   - 艾特洛之魂：`.add 131734` 学习、召唤、骑乘正常（坐骑法术 80176 / 物品 131734）。
 
+  ## ⏳ 改为飞行坐骑（2026-11-30）
+  - 召唤法术改用飞行模板：飞行速度光环 207（+280%）、`SpellVisualID_1` 保持 10006
+    （沿用本坐骑自己的召唤动画与音效），地面速度光环 32 仍在第三效果槽位。
+  - 原陆地形态的实机结论（召唤/骑乘正常）不再覆盖飞行行为 → `debug_status` 置回
+    `pending`，待飞行形态实机复验后再标为 `passed`。
+
   ## 官方信息
   - **版本**：军团再临（7.1.5，考古学）
   - **获取**：待查
@@ -36,10 +42,12 @@ dbc:
   spell:
     id: 80176
     visual_id: 9140176
+    spell_visual_id: 10006
     icon_id: 19983
     name: 艾特洛之魂
-    description: 召唤或解散一只可供骑乘的艾特洛之魂。这是一种速度非常快的坐骑。
+    description: 召唤或解散一只可供骑乘的艾特洛之魂。只能在外域或诺森德召唤这种坐骑。
     speed: 100
+    flight_speed: 280
   item:
     id: 131734
     class: 15
@@ -124,7 +132,7 @@ db:
     arcane_res: 0
     VerifiedBuild: 12340
 resource_type: mount
-mount_type: 陆地坐骑
+mount_type: 飞行坐骑
 star_rating: 五星
 subtype: 鹿
 

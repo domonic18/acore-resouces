@@ -1,7 +1,7 @@
 id: 306
 model_folder: PandarenSerpentGod神圣云端翔龙
 debug_status: passed
-added_status: official
+added_status: testing
 notes: |-
   ## ✅ 调试通过（2026-11-26 实机验证）
   ## 官方信息
@@ -10,7 +10,12 @@ notes: |-
   - **售价**：5,000 金
   - [Wowhead 物品页](https://www.wowhead.com/cn/item=87775/%E7%8E%89%E8%95%BE-%E9%9D%92%E9%BE%99%E4%B9%8B%E5%A5%B3)
   - **多人骑乘挂点**：1/2/15/16/19/20/21（位置未实测，启用前需客户端验证乘客落座点）
-drop: {}
+drop:
+  source: creature
+  entry: 31561
+  instance: 魔环
+  boss: 埃雷苟斯（英雄）
+  rate: 0.02
 official_db:
   name: 玉蕾，青龙之女
   spell_icon_name: ability_monk_summonserpentstatue

@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from app.core.config import settings
 from app.services import dist_site
 from app.services.dist_site import (
     BatchNotFoundError,
@@ -16,7 +17,9 @@ from app.services.dist_site import (
     delete_batch,
     get_batch,
     list_admin_batches,
+    list_debug_batches,
     read_changelog,
+    resolve_debug_download,
     resolve_download,
     update_batch_meta,
 )
@@ -27,6 +30,15 @@ def dist_dir(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     d = tmp_path / "dist"
     d.mkdir()
     monkeypatch.setattr(dist_site, "DIST_DIR", d)
+    return d
+
+
+@pytest.fixture
+def mpq_dir(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    """构建产物（调试补丁）目录。"""
+    d = tmp_path / "mpq"
+    d.mkdir()
+    monkeypatch.setattr(settings, "mpq_output_dir", d)
     return d
 
 
@@ -208,3 +220,78 @@ def test_resolve_download_rejects_traversal_and_non_mpq(dist_dir: Path) -> None:
         resolve_download("20261123_040000")
     with pytest.raises(DistSiteError):
         resolve_download("20261123_040000/missing.mpq")
+
+
+def _make_debug_batch(
+    mpq_dir: Path, name: str = "20261201_000000", *, with_mpq: bool = True
+) -> Path:
+    batch = mpq_dir / name
+    batch.mkdir(parents=True)
+    if with_mpq:
+        (batch / "patch-mounts.mpq").write_bytes(b"MPQ\x1a debug")
+    (batch / "manifest.json").write_text(
+        json.dumps(
+            {
+                "generated_at": "2026-12-01T00:00:00+00:00",
+                "mount_count": 3,
+                "file_count": 42,
+            }
+        ),
+        encoding="utf-8",
+    )
+    return batch
+
+
+class TestDebugBatches:
+    """调试补丁（构建产物）：publish 转正前的测试下载通道。"""
+
+    def test_list_debug_batches_reports_meta(self, mpq_dir: Path) -> None:
+        _make_debug_batch(mpq_dir)
+
+        items = list_debug_batches()
+
+        assert len(items) == 1
+        meta = items[0]
+        assert meta["batch"] == "20261201_000000"
+        assert meta["has_mpq"] is True
+        assert meta["size_bytes"] == len(b"MPQ\x1a debug")
+        assert meta["mount_count"] == 3
+        assert meta["file_count"] == 42
+
+    def test_list_debug_batches_ignores_illegal_and_mpqless(self, mpq_dir: Path) -> None:
+        _make_debug_batch(mpq_dir, with_mpq=False)
+        (mpq_dir / "junk").mkdir()
+
+        assert list_debug_batches() == []
+
+    def test_resolve_debug_download_default_name(self, mpq_dir: Path) -> None:
+        _make_debug_batch(mpq_dir)
+
+        target, save_name = resolve_debug_download("20261201_000000")
+
+        assert target == mpq_dir / "20261201_000000" / "patch-mounts.mpq"
+        assert save_name == "patch-mounts.mpq"
+
+    def test_resolve_debug_download_client_slot_save_name(self, mpq_dir: Path) -> None:
+        # 测试者可用客户端会加载的编号槽位名直接保存，省去手动改名
+        _make_debug_batch(mpq_dir)
+
+        _target, save_name = resolve_debug_download("20261201_000000", "patch-zhCN-9.mpq")
+
+        assert save_name == "patch-zhCN-9.mpq"
+
+    def test_resolve_debug_download_rejects_bad_save_name(self, mpq_dir: Path) -> None:
+        _make_debug_batch(mpq_dir)
+
+        with pytest.raises(DistSiteError, match="非法保存名"):
+            resolve_debug_download("20261201_000000", "patch-zhCN-10.mpq")
+
+    def test_resolve_debug_download_missing_mpq_raises(self, mpq_dir: Path) -> None:
+        _make_debug_batch(mpq_dir, with_mpq=False)
+
+        with pytest.raises(BatchNotFoundError):
+            resolve_debug_download("20261201_000000")
+
+    def test_resolve_debug_download_rejects_illegal_batch(self, mpq_dir: Path) -> None:
+        with pytest.raises(BatchNotFoundError):
+            resolve_debug_download("../escape")

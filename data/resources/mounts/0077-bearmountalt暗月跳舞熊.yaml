@@ -1,7 +1,7 @@
 id: 77
 model_folder: bearmountalt暗月跳舞熊
 debug_status: passed
-added_status: official
+added_status: testing
 notes: |-
   ## 官方信息
   - **版本**：大地的裂变（4.3）
@@ -9,7 +9,12 @@ notes: |-
   - **售价**：待查
   - [Wowhead 物品页](https://www.wowhead.com/cn/item=73766/%E6%9A%97%E6%9C%88%E8%B7%B3%E8%88%9E%E7%86%8A)
   - **多人骑乘挂点**：1/2/15/16/19/20/21（位置未实测，启用前需客户端验证乘客落座点）
-drop: {}
+drop:
+  source: creature
+  entry: 23872
+  instance: 美酒节
+  boss: 科林·烈酒
+  rate: 0.02
 official_db:
   name: 暗月跳舞熊
   spell_icon_name: ability_hunter_pet_bear

@@ -1,7 +1,7 @@
 id: 74
 model_folder: azeritewarmachinealliance联盟狮虎战车
 debug_status: passed
-added_status: official
+added_status: testing
 notes: |-
   ## ✅ 调试通过（2026-11-25 实机验证）
   - scale 1.0 → 0.6：原模型 20×21×8.2 单位过大，缩放后比例合适。
@@ -12,7 +12,12 @@ notes: |-
   - **版本**：待查
   - **获取**：待查（未找到确定的官方物品）
   - **多人骑乘挂点**：1/2/15/16/19/20/21（位置未实测，启用前需客户端验证乘客落座点）
-drop: {}
+drop:
+  source: creature
+  entry: 30061
+  instance: 纳克萨玛斯
+  boss: 克尔苏加德（25N）
+  rate: 0.03
 official_db:
   name: 联盟狮虎战车
   spell_icon_name: inv_automatonlionmount

@@ -1,7 +1,7 @@
 id: 125
 model_folder: DRAGONHAWK阿曼尼龙鹰
 debug_status: passed
-added_status: official
+added_status: testing
 notes: |-
   ## ✅ 调试通过（2026-11-26 实机验证）
   - 红色装甲龙鹰：`.add 98104` 学习、召唤、骑乘正常（坐骑法术 80120 / 物品 98104）。
@@ -11,7 +11,12 @@ notes: |-
   - **获取**：待查
   - [Wowhead 物品页](https://www.wowhead.com/mop-classic/cn/item=98104/%E7%BA%A2%E8%89%B2%E8%A3%85%E7%94%B2%E9%BE%99%E9%B9%B0)
   - **多人骑乘挂点**：1/2/15/16/19/20/21（位置未实测，启用前需客户端验证乘客落座点）
-drop: {}
+drop:
+  source: creature
+  entry: 31368
+  instance: 古达克
+  boss: 迦尔达拉（英雄）
+  rate: 0.02
 official_db:
   name: 红色装甲龙鹰
   spell_icon_name: ability_mount_dragonhawkarmorhorde

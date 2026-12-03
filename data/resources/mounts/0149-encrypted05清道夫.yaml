@@ -1,7 +1,7 @@
 id: 149
 model_folder: encrypted05清道夫
 debug_status: passed
-added_status: official
+added_status: testing
 notes: |-
   ## ✅ 验证通过（2026-11-25 实机验证）
   - 物品图标（战车图标 ability_garrosh_siege_engine）与物品名（乱码修复后）实机显示正常。

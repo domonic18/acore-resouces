@@ -23,7 +23,13 @@ from app.core.config import settings
 
 MPQ_DIR = settings.project_root / "workspace" / "mpq"
 DIST_DIR = settings.project_root / "workspace" / "dist"
-DEFAULT_START_NUMBER = 5
+# 正式补丁基线快照目录：publish 成功时把补丁本体复制一份进来。
+# dist 批次可被下线删除（复用槽位流程先删后发），快照保证行保全校验
+# 与下一次构建的 DBC 合并始终有客户端基线可依。
+BASELINE_DIR = settings.project_root / "workspace" / "baseline"
+# 补丁编号系列起点（2026-12-01 定案）：5 号是我们 1 年前自制的旧补丁（玩家客户端
+# 保留），新系列从 6 号开始递增，9 号为 3.3.5 客户端硬上限。
+DEFAULT_START_NUMBER = 6
 _HASH_CHUNK = 1024 * 1024
 
 
@@ -122,6 +128,8 @@ def publish_batch(batch_dir: Path, dist_dir: Path, number: int) -> Path:
     # 批次目录马上要被清掉，先把任务清单读出来
     batch_job_ids = _read_batch_job_ids(batch_dir / "manifest.json")
 
+    _roll_baseline_snapshot(mpq_target, mpq_target.name, number)
+
     try:
         shutil.rmtree(batch_dir)
     except OSError as e:
@@ -133,6 +141,28 @@ def publish_batch(batch_dir: Path, dist_dir: Path, number: int) -> Path:
         mpq_target=mpq_target,
     )
     return mpq_target
+
+
+def _roll_baseline_snapshot(mpq_target: Path, patch_file: str, number: int) -> None:
+    """发布成功后滚动正式补丁基线快照。
+
+    行保全校验与下一轮构建 DBC 合并的客户端基线不依赖挂载卷：快照
+    （baseline.mpq + baseline.json）在 dist 批次被下线删除后仍在。
+    复制失败只降级（下次校验退回 dist 现存批次），不阻断发布。
+    """
+    try:
+        BASELINE_DIR.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(mpq_target, BASELINE_DIR / "baseline.mpq")
+        (BASELINE_DIR / "baseline.json").write_text(
+            json.dumps(
+                {"patch_file": patch_file, "patch_number": number},
+                ensure_ascii=False,
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+    except OSError as e:
+        print(f"[警告] 基线快照滚动失败（校验将退回 dist 现存批次）：{e}")
 
 
 def _read_batch_job_ids(manifest_path: Path) -> list[str]:
@@ -219,7 +249,7 @@ def check_client_preservation(
 
     Args:
         batch_dir: 构建侧批次目录。
-        allow_missing_client_state: 客户端目录不可用时是否放行。
+        allow_missing_client_state: 发行方基线不可用时是否放行。
 
     Returns:
         问题描述列表（空列表表示通过）。
@@ -231,13 +261,17 @@ def check_client_preservation(
     from app.services.dbc_merge import verify_mpq_preserves_client_rows
 
     state = get_client_state()
-    if not state.available:
-        message = f"客户端目录不可用（{state.client_dir}），无法校验补丁是否让客户端丢失内容。"
+    if not state.available and not state.has_baseline():
+        message = (
+            "发行方基线不可用（workspace/patch5-baseline/patch-zhCN-5.mpq 缺失）"
+            "且没有正式补丁基线（workspace/baseline 快照与 dist 现存批次均为空），"
+            "无法校验补丁是否让客户端丢失内容。"
+        )
         if allow_missing_client_state:
             print(f"[警告] {message} 已按 --allow-missing-client-state 放行。")
             return []
         raise PatchPublisherError(
-            f"{message}请挂载客户端后重试，或显式加 --allow-missing-client-state 放行。"
+            f"{message}请补齐 patch-5 基线后重试，或显式加 --allow-missing-client-state 放行。"
         )
 
     mpq = next(batch_dir.glob("patch-*.mpq"), None)
@@ -268,7 +302,7 @@ def publish_patches(
             dist 现有最大序号 + 1) 起编，确保新补丁序号始终大于已发布补丁。
         dry_run: 为 True 时只预览，不执行发布。
         batch_ids: 指定要发布的批次；为 None 时发布所有未发布批次。
-        allow_missing_client_state: 客户端目录不可用时是否跳过行保全校验
+        allow_missing_client_state: 发行方基线不可用时是否跳过行保全校验
             （默认否——校验不通过就不许出包）。
 
     Returns:

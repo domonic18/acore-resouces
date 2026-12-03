@@ -3,6 +3,13 @@ model_folder: Hippogryph_Arcane魔羽角鹰兽
 debug_status: pending
 added_status: testing
 notes: |-
+  ## ⚠️ 2026-11-28 M2 被工具误伤（2026-11-29 已修复，待实机调试）
+  - 2026-11-28 的 `tools/m2_repair_anim_dummy.py` 误把 MD20 的 0x130 组头当成「哑记录」改写，
+    `hippogryph_arcanemount.m2` 的组头 count 被写成 0 → 客户端解析出 NULL 组基址 → blend 空指针解引用 → 召唤即崩。
+  - 2026-11-29 用 `tools/m2_repair_anim_stand.py` 恢复为规范值 (count=2, offset=0x88组偏移−4)，
+    修复后与工具误伤前的原件字节完全一致（备份在 `workspace/m2-repair-backup/20261128_203209`）。
+  - 同文件夹的 `hippogryph_arcane.m2`（非本坐骑使用的模型）同样修复。
+  - 已随 patch-zhCN-9（批次 20261129_100320）发布；复测前先删掉本地所有 patch-zhCN-*.mpq 再重下。
   ## 官方信息
   - **版本**：军团再临（7.1）
   - **获取**：待查
@@ -32,6 +39,7 @@ dbc:
   spell:
     id: 80207
     visual_id: 9140207
+    spell_visual_id: 10091
     icon_id: 27401
     name: 魔羽角鹰兽
     description: 召唤或解散一只可骑乘的魔羽角鹰兽。

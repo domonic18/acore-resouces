@@ -166,6 +166,13 @@ uv add --group dev <package>
   把 MPQ 移入 `workspace/dist/{批次}/` 并写 manifest 补丁编号，`GET /api/dist/tree`
   即列出该批次；下载走 `GET /api/dist/download/{path}`（resolve 后限 dist 目录、
   仅 `.mpq`、`FileResponse` 附件下载）。管理操作（批次列表/改公告/下线）要求 admin。
+  调试补丁（构建产物 `workspace/mpq/{批次}/patch-mounts.mpq`）经
+  `GET /api/dist/debug/batches` + `/api/dist/debug/download/{batch}?filename=`
+  下载（dist 权限，`filename` 仅接受 `patch-zhCN-[1-9].mpq` 槽位名）；
+  档案链自存不依赖客户端卷（卷加载已移除）：发行方基线 =
+  `workspace/patch5-baseline/patch-zhCN-5.mpq`（打包整包铺底 + DBC 合并基线），
+  正式补丁基线 = `workspace/baseline/` publish 滚动快照 + dist 现存批次，
+  全链路见 `docs/arch/05DBC维护与同步方案.md` §16.2。
 - **测试**：`tests/conftest.py` 的 autouse fixture 会剥离 AuthMiddleware，
   中间件行为由 `tests/unit/test_auth_middleware.py` 单独用最小 app 覆盖。
 

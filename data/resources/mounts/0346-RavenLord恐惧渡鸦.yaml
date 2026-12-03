@@ -3,6 +3,11 @@ model_folder: RavenLord恐惧渡鸦
 debug_status: pending
 added_status: testing
 notes: |-
+  ## ⏳ 改为飞行坐骑（2026-11-30）
+  - 召唤法术改用飞行模板：飞行速度光环 207（+280%）、`SpellVisualID_1` 用模板默认
+    7644（本条目未声明 `spell_visual_id`），地面速度光环 32 在第三效果槽位。
+  - 描述文案由「随骑术等级与区域改变」改为飞行坐骑标准句（外域/诺森德可召唤）。
+
   ## 官方信息
   - **版本**：待查
   - **获取**：待查
@@ -25,15 +30,16 @@ dbc:
     model_id: 104342
     sound_id: 0
     extra_display_information_id: 0
-    scale: 1.0
+    scale: 0.7
     opacity: 255
   spell:
     id: 80342
     visual_id: 9140342
     icon_id: 29615
     name: 恐惧渡鸦
-    description: 召唤或解散一头恐惧渡鸦。这种坐骑会根据你的骑术等级和所在区域改变。
+    description: 召唤或解散一头可供骑乘的恐惧渡鸦。只能在外域或诺森德召唤这种坐骑。
     speed: 100
+    flight_speed: 280
   item:
     id: 109013
     class: 15
@@ -118,7 +124,7 @@ db:
     arcane_res: 0
     VerifiedBuild: 12340
 resource_type: mount
-mount_type: 陆地坐骑
+mount_type: 飞行坐骑
 star_rating: 五星
 subtype: 乌鸦
 

@@ -3,7 +3,14 @@ model_folder: lavahorse烬鬃战马
 debug_status: pending
 added_status: testing
 notes: |-
+  ## ✅ 调试通过（2026-11-26 实机验证）
   - **多人骑乘挂点**：1/2/15/16/19/20/21（位置未实测，启用前需客户端验证乘客落座点）
+
+  ## ⏳ 改为飞行坐骑（2026-11-30）
+  - 召唤法术改用飞行模板：飞行速度光环 207（+280%）、`SpellVisualID_1` 保持 1703
+    （沿用本坐骑自己的召唤动画与音效），地面速度光环 32 在第三效果槽位。
+  - 原陆地形态的实机结论（召唤/骑乘正常）不再覆盖飞行行为 → `debug_status` 置回
+    `pending`，待飞行形态实机复验后再标为 `passed`。
 drop: {}
 official_db:
   name: 烬鬃战马
@@ -29,10 +36,12 @@ dbc:
   spell:
     id: 80246
     visual_id: 9140246
+    spell_visual_id: 1703
     icon_id: 23335
     name: 烬鬃战马
-    description: 召唤或解散一只可供骑乘的烬鬃战马。这是一种速度非常快的坐骑。
+    description: 召唤或解散一只可供骑乘的烬鬃战马。只能在外域或诺森德召唤这种坐骑。
     speed: 100
+    flight_speed: 280
   item:
     id: 118515
     class: 15
@@ -117,6 +126,6 @@ db:
     arcane_res: 0
     VerifiedBuild: 12340
 resource_type: mount
-mount_type: 陆地坐骑
+mount_type: 飞行坐骑
 star_rating: 五星
 subtype: 马

@@ -1,6 +1,6 @@
 # DBC 维护职责迁移与同步方案
 
-> **状态**：方案已落地。`patch` 命令组（export / build / publish / distro-push / list / get / update / audit / delete / clean / db-apply）与 `dbc` 只读命令组（files / query / get / icon-id）均已实现（CLI 与 HTTP 端点双入口，Web 导出页 `/export` 提供全流程可视化）。发布为「本地 publish → 分发端 distro-push」两层模型（见 §十六）；落库走 `patch db-apply`（见 §6.2）。
+> **状态**：方案已落地。`patch` 命令组（export / build / publish / distro-push / list / get / update / audit / delete / clean / db-apply）与 `dbc` 只读命令组（files / query / get / icon-id）均已实现（CLI 与 HTTP 端点双入口，Web 导出页 `/export` 提供全流程可视化）。分发站能力已并入本系统：发布落盘即上架，玩家经 `/api/dist/*` 下载；补丁分调试/正式两类并可转正，正式补丁基线自存于 `workspace/baseline/`（行保全与 DBC 合并不依赖挂载客户端卷，见 §十六）。落库走 `patch db-apply`（见 §6.2）。
 
 ## 一、背景与问题
 
@@ -43,8 +43,9 @@ acore-resouces/                          # 资源与 DBC 编辑主仓库
 │   └── cli/patch.py        # ✅ patch export/build/publish/distro-push/list/get/update/audit/delete/clean/db-apply
 ├── workspace/
 │   ├── patch-jobs/{job_id}/        # 运行时补丁任务（不入 Git）
-│   ├── mpq/{timestamp}/            # 批次 MPQ 输出
-│   ├── dist/{timestamp}/           # 本地发布中转（distro-push 成功后副本自动删除）
+│   ├── mpq/{timestamp}/            # 批次构建产物（调试补丁，/api/dist/debug/* 可下载）
+│   ├── dist/{timestamp}/           # ✅ 正式补丁分发目录（发布落盘即上架，玩家下载真相源）
+│   ├── baseline/                   # ✅ 正式补丁基线快照（publish 滚动写入，见 §16.2）
 │   └── reports/{timestamp}/        # 批次校验/审计报告
 └── docs/arch/              # 维护方案文档
 
@@ -88,7 +89,7 @@ uv run --project backend python -m app.cli patch <command> [options]
 |------|------|---------|
 | `patch export` | 为单个资源创建补丁任务 | `--type`、`--id` |
 | `patch build` | 批量构建 DBC/SQL/MPQ | `--all-requested` 或 `--jobs` 多次；`--dry-run`；`--force`（已存在 DBC 记录强制重写、SQL 跳过历史条目检查） |
-| `patch publish` | 本地发布 MPQ 到 `workspace/dist/`（可逆） | `--batch`（推荐）、`--start-number`（**必须显式传 ≥6，缺省 5 会覆盖官方补丁**，见 §16.1）、`--dry-run` |
+| `patch publish` | 发布转正到 `workspace/dist/`（落盘即上架） | `--batch`（推荐）、`--start-number`（缺省 6，实际自动续接 dist 现有最大序号，见 §16.3）、`--dry-run` |
 | `patch distro-push` | 推送 dist MPQ 到分发端（不可逆、对玩家可见） | `--all`、`--batch`、`--base-url`、`--api-key`（见 §十六） |
 | `patch audit` | 查看批次审计报告 | `{job_id\|timestamp}`、`--json` |
 | `patch delete` | 删除补丁任务记录 | `{job_id}`、`--yes`（默认二次确认，见 §十三） |
@@ -118,19 +119,21 @@ uv run --project backend python -m app.cli patch build --jobs mount_0003 --jobs 
 # 仅校验冲突，现场生成的计划写入各任务 plans/ 子目录供审查
 uv run --project backend python -m app.cli patch build --all-requested --dry-run
 
-# 4. 本地发布（workspace/dist/，可逆；编号必须显式传 9，缺省 5 会覆盖官方 patch-zhCN-5.mpq）
-uv run --project backend python -m app.cli patch publish --batch {batch_dir} --start-number 9
+# 4. 发布转正（workspace/dist/，落盘即上架；调试补丁经此转为正式补丁，
+#    编号自动续接 dist 现有最大序号，详见 §16.3）
+uv run --project backend python -m app.cli patch publish --batch {batch_dir}
 
-# 5. 推送到分发端（对玩家可见、不可逆；成功后本地 dist 副本自动删除）
+# 4b.（可选）推送外部分发站；系统内 dist 已是玩家下载终态
 uv run --project backend python -m app.cli patch distro-push --batch {batch_dir}
 
-# 6. 落库与部署（人工执行）
+# 5. 落库与部署（人工执行）
 # - SQL：uv run --project backend python -m app.cli patch db-apply --execute
 #   （经 acore-update-db.sh 导入并登记 updates 表；不可用时手工导入：
 #   docker exec -i -e MYSQL_PWD=<密码> acore-mysql mysql -h127.0.0.1 -uacore_test acore_world < <sql>）
 # - DBC：同步源 DBC 到测试服 data/dbc 并重启 worldserver
 #   （bash acore-deploy/scripts/acore-update-dbc.sh --local-path data/wow-dbc/src/dbc）
-# - MPQ：分发端批次下载 patch-zhCN-*.mpq 放入客户端 Data/（编号规则与下线见 §十六）
+# - MPQ：玩家经「补丁下载」页（/api/dist/*）下载 patch-zhCN-*.mpq 放入客户端 Data/
+#   （编号规则与下线见 §16.3；测试者可经 /api/dist/debug/* 下载未发布构建产物）
 ```
 
 ## 五、`workspace/patch-jobs/` 目录结构
@@ -412,33 +415,73 @@ DBC 同步到部署侧沿用 `acore-update-dbc.sh --local-path data/wow-dbc/src/
 - 4 字节对齐假设：`record_size ≠ field_count × 4` 的文件信任原 header 解析（`header.py:66` 注释），字段展示以 schema 为准。
 - 字符串存储编码为 latin-1 系，界面显示非 ASCII 字符时需按实际编码处理，异常字节显示转义而非报错。
 
-## 十六、分发端发布与下线（已实现）
+## 十六、补丁维护体系：两类补丁、转正与基线（已实现）
 
-发布为两层模型，`workspace/dist/` 只是本地中转；分发端是玩家实际下载的对外服务。
+> 2026-12-01 重构：分发站能力并入本系统，`workspace/dist/` 即玩家下载真相源
+> （发布落盘即上架，无需推送动作）；旧「本地 publish → 分发端 distro-push」
+> 两层模型降级为可选外推通道（`patch_distro_client.py` 仍可用）。补丁分两类：
 
-| 层 | 命令 | 性质 | 说明 |
-|----|------|------|------|
-| 本地 publish | `patch publish --batch {batch}` | 可逆 | 批次 MPQ 复制到 `workspace/dist/`，分配连续编号 `patch-zhCN-{N}.mpq` 并写入 `dist-manifest.json` |
-| 分发端 distro-push | `patch distro-push --batch {batch}` | **不可逆、对玩家可见** | 上传后批次对玩家可下载；成功后本地 dist 副本自动删除，批次记录以分发端 `dist-manifest` 为准 |
+### 16.1 两类补丁与维护位置
 
-### 16.1 编号规则（⚠️ 缺省编号 5 会覆盖官方补丁）
+| 类别 | 位置 | 文件名 | 可见性 | 下载方式 |
+|------|------|--------|--------|---------|
+| **调试补丁**（构建产物） | `workspace/mpq/{批次}/` | `patch-mounts.mpq` | 玩家不可见 | `GET /api/dist/debug/batches` + `GET /api/dist/debug/download/{batch}?filename=patch-zhCN-N.mpq`（dist 权限：admin + viewer；`filename` 可选保存名，仅接受客户端会加载的 `patch-zhCN-[1-9].mpq` 槽位名） |
+| **正式补丁**（已发布） | `workspace/dist/{批次}/` | `patch-zhCN-{N}.mpq` | 玩家可见（发布即上架） | `GET /api/dist/tree` + `GET /api/dist/download/{batch}/patch-zhCN-N.mpq`（dist 权限） |
 
-- 编号在本地 publish 时分配，distro-push 沿用不改号。
-- 客户端 MPQ **高编号胜出**：同路径文件以编号最大的补丁为准；同编号重复推送会互相覆盖。
-- 官方客户端 `Data/zhCN/` 已存在 `patch-zhCN.MPQ`…`patch-zhCN-6.mpq`——2026-11-22 事故：
-  `--start-number` 用缺省值 5 直接覆盖了官方补丁。**必须显式传 `--start-number 9`**：
-  编号要大于官方链的最大号（发行方每期补丁都会往上加，6 号是 2026-11-20 发布的），
-  同时不能超过客户端硬上限 9。
-- 我们只用 9 号槽位、靠同名覆盖顶掉玩家磁盘上的旧文件；发行方编号追上来时要重新评估。
-- 安全值查询：`GET /api/patches/distro/status` 的 `pushed_details[].patch_number` 取最大值 +1。
+- **转正**：`patch publish --batch {batch}`——MPQ 移动改名（不重复占磁盘），
+  manifest/readme/changelog 随附复制，dist 侧 manifest 回写发布信息
+  （patch_number/patch_file/size/sha256/md5），批次内任务标记 `applied` 并更新产物
+  登记路径，构建侧目录清理。
+- **下线**：`DELETE /api/dist/batches/{batch}`（admin）——删除 dist 批次目录，
+  玩家立即不可见；复用槽位流程 = 先下线再发布。
+- **玩家公告**：批次目录 `changelog.md` 是真相源，`PATCH /api/dist/batches/{batch}` 改写。
 
-### 16.2 下线与改号（HTTP API，无 CLI 入口）
+### 16.2 自存档案链（客户端卷加载已移除）
 
-| 操作 | 接口 | 说明 |
+DBC 合并（补丁表必须是客户端生效表的超集，否则整表覆盖语义会让客户端丢行）
+与发布前行保全校验需要一个始终可用的基线。2026-12-01 起**不再扫描客户端卷**
+（`/Volumes/魔兽世界` 不挂载也能构建、发布），档案链全部自存：
+
+| 位置 | 内容 | 角色 |
 |------|------|------|
-| 分发端批次清单与本地差异 | `GET /api/patches/distro/status` | `pushed_details` 含批次、编号、文件 |
-| 下线批次 | `DELETE /api/patches/distro/batches/{batch}` | 从分发端删除批次目录 |
-| 改号 | `PATCH /api/patches/distro/batches/{batch}` | 语义为「删分发端批次 → 本地改名改 manifest → 以新号重推」，对已下载玩家无回收效果 |
+| `workspace/patch5-baseline/patch-zhCN-5.mpq` | 1 年前自制 MCC 全量内容包（29441 文件：发行方图标库、历史坐骑资产、18 张 DBC），路径形态 DBC | **发行方档案**（槽位 5）——DBC 合并的发行方基线；自 patch-6 起每次发版整包铺进 staging 打底，产物单补丁自足（玩家删掉 patch-5 不丢内容） |
+| `data/wow-dbc/` 子模块 | 我们维护的行（源基线） | 补丁内容的出发点 |
+| `workspace/baseline/` | `baseline.mpq` + `baseline.json`（patch_file/patch_number） | **正式补丁基线**：publish 成功时滚动快照；dist 批次被下线删除后仍存活 |
+| `workspace/dist/` 现存批次 | 已上架正式补丁 | 快照缺失时兜底（如老版本升级上来还没跑过新 publish） |
+
+消费方（发行方链走 `client_state.archives()`，正式补丁链走
+`client_state.published_archives()`，并存时行集取并集）：
+
+- **构建**（`dbc_merge.resolve_merge_copies`）：合并源 = patch-5 发行方基线 +
+  正式补丁基线（殿后补并集）。打包侧 `_baseline.stage_patch5_baseline` 先把
+  patch-5 整包 extract 进 staging 底层，管线产物（合并 DBC、图标、资产闭包）
+  按同路径覆盖其上。
+- **发布守卫**（`check_client_preservation`）：新补丁不得比档案链上任何副本
+  少行；patch-5 基线与正式补丁基线双缺才拒绝（此时可显式
+  `--allow-missing-client-state` 放行）。
+- 构建产物 `manifest.json` 的 `patch5_baseline` 段（sha256/文件数）与
+  `client_state` 段（发行方档案 + 正式补丁基线）记录本次构建依据，供审计。
+
+> 历史注记：卷加载时代链上曾含客户端卷里的 patch-5 数字形态档案
+> （整档案重命名 `File%08d.dbc`），为此实现过按 ID 双向重合的数字形态识别；
+> 卷加载移除后链上只有路径形态档案，识别逻辑（`table_identity` 等）一并删除。
+
+### 16.3 编号规则（3.3.5 客户端硬上限 9）
+
+- 编号在 publish 时分配：`max(--start-number（缺省 6），dist 现有最大序号 + 1)` 起编，
+  保证新补丁序号始终大于已发布补丁（客户端高编号后加载覆盖低编号）。
+- 编号系列起点 6：5 号是我们 1 年前自制的旧补丁（玩家客户端仍保留）；6-9 共 4 个
+  槽位，9 为 Wow.exe 12340 硬编码加载名单上限（10 号起**静默不加载**——2026-11-24
+  雷龙事故、2026-11-25 载具座位事故两次实锤）。
+- 槽位用尽时先下线旧批次腾位再发布；**要求玩家清理本地旧补丁**（残留的
+  `patch-zhCN-9.mpq` 会按同名文件压过新下载的低号补丁，「重下补丁仍崩」即此因）。
+- 安全值查询：`GET /api/dist/batches`（admin）现有批次的 `patch_number` 取最大值。
+
+### 16.4 分发端外推（可选，旧两层模型）
+
+`patch distro-push --batch {batch}` 仍可把 dist 批次推送到外部分发站
+（不可逆、对玩家可见；下线/改号见 `PATCH/DELETE /api/patches/distro/*`）。
+当前主链路不经过它——系统内 dist 即终态。
 
 ## 十七、相关文档
 

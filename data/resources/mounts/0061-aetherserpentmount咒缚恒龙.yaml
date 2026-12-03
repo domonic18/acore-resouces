@@ -1,7 +1,7 @@
 id: 61
 model_folder: aetherserpentmount咒缚恒龙
 debug_status: passed
-added_status: official
+added_status: testing
 notes: |-
   ## ✅ 调试通过（2026-11-26 实机验证）
   - 咒缚恒龙：`.add 91056` 学习、召唤、骑乘正常（坐骑法术 80056 / 物品 91056）。
@@ -11,7 +11,12 @@ notes: |-
   - **获取**：待查
   - [Wowhead 法术页](https://www.wowhead.com/cn/spell=307932)
   - **多人骑乘挂点**：1/2/15/16/19/20/21（位置未实测，启用前需客户端验证乘客落座点）
-drop: {}
+drop:
+  source: creature
+  entry: 30540
+  instance: 魔枢
+  boss: 克莉斯塔萨（英雄）
+  rate: 0.02
 official_db:
   name: 咒缚恒龙
   spell_icon_name: inv_aetherserpentmount

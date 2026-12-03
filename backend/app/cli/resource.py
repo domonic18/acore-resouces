@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import typer
 from rich.console import Console
 from rich.table import Table
@@ -13,7 +15,9 @@ from app.schemas.resource import (
     Npc,
     Pet,
 )
-from app.services import resource_store
+from app.services import model_import, resource_store
+from app.services.model_import import ModelImportError
+from app.services.model_import_check import ImportCheckReport
 from app.services.resource_validation import (
     check_duplicate_resource_ids,
     check_resource_relationships,
@@ -135,6 +139,70 @@ def delete_resource(
     else:
         console.print(f"[red]未找到 {type} ID={id}[/red]")
         raise typer.Exit(1)
+
+
+_LEVEL_STYLES = {"error": "red", "warning": "yellow", "info": "cyan"}
+
+
+def _print_check_report(report: ImportCheckReport) -> None:
+    table = Table(title="导入预检报告")
+    table.add_column("级别", style="bold")
+    table.add_column("说明")
+    for issue in report.issues:
+        style = _LEVEL_STYLES.get(issue.level, "white")
+        table.add_row(f"[{style}]{issue.level}[/{style}]", issue.message)
+    if not report.issues:
+        table.add_row("[green]ok[/green]", "未发现问题")
+    console.print(table)
+
+
+@app.command("import", help="导入模型目录/zip 包，生成资源登记草稿")
+def import_cmd(
+    source: Path = typer.Argument(..., help="模型目录或 .zip 包路径"),
+    type: str = typer.Argument("mount", help="资源类型：mount/pet/npc"),
+    folder: str | None = typer.Option(
+        None, "--folder", "-f", help="外层文件夹名（外部目录/zip 必填，约定 {英文名}{中文名}）"
+    ),
+    model_name: str | None = typer.Option(
+        None, "--model-name", "-m", help="主模型 creature\\...\\x.m2（多 M2 时消歧）"
+    ),
+    id: int | None = typer.Option(None, "--id", help="资源 ID（默认自动分配 max+1）"),
+    yes: bool = typer.Option(False, "--yes", "-y", help="跳过确认"),
+) -> None:
+    if type not in TYPE_MAP:
+        console.print(f"[red]未知资源类型：{type}（可选 mount/pet/npc）[/red]")
+        raise typer.Exit(1)
+
+    try:
+        result = model_import.import_resource(
+            source.expanduser(), type, folder=folder, model_name_hint=model_name, rid=id
+        )
+    except ModelImportError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(1)
+
+    _print_check_report(result.report)
+    draft = result.resource
+    if draft is None:
+        console.print(
+            "[red]预检存在 error 级问题，未生成登记草稿（模型目录已就位，修复后可原地重跑）[/red]"
+        )
+        raise typer.Exit(1)
+
+    assert draft.dbc.creature_model_data.model_name
+    console.print(
+        f"草稿：ID=[cyan]{draft.id}[/cyan] "
+        f"model_folder=[yellow]{draft.model_folder}[/yellow] "
+        f"主模型=[magenta]{draft.dbc.creature_model_data.model_name}[/magenta]"
+    )
+    console.print("状态默认 [blue]pending / not_added[/blue]——登记草稿，不是上线")
+    if not yes:
+        typer.confirm("生成登记草稿 YAML？", abort=True)
+    path = resource_store.save_resource(draft)
+    console.print(f"[green]已生成登记草稿：{path}[/green]")
+    console.print(
+        "[dim]后续：补全 official_db / 星级 / DBC·DB 字段 → /verify-model 调试 → 通过后再进补丁[/dim]"
+    )
 
 
 @app.command("validate", help="校验资源")

@@ -11,6 +11,7 @@ from app.services.client_state import dbc_ids
 from app.services.dbc_merge import (
     DbcMergeError,
     merge_table,
+    resolve_merge_copies,
     verify_mpq_preserves_client_rows,
     verify_row_preservation,
 )
@@ -149,6 +150,15 @@ class TestVerifyRowPreservation:
 class TestVerifyMpqPreservesClientRows:
     """校验 MPQ 里的表是否覆盖客户端表的全部行（发布前的最后一道闸）。"""
 
+    @staticmethod
+    def _copy(archive_path: str, label: str, inner_path: str):
+        """构造 ResolvedFile 形状的假副本（duck typing）。"""
+        copy = type("R", (), {})()
+        copy.archive = type("A", (), {"label": label, "path": Path(archive_path)})()
+        copy.inner_path = inner_path
+        copy.form = "path"
+        return copy
+
     def _patch_mpq(self, monkeypatch: pytest.MonkeyPatch, tables: dict[str, bytes]) -> Path:
         """伪造 MPQ 读取：清单与文件内容由测试给定。"""
         from app.services import dbc_merge
@@ -164,19 +174,16 @@ class TestVerifyMpqPreservesClientRows:
         client = _write(
             tmp_path, Path("client") / "Item.dbc", _wdbc([_item_row(1), _item_row(90007)])
         )
-
-        class _Resolved:
-            def __init__(self) -> None:
-                self.archive = type("A", (), {"label": "patch-zhCN-5.mpq"})()
-                self.form = "numeric"
+        volume_copy = self._copy("/v/patch-5.mpq", "patch-zhCN-5.mpq", "File00000007.dbc")
 
         class _State:
             available = True
 
-            def resolve_dbc_copies(
-                self, _table: str, *, reference: object = None, scope: str = "publisher"
-            ) -> list[_Resolved]:
-                return [_Resolved()]
+            def resolve_dbc_copies(self, _table: str, *, scope: str = "publisher") -> list:
+                return [volume_copy]
+
+            def baseline_table_copies(self, _table: str) -> list:
+                return []
 
             def extract_table(self, _resolved: object, name: str | None = None) -> Path:
                 return client
@@ -191,22 +198,118 @@ class TestVerifyMpqPreservesClientRows:
     ) -> None:
         client = _write(tmp_path, Path("client") / "Item.dbc", _wdbc([_item_row(1)]))
         client_bytes = client.read_bytes()
-
-        class _Resolved:
-            def __init__(self) -> None:
-                self.archive = type("A", (), {"label": "patch-zhCN-5.mpq"})()
-                self.form = "path"
+        volume_copy = self._copy("/v/patch-5.mpq", "patch-zhCN-5.mpq", "DBFilesClient\\Item.dbc")
 
         class _State:
             available = True
 
-            def resolve_dbc_copies(
-                self, _table: str, *, reference: object = None, scope: str = "publisher"
-            ) -> list[_Resolved]:
-                return [_Resolved()]
+            def resolve_dbc_copies(self, _table: str, *, scope: str = "publisher") -> list:
+                return [volume_copy]
+
+            def baseline_table_copies(self, _table: str) -> list:
+                return []
 
             def extract_table(self, _resolved: object, name: str | None = None) -> Path:
                 return client
 
         mpq = self._patch_mpq(monkeypatch, {"Item.dbc": client_bytes})
         assert verify_mpq_preserves_client_rows(mpq, _State()) == []  # type: ignore[arg-type]
+
+    def test_baseline_copies_checked_when_volume_unavailable(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        # 客户端卷没挂载时，正式补丁基线兜底：新补丁不得比已发布的
+        # 正式补丁少任何行（2026-11-29 图标消失事故的回归防线）
+        baseline_table = _write(
+            tmp_path, Path("baseline") / "Item.dbc", _wdbc([_item_row(1), _item_row(90007)])
+        )
+        baseline_copy = self._copy("/b/baseline.mpq", "patch-zhCN-9.mpq", "DBFilesClient\\Item.dbc")
+
+        class _State:
+            available = False
+
+            def resolve_dbc_copies(self, _table: str, *, scope: str = "publisher") -> list:
+                return []
+
+            def baseline_table_copies(self, _table: str) -> list:
+                return [baseline_copy]
+
+            def extract_table(self, _resolved: object, name: str | None = None) -> Path:
+                return baseline_table
+
+        mpq = self._patch_mpq(monkeypatch, {"Item.dbc": _wdbc([_item_row(1)])})
+        problems = verify_mpq_preserves_client_rows(mpq, _State())  # type: ignore[arg-type]
+        assert len(problems) == 1
+        assert "patch-zhCN-9.mpq" in problems[0]
+        assert "90007" in problems[0]
+
+
+class TestResolveMergeCopies:
+    """合并基线解析：客户端卷发行方档案在前，正式补丁基线殿后。"""
+
+    @staticmethod
+    def _copy(archive_path: str, label: str, inner_path: str):
+        copy = type("R", (), {})()
+        copy.archive = type("A", (), {"label": label, "path": Path(archive_path)})()
+        copy.inner_path = inner_path
+        copy.form = "path"
+        return copy
+
+    def test_baseline_only_when_volume_unavailable(self, tmp_path: Path) -> None:
+        # 卷不可用且未注册 patch-5 基线：发行方解析为空，只用正式补丁基线。
+        baseline_copy = self._copy("/b/baseline.mpq", "patch-zhCN-9.mpq", "DBFilesClient\\Item.dbc")
+
+        class _State:
+            available = False
+
+            def resolve_dbc_copies(self, _table: str, *, scope: str = "publisher") -> list:
+                return []
+
+            def baseline_table_copies(self, _table: str) -> list:
+                return [baseline_copy]
+
+        copies = resolve_merge_copies("Item.dbc", _State())  # type: ignore[arg-type]
+        assert [c.archive.label for c in copies] == ["patch-zhCN-9.mpq"]
+
+    def test_full_baseline_even_when_volume_unavailable(self, tmp_path: Path) -> None:
+        # 卷不可用但注册了 patch-5 全量基线：发行方副本照常参与合并，
+        # 且排在正式补丁基线之前（生效的那份在最前）。
+        p5_copy = self._copy("/p5/patch-zhCN-5.mpq", "patch-zhCN-5.mpq", "DBFilesClient\\Item.dbc")
+        baseline_copy = self._copy("/b/baseline.mpq", "patch-zhCN-9.mpq", "DBFilesClient\\Item.dbc")
+
+        class _State:
+            available = False
+
+            def resolve_dbc_copies(self, _table: str, *, scope: str = "publisher") -> list:
+                return [p5_copy]
+
+            def baseline_table_copies(self, _table: str) -> list:
+                return [baseline_copy]
+
+        copies = resolve_merge_copies("Item.dbc", _State())  # type: ignore[arg-type]
+        assert [c.archive.label for c in copies] == ["patch-zhCN-5.mpq", "patch-zhCN-9.mpq"]
+
+    def test_volume_first_then_baseline_deduped(self, tmp_path: Path) -> None:
+        # 链上档案与基线指向同一 (path, inner_path) 时只留一份；
+        # 内路径不同的副本（如快照外的更老副本）并入并集。
+        volume = self._copy("/v/patch-5.mpq", "patch-zhCN-5.mpq", "DBFilesClient\\Item.dbc")
+        baseline = self._copy("/b/baseline.mpq", "patch-zhCN-9.mpq", "DBFilesClient\\Item.dbc")
+        baseline_alt = self._copy(
+            "/b/baseline.mpq", "patch-zhCN-9.mpq", "DBFilesClient\\Item_old.dbc"
+        )
+
+        class _State:
+            available = True
+
+            def resolve_dbc_copies(self, _table: str, *, scope: str = "publisher") -> list:
+                return [volume, baseline]
+
+            def baseline_table_copies(self, _table: str) -> list:
+                return [baseline, baseline_alt]
+
+        copies = resolve_merge_copies("Item.dbc", _State())  # type: ignore[arg-type]
+        assert [(c.archive.label, c.inner_path) for c in copies] == [
+            ("patch-zhCN-5.mpq", "DBFilesClient\\Item.dbc"),
+            ("patch-zhCN-9.mpq", "DBFilesClient\\Item.dbc"),
+            ("patch-zhCN-9.mpq", "DBFilesClient\\Item_old.dbc"),
+        ]

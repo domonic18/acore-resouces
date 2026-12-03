@@ -1,7 +1,7 @@
 id: 104
 model_folder: deathwargmount2欲望之战斗加尔贡
 debug_status: passed
-added_status: official
+added_status: testing
 notes: |-
   ## ✅ 调试通过（2026-11-25 实机验证）
 
@@ -10,7 +10,12 @@ notes: |-
   - **获取**：待查
   - [Wowhead 物品页](https://www.wowhead.com/cn/item=180948/%E6%88%98%E6%96%97%E5%8A%A0%E5%B0%94%E8%B4%A1%E5%BC%97%E9%9B%B7%E5%BE%B7%E5%B0%BC%E5%85%8B)
   - **多人骑乘挂点**：15/16/19/20/21（位置未实测，启用前需客户端验证乘客落座点）
-drop: {}
+drop:
+  source: creature
+  entry: 18680
+  instance: 刀锋山
+  boss: 玛尔提卡（稀有精英）
+  rate: 0.005
 official_db:
   name: 战斗加尔贡弗雷德尼克
   spell_icon_name: inv_deathwargmount2black

@@ -235,9 +235,7 @@ def test_change_password_missing_account(db: Session, configured: None) -> None:
 
 
 def test_create_user_with_permissions(db: Session, configured: None) -> None:
-    account = auth_service.create_user(
-        db, "player", "password-123", "viewer", ["mount", "dist"]
-    )
+    account = auth_service.create_user(db, "player", "password-123", "viewer", ["mount", "dist"])
     assert account.permissions == ["dist", "mount"]
     _, user = auth_service.login(db, "player", "password-123")
     assert user.permissions == frozenset({"dist", "mount"})
@@ -255,9 +253,7 @@ def test_create_user_unknown_permission_rejected(db: Session, configured: None) 
 
 def test_set_permissions_dedup_sort_and_validate(db: Session, configured: None) -> None:
     account = auth_service.create_user(db, "player", "password-123", "viewer")
-    updated = auth_service.set_permissions(
-        db, account.account_id, ["npc", "mount", "npc"]
-    )
+    updated = auth_service.set_permissions(db, account.account_id, ["npc", "mount", "npc"])
     assert updated.permissions == ["mount", "npc"]
     with pytest.raises(AuthServiceError, match="权限无效"):
         auth_service.set_permissions(db, account.account_id, ["admin"])

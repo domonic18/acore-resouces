@@ -3,11 +3,24 @@ model_folder: hordechopper督军的死亡之轮
 debug_status: pending
 added_status: testing
 notes: |-
+  ## ⏳ 补为双人坐骑（2026-11-30）
+  - 官方 3.3.5 没有双人 Chopper 载具记录（Cata 侧斗摩托内容），须自建
+    `Vehicle.dbc` 90001（1 个乘客座位）+ `VehicleSeat.dbc` 90002；
+    载具号段 90000 已被 0062 联盟 Chopper 占用。
+  - 乘客落点按 0062 实机定案的三维 offset（-1.0 / 0.15 / 0.78）起调：
+    3.3.5 乘客位置只由 `VehicleSeat.AttachmentOffset` 决定，M2 挂点不参与定位。
+  - `attachment_id` 故意填模型里不存在的 13：客户端查不到该挂点即回退整机跟随
+    （位置+朝向都继承载具），与 0062 同一路径，避免乘客只跟位置不跟朝向。
+  - 本模型与 0062 不是同一套几何（顶点数 4845 vs 3210、包围盒也不同，
+    部落侧多了骑手/旗帜细节），**乘客落点需实机再调**。
+  - `debug_status` 置回 `pending`：原单人形态的实机结论不覆盖新增的双人特性。
+
   ## 官方信息
   - **版本**：德拉诺之王（6.0，Azeroth Choppers 活动）
   - **获取**：待查
   - [Wowhead 物品页](https://www.wowhead.com/cn/item=116788/%E7%9D%A3%E5%86%9B%E7%9A%84%E6%AD%BB%E4%BA%A1%E4%B9%8B%E8%BD%AE)
   - **多人骑乘挂点**：19/20（原版即双人坐骑（Cata 侧斗摩托），挂点位置可信）
+    —— 本模型 M2 挂点表实测为 0/18/19/20/34/39，13/14 不存在
 drop: {}
 official_db:
   name: 督军的死亡之轮
@@ -33,6 +46,7 @@ dbc:
   spell:
     id: 80213
     visual_id: 9140213
+    spell_visual_id: 1707
     icon_id: 18357
     name: 督军的死亡之轮
     description: 召唤或解散你的督军的死亡之轮。
@@ -70,6 +84,7 @@ db:
     ArmorModifier: 1.0
     ExperienceModifier: 1.0
     RegenHealth: 1
+    VehicleId: 90001
     flags_extra: 2
     BaseVariance: 0.0
     RangeVariance: 0.0
@@ -125,4 +140,22 @@ mount_type: 陆地坐骑
 star_rating: 四星
 subtype: 机械
 special_features: [双人骑乘]
+# 自建载具：3.3.5 官方无单座载具记录，双人 Chopper 须自建 Vehicle + VehicleSeat。
+vehicle:
+  vehicle_id: 90001
+  seat_ids:
+  - 90002
+  spellclick_spell_id: 46598
+  accessories: []
+  # 乘客落点：3.3.5 只由 VehicleSeat.AttachmentOffset 三分量决定（AC
+  # CalculatePassengerPosition 只取 offset），M2 挂点不参与定位。
+  # 取 0062 联盟 Chopper 实机定案值（-1.0/0.15/0.78）：+Y=左、offset 在载具局部系生效。
+  # attachment_id 填模型里不存在的 13：客户端查不到该挂点即回退整机跟随
+  # （位置+朝向都继承载具），避免乘客只跟位置不跟朝向。
+  seats:
+  - id: 90002
+    attachment_id: 13
+    offset_x: -1.0
+    offset_y: 0.15
+    offset_z: 0.78
 

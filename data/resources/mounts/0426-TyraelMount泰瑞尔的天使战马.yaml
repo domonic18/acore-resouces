@@ -1,7 +1,7 @@
 id: 426
 model_folder: TyraelMount泰瑞尔的天使战马
 debug_status: passed
-added_status: official
+added_status: testing
 notes: |-
   ## ✅ 调试通过（2026-12-01 用户定案）
   - 2026-11-27 曾因绿色挂件观感差判不通过，2026-12-01 复验通过
@@ -13,7 +13,12 @@ notes: |-
   - **获取**：待查
   - [Wowhead 物品页](https://www.wowhead.com/cn/item=76755/%E6%B3%B0%E7%91%9E%E5%B0%94%E7%9A%84%E5%A4%A9%E4%BD%BF%E6%88%98%E9%A9%AC)
   - **多人骑乘挂点**：1/15/16/19/20（位置未实测，启用前需客户端验证乘客落座点）
-drop: {}
+drop:
+  source: creature
+  entry: 39944
+  instance: 红玉圣殿
+  boss: 海里昂（10H）
+  rate: 0.04
 official_db:
   name: 泰瑞尔的天使战马
   spell_icon_name: ability_mount_tyraelmount

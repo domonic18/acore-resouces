@@ -1,7 +1,7 @@
 id: 242
 model_folder: infernalmount炎狱地狱火
 debug_status: passed
-added_status: official
+added_status: testing
 notes: |-
   ## ✅ 调试通过（2026-11-26 实机验证）
   ## 官方信息
@@ -9,7 +9,12 @@ notes: |-
   - **获取**：掉落（古尔丹（史诗难度），暗夜要塞）
   - [Wowhead 物品页](https://www.wowhead.com/cn/item=137575/%E9%AD%94%E5%8C%96%E7%82%8E%E7%8B%B1%E6%A0%B8%E5%BF%83)
   - **多人骑乘挂点**：15/16/19/20/21（位置未实测，启用前需客户端验证乘客落座点）
-drop: {}
+drop:
+  source: creature
+  entry: 37613
+  instance: 萨伦之渊
+  boss: 加弗斯特（英雄，泰兰努斯无刷怪行实际挂点）
+  rate: 0.02
 official_db:
   name: 炎狱地狱火
   spell_icon_name: inv_infernalmountred

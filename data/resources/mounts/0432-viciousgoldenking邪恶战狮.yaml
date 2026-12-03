@@ -1,7 +1,7 @@
 id: 432
 model_folder: viciousgoldenking邪恶战狮
 debug_status: passed
-added_status: official
+added_status: testing
 notes: |-
   ## ✅ 调试通过（2026-11-27 实机验证）
   ## 官方信息
@@ -10,7 +10,12 @@ notes: |-
   - **售价**：待查
   - [Wowhead 物品页](https://www.wowhead.com/cn/item=142237/%E9%82%AA%E6%81%B6%E6%88%98%E7%8B%AE)
   - **多人骑乘挂点**：1/2/15/16/19/20/21（位置未实测，启用前需客户端验证乘客落座点）
-drop: {}
+drop:
+  source: creature
+  entry: 38603
+  instance: 映像大厅
+  boss: 玛维恩（英雄）
+  rate: 0.02
 official_db:
   name: 邪恶战狮
   spell_icon_name: inv_viciousgoldenking
