@@ -53,6 +53,7 @@ docs/
 | 数据模型、字段映射、数据库表结构 | [`arch/02数据存储设计.md`](./arch/02数据存储设计.md) |
 | Agent 如何读取和操作资源、CLI/REST 接口设计 | [`arch/03Agent交互架构.md`](./arch/03Agent交互架构.md) |
 | `.m2`/`.blp` 渲染与 3D 预览方案 | [`arch/04模型与贴图渲染架构.md`](./arch/04模型与贴图渲染架构.md) |
+| 使用 Blender + `m2conv` 编辑 `.m2` 模型（挂点/骨骼/顶点） | [`tools/m2conv/README.md`](../tools/m2conv/README.md) |
 | DBC 维护职责划分、补丁生成、两层发布与部署同步 | [`arch/05DBC维护与同步方案.md`](./arch/05DBC维护与同步方案.md) |
 | 坐骑/宠物/NPC 所需的 DBC 文件、字段与 SQL 实现清单 | [`references/06资源DBC与SQL实现参考.md`](./references/06资源DBC与SQL实现参考.md) |
 
@@ -78,4 +79,5 @@ docs/
 - `wow-dbc`（原始 DBC 仓库）：`data/wow-dbc`
 - `wow-dbc-tool`：`tools/wow-dbc-tool`
 - `wow-mpq-cli`：`tools/wow-mpq-cli`
+- `m2conv`（M2↔m2i / Blender 模型编辑工具）：[`tools/m2conv/README.md`](../tools/m2conv/README.md)
 - `acore-deploy`：`/Users/deadwalk/Workspace/acore-deploy`

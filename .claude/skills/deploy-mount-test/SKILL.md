@@ -1,0 +1,216 @@
+---
+name: deploy-mount-test
+description: >
+  坐骑改动后的全链路测试部署闭环：按现役 workspace/dist 权威任务清单全量重建补丁
+  （patch build --force）→ 归档旧 dist 并按单槽位策略发布为 patch-zhCN-6.mpq →
+  同步 DBC/SQL 到本地 acore-deploy 测试服并重启 ac-worldserver → 推送 MPQ 到
+  Windows 测试客户端（ssh win），清理残留高号补丁并做 SHA256/字节数核对。
+argument-hint: <mount-id> [--sql-only | --client-only | --skip-win]
+allowed-tools: [Read, Bash, Grep, Glob]
+model: sonnet
+---
+
+# /deploy-mount-test
+
+把坐骑的 YAML / M2 / `.skin` / DBC / SQL 改动一次性推送到**本地测试服 + Windows 测试客户端**，彻底杜绝「代码改了、客户端还跑在旧补丁或高号残留包上」的无效测试。
+
+## 硬规则（先读这里）
+
+1. **单槽位 `patch-zhCN-6.mpq` 策略（严禁新增 7/8/9 号）**：所有正式发布与调试复验一律全量重建并覆盖为 `patch-zhCN-6.mpq`。高号残留包（如测试期随手放的 `patch-zhCN-9.mpq`）在客户端会静默覆盖后续所有 6 号包。
+2. **权威任务清单来源**：全量重建的任务列表必须取自当前现役 `workspace/dist/<批次>/manifest.json` 的 `jobs`（新坐骑再并入），**严禁扫 `ls workspace/patch-jobs/`**（里面混有已剔除或搁置的任务）。
+3. **构建/发布并发互斥**：同一时间只能由一个会话执行 `patch build`、`patch publish`、`ac-worldserver` 重启和 Windows 推送；执行前确认无其他同类进程在跑。
+4. **凭据零硬编码**：测试服 SQL 导入一律从 `~/Workspace/acore-deploy/.env` 的 `AC_WORLD_DATABASE_INFO` 动态解析，严禁把密码写进命令历史日志、文档或脚本。
+5. **不静默强杀游戏**：若 Windows 测试机 `Wow.exe` 正在运行并锁定 `patch-zhCN-6.mpq`，先提醒用户退出客户端再覆盖（仅在用户明确允许时才结束进程）。
+
+## 参数说明
+
+- `<mount-id>`：本次改动的坐骑编号（如 `24`、`266`），用于确保任务存在、定位要导入的 SQL 文件并打印验收 GM 命令；不传时按现役清单全量重发。
+- `--sql-only`：仅把指定坐骑最新 SQL 导入测试服并重启 `ac-worldserver`（不重建/发布 MPQ，不推 Windows）。
+- `--client-only`：跳过重建与服务端同步，只把现役 `workspace/dist/*/patch-zhCN-6.mpq` 推送并校验到 Windows 客户端。
+- `--skip-win`：只做构建、单槽位发布与测试服同步，不推送 Windows 客户端。
+
+## 执行流程
+
+### 0. 前置检查
+
+1. **确认任务存在**：若传入 `<mount-id>` 且 `workspace/patch-jobs/mount_<id:04d>/job.json` 不存在，先创建：
+   ```bash
+   uv run --project backend python -m app.cli patch export --type mount --id <mount-id>
+   ```
+2. **确认静态审计通过**：本次改动的坐骑应已通过 `/verify-model mount <mount-id>`（至少层 A 无 error）。
+3. **核对现役 dist 批次**（正常只应有 1 个批次目录）：
+   ```bash
+   ls -la workspace/dist/
+   ```
+   若超过 1 个目录，先停下来向用户确认哪个是权威批次，再继续。
+
+### 1. 按权威清单全量重建补丁（`--sql-only` / `--client-only` 时跳过）
+
+从现役 `workspace/dist/<当前批次>/manifest.json` 读取 `jobs`（若本次坐骑尚未在清单中则并入），执行全量 `--force` 构建：
+
+```bash
+python3 - <<'PY'
+import glob, json, subprocess, sys
+
+manifests = sorted(glob.glob("workspace/dist/*/manifest.json"))
+if len(manifests) != 1:
+    sys.exit(f"期望 workspace/dist/ 只有 1 个现役 manifest，实际找到 {len(manifests)}: {manifests}")
+
+jobs = list(json.loads(open(manifests[0], encoding="utf-8").read()).get("jobs", []))
+extra_job = None  # 若要新增坐骑，填 "mount_XXXX"
+if extra_job and extra_job not in jobs:
+    jobs.append(extra_job)
+
+cmd = ["uv", "run", "--project", "backend", "python", "-m", "app.cli", "patch", "build", "--force"]
+for j in jobs:
+    cmd += ["--jobs", j]
+print(f"构建任务数: {len(jobs)}，基线 manifest: {manifests[0]}")
+subprocess.run(cmd, check=True)
+PY
+```
+
+记录输出中的：
+- 新批次名（`workspace/mpq/<新批次>/patch-mounts.mpq`）
+- 本次改动坐骑生成的 SQL 路径（`data/sql/azerothcore-updates/mounts/...`）
+
+### 2. 归档旧 dist 并单槽位发布为 `patch-zhCN-6.mpq`（`--sql-only` / `--client-only` 时跳过）
+
+`patch publish` 会取 `max(--start-number, dist 现有最大号 + 1)`；因此**必须先把旧批次移出 `workspace/dist/`**，否则新批次会被自动编成 7 号。
+
+```bash
+OLD_BATCH=$(basename "$(dirname workspace/dist/*/manifest.json)")
+mkdir -p workspace/dist-superseded
+mv "workspace/dist/$OLD_BATCH" "workspace/dist-superseded/$OLD_BATCH"
+
+# 必传 --batch <新批次>，避免扫进 workspace/mpq/ 里遗留的历史调试目录
+uv run --project backend python -m app.cli patch publish --start-number 6 --batch <新批次>
+```
+
+- **失败回滚**：若 `publish` 报错（例如行保全校验不通过），立刻恢复旧批次避免玩家下载页空白：
+  ```bash
+  mv "workspace/dist-superseded/$OLD_BATCH" "workspace/dist/$OLD_BATCH"
+  ```
+- **记录本地指纹**（用于步骤 4 与 Windows 对账）：
+  ```bash
+  LOCAL_MPQ="workspace/dist/<新批次>/patch-zhCN-6.mpq"
+  shasum -a 256 "$LOCAL_MPQ"
+  stat -f "%z bytes  %N" "$LOCAL_MPQ"
+  ```
+
+### 3. 同步测试服 DBC、导入 SQL 并重启 `ac-worldserver`（`--client-only` 时跳过）
+
+#### 3.1 同步 DBC（`--sql-only` 时跳过）
+
+```bash
+~/Workspace/acore-deploy/scripts/acore-update-dbc.sh
+```
+
+确认输出 `DBC files` 与源目录一致、`configs/dbc-version.json` 已刷新。
+
+#### 3.2 导入坐骑 SQL 到本地测试服 `acore_world`
+
+> 本机 `patch db-apply` / `acore-update-db.sh` 不可用（db-import 镜像缺失），改为直接解析 `~/Workspace/acore-deploy/.env` 里的 `AC_WORLD_DATABASE_INFO`（`host;port;user;password;database`）导入到本机 `acore-mysql` 容器（物理隔离，不影响生产服）。
+
+```bash
+SQL_FILE="data/sql/azerothcore-updates/mounts/<目录>/<文件>.sql"
+
+python3 - "$SQL_FILE" <<'PY'
+import pathlib, subprocess, sys
+
+sql_path = pathlib.Path(sys.argv[1])
+if not sql_path.is_file():
+    sys.exit(f"SQL 文件不存在: {sql_path}")
+
+env_path = pathlib.Path.home() / "Workspace" / "acore-deploy" / ".env"
+world_info = None
+for line in env_path.read_text(encoding="utf-8").splitlines():
+    line = line.strip()
+    if line.startswith("AC_WORLD_DATABASE_INFO="):
+        world_info = line.split("=", 1)[1].strip().strip('"').strip("'")
+        break
+if not world_info:
+    sys.exit("未在 acore-deploy/.env 中找到 AC_WORLD_DATABASE_INFO")
+
+_host, _port, user, password, db = world_info.split(";", 4)
+cmd = [
+    "docker", "exec", "-i",
+    "-e", f"MYSQL_PWD={password}",
+    "acore-mysql",
+    "mysql", "-h127.0.0.1", f"-u{user}", "--default-character-set=utf8mb4", db,
+]
+with sql_path.open("rb") as f:
+    res = subprocess.run(cmd, stdin=f, capture_output=True)
+if res.returncode != 0:
+    sys.exit(f"SQL 导入失败:\n{res.stderr.decode('utf-8', 'replace')}")
+print(f"SQL 导入成功: {sql_path.name} -> {db}")
+PY
+```
+
+#### 3.3 重启 `ac-worldserver` 并核对日志
+
+```bash
+docker compose -f ~/Workspace/acore-deploy/docker-compose.yml restart ac-worldserver
+```
+
+等待服务启动后检查日志，确认无 DBC 解析错、无 `vehicle_template_accessory` / `npc_spellclick_spells` 报错，并可见世界服就绪：
+
+```bash
+docker logs --tail 80 ac-worldserver
+```
+
+可选核对入库一致性：
+
+```bash
+uv run --project backend python -m app.cli verify db
+```
+
+### 4. 推送 MPQ 到 Windows 测试客户端并校验（`--sql-only` / `--skip-win` 时跳过）
+
+测试客户端位于 `ssh win`（`~/.ssh/config` 已配置 `Host win`）：`E:\魔兽世界\_classic_\Data\zhCN\patch-zhCN-6.mpq`。
+
+#### 4.1 检查游戏进程与残留高号补丁
+
+```bash
+ssh win 'powershell -NoProfile -Command "[Console]::OutputEncoding=[Text.UTF8Encoding]::new(); Get-Process Wow -ErrorAction SilentlyContinue | Select-Object Id,ProcessName; Get-ChildItem \"E:\魔兽世界\_classic_\Data\zhCN\patch-zhCN-*.mpq\" | Select-Object Name,Length,LastWriteTime"'
+```
+
+- 若 `Wow` 进程存在，先请用户退出游戏客户端，避免覆盖时报文件被占用。
+- 若存在 `patch-zhCN-7.mpq` / `8.mpq` / `9.mpq`，先删除它们（保留官方 `patch-zhCN.MPQ`~`-4`；`-5` 可保留或删除，6 号已整包自足）：
+  ```bash
+  ssh win 'powershell -NoProfile -Command "[Console]::OutputEncoding=[Text.UTF8Encoding]::new(); Remove-Item \"E:\魔兽世界\_classic_\Data\zhCN\patch-zhCN-[789].mpq\" -ErrorAction SilentlyContinue -Verbose"'
+  ```
+
+#### 4.2 经 ASCII 临时路径传输并校验 SHA256
+
+**不要把含中文的远端路径直接传给 `scp`**（容易触发字符编码错位），先传到 ASCII 路径，校验哈希后再覆盖目标：
+
+```bash
+LOCAL_MPQ="workspace/dist/<新批次>/patch-zhCN-6.mpq"
+LOCAL_SHA=$(shasum -a 256 "$LOCAL_MPQ" | awk '{print toupper($1)}')
+
+scp "$LOCAL_MPQ" win:C:/Users/deadwalk/p6.tmp
+
+ssh win "powershell -NoProfile -Command \"[Console]::OutputEncoding=[Text.UTF8Encoding]::new(); \$h=(Get-FileHash 'C:\Users\deadwalk\p6.tmp' -Algorithm SHA256).Hash; Write-Output ('REMOTE_SHA=' + \$h); if (\$h -ne '$LOCAL_SHA') { throw 'SHA256 mismatch' }; Move-Item -Force 'C:\Users\deadwalk\p6.tmp' 'E:\魔兽世界\_classic_\Data\zhCN\patch-zhCN-6.mpq'; Get-Item 'E:\魔兽世界\_classic_\Data\zhCN\patch-zhCN-6.mpq' | Select-Object Name,Length,LastWriteTime\""
+```
+
+#### 4.3 清理客户端缓存（改了物品/法术/NPC 名称或属性时）
+
+仅改 M2 模型/贴图/挂点无需清 WDB；若改了 `item_template`、`creature_template` 或 `Spell.dbc` 文本/图标，提醒用户（或确认后经 SSH）删除 `E:\魔兽世界\_classic_\Cache\WDB\zhCN\` 后再启动游戏。
+
+## 输出汇总模板
+
+完成部署后，向用户简明汇报：
+- **补丁批次**：`<新批次>`（含 N 个任务），`patch-zhCN-6.mpq` 字节数与 SHA256 前 12 位（本地 = 远端）
+- **测试服状态**：DBC 同步结果、已导入 SQL 文件、`ac-worldserver` 启动日志核对
+- **Windows 客户端**：目标路径已更新、无 `patch-zhCN-7/8/9.mpq` 残留、是否需要清缓存
+- **验收 GM 命令**：从坐骑 YAML 读出的 `.additem <item_id>` / `.learn <spell_id>`
+
+## 失败处理
+
+| 现象 | 原因与处理 |
+|------|-----------|
+| `patch publish` 报编号变 7 或超 9 | `workspace/dist/` 里残留旧批次未移走，或漏传 `--batch` 扫进历史构建目录；先归档旧 dist 并显式传 `--start-number 6 --batch <新批次>` |
+| `patch publish` 报行保全校验失败 | 新包 DBC 少了客户端基线行；立即把旧批次从 `dist-superseded/` 移回 `dist/`，检查 `jobs` 清单是否遗漏或 `data/wow-dbc` 缺失自定义行 |
+| Windows `Move-Item` 报文件被占用 | `Wow.exe` 未退出；请用户关闭游戏后重跑 `Move-Item` 与校验 |
+| `ssh win` 连接超时 | 测试机休眠或 IP 变动；核对 `~/.ssh/config` 的 `Host win` 并让用户唤醒测试机，或告知玩家直接从资源系统「补丁下载」页下载最新 `patch-zhCN-6.mpq` |
+| 服务端进游戏看不到新坐骑/载具无效 | 核对 SQL 是否真正导入（`verify db`）且 `ac-worldserver` 已在导入**之后**重启 |

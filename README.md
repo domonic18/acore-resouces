@@ -27,7 +27,7 @@ acore-resouces/
 ├── backend/               # Python FastAPI 后端 + CLI
 ├── apps/web/              # React + Vite 前端（Electron 内嵌）
 ├── apps/desktop/          # Electron 桌面外壳
-├── tools/                 # wow-dbc-tool / wow-mpq-cli（git 子模块）
+├── tools/                 # wow-dbc-tool / wow-mpq-cli（子模块）与 m2conv（Blender/M2 编辑转换器）
 ├── docker/                # backend / web 容器构建文件
 ├── data/                  # 纳入 Git 的结构化数据（YAML/JSON/Schema/映射）
 │   ├── resources/         # 单资源 YAML（真相源）
