@@ -1,8 +1,20 @@
 id: 211
 model_folder: Hippogryph_Arcane魔羽角鹰兽
-debug_status: pending
+debug_status: passed
 added_status: testing
 notes: |-
+  ## ✅ 调试通过（2026-12-13 白模修复实机验证）
+  - 根因：`hippogryph_arcanemount.m2` 尾部 `0x205180..0x2052BC`（316 字节）贴图路径串区被全清零，
+    6 个 type 0 贴图槽（`TEX[0/1/3/4/5/6]`）`filenameLength=0`（其中 `TEX[0]` 身体、`TEX[5]` 鞍具
+    被 skin batch 直接引用 → 必然白模）。
+  - 唯一还原证据：① `TEX[0]`/`TEX[1]` 仍保留偏移 `0x205180`/`0x2051B6`（间隔 54B = `hippogryph_arcanemount.blp`）；
+    ② 目录内 6 张非替换槽 BLP 路径（含 NUL）长度和 `54+45+68+53+54+42 = 316B`，精确对齐 `0x2052BC`（`hdr+0x134` 组表起点）；
+    ③ 对比完好同目录 `hippogryph_arcane.m2` 及两张 skin 子网格几何与粒子引用，身体/反光/火焰/奥术丝/鞍具/云雾 6 槽一一对应。
+  - 修复：备份 `hippogryph_arcanemount.m2.orig`，原地写回 6 条路径并回填长度/偏移（文件大小 2,118,340B 不变）；
+    `verify mounts --id 211` 已过（0 错误 0 提示）。
+  - 2026-12-13 随混淆补丁 `patch-zhCN-6.mpq`（批次 `20261213_025803`，`obfuscation: basic`，MD5 `490e02ce`）实机验证通过：
+    混淆 MPQ 客户端可正常识别加载，魔羽角鹰兽显示正常，`debug_status` 标为 `passed`。
+
   ## ⚠️ 2026-11-28 M2 被工具误伤（2026-11-29 已修复，待实机调试）
   - 2026-11-28 的 `tools/m2_repair_anim_dummy.py` 误把 MD20 的 0x130 组头当成「哑记录」改写，
     `hippogryph_arcanemount.m2` 的组头 count 被写成 0 → 客户端解析出 NULL 组基址 → blend 空指针解引用 → 召唤即崩。

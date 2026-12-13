@@ -1,8 +1,9 @@
 id: 193
 model_folder: giantvampirebatmount嗜血恐翼蝠
-debug_status: pending
+debug_status: passed
 added_status: not_added
 notes: |-
+  ## ✅ 调试通过（2026-12-12 实机验证）
   ## 官方信息
   - **版本**：争霸艾泽拉斯（8.x）
   - **获取**：商人出售（供给商穆克拉，祖达萨）
@@ -29,6 +30,7 @@ dbc:
     scale: 1.0
     opacity: 255
     texture_variation_1: giantvampirebatmount_red
+    texture_variation_2: giantvampirebatmount_red
   spell:
     id: 80188
     visual_id: 9140188

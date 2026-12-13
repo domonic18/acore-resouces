@@ -1,13 +1,21 @@
 id: 223
 model_folder: horse2ardenwealdmount迅捷厄蹄马
-debug_status: pending
+debug_status: passed
 added_status: not_added
 notes: |-
+  ## ✅ 调试通过（2026-12-12 实机验证）
   ## 官方信息
   - **版本**：暗影国度（9.0）
   - **获取**：掉落（梦魇骒马，炽蓝仙野）
   - [Wowhead 物品页](https://www.wowhead.com/cn/item=180728/%E8%BF%85%E6%8D%B7%E5%8E%84%E8%B9%84%E9%A9%AC)
   - **多人骑乘挂点**：15/16/19/20/21（位置未实测，启用前需客户端验证乘客落座点）
+
+  ## 贴图文件名勘正（2026-12-11 层A审计）
+  - M2 的 TEX[3] 硬编码引用 `horse2ardenwealdmount_blue .blp`（扩展名前带一个空格，
+    官方提取件原生如此），磁盘文件原本无空格 → 层A报「贴图缺失→白模」。
+  - 处置：磁盘文件改名对齐 M2（`mv horse2ardenwealdmount_blue.blp
+    → "horse2ardenwealdmount_blue .blp"`），先例见 babyhorse2 大眼马目录的
+    `babyhorse2_bastion_yellow .blp`。M2 本体不动（改短字符串需平移整个字符串区，风险高）。
 drop: {}
 official_db:
   name: 迅捷厄蹄马

@@ -1,8 +1,9 @@
 id: 327
 model_folder: protodrakegladiatormount始祖幼龙
-debug_status: pending
+debug_status: passed
 added_status: testing
 notes: |-
+  ## ✅ 调试通过（2026-12-13 实机验证）
   ## 官方信息
   - **版本**：巫妖王之怒（3.0，神谕者神秘蛋）
   - **获取**：待查

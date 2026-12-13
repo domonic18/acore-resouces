@@ -1,8 +1,9 @@
 id: 152
 model_folder: encrypted21大理石暴风之爪
-debug_status: pending
+debug_status: passed
 added_status: not_added
 notes: |-
+  ## ✅ 调试通过（2026-12-13 实机验证）
   ## 官方信息
   - **版本**：巨龙时代（10.x）
   - **获取**：待查

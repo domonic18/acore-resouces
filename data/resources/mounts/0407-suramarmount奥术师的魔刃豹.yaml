@@ -1,8 +1,11 @@
 id: 407
 model_folder: suramarmount奥术师的魔刃豹
-debug_status: pending
+debug_status: passed
 added_status: not_added
 notes: |-
+  ## ✅ 调试通过（2026-12-13 飞行形态实机验证）
+  - 2026-12-12 陆地坐骑 → 飞行坐骑：dbc.spell 补 `flight_speed: 280`（光环 207 飞行速度）；`spell_visual_id` 撤掉 1708 显式值，改用飞行坐骑模板默认 7644。
+  - 2026-12-13 实机确认飞行形态正常，`debug_status` 标为 `passed`。
   ## 官方信息
   - **版本**：军团再临（7.1，苏拉玛起义任务线）
   - **获取**：商人出售（需 堕夜精灵 崇拜 声望）
@@ -30,11 +33,11 @@ dbc:
   spell:
     id: 80403
     visual_id: 9140403
-    spell_visual_id: 1708
     icon_id: 31628
     name: 奥术师的魔刃豹
-    description: 召唤或解散你的奥术师的魔刃豹。
+    description: 召唤或解散奥术师的魔刃豹。这种坐骑的速度会根据你的骑术等级和所在区域改变。
     speed: 100
+    flight_speed: 280
   item:
     id: 142436
     class: 15
@@ -119,7 +122,7 @@ db:
     arcane_res: 0
     VerifiedBuild: 12340
 resource_type: mount
-mount_type: 陆地坐骑
+mount_type: 飞行坐骑
 star_rating: 三星
 subtype: 豹子
 
