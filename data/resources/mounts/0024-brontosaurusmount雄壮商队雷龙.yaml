@@ -1,21 +1,103 @@
 id: 24
 model_folder: brontosauruspack蛇颈龙坐骑
-debug_status: failed
-added_status: not_added
+debug_status: passed
+added_status: testing
 notes: |-
-  ## ⛔ 不通过（2026-11-25 定案，已从补丁 lineup 撤下，added=false）
-  - **不通过原因**：唯一可用的模型 brontosauruspack.m2 **文件本身损坏**，召唤即客户端
-    ERROR #132（INT_DIVIDE_BY_ZERO）。已完成的修复均不足以救活：
-    ① M2 挂点块按 16 字节 pre-Legion 格式重建；② Vehicle/VehicleSeat 等四张载具表
-    随补丁整套打包（客户端与服务器同源）；③ 剥离 vehicle 的单人隔离构建。
-    最终换模隔离测试（2026-11-25）：0024 临时指向 0466 已验证的 brontosaurus.m2 后
-    **客户端不再崩溃** → 崩溃根因锁定在 brontosauruspack.m2 文件内部（挂点块之外
-    仍有损坏，该文件还有贴图表被清零、骨名块整体缺失的前科），0024 的 DBC 行正常。
-  - **复活条件**：深挖修复 brontosauruspack.m2（对照可工作的 brontosaurus.m2 逐块
-    diff），或找到替代带驮架模型；修复后恢复 model/vehicle 配置重新走验证流程。
-  - **2026-11-25 内容已清除**：CMD 4021 / CDI 140021 / Spell 80021 / Item 163042
-    的 DBC 行、world 库 creature/item 数据、SQL 更新文件均已删除；复活时用
-    `patch build --jobs mount_0024 --force` 从本 YAML 重新生成。
+  ## ✅ 实机调试通过（2026-12-12）
+  - 最终定案配置：`brontosauruspack.m2`（`nVertices=36987`、skin 空 submesh `bone_count=1`、
+    `Bone 122` scale `5.0→1.0`、`att0` 与 `Bone 122.pivot` 前移至 `(11.5, 0.0, 28.20)`）+
+    `CDI.scale=0.2` + `CMD.mount_height=28.20` + 三人载具 `Vehicle 90002`（UI 225，`seat_ids:
+    [0, 90003, 90004]`）+ `VehicleSeat 90003/90004`（`attachment_id: 15/14` 经客户端 `0xA2D3F0`
+    映射至原厂左右摊位 `att41`/`att40`，偏移全 `0.0`）+ 挂件 `32638`（左座 1）/ `8661`（右座 2）。
+    实机验证召唤稳定、坐骑/骑手/NPC 尺寸比例与站位全部正常（批次 `20261212_124957`，`patch-zhCN-6.mpq`）。
+
+  ## 🔄 恢复调试（2026-12-11 重新入列，2026-12-12 完成三人载具与定位根修）
+  - **2026-12-12 二轮实机定位根修（NPC 悬浮 + 骑手靠后进架子）**：
+    1. **NPC 悬浮根因定案（`Wow.exe` `0x7490f0` / 查找表 `0xA2D3F0` 反汇编实证）**：
+       3.3.5 客户端并不是直接拿 `VehicleSeat.AttachmentID` 当 M2 挂点 ID，而是查表
+       `0xA2D3F0[AttachmentID]`（长度 22）：**`13 → M2 att39`、`14 → M2 att40`、
+       `15 → M2 att41`**。`brontosauruspack.m2` 本就带 `att39`（`(2.40, +2.54, 38.79)`，
+       上层木棚顶！）、`att40`（`(4.53, -8.74, 28.64)`，右下摊位）、`att41`（`(8.56, +10.75, 28.13)`，
+       左下摊位）。首轮两座都填 `attachment_id: 13`（误以为不存在），实际双双命中
+       棚顶 `att39` 再叠加正 Z 偏移，导致两 NPC 抱团悬浮在棚顶上方。
+       **修复**：改用模型原生摊位挂点 + 零偏移（同官方 312 猛犸象口径，天然随种族缩放
+       与骨骼呼吸/行走晃动、朝向同步）：左座 `90003`（商人 32638）`attachment_id: 15`
+       （→ `att41`），右座 `90004`（中立拍卖师 8661）`attachment_id: 14`（→ `att40`），
+       偏移全 `0.0`。
+    2. **骑手前移出木棚**：原 `att0`（Bone 122）在 `(3.01, 0, 27.93)`，正处于上层木棚
+       （`X=[0..7.8], Z=[34..40]`）正下方；Stand 姿态颈部自 `X=16+` 竖直抬起，中间
+       `X=[8..15]` 为完全净空前鞍区。
+       **修复**：`brontosauruspack.m2` 补丁 `att[0].pos`（`0x18e98`）与 `Bone 122.pivot`
+       （`0x31dc`）同步前移至 **`(11.5, 0.0, 28.20)`**（备份 `/tmp/brontosauruspack.m2.bak-att0-20261212`），
+       `mount_height` 同步调至 `28.20`。
+  - **2026-12-12 三人载具实施 + Bone 122 骑手 5× 巨化根修**：
+    1. **骑手巨化根因定案（推翻早先「动画收缩 0.29×」假说）**：`brontosauruspack.m2` 顶点本身是
+       `brontosaurusmount.m2` 的精确 5.0×（高 49.12 vs 10.06、长 104.11 vs 20.79）；
+       原版 BFA 在 `CDI.scale=0.2` 下为了抵消缩放，给骑手挂点骨骼 **Bone 122（att0）**
+       的 global_seq=0 缩放轨写了 `(5.0, 5.0, 5.0)`（0x56dbe0 两帧；该骨无任何蒙皮顶点
+       和子骨）。3.3.5 客户端对骑手本就自动抵消 CDI.scale，导致 Bone 122 的 5.0× 直接把
+       玩家放大成 **5 倍巨人**（scale 0.15 截图里牛头人单腿比达拉然门拱还高，之前升到
+       0.4/0.5 只是被迫把雷龙放大到 25 码来迁就 5× 巨人，且与 1× 商贩 NPC 比例冲突）。
+       **修复**：0x56dbe0 处 24 字节 `(5.0,5.0,5.0)×2 → (1.0,1.0,1.0)×2`
+       （备份 `/tmp/brontosauruspack.m2.bak-bone122-20261212`），`CDI.scale` 回调至
+       BFA 原生精确比例 **`0.2`**（长 20.8 码、全高 9.8 码、鞍座 5.59 码，骑手与 NPC
+       均为标准 1.0× 体型；`mount_height: 27.93` 保持不变）。
+    2. **三人载具配置**：自建 `Vehicle.dbc` **90002**（沿用 312 同款 UI 225，`seat_ids:
+       [0, 90003, 90004]` 槽位 1/2 对齐 UI 按钮）+ 自建 `VehicleSeat.dbc` **90003/90004**
+       （`m_flags=0xDE00800B` 由 `CUSTOM_VEHICLE_SEAT_DEFAULTS` 写入；`attachment_id: 13`
+       故意取模型不存在的挂点以触发客户端整机跟随，保证乘客/NPC 位置与朝向同步）。
+       首轮偏移直接取模型左右驮架空槽挂点 `att41`/`att40 × 0.20`：左座 90003（+Y，
+       商人 32638）`(1.71, +2.15, 5.63)`，右座 90004（-Y，中立拍卖师 8661）
+       `(0.91, -1.75, 5.73)`，待实机截图微调。
+  - **2026-12-12 骑坐标定（崩溃修复后首轮实测反馈）**：召唤不崩后用户反馈「体积太大、
+    视野在脚跟」。顶点数据实测：**静态全高 49.12 码、长 104.11 码**（头包围盒 Z[-35,67]
+    是填充值，勿引用）；骑手挂点 att0 在 Z=27.93。**修正**：mount_height 3.5→**27.93**
+    （=att0 原生鞍座高，任意 scale 骑手都正好落座）。早先 0.15→0.4→0.5 的放大迭代均受
+    Bone 122 5× 巨化误导，已由上条根修替代。
+  - **2026-12-12 skin bone_count=0 根因定案（第四次修复，实机已验证不崩）**：
+    顶点数修复（113766→36987）后「仍崩」的重测**实为跑在 12/1 旧补丁上**（修复只部署
+    到了 Mac 客户端，用户在 Windows 测试机重测——12/1~12/12 所有「修复后仍崩」
+    全部无效测试，见 Errors\ 崩溃日志与补丁字节数核对）。逐层审计锁定真根因：**4 个
+    .skin 各有
+    252 个空 submesh section（vertex_count==0 且 index_count==0）的 bone_count==0**
+    ——全语料 612 模型扫描确认唯一（其余全 0）。wowdev 明文：boneCount "Shall be
+    ≠ 0"，且客户端 boneCountMax 按每 submesh boneCount 做除法 → 0/0 硬除零。
+    顶点修复后未崩在渲染而仍崩，正是 skin 加载期除零。**修复（最小二进制补丁）**：
+    252×4 处 bone_count 0→1（+12 处 u16；空 section 不绘制任何三角形，palette
+    quad 0 永不被消费，零风险），其余字节不动；备份 /tmp/brontosauruspack0X.skin
+    .bak-20261212。修复后审计全绿（nb0=0、cbi/cbone/batch 边界全过）。nb 语义已
+    实测定案：bone_count == 该 section 顶点加权(权重>0)骨骼去重数。
+    投放：批次 20261212_043230 → 按单槽位策略发布为 patch-zhCN-6（客户端同步 cp）。
+  - **2026-12-12 顶点数超限修复（与 bone_count 修复同包生效，独立贡献未单独验证）**：单人无载具配置下
+    召唤依旧崩溃，静态排查（DBC 链/挂点/贴图/动画/skin 边界/globalSeq）全绿后，
+    全语料扫描（629 个 M2）发现唯一硬伤：**nVertices=113766 超出 3.3.5 客户端
+    u16 顶点寻址上限（65536）**——语料第二大模型仅 50300
+    （azeritewarmachinehorde），实机可用的 brontosaurus.m2 仅 7373。
+    12-11「逐项同构」清单不含顶点数维度、m2conv selftest 校验解析往返不校验
+    客户端硬限制，故静态体检漏网；转换器保留了 BFA 全量顶点缓冲，而两个 skin
+    实际只引用前 36987 个顶点。
+    **修复（4 字节头补丁）**：0x3C nVertices 113766→36987（=两 skin 联合引用集，
+    00.skin 恒等重映射；死区 76779 顶点无任何引用、数据健全，物理截断留待确认后）。
+    备份 /tmp/brontosauruspack.m2.bak-20261212（原 sha256 8112bd34…）。
+    （当轮投放记录已过时：曾用批次 20261212_030659 → patch-zhCN-8，现并入 043230。）
+  - **2026-11-25「文件损坏」判决翻案（m2conv 全语料工具复核）**：当时的修复脚本把
+    头 0x88/0x90（texUnit/transparency 表）当挂点表改写、自己把文件写坏，11-25 的
+    隔离测试全部跑在脚本损坏版上；原始崩溃最可能是载具座位表不同源（客户端查不到
+    VehicleSeat 行除零）。现文件与实机可用的 brontosaurus.m2 逐项同构：头 0x88/0x90
+    一致、0x130 组头规范 [1,4]、站姿内嵌、外部 anim 无越界、贴图名健全、挂点 14 条
+    完好（含多人挂点 15/16/19/20/21），m2conv selftest 612/612。
+  - **白模定案（2026-12-11）**：当时白的是 brontosaurusmount.m2 时代的驮架
+    （TEX[0] 文件名被清零），修法已落盘；现用 brontosauruspack 贴图链全绿，
+    无头 Blender 静态渲染 103 mesh 全部正常上色。
+  - **链路现状（2026-12-11 核实）**：11-25「内容已清除」已过时——12-01 全量重建
+    （批次 20261201_144102 = patch-zhCN-6）按本 YAML 原样把 CMD 4021 / CDI 140021 /
+    Spell 80021 / Item 163042 的 DBC 行、模型资产与 SQL 全部带了回去（单人无载具，
+    VehicleId=0）；测试服 DB 缺行只是 SQL 未导入。
+  - **本轮调试口径**：vehicle 块保持摘除，先验证召唤不崩、贴图正常、骑手落背
+    （scale 1.0 + mount_height 3.5 = BFA 原版比例，MountHeight 随 CDI scale 乘算）。
+    通过后恢复三人载具：自建 VehicleSeat 行指向现有挂点 15/16/19/20/21（现代提取版
+    2764/2765 的 AttachmentID 14/13 在本模型不存在），乘客位置微调走
+    VehicleSeat.AttachmentOffset。
   - 下方「模型说明」「召唤崩溃修复」等段落为排查过程存档，参数仍是原始配置。
 
   ## 官方信息
@@ -113,13 +195,13 @@ dbc:
     id: 4021
     flags: 2
     model_name: creature\brontosauruspack\brontosauruspack.m2
-    mount_height: 3.5
+    mount_height: 28.20
   creature_display_info:
     id: 140021
     model_id: 4021
     sound_id: 0
     extra_display_information_id: 0
-    scale: 1.0
+    scale: 0.2
     opacity: 255
     texture_variation_1: brontosauruspack_green
     texture_variation_2: brontosauruspack_green
@@ -164,6 +246,7 @@ db:
     ArmorModifier: 1.0
     ExperienceModifier: 1.0
     RegenHealth: 1
+    VehicleId: 90002
     flags_extra: 2
     BaseVariance: 0.0
     RangeVariance: 0.0
@@ -219,22 +302,36 @@ mount_type: 陆地坐骑
 star_rating: 五星
 subtype: 雷龙
 special_features: [三人骑乘, 自带商人, 自带拍卖行]
-# 挂件：联盟杂货商 Hakmud(32638) 占乘客座 1，中立拍卖师(8661) 占乘客座 2
-# ⚠️ 2026-11-24 崩溃排查隔离测试：vehicle 块临时摘除（单人坐骑对照）。
-# 载具配置恢复时使用以下内容（同时需把服务器 creature_template.VehicleId 改回 312
-# 并恢复 vehicle_template_accessory 两行，见补丁 SQL）：
-# vehicle:
-#   vehicle_id: 312
-#   spellclick_spell_id: 46598
-#   accessories:
-#   - accessory_entry: 32638
-#     seat_id: 1
-#     minion: 0
-#     summontype: 6
-#     summontimer: 30000
-#   - accessory_entry: 8661
-#     seat_id: 2
-#     minion: 0
-#     summontype: 6
-#     summontimer: 30000
+# 自建三人载具：Vehicle 90002（沿用 312 同款 UI 225，SeatID_1=0 空置、槽位 1/2 为左右乘客座）
+# + VehicleSeat 90003/90004（经客户端 0xA2D3F0 映射至模型原厂摊位挂点：15→att41 左摊、14→att40 右摊，偏移全 0）
+# 挂件：联盟杂货商 Hakmud(32638) 占左座 1，中立拍卖师 Beardo(8661) 占右座 2
+vehicle:
+  vehicle_id: 90002
+  seat_ids:
+  - 0
+  - 90003
+  - 90004
+  spellclick_spell_id: 46598
+  accessories:
+  - accessory_entry: 32638
+    seat_id: 1
+    minion: 0
+    summontype: 6
+    summontimer: 30000
+  - accessory_entry: 8661
+    seat_id: 2
+    minion: 0
+    summontype: 6
+    summontimer: 30000
+  seats:
+  - id: 90003
+    attachment_id: 15
+    offset_x: 0.0
+    offset_y: 0.0
+    offset_z: 0.0
+  - id: 90004
+    attachment_id: 14
+    offset_x: 0.0
+    offset_y: 0.0
+    offset_z: 0.0
 
