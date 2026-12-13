@@ -832,6 +832,11 @@ def create_patch_job(resource_type: str, resource_id: int) -> PatchJobManifest:
     # 就再也读不到校验报告。
     existing = _read_existing_manifest(job_dir)
     if existing is not None:
+        # job.json 可能被 builder/外部脚本裸写成枚举外状态（如剔除时代的
+        # cancelled），直传会让 model_validate 抛错、整个 export 500——
+        # 与 patch_batches._job_status 同口径归一化为 failed。
+        if str(existing.get("status") or "") not in ("requested", "generated", "applied", "failed"):
+            existing = {**existing, "status": "failed"}
         manifest = PatchJobManifest.model_validate(existing)
         manifest.resource_name = resource.official_db.name or resource.model_folder
         manifest.resource_model_folder = resource.model_folder
