@@ -408,7 +408,9 @@ def merge_with_client_state(
     return results
 
 
-def verify_mpq_preserves_client_rows(mpq_path: Path, state: ClientState) -> list[str]:
+def verify_mpq_preserves_client_rows(
+    mpq_path: Path, state: ClientState, tables: Sequence[str] | None = None
+) -> list[str]:
     """校验补丁 MPQ 里的表是否覆盖客户端生效表的全部行。
 
     发布前的最后一道闸：MPQ 里我们发布的表必须是客户端表的超集。
@@ -416,9 +418,15 @@ def verify_mpq_preserves_client_rows(mpq_path: Path, state: ClientState) -> list
     Args:
         mpq_path: 待校验的 MPQ 路径。
         state: 客户端状态视图。
+        tables: 补丁里 DBFilesClient 表名清单（如 ``["Item.dbc", ...]``）。
+            混淆包剥除 (listfile) 后无法从清单枚举表名，必须显式传入；
+            非混淆包可省略（按清单自动发现）。
 
     Returns:
         问题描述列表（空列表表示通过）。
+
+    Raises:
+        DbcMergeError: 混淆包未传 tables（无法枚举表名，空转放行等于丢行）。
     """
     problems: list[str] = []
     listing = mpq_listing(mpq_path)
@@ -427,6 +435,19 @@ def verify_mpq_preserves_client_rows(mpq_path: Path, state: ClientState) -> list
         if not normalized.startswith(DBFilesClient_PREFIX):
             continue
         shipped[normalized[len(DBFilesClient_PREFIX) :]] = original
+
+    if not shipped and tables is None:
+        if any(name.endswith(".dbc") for name in listing):
+            # 清单里有 .dbc 却一个 DBFilesClient 路径都没有 = 混淆包。
+            # 静默返回空会让行保全校验空转（2026-12-13 补丁丢行实锤）。
+            raise DbcMergeError(
+                f"{mpq_path.name} 是混淆包，无法从清单枚举表名；"
+                "请传入 tables（构建 manifest 的 DBFilesClient 清单）再校验"
+            )
+        return []
+
+    for table in tables or []:
+        shipped.setdefault(table.lower(), f"DBFilesClient\\{table}")
 
     for table in sorted(shipped):
         merged_bytes = mpq_read(mpq_path, shipped[table])

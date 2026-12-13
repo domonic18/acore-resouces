@@ -256,9 +256,28 @@ class ClientState:
         copies: list[ResolvedFile] = []
         for archive in sorted(self.published_archives(), key=lambda a: a.priority, reverse=True):
             original = self.listing(archive).get(normalize_path(f"DBFilesClient\\{table}"))
+            if original is None:
+                original = self._probe_table(archive, table)
             if original is not None:
                 copies.append(ResolvedFile(archive, original, "path"))
         return copies
+
+    def _probe_table(self, archive: ClientArchive, table: str) -> str | None:
+        """混淆档案按路径形态显式探测表，命中返回档案内路径。
+
+        混淆剥除 (listfile) 后 ``mpqcli list`` 只剩 ``FileXXXXXXXX.*`` 占位名，
+        按清单找表必然落空——但 StormLib 按路径哈希仍能直接读出文件。探测
+        只吞「文件不存在」；档案损坏等真实读取错误照常抛出，不许静默当成
+        「基线没有这张表」（那会让行保全空转、补丁丢行，2026-12-13 实锤）。
+        """
+        inner = f"DBFilesClient\\{table}"
+        try:
+            data = self.read_archive_file(archive.path, inner)
+        except ClientStateError as exc:
+            if "doesn't exist" in str(exc):
+                return None
+            raise
+        return inner if dbc_shape(data) is not None else None
 
     def _discover_archives(self) -> list[ClientArchive]:
         """档案链：patch-5 全量内容基线（发行方，槽位 5）。
@@ -396,6 +415,19 @@ class ClientState:
         """读取档案内文件的原始字节（经 mpqcli read）。"""
         return mpq_read(archive_path, inner_path)
 
+    def _table_cache_target(self, archive: ClientArchive, filename: str) -> Path:
+        """表缓存路径：档案 label + 磁盘身份（mtime/大小）。
+
+        同槽位重发后档案同名（dist 批次 label 恒为 ``patch-zhCN-N.mpq``），
+        只按 label 缓存会串档——上一批的旧表被当成现行基线参与合并。
+        """
+        try:
+            stat = archive.path.stat()
+            ident = f"{stat.st_mtime_ns}-{stat.st_size}"
+        except OSError:
+            ident = "unknown"
+        return TABLE_CACHE_DIR / f"{archive.label}-{ident}" / filename
+
     def extract_table(self, resolved: ResolvedFile, name: str | None = None) -> Path:
         """把客户端生效的表落到本地缓存目录，返回可读文件路径。
 
@@ -403,7 +435,7 @@ class ClientState:
             resolved: 已解析的生效文件。
             name: 落盘文件名（逻辑表名）；缺省用档案内原名。
         """
-        target = TABLE_CACHE_DIR / resolved.archive.label / (name or Path(resolved.inner_path).name)
+        target = self._table_cache_target(resolved.archive, name or Path(resolved.inner_path).name)
         if target.is_file() and target.stat().st_size > 0:
             return target
         data = self.read_archive_file(resolved.archive.path, resolved.inner_path)

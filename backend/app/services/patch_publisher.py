@@ -236,6 +236,27 @@ def _max_published_number(dist_dir: Path) -> int:
 MAX_CLIENT_PATCH_NUMBER = 9
 
 
+def _shipped_tables(batch_dir: Path) -> list[str] | None:
+    """从构建 manifest 取补丁里的 DBFilesClient 表名清单。
+
+    混淆包剥除 (listfile) 后无法从 MPQ 清单枚举表名，行保全校验需要这份
+    显式清单；manifest 缺失或不可解析时返回 None（退回按清单自动发现）。
+    """
+    try:
+        data = json.loads((batch_dir / "manifest.json").read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    tables = sorted(
+        {
+            entry["path"].split("/", 1)[1]
+            for entry in data.get("files") or []
+            if isinstance(entry, dict)
+            and str(entry.get("path", "")).lower().startswith("dbfilesclient/")
+        }
+    )
+    return tables or None
+
+
 def check_client_preservation(
     batch_dir: Path,
     *,
@@ -258,7 +279,7 @@ def check_client_preservation(
         PatchPublisherError: 校验不通过，或客户端状态不可用且未放行。
     """
     from app.services.client_state import ClientStateError, get_client_state
-    from app.services.dbc_merge import verify_mpq_preserves_client_rows
+    from app.services.dbc_merge import DbcMergeError, verify_mpq_preserves_client_rows
 
     state = get_client_state()
     if not state.available and not state.has_baseline():
@@ -278,9 +299,11 @@ def check_client_preservation(
     if mpq is None:
         return []
     try:
-        problems = verify_mpq_preserves_client_rows(mpq, state)
+        problems = verify_mpq_preserves_client_rows(mpq, state, tables=_shipped_tables(batch_dir))
     except ClientStateError as exc:
         raise PatchPublisherError(f"无法读取补丁内容，无法校验行保全：{exc}") from exc
+    except DbcMergeError as exc:
+        raise PatchPublisherError(f"行保全校验无法进行：{exc}") from exc
     if problems:
         raise PatchPublisherError(
             "补丁会让客户端丢失内容，已阻止发布：\n"

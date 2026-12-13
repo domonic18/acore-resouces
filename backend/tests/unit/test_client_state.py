@@ -61,7 +61,12 @@ class _FakeState(ClientState):
         return self._injected_listings.get(archive.label, {})
 
     def read_archive_file(self, archive_path: Path, inner_path: str) -> bytes:  # type: ignore[override]
-        return self._contents[inner_path]
+        try:
+            return self._contents[inner_path]
+        except KeyError:
+            raise client_state.ClientStateError(
+                f"读取档案文件失败：{inner_path}（[!] Failed: File doesn't exist）"
+            ) from None
 
 
 class TestNormalizePath:
@@ -330,4 +335,29 @@ class TestPublishedBaseline:
     ) -> None:
         self._patched_roots(monkeypatch, tmp_path)
         state = _FakeState([], {})
+        assert state.baseline_table_copies("Item.dbc") == []
+
+    def test_baseline_table_probed_when_listing_obfuscated(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        # 混淆基线：剥了 (listfile) 后清单只剩占位名，按路径形态显式探测
+        # 仍要能取到表——否则合并丢行、行保全校验空转（2026-12-13 实锤）
+        baseline, _ = self._patched_roots(monkeypatch, tmp_path)
+        _write_baseline_snapshot(baseline, number=6, patch_file="patch-zhCN-6.mpq")
+        state = _FakeState(
+            [],
+            {"patch-zhCN-6.mpq": {"file00000001.dbc": "File00000001.dbc"}},
+            contents={"DBFilesClient\\Item.dbc": _wdbc([_item_row(1)])},
+        )
+        copies = state.baseline_table_copies("Item.dbc")
+        assert [(c.archive.label, c.form, c.inner_path) for c in copies] == [
+            ("patch-zhCN-6.mpq", "path", "DBFilesClient\\Item.dbc")
+        ]
+
+    def test_probe_miss_when_obfuscated_archive_lacks_table(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        baseline, _ = self._patched_roots(monkeypatch, tmp_path)
+        _write_baseline_snapshot(baseline, number=6, patch_file="patch-zhCN-6.mpq")
+        state = _FakeState([], {"patch-zhCN-6.mpq": {"file00000001.blp": "File00000001.blp"}})
         assert state.baseline_table_copies("Item.dbc") == []

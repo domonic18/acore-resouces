@@ -291,10 +291,41 @@ class TestClientPreservation:
         )
         monkeypatch.setattr(
             "app.services.dbc_merge.verify_mpq_preserves_client_rows",
-            lambda _mpq, _state: [],
+            lambda _mpq, _state, tables=None: [],
         )
         batch = _make_batch(pub_dirs["mpq"])
         assert check_client_preservation(batch) == []
+
+    def test_tables_derived_from_batch_manifest(
+        self, monkeypatch: pytest.MonkeyPatch, pub_dirs: dict[str, Path]
+    ) -> None:
+        # 混淆包无法从 MPQ 清单枚举表名，发布侧须把构建 manifest 的
+        # DBFilesClient 清单显式传给行保全校验
+        monkeypatch.setattr(
+            "app.services.client_state.get_client_state", lambda: _FakeClientState()
+        )
+        captured: dict[str, object] = {}
+
+        def fake_verify(_mpq: Path, _state: object, tables: list[str] | None = None) -> list[str]:
+            captured["tables"] = tables
+            return []
+
+        monkeypatch.setattr("app.services.dbc_merge.verify_mpq_preserves_client_rows", fake_verify)
+        batch = _make_batch(pub_dirs["mpq"])
+        (batch / "manifest.json").write_text(
+            json.dumps(
+                {
+                    "files": [
+                        {"path": "DBFilesClient/Item.dbc"},
+                        {"path": "DBFilesClient/Spell.dbc"},
+                        {"path": "creature/PandarenSerpent/body.blp"},
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        assert check_client_preservation(batch) == []
+        assert captured["tables"] == ["Item.dbc", "Spell.dbc"]
 
     def test_allows_unavailable_client_state_when_explicit(
         self, monkeypatch: pytest.MonkeyPatch, pub_dirs: dict[str, Path]
@@ -313,7 +344,7 @@ class TestClientPreservation:
         )
         monkeypatch.setattr(
             "app.services.dbc_merge.verify_mpq_preserves_client_rows",
-            lambda _mpq, _state: ["Item.dbc 缺少客户端的 19 行（前 10 条：[90007]）"],
+            lambda _mpq, _state, tables=None: ["Item.dbc 缺少客户端的 19 行（前 10 条：[90007]）"],
         )
         batch = _make_batch(pub_dirs["mpq"])
         with pytest.raises(PatchPublisherError, match="丢失内容"):
@@ -326,7 +357,8 @@ class TestClientPreservation:
             "app.services.client_state.get_client_state", lambda: _FakeClientState()
         )
         monkeypatch.setattr(
-            "app.services.dbc_merge.verify_mpq_preserves_client_rows", lambda _mpq, _state: []
+            "app.services.dbc_merge.verify_mpq_preserves_client_rows",
+            lambda _mpq, _state, tables=None: [],
         )
         batch = _make_batch(pub_dirs["mpq"])
         assert check_client_preservation(batch) == []

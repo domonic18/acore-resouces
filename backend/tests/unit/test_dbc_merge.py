@@ -243,6 +243,53 @@ class TestVerifyMpqPreservesClientRows:
         assert "patch-zhCN-9.mpq" in problems[0]
         assert "90007" in problems[0]
 
+    def test_obfuscated_mpq_without_tables_raises(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        # 混淆包清单只剩占位名：不传 tables 就无法枚举表，静默放行等于
+        # 丢行事故复发（2026-12-13 实锤），必须显式报错
+        from app.services import dbc_merge
+
+        monkeypatch.setattr(
+            dbc_merge,
+            "mpq_listing",
+            lambda _path: {"file00000001.dbc": "File00000001.dbc"},
+        )
+        with pytest.raises(DbcMergeError, match="混淆包"):
+            verify_mpq_preserves_client_rows(Path("fake.mpq"), None)  # type: ignore[arg-type]
+
+    def test_obfuscated_mpq_verified_with_explicit_tables(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        from app.services import dbc_merge
+
+        baseline_table = _write(
+            tmp_path, Path("baseline") / "Item.dbc", _wdbc([_item_row(1), _item_row(90007)])
+        )
+        baseline_copy = self._copy("/b/baseline.mpq", "patch-zhCN-6.mpq", "DBFilesClient\\Item.dbc")
+
+        class _State:
+            available = False
+
+            def resolve_dbc_copies(self, _table: str, *, scope: str = "publisher") -> list:
+                return []
+
+            def baseline_table_copies(self, _table: str) -> list:
+                return [baseline_copy]
+
+            def extract_table(self, _resolved: object, name: str | None = None) -> Path:
+                return baseline_table
+
+        monkeypatch.setattr(
+            dbc_merge, "mpq_listing", lambda _path: {"file00000001.dbc": "File00000001.dbc"}
+        )
+        monkeypatch.setattr(dbc_merge, "mpq_read", lambda _path, _inner: _wdbc([_item_row(1)]))
+        problems = verify_mpq_preserves_client_rows(
+            Path("fake.mpq"),
+            _State(),
+            tables=["Item.dbc"],  # type: ignore[arg-type]
+        )
+        assert len(problems) == 1
+        assert "90007" in problems[0]
+
 
 class TestResolveMergeCopies:
     """合并基线解析：客户端卷发行方档案在前，正式补丁基线殿后。"""
