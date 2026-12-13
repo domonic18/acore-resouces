@@ -1,9 +1,12 @@
 id: 217
 model_folder: hordechopper督军的死亡之轮
-debug_status: pending
+debug_status: passed
 added_status: testing
 notes: |-
-  ## ⏳ 补为双人坐骑（2026-11-30）
+  ## ✅ 调试通过（2026-12-13 双人骑乘实机验证）
+  - 2026-12-13 实机确认双人骑乘正常，无需再调 offset，`debug_status` 标为 `passed`。
+
+  ## 双人载具配置（2026-11-30）
   - 官方 3.3.5 没有双人 Chopper 载具记录（Cata 侧斗摩托内容），须自建
     `Vehicle.dbc` 90001（1 个乘客座位）+ `VehicleSeat.dbc` 90002；
     载具号段 90000 已被 0062 联盟 Chopper 占用。
