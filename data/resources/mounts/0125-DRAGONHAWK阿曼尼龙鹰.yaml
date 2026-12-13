@@ -16,7 +16,7 @@ drop:
   entry: 31368
   instance: 古达克
   boss: 迦尔达拉（英雄）
-  rate: 0.02
+  rate: 0.01
 official_db:
   name: 红色装甲龙鹰
   spell_icon_name: ability_mount_dragonhawkarmorhorde

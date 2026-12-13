@@ -15,7 +15,7 @@ drop:
   entry: 31673
   instance: 乌特加德城堡
   boss: 劫掠者因格瓦尔（英雄）
-  rate: 0.02
+  rate: 0.01
 official_db:
   name: 鬼灵座狼
   spell_icon_name: inv_mount_spectralwolf

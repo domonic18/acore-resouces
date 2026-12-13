@@ -14,7 +14,7 @@ drop:
   entry: 37613
   instance: 萨伦之渊
   boss: 加弗斯特（英雄，泰兰努斯无刷怪行实际挂点）
-  rate: 0.02
+  rate: 0.01
 official_db:
   name: 炎狱地狱火
   spell_icon_name: inv_infernalmountred

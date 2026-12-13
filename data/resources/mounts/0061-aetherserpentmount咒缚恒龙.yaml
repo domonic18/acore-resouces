@@ -16,7 +16,7 @@ drop:
   entry: 30540
   instance: 魔枢
   boss: 克莉斯塔萨（英雄）
-  rate: 0.02
+  rate: 0.01
 official_db:
   name: 咒缚恒龙
   spell_icon_name: inv_aetherserpentmount

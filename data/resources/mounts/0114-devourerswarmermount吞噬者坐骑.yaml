@@ -15,7 +15,7 @@ drop:
   entry: 37677
   instance: 灵魂洪炉
   boss: 噬魂者（英雄）
-  rate: 0.02
+  rate: 0.01
 official_db:
   name: 暴怒的重殴者
   spell_icon_name: inv_devourerswarmermount_dark

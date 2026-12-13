@@ -14,7 +14,7 @@ drop:
   entry: 31506
   instance: 紫罗兰监狱
   boss: 塞安妮苟萨（英雄）
-  rate: 0.02
+  rate: 0.01
 official_db:
   name: 秘魔刃豹
   spell_icon_name: inv_saber2mount
