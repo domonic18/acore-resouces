@@ -1,8 +1,12 @@
 id: 379
 model_folder: Shredder飞天魔像
-debug_status: pending
+debug_status: passed
 added_status: testing
 notes: |-
+  ## ✅ 调试通过（2026-12-14 脚底色块修复实机验证）
+  - 已随批次 `20261213_122230` 发布（`patch-zhCN-6.mpq`，MD5 `3923e2269361db1970f80fb2ae06ce0e`），
+    测试机客户端 2026-12-14 替换后实机验证：脚底黄色色块消失，金属反光/粒子/拖尾显示正常，
+    `debug_status` 标为 `passed`。2026-11-22「仓库内无法离线还原」的结论已被下方原位精确还原推翻。
   ## 官方信息
   - **版本**：熊猫人之谜（5.4，工程学制造）
   - **获取**：待查
@@ -10,18 +14,25 @@ notes: |-
   - [Wowhead 物品页](https://www.wowhead.com/mop-classic/cn/item=95416/%E9%A3%9E%E5%A4%A9%E9%AD%94%E5%83%8F)
   - **多人骑乘挂点**：1/2/15/16/19/20/21（位置未实测，启用前需客户端验证乘客落座点）
 
-  ## 已知缺陷：模型贴图槽被清空（白模，2026-11-22 记录）
-  - `shreddermount.m2` 的 TEX[1] / TEX[4] 是 **type 0（硬编码路径）但
-    filename 为空**，且被 skin 的 batch 引用 → 这两块渲染成白色。
-  - 名称表在文件尾部 3978768 起，5 条记录的偏移间隔为
-    36 / 41 / 37 / 30 字节 → 原文件名长度已知，但**具体路径无法唯一确定**：
-    同族 `shredderpet.m2` 用的是 `item\objectcomponents\...` /
-    `spells\...` / `world\expansion02\...` 等现代客户端路径，
-    而模型目录里备选贴图是 `armorreflect4.blp` / `draenei_wire_spark.blp` /
-    `bubble_twirl_b.blp` / `flare05.blp` / `t_vfx_smokeanim02_blured.blp`，
-    按 `creature\Shredder\` 前缀推算长度只有 3/4 条对得上（第 3 条差 1~2 字节）。
-  - **结论**：本条坐骑的模型需要原始文件（或客户端实测逐槽确认）才能补齐，
-    仓库内无法离线唯一还原。其余部分（数据行 / DBC）已就绪。
+  ## 脚底黄色色块与贴图修复（2026-12-13）
+  - 脚底黄色色块根因：`shreddermount.m2` 全部 8 个 type 0 贴图槽路径被清零，其中
+    TEX[4] 被脚底推进器加色光斑子网格 sub[4]/sub[5]（material 21/4）引用，缺贴图时
+    叠加顶点黄光退化为实心黄色色块；TEX[1] 负责双层金属反光，其余 6 槽负责粒子/拖尾。
+  - 原位精确还原（不改文件大小 3,979,068 B，原件备份 `shreddermount.m2.orig`）：
+    尾部清零区 3978768..3979058（290 字节，紧接 0x134 表头前）按槽位间隔
+    36/41/37/30 及同族 `shredderpet.m2` 粒子/拖尾位置逐一对照，8 条路径精确填满至
+    3979058 字节（零误差）：
+    TEX[1]@3978768 `armorreflect4.blp`（36B）、
+    TEX[2]@3978804 `draenei_wire_spark.blp`（41B）、
+    TEX[3]@3978845 `bubble_twirl_b.blp`（37B）、
+    TEX[4]@3978882 `flare05.blp`（30B，脚底推进器径向柔光）、
+    TEX[5]@3978912 `t_vfx_smokeanim02_blured.blp`（47B，4×4 烟雾精灵表）、
+    TEX[7]@3978959 `grad3a.blp`（29B，双肩拖尾）、
+    TEX[8]@3978988 `spark.blp`（28B，火花粒子）、
+    TEX[10]@3979016 `smoke_rocketexhaust.blp`（42B，排气烟雾），前缀均为 `creature\Shredder\`。
+  - 连带修正贴图变体错配：原 YAML 把 TV1/TV2/TV3 全设为 `shreddermountblue1`（512×512），
+    UV 叠加证实 TEX[9]（TV2）与 TEX[6]（TV3）分别对应 512×256 的 `shreddermountblue2`
+    与 `shreddermountblue3`，已一并修正。
   - 另注：本条的「骑乘采集」特性**目前没有服务端实现**，导出器只把它当标签，
     实机测试时只能验证模型显示，不能验证采集行为。
 drop: {}
@@ -44,8 +55,8 @@ dbc:
     scale: 1.0
     opacity: 255
     texture_variation_1: shreddermountblue1
-    texture_variation_2: shreddermountblue1
-    texture_variation_3: shreddermountblue1
+    texture_variation_2: shreddermountblue2
+    texture_variation_3: shreddermountblue3
   spell:
     id: 80375
     visual_id: 9140375
