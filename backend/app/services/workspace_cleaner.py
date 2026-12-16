@@ -4,7 +4,9 @@
 - `workspace/patch-jobs/{job_id}/`（任务记录）——默认不碰，`include_jobs=True`
   才纳入，且已发布上线（status=applied）的任务永不删除；
 - `workspace/mpq/{batch}/`（未发布的批次构建产物）
-- `workspace/reports/{batch}/`（未发布的批次校验报告）
+- `workspace/reports/{batch}/`（未发布的批次校验报告）——已归档批次的报告
+  跟随归档留存；构建收尾的自动修剪（`prune_build_batches`）不碰归档相关
+  的任何内容，留存只由 `patch clean` 决定
 - `workspace/dist-superseded/{batch}/`（发布同编号时归档的旧正式版）——
   按批次名倒序保留最近 `SUPERSEDED_RETAIN` 份作回滚点，超出部分清理
 
@@ -19,6 +21,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 import shutil
 import time
@@ -29,6 +32,8 @@ from typing import Any
 from app.core.config import settings
 from app.services.build_runner import get_build_status
 from app.services.patch_publisher import SUPERSEDED_RETAIN, is_batch_published
+
+logger = logging.getLogger(__name__)
 
 PATCH_JOBS_DIR = settings.patch_jobs_dir
 MPQ_DIR = settings.project_root / "workspace" / "mpq"
@@ -75,6 +80,19 @@ def _target(path: Path, reason: str) -> dict[str, Any]:
     return {"path": _display_path(path), "size_bytes": _dir_size_bytes(path), "reason": reason}
 
 
+def _expired(path: Path, cutoff: float | None) -> bool:
+    """目录是否已过清理期限；``cutoff`` 为 None 表示不限。
+
+    扫描期间目录被并发删除时按「未到期」处理——宁可不删，也不因竞态报错。
+    """
+    if cutoff is None:
+        return True
+    try:
+        return path.stat().st_mtime < cutoff
+    except OSError:
+        return False
+
+
 def _batch_dirs(parent: Path, *, reverse: bool = False) -> list[Path]:
     """parent 下符合批次命名的目录，按名字（= 构建时间戳）排序。"""
     if not parent.exists():
@@ -89,6 +107,15 @@ def _protected_latest(keep_latest: int) -> set[str]:
         return set()
     pending = [d for d in _batch_dirs(MPQ_DIR) if not is_batch_published(d, DIST_DIR)]
     return {d.name for d in pending[-keep_latest:]}
+
+
+def _archived_report_guard() -> dict[str, bool]:
+    """归档批次的报告一律保留（供构建收尾的自动修剪用）。
+
+    归档相关的删除只由 ``patch clean`` 按留存数执行。构建收尾修剪若把
+    回滚保留批次的报告当「未发布批次」删掉，回滚点就失去校验依据。
+    """
+    return {d.name: True for d in _batch_dirs(DIST_SUPERSEDED_DIR)}
 
 
 def _job_status(job_dir: Path) -> str | None:
@@ -137,12 +164,15 @@ def _collect_batch_targets(
             if superseded[batch_dir.name]:
                 skipped.append({"path": _display_path(batch_dir), "reason": "回滚保留批次的报告"})
                 continue
+            if not _expired(batch_dir, older_than_cutoff):
+                skipped.append({"path": _display_path(batch_dir), "reason": "未到期"})
+                continue
             targets.append(_target(batch_dir, "已归档批次的报告"))
             continue
         if not include_published and is_batch_published(batch_dir, DIST_DIR):
             skipped.append({"path": _display_path(batch_dir), "reason": "已发布批次"})
             continue
-        if older_than_cutoff is not None and batch_dir.stat().st_mtime >= older_than_cutoff:
+        if not _expired(batch_dir, older_than_cutoff):
             skipped.append({"path": _display_path(batch_dir), "reason": "未到期"})
             continue
         targets.append(_target(batch_dir, "未发布批次"))
@@ -168,7 +198,7 @@ def _superseded_targets(
         if kept:
             skipped.append({"path": _display_path(batch_dir), "reason": "回滚保留"})
             continue
-        if older_than_cutoff is not None and batch_dir.stat().st_mtime >= older_than_cutoff:
+        if not _expired(batch_dir, older_than_cutoff):
             skipped.append({"path": _display_path(batch_dir), "reason": "未到期"})
             continue
         targets.append(_target(batch_dir, f"超出留存数（保留最近 {retain} 份）"))
@@ -187,6 +217,16 @@ def _remove_targets(targets: list[dict[str, Any]]) -> list[dict[str, str]]:
         except OSError as e:
             errors.append({"path": target["path"], "error": str(e)})
     return errors
+
+
+def _emit(
+    log: Callable[[str], None] | None, message: str, *, level: int = logging.INFO
+) -> None:
+    """修剪消息优先走调用方注入的构建日志，缺省落到模块 logger。"""
+    if log is not None:
+        log(message)
+    else:
+        logger.log(level, "%s", message)
 
 
 def clean_workspace(
@@ -236,7 +276,7 @@ def clean_workspace(
             if status is None:
                 skipped.append({"path": _display_path(job_dir), "reason": "任务状态不可读"})
                 continue
-            if cutoff is not None and job_dir.stat().st_mtime >= cutoff:
+            if not _expired(job_dir, cutoff):
                 skipped.append({"path": _display_path(job_dir), "reason": "未到期"})
                 continue
             targets.append(_target(job_dir, "任务记录"))
@@ -283,24 +323,30 @@ def prune_build_batches(
 
     与 :func:`clean_workspace` 的区别：不查构建状态（构建收尾时状态仍是
     running）、不碰任务记录与 dist-superseded（归档留存由 ``patch clean``
-    执行）。``current_batch`` 刚构建完，恒受保护。
+    执行），归档批次的报告同样不动。``current_batch`` 刚构建完，恒受保护。
 
     Returns:
         被清理的批次展示路径列表。
     """
-    emit = log or print
     if keep_latest <= 0:
         return []
     protected = {current_batch} | _protected_latest(keep_latest)
+    guard = _archived_report_guard()
     targets: list[dict[str, Any]] = []
     for parent in (REPORTS_DIR, MPQ_DIR):
-        batch_targets, _ = _collect_batch_targets(parent, None, False, protected)
+        batch_targets, _ = _collect_batch_targets(
+            parent,
+            None,
+            False,
+            protected,
+            superseded=guard if parent == REPORTS_DIR else None,
+        )
         targets.extend(batch_targets)
     errors = _remove_targets(targets)
     for error in errors:
-        emit(f"[警告] 自动修剪失败 {error['path']}：{error['error']}")
+        _emit(log, f"自动修剪失败 {error['path']}：{error['error']}", level=logging.WARNING)
     failed = {error["path"] for error in errors}
     pruned = [t["path"] for t in targets if t["path"] not in failed]
     for path in pruned:
-        emit(f"已自动修剪旧构建批次：{path}")
+        _emit(log, f"已自动修剪旧构建批次：{path}")
     return pruned

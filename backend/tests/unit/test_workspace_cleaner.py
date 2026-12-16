@@ -311,3 +311,34 @@ def test_prune_build_batches_reports_failures(
 
     assert pruned == []
     assert any("自动修剪失败" in line for line in logs)
+
+
+def test_prune_keeps_archived_batch_reports(cleaner_dirs: dict[str, Path]) -> None:
+    """构建收尾修剪不碰归档批次的报告——回滚点要留着校验依据。
+
+    回归用例：归档批次已移出 dist，`is_batch_published` 判 False，曾被当
+    「未发布批次」连报告一起删掉，而 `patch clean` 明确按留存保留它。
+    """
+    _make_tree(cleaner_dirs)
+    archived_report = cleaner_dirs["reports"] / "20260101_080500"
+    archived_report.mkdir()
+    (archived_report / "validation-report.json").write_text("{}", encoding="utf-8")
+    current = _batch(cleaner_dirs["mpq"], "20260103_150000")
+
+    pruned = prune_build_batches(2, current.name)
+
+    assert archived_report.exists()
+    assert not any("20260101_080500" in path for path in pruned)
+
+
+def test_archived_reports_respect_older_than(cleaner_dirs: dict[str, Path]) -> None:
+    """归档批次的报告同样受 older_than 约束：归档本体未到期时报告也不许删。"""
+    _make_tree(cleaner_dirs)
+    report = cleaner_dirs["reports"] / "20260101_080000"
+    report.mkdir()
+    (report / "validation-report.json").write_text("{}", encoding="utf-8")
+
+    result = clean_workspace(older_than_days=7, keep_latest=0)
+
+    assert _reasons(result, skipped=True)["reports/20260101_080000"] == "未到期"
+    assert "reports/20260101_080000" not in _reasons(result)
