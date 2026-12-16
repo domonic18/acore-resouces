@@ -162,10 +162,23 @@ def publish_patch(
         console.print(f"[red]{e}[/red]")
         raise typer.Exit(1) from e
 
+    if result["archived"]:
+        console.print("[yellow]已归档旧批次 -> workspace/dist-superseded/:[/yellow]")
+        for name in result["archived"]:
+            console.print(f"  {name}")
+
     if result["published"]:
         console.print("[green]已发布批次:[/green]")
         for item in result["published"]:
             console.print(f"  {item['batch']} -> {item['path']}")
+        console.print("发布即上架，玩家可在「补丁下载」页获取。")
+    elif result["preview"]:
+        console.print("[yellow]将发布批次（dry-run 预览，未执行）:[/yellow]")
+        for item in result["preview"]:
+            console.print(f"  {item['batch']} -> {item['path']}（{item['patch_number']} 号）")
+    else:
+        console.print("workspace/mpq/ 中没有可发布的批次。")
+
     if result["skipped"]:
         console.print(f"[yellow]已跳过（已发布）: {', '.join(result['skipped'])}[/yellow]")
 

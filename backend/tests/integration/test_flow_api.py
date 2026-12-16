@@ -119,16 +119,14 @@ def test_preview_batch_404_for_missing_resource() -> None:
     assert response.status_code == 404
 
 
-def test_publish_accepts_batch_filter() -> None:
-    """发布请求可指定批次；不指定时行为不变（发布全部未发布批次）。"""
+def test_publish_rejects_unknown_batch() -> None:
+    """发布请求可指定批次；批次名不存在时拒绝，不能静默当成「无可发布批次」。"""
     response = client.post(
         "/api/patches/publish",
         json={"dry_run": True, "batch_ids": ["__no_such_batch__"]},
     )
-    assert response.status_code == 200
-    data = response.json()
-    assert data["published"] == []
-    assert "batch_ids" in data or data["skipped"] == []
+    assert response.status_code == 409
+    assert "指定的批次不存在" in response.json()["detail"]
 
 
 def test_delete_batch_404_for_unknown_batch() -> None:

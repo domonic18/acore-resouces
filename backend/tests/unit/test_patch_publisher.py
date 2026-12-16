@@ -315,11 +315,59 @@ def test_publish_returns_same_shape_when_no_batches(pub_dirs: dict[str, Path]) -
 
     早期实现在这个提前返回里漏了 preview，前端读 preview.length 会崩。
     """
-    result = publish_patches(start_number=6, dry_run=True, batch_ids=["__none__"])
+    result = publish_patches(start_number=6, dry_run=True)
 
     assert set(result) == {"published", "skipped", "archived", "preview", "next_number"}
     assert result["preview"] == []
     assert result["archived"] == []
+
+
+def test_publish_rejects_unknown_batch(pub_dirs: dict[str, Path]) -> None:
+    """--batch 写错批次名必须报错，而不是静默发布成「没有可发布的批次」。
+
+    静默过滤时手滑打错批次名，命令会报成功却什么都没发。
+    """
+    batch = _make_batch(pub_dirs["mpq"])
+
+    with pytest.raises(PatchPublisherError, match="指定的批次不存在"):
+        publish_patches(start_number=6, batch_ids=["20260101_999999"])
+
+    assert batch.exists()
+    assert not (pub_dirs["dist"] / batch.name).exists()
+
+
+def test_dist_batch_number_takes_max(pub_dirs: dict[str, Path]) -> None:
+    """同目录残留多个编号时取最大——客户端高编号覆盖低编号，那才是真实风险。"""
+    leftover = pub_dirs["dist"] / "20260903_010709"
+    leftover.mkdir()
+    (leftover / "patch-zhCN-6.mpq").write_bytes(b"z")
+    (leftover / "patch-zhCN-8.mpq").write_bytes(b"z")
+
+    assert patch_publisher.dist_batch_number(leftover) == 8
+    assert [b.name for b in patch_publisher.superseded_conflicts(pub_dirs["dist"], 7)] == [
+        "20260903_010709"
+    ]
+
+
+def test_publish_failure_rolls_back_archived_batches(
+    pub_dirs: dict[str, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """归档后发布失败必须把旧批次移回 dist——否则玩家侧短暂没有可下载的补丁。"""
+    _make_batch(pub_dirs["mpq"])
+    current = pub_dirs["dist"] / "20260903_010709"
+    current.mkdir()
+    (current / "patch-zhCN-6.mpq").write_bytes(b"z")
+
+    def _boom(*_a: object, **_k: object) -> Path:
+        raise OSError("磁盘写满")
+
+    monkeypatch.setattr(patch_publisher, "publish_batch", _boom)
+
+    with pytest.raises(OSError, match="磁盘写满"):
+        publish_patches(start_number=6)
+
+    assert (current / "patch-zhCN-6.mpq").exists()
+    assert not (pub_dirs["superseded"] / current.name).exists()
 
 
 def test_publish_batch_updates_mpq_path_registration(

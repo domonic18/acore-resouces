@@ -210,7 +210,9 @@ def publish(body: PatchPublishRequest) -> dict[str, Any]:
             batch_ids=body.batch_ids,
         )
     except PatchPublisherError as e:
-        raise HTTPException(500, f"发布失败: {e}") from e
+        # 待发布批次多于一个、批次名不存在、行保全校验不过、归档冲突——都是
+        # 「当前工作区状态不允许这次发布」，不是服务端故障
+        raise HTTPException(409, f"发布失败: {e}") from e
     except ValueError as e:
         # 编号超过客户端硬上限等参数类问题——是 400，不是服务端故障
         raise HTTPException(400, str(e)) from e
