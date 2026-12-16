@@ -288,8 +288,11 @@ export interface PublishPreviewItem {
 export interface PublishResult {
   published: { batch: string; path: string }[];
   skipped: string[];
+  /** 发布前归档到 dist-superseded 的旧批次（dist 里编号 ≥ 目标编号的） */
+  archived: string[];
   /** 干跑时列出「将要发布什么」；真实发布时与 published 内容一致 */
   preview: PublishPreviewItem[];
+  /** 本次使用的编号（槽位复用：正式补丁统一 6 号，下次发布仍用它） */
   next_number: number;
 }
 

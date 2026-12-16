@@ -30,9 +30,7 @@ export function WizardPublishStep({
         </div>
         <p className="mb-2 text-xs text-text-secondary">
           把补丁包移到{" "}
-          <code className="font-mono text-text-primary">
-            workspace/dist/
-          </code>{" "}
+          <code className="font-mono text-text-primary">workspace/dist/</code>{" "}
           并重命名为客户端可识别的{" "}
           <code className="font-mono text-text-primary">
             patch-zhCN-编号.mpq
@@ -47,13 +45,12 @@ export function WizardPublishStep({
               type="number"
               min={1}
               value={startNumber}
-              onChange={(e) =>
-                onStartNumberChange(Number(e.target.value) || 1)
-              }
+              onChange={(e) => onStartNumberChange(Number(e.target.value) || 1)}
               className="w-20 rounded-md border border-border bg-bg-elevated px-2 py-1 text-sm"
             />
             <span className="text-xs text-text-tertiary">
-              客户端按编号顺序加载，不能与已有编号重复
+              正式补丁统一 6 号（客户端高号会压住低号，严禁 7/8/9）；dist
+              里的同号旧批次会先归档
             </span>
           </label>
           <label className="flex cursor-pointer items-start gap-2">
@@ -110,9 +107,7 @@ export function WizardPublishStep({
           >
             {publishResult.preview.length === 0 &&
               publishResult.skipped.length === 0 && (
-                <div>
-                  没有找到可发布的批次——本次构建的产物可能已被发布过。
-                </div>
+                <div>没有找到可发布的批次——本次构建的产物可能已被发布过。</div>
               )}
             {publishResult.preview.length > 0 && (
               <>
@@ -128,12 +123,16 @@ export function WizardPublishStep({
                     </li>
                   ))}
                 </ul>
-                {!publishDryRun && (
-                  <div className="mt-1 text-text-secondary">
-                    下一个可用编号 {publishResult.next_number}
-                  </div>
-                )}
               </>
+            )}
+            {publishResult.archived.length > 0 && (
+              <div className="mt-1 text-text-secondary">
+                {publishDryRun ? "将归档旧批次：" : "已归档旧批次："}
+                {publishResult.archived.join("、")}
+                <span className="ml-1 text-text-tertiary">
+                  → dist-superseded/
+                </span>
+              </div>
             )}
             {publishResult.skipped.length > 0 && (
               <div className="mt-1 text-text-secondary">

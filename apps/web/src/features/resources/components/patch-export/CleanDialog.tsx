@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useWorkspaceClean } from "@/features/resources/hooks/useWorkspaceClean";
 import { Dialog } from "@/shared/components/ui/Dialog";
 
@@ -22,6 +22,15 @@ function formatSize(sizeBytes: number): string {
 export function CleanDialog({ building, onClose }: CleanDialogProps) {
   const clean = useWorkspaceClean();
   const result = clean.data;
+  const [includeJobs, setIncludeJobs] = useState(false);
+  const [includePublished, setIncludePublished] = useState(false);
+  const [keepLatest, setKeepLatest] = useState(1);
+
+  const scope = {
+    include_jobs: includeJobs,
+    include_published: includePublished,
+    keep_latest: keepLatest,
+  };
 
   useEffect(() => {
     clean.mutate({ execute: false });
@@ -36,13 +45,13 @@ export function CleanDialog({ building, onClose }: CleanDialogProps) {
       open
       onClose={onClose}
       title="清理工作区中间产物"
-      subtitle="任务记录 / 未发布 MPQ 批次 / 未发布报告；已发布批次默认跳过，dist 与真相源永不受影响"
+      subtitle="未发布 MPQ 批次 / 未发布报告 / 超出留存的归档；最新未发布批次默认保留，dist 与真相源永不受影响"
       footer={
         <div className="flex items-center justify-end gap-2">
           <button
             type="button"
             className="btn btn-sm"
-            onClick={() => clean.mutate({ execute: false })}
+            onClick={() => clean.mutate({ ...scope, execute: false })}
             disabled={clean.isPending}
           >
             重新预览
@@ -53,7 +62,7 @@ export function CleanDialog({ building, onClose }: CleanDialogProps) {
               className="btn btn-sm btn-danger"
               disabled={building || clean.isPending || !hasTargets}
               title={building ? "构建运行中，禁止清理" : "执行清理"}
-              onClick={() => clean.mutate({ execute: true })}
+              onClick={() => clean.mutate({ ...scope, execute: true })}
             >
               执行清理（释放 {formatSize(result?.total_size_bytes ?? 0)}）
             </button>
@@ -61,6 +70,41 @@ export function CleanDialog({ building, onClose }: CleanDialogProps) {
         </div>
       }
     >
+      <div className="mb-3 flex flex-wrap items-center gap-4 text-xs text-text-secondary">
+        <label className="flex cursor-pointer items-center gap-1.5">
+          <input
+            type="checkbox"
+            checked={includeJobs}
+            onChange={(e) => setIncludeJobs(e.target.checked)}
+            className="h-3.5 w-3.5 accent-blue-500"
+          />
+          包含任务记录
+          <span className="text-text-tertiary">（已发布上线的不删）</span>
+        </label>
+        <label className="flex cursor-pointer items-center gap-1.5">
+          <input
+            type="checkbox"
+            checked={includePublished}
+            onChange={(e) => setIncludePublished(e.target.checked)}
+            className="h-3.5 w-3.5 accent-blue-500"
+          />
+          包含已发布批次的构建残留
+        </label>
+        <label className="flex items-center gap-1.5">
+          保留最新
+          <input
+            type="number"
+            min={0}
+            value={keepLatest}
+            onChange={(e) =>
+              setKeepLatest(Math.max(0, Number(e.target.value) || 0))
+            }
+            className="w-14 rounded-md border border-border bg-bg-elevated px-2 py-1 text-xs"
+          />
+          个未发布批次
+          <span className="text-text-tertiary">（待部署/验证）</span>
+        </label>
+      </div>
       {clean.isPending && !result && (
         <div className="py-8 text-center text-text-secondary">
           正在扫描工作区...
