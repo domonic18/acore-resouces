@@ -1,4 +1,4 @@
-"""m2conv CLI — probe / to-m2i / apply / diff / selftest.
+"""m2conv CLI — probe / to-m2i / apply / diff / selftest / flyseq.
 
 Run (repo root or anywhere):
     PYTHONPATH=<repo>/tools python3 -m m2conv.cli <command> ...
@@ -10,6 +10,9 @@ from pathlib import Path
 
 from . import layout as L
 from .apply import ApplyError, apply_m2i
+from .flyseq import FlyseqError, FlySpec
+from .flyseq import run as run_flyseq
+from .graft_anim import GraftAnimError
 from .model import read_m2
 from .m2i import read_m2i
 from .to_m2i import m2_to_m2i
@@ -148,6 +151,19 @@ def cmd_selftest(args):
     return 0
 
 
+def cmd_flyseq(args):
+    """Repurpose unreachable host sequences as Fly* and re-graft the wing tracks around them."""
+    import json
+
+    try:
+        report = run_flyseq(FlySpec.load(args.spec))
+    except (FlyseqError, GraftAnimError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="m2conv", description=__doc__)
     sub = ap.add_subparsers(dest="command", required=True)
@@ -177,6 +193,10 @@ def main(argv=None):
     p.add_argument("m2", type=Path)
     p.add_argument("out", type=Path)
     p.set_defaults(func=cmd_selftest)
+
+    p = sub.add_parser("flyseq", help="repurpose unreachable host sequences as Fly* (spec-driven)")
+    p.add_argument("spec", type=Path)
+    p.set_defaults(func=cmd_flyseq)
 
     args = ap.parse_args(argv)
     return args.func(args) or 0

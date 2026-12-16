@@ -10,6 +10,9 @@ M2I_MAGIC = 0x3049324D  # 'M2I0' little-endian
 
 M2_VERSION_WOTLK = 264
 
+# "No entry" sentinel: empty M2Array slot, unused lookup slot, track globalSeq.
+NONE = 0xFFFF
+
 # Header table fields: (count_offset, ofs_offset). All counts/offsets are u32 pairs.
 class Header:
     NAME = 0x08

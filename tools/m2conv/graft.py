@@ -16,11 +16,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import layout as L
-from .graft_anim import apply_bone_animation
+from .graft_anim import GraftAnimError, apply_bone_animation
 from .graft_skin import STRIDE_BATCH, STRIDE_SUBMESH, SkinTables, batch_fields, trail_index
 from .graft_writer import EMPTY_TRACK, Appender, aux_value, copy_track, remap_vertex
+from .layout import NONE
 
-NONE = 0xFFFF
 AUX_SLOT_LIMIT = 256
 
 
@@ -365,7 +365,11 @@ def run(spec: GraftSpec) -> dict:
 
 
 def main(argv: list[str]) -> None:
-    report = run(GraftSpec.load(Path(argv[1])))
+    try:
+        report = run(GraftSpec.load(Path(argv[1])))
+    except GraftAnimError as e:
+        print(f"error: {e}", file=sys.stderr)
+        sys.exit(1)
     print(json.dumps(report, indent=2, ensure_ascii=False))
 
 

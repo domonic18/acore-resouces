@@ -3,8 +3,10 @@ from __future__ import annotations
 
 import struct
 
+from .layout import NONE
+
 STRIDE_TRACK = 20
-EMPTY_TRACK = struct.pack("<HHIIII", 0, 0xFFFF, 0, 0, 0, 0)
+EMPTY_TRACK = struct.pack("<HHIIII", 0, NONE, 0, 0, 0, 0)
 
 
 class Appender:

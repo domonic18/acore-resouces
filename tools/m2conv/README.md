@@ -74,8 +74,29 @@ PYTHONPATH=tools python3 -m m2conv.cli <command> ...
 | `apply` | `apply <model.m2> <edited.m2i>` | 将编辑后的 `.m2i` **原地合并写回** `<model.m2>`（操作前请先备份原 `.m2`） |
 | `diff` | `diff <orig.m2> <edited.m2> [--limit 10]` | 对比两份同源 M2 的顶点、骨骼、挂点差异 |
 | `selftest` | `selftest <model.m2> <tmp.m2i>` | 执行 `M2 → m2i → 读回` 逻辑一致性自检 |
+| `flyseq` | `flyseq <spec.json>` | 按 spec 把宿主不可达序列改造为 `Fly*` 动画，并围绕新序列重接翅膀扇动轨道 |
 
 > `to-m2i` 与 `apply` 均要求 `<model.m2>` 同目录下存在对应的 `<stem>00.skin`（例如 `Saber2Mount.m2` 对应 `Saber2Mount00.skin`）。
+
+### `flyseq`：不可达序列改造为 `Fly*`
+
+宿主 M2 里 `id ≥ 524` 的序列客户端永远取不到，可以改成 `Fly*`（`FlyForward` / `FlyBackward` 等）给飞行坐骑用。spec 键：
+
+| 键 | 说明 |
+|---|---|
+| `host_m2` / `donor_m2` | 宿主（已嫁接完翅膀）与供体（提供扇翅关键帧）M2 路径 |
+| `bone_map` | `{供体骨骼: 宿主骨骼}`，这些骨骼的旋转轨会被重建 |
+| `default_anim` | 宿主内嵌序列缺省取用的供体动画 id |
+| `anim_map` | `{宿主序列 id: 供体动画 id}`（支持 `"id:var"` 字符串） |
+| `half_cycles` | 宿主序列 id 列表：改用供体循环的前半个周期（短循环只扇一次） |
+| `repurpose` | `[{idx, id, src, [len], [speed]}]`：宿主第 `idx` 条序列改成动画 `id`，序列体克隆自第 `src` 条；`len` 覆写长度，`speed` 覆写 `moveSpeed`（`Fly*` 必须为 0，客户端按 `unitSpeed/moveSpeed` 缩放播放） |
+| `backup` / `out_m2` | 可选：备份路径（**已存在则拒绝运行**，避免二次改写宿主）与输出路径（缺省原地写回宿主） |
+
+```bash
+PYTHONPATH=tools python3 -m m2conv.cli flyseq sources/mounts/XXX/xxx.flyseq.json
+```
+
+改造内容：序列记录、该索引上所有逐序列 pair 表条目（骨骼/颜色/贴图权重/挂点/事件等）、`ANIM_LOOKUP`（按客户端探测规则重建：`var==0` 记录、`id % nLut`、二次探测）；新增的旋转关键帧与 pair 表追加在文件尾部。
 
 ## 3. 使用 Blender 编辑模型
 
