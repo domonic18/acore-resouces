@@ -1,8 +1,21 @@
 id: 269
 model_folder: mechacycle锈废漂移者
-debug_status: pending
+debug_status: passed
 added_status: testing
 notes: |-
+  ## ✅ 调试通过（2026-12-15 用户实机确认）
+  - 2026-12-15 的「排气口 TEX[6]–TEX[9] 补齐」与 2026-12-14 的「粒子槽 TEX[3]/TEX[4]/TEX[10] 补齐」经用户在测试机实机验证：排气口显示红橙色火焰，无白色色块，烟雾/火花正常；`debug_status` 由 `pending` 改 `passed`。同模型 #0268 共用该 M2 一并受益（0268 本身已 passed/official）。
+  ## 🔧 排气口白色闪烁根因修复（2026-12-15，待实机复测）
+  - 现象：实机偶尔在排气管看到短暂白色色块闪一下。根因：尾部排气口 4 片加法混合发光网格绑定的 TEX[6]–TEX[9] 仍是空名槽（2026-12-14 只补了粒子槽），客户端把空名渲成纯白，加法混合 → 白色色块；其中 batch0/batch3 带 UV 滚动变换（`textureTransformLookup[2]`→变换 0）扫过 TEX[6]，呈现「闪一下」。2019 原版 `.m2.orig` 核对：11 个槽全部为空，原名不可恢复。
+  - 槽位对应按 skin 实测推定：sub2/sub5（骨 7/8）→ batch0/batch3 → 组合 [TEX[6], TEX[7]]，unit0 `uv1` 为 u 0–1 / v 0.586–0.874 横条带 + 滚动变换、unit1 `uv2` 满 0–1；sub3/sub4（同两骨）→ batch1/batch2 → 组合 [TEX[8], TEX[9]]，unit0 `uv1` 平铺约 1.87×、unit1 满 0–1。
+  - 修复：备份 `.m2.pre-exhaust-fix`；在尾部零区 0xFC724–0xFC863（320 B，已核对无任何指针引用）写入两条路径 `creature\mechacycle\mechacycle_3_armor_goblin_d_01_r.blp`（57 B @0xFC724）与 `creature\mechacycle\7fx_alphamask_glow_redoverbright.blp`（57 B @0xFC75D），仅改写 4 个槽的 nameLen/nameOfs（type/flags 未动）：TEX[6] = `mechacycle_3_armor_goblin_d_01_r`（条带底图）、TEX[7] = `7fx_alphamask_glow_redoverbright`（unit1 辉光）、TEX[8] 复用 TEX[3] 既有字符串 `7fx_smoketile_fire_ahard`（可平铺火烟）、TEX[9] 复用 TEX[7] 字符串。文件大小 1,034,356 B 不变；与备份逐字节 diff 仅 4 条记录的 8 字节名字字段 + 两段新字符串。
+  - 离线校验：`verify mounts --id 269/268` 0 阻断，剩余 3 条提示均为无害空槽（TEX[0] 粒子 P[0] 发射率 0 从不发射；TEX[2] 为车身乘法层白=不变色；TEX[5] 无引用）。重建 220 job 补丁，与上一版产物仅 `creature/mechacycle/mechacycle.m2` 一个文件不同（DBC/SQL 全同），三张被引用 BLP 均已随包；部署后 md5 一致，从部署 MPQ 解出的 M2 与源文件相同。
+  - 同模型 #0268 锈废漂移者（已上线）共用该 M2，排气口外观一并改变，需一并实机核对。保留 `debug_status: pending`，实机确认排气口无白块、辉光颜色正常后再标 `passed`。
+  ## 🔧 烟雾发白根因修复（2026-12-14，待实机复测）
+  - 根因：`mechacycle.m2` 全部 11 个贴图槽文件名被清空（len=0，文件尾部 468 B 字符串块全零），身体仅靠 TEX[1]（type 11 = TV1 `mechacycle_junk`）由 DBC 下发才正常；14 个粒子发射器引用的 TEX[3]/TEX[4]/TEX[10] 均为空名槽 → 客户端按纯白贴图渲染。其中 4 个烟雾发射器（TEX[10]，2×2 翻页、发射 35–120/s、寿命 0.5–1 s，约 190 个存活粒子）以白色方块加法叠加 → 整片白雾。
+  - 修复：备份 `.m2.orig`；在文件尾部零区（0xFC6A0 起 460 B，仅 TEX[0].ofs 指向、无其他引用）就地写入三条路径并回填槽位 (len, ofs)，文件大小 1,034,356 B 不变。槽位对应关系按发射器参数与贴图内容实证：TEX[3] = `creature\mechacycle\7fx_smoketile_fire_ahard.blp`（排气火焰：rows=4 cols=1 ↔ 256² 四行火焰图集，5 个发射器）、TEX[4] = `creature\mechacycle\ember_offset_streak.blp`（余烬火花：1×1 ↔ 64² 黑底斜条纹，4 个发射器）、TEX[10] = `creature\mechacycle\smoke_loose_01.blp`（烟雾：rows=2 cols=2 ↔ 512² 四格松散烟雾图集，暗灰低 alpha，4 个发射器）。贴图本就随目录打包，仅需重建 M2。
+  - 尾部排气口发光网格（submesh 2–5，加法混合，约 37% 顶点）走 TEX[6]–TEX[9] 空名槽，渲为白色辉光——已于 2026-12-15 按槽位几何推定补齐（见上一节）。
+  - 同模型 #0268 锈废漂移者（已上线）共用该 M2，一并受益。保留 `debug_status: pending`，实机确认烟雾/火焰/火花正常后再标 `passed`。
   ## 官方信息
   - **版本**：争霸艾泽拉斯（8.2，麦卡贡）
   - **获取**：待查

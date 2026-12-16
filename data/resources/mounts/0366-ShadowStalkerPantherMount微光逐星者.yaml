@@ -3,6 +3,9 @@ model_folder: ShadowStalkerPantherMount微光逐星者
 debug_status: passed
 added_status: testing
 notes: |-
+  ## 规划用途（2026-12-14 用户拍板）
+  - 预留作为**硬核模式 80 级奖励**，不参与副本及其他常规掉落渠道。
+
   ## ✅ 调试通过（2026-12-13 实机验证）
   ## 官方信息
   - **版本**：待查
