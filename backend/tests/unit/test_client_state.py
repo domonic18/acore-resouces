@@ -427,6 +427,35 @@ class TestCacheEviction:
             assert (listings / _cache_listing_name(archive)).is_file()
         assert not stale.exists()
 
+    def test_preexisting_live_variants_survive_eviction(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        """两份现行缓存都已落盘（进程重启后的真实形态）：读一份不得删掉另一份。
+
+        回归用例——淘汰端曾漏掉 listing 的 ``.txt`` 后缀，把链上另一份同名
+        档案的现行缓存当成旧变体删掉，害得每次重启都要重新列举几百 MB 档案。
+        """
+        baseline = tmp_path / "workspace" / "baseline"
+        dist = tmp_path / "workspace" / "dist"
+        monkeypatch.setattr(client_state, "BASELINE_DIR", baseline)
+        monkeypatch.setattr(client_state, "DIST_DIR", dist)
+        _write_baseline_snapshot(baseline, number=6, patch_file="patch-zhCN-6.mpq")
+        _write_dist_batch(dist, 6)
+        listings = tmp_path / "listings"
+        listings.mkdir()
+        monkeypatch.setattr(client_state, "LISTING_CACHE_DIR", listings)
+        monkeypatch.setattr(client_state, "mpq_listing", lambda _p: {"x": "X"})
+
+        state = ClientState()
+        archives = state.published_archives()
+        cached = [listings / _cache_listing_name(archive) for archive in archives]
+        for path in cached:
+            path.write_text("cached", encoding="utf-8")
+
+        state.listing(archives[0])
+
+        assert all(path.is_file() for path in cached)
+
     def test_extract_table_evicts_stale_table_dirs(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
