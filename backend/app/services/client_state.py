@@ -27,9 +27,11 @@ MPQ 里的 DBC 是**整文件覆盖**：编号大的补丁里出现同名文件�
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import logging
+import shutil
 import struct
 import subprocess
 from dataclasses import dataclass
@@ -46,7 +48,6 @@ CLIENT_STATE_DIR = settings.project_root / "workspace" / "client-state"
 LISTING_CACHE_DIR = CLIENT_STATE_DIR / "listings"
 TABLE_CACHE_DIR = CLIENT_STATE_DIR / "tables"
 DIST_DIR = settings.project_root / "workspace" / "dist"
-DIST_SUPERSEDED_DIR = settings.project_root / "workspace" / "dist-superseded"
 # 正式补丁基线快照：publish 成功时滚动更新（补丁本体 + 元数据）。
 # dist 批次可能被下线删除（复用槽位流程先删后发），快照保证删除后
 # 行保全校验与补丁合并仍有客户端基线可依。
@@ -180,6 +181,7 @@ class ClientState:
         self._archives: list[ClientArchive] | None = None
         self._listings: dict[Path, dict[str, str]] = {}
         self._published: list[ClientArchive] | None = None
+        self._evicted: set[tuple[str, str]] = set()
 
     # ---------------------------------------------------------------- 档案
 
@@ -299,6 +301,41 @@ class ClientState:
 
     # ------------------------------------------------------------ 文件清单
 
+    def _evict_stale_variants(self, cache_dir: Path, label: str, keep: str) -> None:
+        """删除同一档案 label 下不再命中的缓存变体，只留 ``keep`` 与链上现行档案的。
+
+        缓存键含磁盘身份（mtime/大小），槽位复用重发后档案同名内容已换，
+        旧键永远不会再命中——不清就无限堆积。链上多个档案可能同名（快照
+        baseline.mpq 与 dist 批次的 label 都是 ``patch-zhCN-N.mpq``），它们
+        各自的现行键都要保住。每个 (缓存目录, label) 每进程只清一次。
+        """
+        key = (cache_dir.name, label)
+        if key in self._evicted:
+            return
+        self._evicted.add(key)
+        if not cache_dir.is_dir():
+            return
+        live = {keep}
+        for archive in [*self.archives(), *self.published_archives()]:
+            if archive.label != label:
+                continue
+            try:
+                stat = archive.path.stat()
+            except OSError:
+                continue
+            live.add(f"{label}-{stat.st_mtime_ns}-{stat.st_size}")
+        prefix = f"{label}-"
+        for entry in cache_dir.iterdir():
+            if entry.name in live:
+                continue
+            if entry.name != label and not entry.name.startswith(prefix):
+                continue
+            if entry.is_dir():
+                shutil.rmtree(entry, ignore_errors=True)
+            else:
+                with contextlib.suppress(OSError):
+                    entry.unlink()
+
     def listing(self, archive: ClientArchive) -> dict[str, str]:
         """档案内文件清单：归一化路径 → 原始路径。
 
@@ -310,6 +347,7 @@ class ClientState:
             return cached
         stat = archive.path.stat()
         cache_file = LISTING_CACHE_DIR / f"{archive.label}-{stat.st_mtime_ns}-{stat.st_size}.txt"
+        self._evict_stale_variants(LISTING_CACHE_DIR, archive.label, cache_file.name)
         entries: dict[str, str] | None = None
         if cache_file.is_file():
             try:
@@ -436,6 +474,7 @@ class ClientState:
             name: 落盘文件名（逻辑表名）；缺省用档案内原名。
         """
         target = self._table_cache_target(resolved.archive, name or Path(resolved.inner_path).name)
+        self._evict_stale_variants(TABLE_CACHE_DIR, resolved.archive.label, target.parent.name)
         if target.is_file() and target.stat().st_size > 0:
             return target
         data = self.read_archive_file(resolved.archive.path, resolved.inner_path)

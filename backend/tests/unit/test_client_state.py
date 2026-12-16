@@ -13,6 +13,7 @@ from app.services.client_state import (
     ArchiveRole,
     ClientArchive,
     ClientState,
+    ResolvedFile,
     dbc_ids,
     dbc_row_digests,
     dbc_shape,
@@ -361,3 +362,90 @@ class TestPublishedBaseline:
         _write_baseline_snapshot(baseline, number=6, patch_file="patch-zhCN-6.mpq")
         state = _FakeState([], {"patch-zhCN-6.mpq": {"file00000001.blp": "File00000001.blp"}})
         assert state.baseline_table_copies("Item.dbc") == []
+
+
+def _cache_listing_name(archive: ClientArchive) -> str:
+    stat = archive.path.stat()
+    return f"{archive.label}-{stat.st_mtime_ns}-{stat.st_size}.txt"
+
+
+class TestCacheEviction:
+    """缓存变体淘汰：槽位重发后档案同名但磁盘身份已变，旧键永远不再命中。"""
+
+    def test_listing_evicts_stale_variants_of_same_label(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        listings = tmp_path / "listings"
+        listings.mkdir()
+        stale = listings / "patch-zhCN-5.mpq-1-1.txt"
+        stale.write_text("stale", encoding="utf-8")
+        other_label = listings / "patch-zhCN-6.mpq-1-1.txt"
+        other_label.write_text("keep", encoding="utf-8")
+        unrelated = listings / "notes.txt"
+        unrelated.write_text("keep", encoding="utf-8")
+        monkeypatch.setattr(client_state, "LISTING_CACHE_DIR", listings)
+        monkeypatch.setattr(
+            client_state, "mpq_listing", lambda _p: {"dbfilesclient\\item.dbc": "X"}
+        )
+        mpq = tmp_path / "patch-zhCN-5.mpq"
+        mpq.write_bytes(b"MPQ\x1a baseline")
+
+        state = ClientState(full_baseline_mpq=mpq)
+        archive = state.archives()[0]
+        state.listing(archive)
+
+        assert (listings / _cache_listing_name(archive)).is_file()
+        assert not stale.exists()
+        assert other_label.exists()
+        assert unrelated.exists()
+
+    def test_same_label_archives_keep_their_own_variants(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        # 快照 baseline.mpq 与 dist 批次的 label 都是 patch-zhCN-6.mpq：
+        # 两者的现行缓存都要保住，只淘汰哪个都对不上的旧键
+        baseline = tmp_path / "workspace" / "baseline"
+        dist = tmp_path / "workspace" / "dist"
+        monkeypatch.setattr(client_state, "BASELINE_DIR", baseline)
+        monkeypatch.setattr(client_state, "DIST_DIR", dist)
+        _write_baseline_snapshot(baseline, number=6, patch_file="patch-zhCN-6.mpq")
+        _write_dist_batch(dist, 6)
+        listings = tmp_path / "listings"
+        listings.mkdir()
+        stale = listings / "patch-zhCN-6.mpq-1-1.txt"
+        stale.write_text("stale", encoding="utf-8")
+        monkeypatch.setattr(client_state, "LISTING_CACHE_DIR", listings)
+        monkeypatch.setattr(client_state, "mpq_listing", lambda _p: {"x": "X"})
+
+        state = ClientState()
+        archives = state.published_archives()
+        assert len(archives) == 2
+        for archive in archives:
+            state.listing(archive)
+
+        for archive in archives:
+            assert (listings / _cache_listing_name(archive)).is_file()
+        assert not stale.exists()
+
+    def test_extract_table_evicts_stale_table_dirs(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        tables = tmp_path / "tables"
+        stale = tables / "patch-zhCN-5.mpq-1-1"
+        stale.mkdir(parents=True)
+        (stale / "Item.dbc").write_bytes(b"old")
+        legacy = tables / "patch-zhCN-5.mpq"  # 早期不带磁盘身份的缓存目录
+        legacy.mkdir()
+        monkeypatch.setattr(client_state, "TABLE_CACHE_DIR", tables)
+        monkeypatch.setattr(client_state, "mpq_read", lambda _p, _inner: _wdbc([_item_row(1)]))
+        mpq = tmp_path / "patch-zhCN-5.mpq"
+        mpq.write_bytes(b"MPQ\x1a baseline")
+
+        state = ClientState(full_baseline_mpq=mpq)
+        archive = state.archives()[0]
+        target = state.extract_table(ResolvedFile(archive, "DBFilesClient\\Item.dbc", "path"))
+
+        assert target.parent.name.startswith("patch-zhCN-5.mpq-")
+        assert target.read_bytes() == _wdbc([_item_row(1)])
+        assert not stale.exists()
+        assert not legacy.exists()
