@@ -2,7 +2,8 @@
 name: deploy-mount-test
 description: >
   坐骑改动后的全链路测试部署闭环：按现役 workspace/dist 权威任务清单全量重建补丁
-  （patch build --force）→ 归档旧 dist 并按单槽位策略发布为 patch-zhCN-6.mpq →
+  （patch build --force）→ 按单槽位策略发布为 patch-zhCN-6.mpq（publish 自动归档旧 dist
+  到 dist-superseded/） →
   同步 DBC/SQL 到本地 acore-deploy 测试服并重启 ac-worldserver → 推送 MPQ 到
   Windows 测试客户端（ssh win），清理残留高号补丁并做 SHA256/字节数核对。
 argument-hint: <mount-id> [--sql-only | --client-only | --skip-win]
@@ -73,22 +74,18 @@ PY
 - 新批次名（`workspace/mpq/<新批次>/patch-mounts.mpq`）
 - 本次改动坐骑生成的 SQL 路径（`data/sql/azerothcore-updates/mounts/...`）
 
-### 2. 归档旧 dist 并单槽位发布为 `patch-zhCN-6.mpq`（`--sql-only` / `--client-only` 时跳过）
+### 2. 单槽位发布为 `patch-zhCN-6.mpq`（自动归档旧 dist；`--sql-only` / `--client-only` 时跳过）
 
-`patch publish` 会取 `max(--start-number, dist 现有最大号 + 1)`；因此**必须先把旧批次移出 `workspace/dist/`**，否则新批次会被自动编成 7 号。
+`patch publish` 不再自动续接编号：`--start-number 6` 就是最终编号，dist 里编号 ≥ 6 的旧批次由发布流程**自动归档**到 `workspace/dist-superseded/`（回滚点，`patch clean` 只留最近 2 份），**不要再手工 `mv`**。
 
 ```bash
-OLD_BATCH=$(basename "$(dirname workspace/dist/*/manifest.json)")
-mkdir -p workspace/dist-superseded
-mv "workspace/dist/$OLD_BATCH" "workspace/dist-superseded/$OLD_BATCH"
-
-# 必传 --batch <新批次>，避免扫进 workspace/mpq/ 里遗留的历史调试目录
+# 必传 --batch <新批次>：未发布批次多于一个时后端直接拒绝，避免扫进历史调试目录
 uv run --project backend python -m app.cli patch publish --start-number 6 --batch <新批次>
 ```
 
-- **失败回滚**：若 `publish` 报错（例如行保全校验不通过），立刻恢复旧批次避免玩家下载页空白：
+- **失败回滚**：行保全校验在归档之前执行——若报错且输出未出现「已归档旧批次」，dist 未被动过，直接修复后重发；若已归档后续步骤失败（dist 缺 `patch-zhCN-*.mpq`），立刻恢复旧批次避免玩家下载页空白：
   ```bash
-  mv "workspace/dist-superseded/$OLD_BATCH" "workspace/dist/$OLD_BATCH"
+  mv "workspace/dist-superseded/<旧批次>" "workspace/dist/<旧批次>"
   ```
 - **记录本地指纹**（用于步骤 4 与 Windows 对账）：
   ```bash
@@ -209,8 +206,9 @@ ssh win "powershell -NoProfile -Command \"[Console]::OutputEncoding=[Text.UTF8En
 
 | 现象 | 原因与处理 |
 |------|-----------|
-| `patch publish` 报编号变 7 或超 9 | `workspace/dist/` 里残留旧批次未移走，或漏传 `--batch` 扫进历史构建目录；先归档旧 dist 并显式传 `--start-number 6 --batch <新批次>` |
-| `patch publish` 报行保全校验失败 | 新包 DBC 少了客户端基线行；立即把旧批次从 `dist-superseded/` 移回 `dist/`，检查 `jobs` 清单是否遗漏或 `data/wow-dbc` 缺失自定义行 |
+| `patch publish` 报「待发布批次多于一个」或编号超 9 | 漏传 `--batch`（历史调试批次还在 `workspace/mpq/`）或 `--start-number` 给了 >9；显式传 `--start-number 6 --batch <新批次>`，历史批次用 `patch clean` 清理 |
+| `patch publish` 报「归档目录已存在同名批次」 | `dist-superseded/` 里有残留同名目录；确认无用后删除/改名再发（dist 未被动过） |
+| `patch publish` 报行保全校验失败 | 新包 DBC 少了客户端基线行；校验在归档之前，dist 未被动过，检查 `jobs` 清单是否遗漏或 `data/wow-dbc` 缺失自定义行；若输出已出现「已归档旧批次」才需把旧批次从 `dist-superseded/` 移回 `dist/` |
 | Windows `Move-Item` 报文件被占用 | `Wow.exe` 未退出；请用户关闭游戏后重跑 `Move-Item` 与校验 |
 | `ssh win` 连接超时 | 测试机休眠或 IP 变动；核对 `~/.ssh/config` 的 `Host win` 并让用户唤醒测试机，或告知玩家直接从资源系统「补丁下载」页下载最新 `patch-zhCN-6.mpq` |
 | 服务端进游戏看不到新坐骑/载具无效 | 核对 SQL 是否真正导入（`verify db`）且 `ac-worldserver` 已在导入**之后**重启 |
