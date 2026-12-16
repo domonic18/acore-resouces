@@ -173,6 +173,7 @@ def _build_mount_patches_impl(
     if dry_run:
         _log("干跑完成，未修改任何源文件。")
     else:
+        _prune_old_builds(mpq_path.parent.name)
         _log("构建完成。请手动提交 data/wow-dbc 子模块的 DBC 改动。")
         _log(f"校验报告：{report_path}")
         _log(f"审计报告：{audit_path}")
@@ -187,3 +188,19 @@ def _build_mount_patches_impl(
         "changelog_path": str(changelog_path),
         "dry_run": dry_run,
     }
+
+
+def _prune_old_builds(current_batch: str) -> None:
+    """构建收尾自动修剪旧的未发布批次（保留 settings.patch_keep_builds 个）。
+
+    延迟导入：workspace_cleaner 在模块级引用 build_runner，构建期导入会成环。
+    修剪失败不改变构建结果——产物已经完整落盘。
+    """
+    if settings.patch_keep_builds <= 0:
+        return
+    try:
+        from app.services.workspace_cleaner import prune_build_batches
+
+        prune_build_batches(settings.patch_keep_builds, current_batch, log=_log)
+    except Exception as exc:  # noqa: BLE001 - 修剪是附带的清理，不能拖垮已完成的构建
+        _log(f"[警告] 自动修剪旧构建批次失败：{exc}")

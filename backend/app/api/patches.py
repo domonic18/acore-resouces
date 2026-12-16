@@ -142,7 +142,7 @@ class PatchPublishRequest(BaseModel):
     start_number: int = DEFAULT_START_NUMBER
     dry_run: bool = False
     batch_ids: list[str] | None = Field(
-        default=None, description="指定要发布的批次；为空则发布所有未发布批次"
+        default=None, description="指定要发布的批次（一次一个）；未发布批次多于一个时必填"
     )
 
 
@@ -244,6 +244,8 @@ class WorkspaceCleanRequest(BaseModel):
     execute: bool = False
     older_than_days: int | None = None
     include_published: bool = False
+    include_jobs: bool = Field(default=False, description="包含任务记录；applied 任务永不删除")
+    keep_latest: int = Field(default=1, ge=0, description="保留最新 N 个未发布批次，0 不保留")
 
 
 @router.post("/clean")
@@ -256,6 +258,8 @@ def clean(body: WorkspaceCleanRequest) -> dict[str, Any]:
             execute=body.execute,
             older_than_days=body.older_than_days,
             include_published=body.include_published,
+            include_jobs=body.include_jobs,
+            keep_latest=body.keep_latest,
         )
     except WorkspaceCleanerError as e:
         raise HTTPException(409, str(e)) from e

@@ -23,10 +23,12 @@ def pub_dirs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Path]
     """将发布范围目录指向临时目录（publish_patches 输出依赖 project_root）。"""
     mpq_dir = tmp_path / "mpq"
     dist_dir = tmp_path / "dist"
+    superseded_dir = tmp_path / "dist-superseded"
     mpq_dir.mkdir()
     dist_dir.mkdir()
     monkeypatch.setattr(patch_publisher, "MPQ_DIR", mpq_dir)
     monkeypatch.setattr(patch_publisher, "DIST_DIR", dist_dir)
+    monkeypatch.setattr(patch_publisher, "DIST_SUPERSEDED_DIR", superseded_dir)
     # BASELINE_DIR 是 import 时按真实 project_root 算出的常量，patch
     # settings 不影响它；不显式 patch 的话发布测试会把假快照写进真实
     # workspace/baseline（2026-12-01 实际发生过）。
@@ -35,7 +37,7 @@ def pub_dirs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Path]
     # 行保全校验需要真实客户端与真实 MPQ，单独由 TestClientPreservation 覆盖；
     # 这里只测发布机制本身。
     monkeypatch.setattr(patch_publisher, "check_client_preservation", lambda *a, **k: [])
-    return {"mpq": mpq_dir, "dist": dist_dir}
+    return {"mpq": mpq_dir, "dist": dist_dir, "superseded": superseded_dir}
 
 
 def _make_batch(mpq_dir: Path, name: str = "20260907_024029") -> Path:
@@ -117,28 +119,130 @@ def test_publish_batch_without_mpq_raises_before_write(pub_dirs: dict[str, Path]
 
 
 def test_publish_batches_end_to_end(pub_dirs: dict[str, Path]) -> None:
-    """完整发布流程：编号递增，构建侧清理。"""
+    """完整发布流程：按指定编号发布（槽位复用，不自动递增），构建侧清理。"""
     _make_batch(pub_dirs["mpq"])
 
-    result = publish_patches(start_number=5)
+    result = publish_patches(start_number=6)
 
     assert [item["batch"] for item in result["published"]] == ["20260907_024029"]
     assert result["next_number"] == 6
-    assert (pub_dirs["dist"] / "20260907_024029" / "patch-zhCN-5.mpq").exists()
+    assert result["archived"] == []
+    assert (pub_dirs["dist"] / "20260907_024029" / "patch-zhCN-6.mpq").exists()
     assert not (pub_dirs["mpq"] / "20260907_024029").exists()
 
 
-def test_publish_number_continues_after_max_published(pub_dirs: dict[str, Path]) -> None:
-    """dist 已有更大序号时，新发布批次续编（WoW 客户端高序号后加载覆盖低序号）。"""
+def test_publish_archives_superseded_batches(pub_dirs: dict[str, Path]) -> None:
+    """dist 里有编号 ≥ 目标编号的批次时先归档到 dist-superseded，再以目标编号发布。
+
+    客户端高编号后加载会压住低编号——同号旧批次会被新包覆盖同名文件，更高
+    编号的旧批次会把新包整个压住；两种都不能留在 dist。编号不再自动续接
+    （2026-12-13 定案：正式补丁统一 6 号，严禁 7/8/9）。
+    """
     _make_batch(pub_dirs["mpq"])
-    legacy = pub_dirs["dist"] / "20260903_010709"
-    legacy.mkdir()
-    (legacy / "patch-zhCN-6.mpq").write_bytes(b"z")
+    same_slot = pub_dirs["dist"] / "20260903_010709"
+    same_slot.mkdir()
+    (same_slot / "patch-zhCN-6.mpq").write_bytes(b"z")
+    higher = pub_dirs["dist"] / "20260904_010709"
+    higher.mkdir()
+    (higher / "patch-zhCN-7.mpq").write_bytes(b"z")
 
-    result = publish_patches(start_number=5)
+    result = publish_patches(start_number=6)
 
-    assert (pub_dirs["dist"] / "20260907_024029" / "patch-zhCN-7.mpq").exists()
-    assert result["next_number"] == 8
+    assert result["archived"] == ["20260903_010709", "20260904_010709"]
+    assert (pub_dirs["superseded"] / "20260903_010709" / "patch-zhCN-6.mpq").exists()
+    assert (pub_dirs["superseded"] / "20260904_010709" / "patch-zhCN-7.mpq").exists()
+    assert not same_slot.exists() and not higher.exists()
+    assert (pub_dirs["dist"] / "20260907_024029" / "patch-zhCN-6.mpq").exists()
+    assert result["next_number"] == 6
+
+
+def test_publish_keeps_lower_numbered_batches(pub_dirs: dict[str, Path]) -> None:
+    """编号低于目标值的 dist 批次不受影响（客户端后加载的 6 号覆盖它）。"""
+    _make_batch(pub_dirs["mpq"])
+    lower = pub_dirs["dist"] / "20260903_010709"
+    lower.mkdir()
+    (lower / "patch-zhCN-5.mpq").write_bytes(b"z")
+
+    result = publish_patches(start_number=6)
+
+    assert result["archived"] == []
+    assert (lower / "patch-zhCN-5.mpq").exists()
+    assert not pub_dirs["superseded"].exists()
+
+
+def test_archive_refuses_when_archive_dir_has_same_batch(pub_dirs: dict[str, Path]) -> None:
+    """归档目录已有同名批次时整体拒绝，dist 原样不动（先校验再移动）。"""
+    batch = _make_batch(pub_dirs["mpq"], "20260107_024029")
+    current = pub_dirs["dist"] / "20260103_010709"
+    current.mkdir()
+    (current / "patch-zhCN-6.mpq").write_bytes(b"z")
+    clash = pub_dirs["superseded"] / "20260103_010709"
+    clash.mkdir(parents=True)
+    (clash / "patch-zhCN-6.mpq").write_bytes(b"old")
+
+    with pytest.raises(PatchPublisherError, match="归档目录已存在同名批次"):
+        publish_patches(start_number=6)
+
+    assert (current / "patch-zhCN-6.mpq").exists()
+    assert (batch / "patch-mounts.mpq").exists()
+
+
+def test_publish_dry_run_previews_archive(pub_dirs: dict[str, Path]) -> None:
+    """干跑如实回报将归档的旧批次，且不移动任何东西。"""
+    _make_batch(pub_dirs["mpq"])
+    current = pub_dirs["dist"] / "20260903_010709"
+    current.mkdir()
+    (current / "patch-zhCN-6.mpq").write_bytes(b"z")
+
+    result = publish_patches(start_number=6, dry_run=True)
+
+    assert result["archived"] == ["20260903_010709"]
+    assert result["published"] == []
+    assert (current / "patch-zhCN-6.mpq").exists()
+    assert not pub_dirs["superseded"].exists()
+
+
+def test_publish_refuses_multiple_pending_batches(pub_dirs: dict[str, Path]) -> None:
+    """多个未发布批次而不指定 --batch 时拒绝：避免把调试过程中的历史批次发出去。"""
+    _make_batch(pub_dirs["mpq"], "20260101_000000")
+    _make_batch(pub_dirs["mpq"], "20260101_000001")
+
+    with pytest.raises(PatchPublisherError, match="待发布批次多于一个"):
+        publish_patches(start_number=6)
+
+    assert not (pub_dirs["dist"] / "20260101_000000").exists()
+    assert not (pub_dirs["dist"] / "20260101_000001").exists()
+
+
+def test_publish_rejects_number_beyond_client_max(pub_dirs: dict[str, Path]) -> None:
+    """编号超出客户端加载名单（1-9）直接拒绝，更大编号客户端静默不加载。"""
+    _make_batch(pub_dirs["mpq"])
+
+    with pytest.raises(ValueError, match="加载名单范围"):
+        publish_patches(start_number=10)
+
+    assert (pub_dirs["mpq"] / "20260907_024029" / "patch-mounts.mpq").exists()
+
+
+def test_preservation_failure_leaves_dist_untouched(
+    pub_dirs: dict[str, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """行保全校验先于归档：校验不过时 dist 里的现行版本原样不动。"""
+    _make_batch(pub_dirs["mpq"])
+    current = pub_dirs["dist"] / "20260903_010709"
+    current.mkdir()
+    (current / "patch-zhCN-6.mpq").write_bytes(b"z")
+
+    def _fail(*_a: object, **_k: object) -> list[str]:
+        raise PatchPublisherError("补丁会让客户端丢失内容")
+
+    monkeypatch.setattr(patch_publisher, "check_client_preservation", _fail)
+
+    with pytest.raises(PatchPublisherError, match="丢失内容"):
+        publish_patches(start_number=6)
+
+    assert (current / "patch-zhCN-6.mpq").exists()
+    assert not pub_dirs["superseded"].exists()
 
 
 def test_publish_batches_dry_run_keeps_everything(pub_dirs: dict[str, Path]) -> None:
@@ -211,10 +315,11 @@ def test_publish_returns_same_shape_when_no_batches(pub_dirs: dict[str, Path]) -
 
     早期实现在这个提前返回里漏了 preview，前端读 preview.length 会崩。
     """
-    result = publish_patches(start_number=5, dry_run=True, batch_ids=["__none__"])
+    result = publish_patches(start_number=6, dry_run=True, batch_ids=["__none__"])
 
-    assert set(result) == {"published", "skipped", "preview", "next_number"}
+    assert set(result) == {"published", "skipped", "archived", "preview", "next_number"}
     assert result["preview"] == []
+    assert result["archived"] == []
 
 
 def test_publish_batch_updates_mpq_path_registration(

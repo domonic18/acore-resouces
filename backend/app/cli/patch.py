@@ -124,10 +124,12 @@ def build_patch(
 
 @app.command("publish", help="发布 MPQ 补丁到分发目录")
 def publish_patch(
-    start_number: int = typer.Option(DEFAULT_START_NUMBER, "--start-number", help="补丁编号起始值"),
+    start_number: int = typer.Option(
+        DEFAULT_START_NUMBER, "--start-number", help="补丁编号（正式补丁统一 6 号，严禁 7/8/9）"
+    ),
     dry_run: bool = typer.Option(False, "--dry-run", help="仅预览，不执行发布"),
     batch: list[str] = typer.Option(
-        None, "--batch", help="只发布指定批次（可重复）；不指定则发布全部未发布批次"
+        None, "--batch", help="只发布指定批次（可重复）；未发布批次多于一个时必须指定"
     ),
     allow_missing_client_state: bool = typer.Option(
         False,
@@ -374,16 +376,30 @@ def clean_workspace_cmd(
     execute: bool = typer.Option(False, "--execute", help="真正执行删除（默认仅预览）"),
     older_than: int | None = typer.Option(None, "--older-than", help="仅清理 N 天前的产物"),
     include_published: bool = typer.Option(False, "--include-published", help="包含已发布批次"),
+    include_jobs: bool = typer.Option(
+        False, "--include-jobs", help="包含任务记录（已发布上线 applied 的任务永不删除）"
+    ),
+    keep_latest: int = typer.Option(
+        1, "--keep-latest", help="保留最新 N 个未发布批次（待部署/验证），0 表示不保留"
+    ),
 ) -> None:
-    """预览或清理工作区中间产物（任务记录 / 未发布 MPQ 批次 / 未发布报告）。"""
+    """预览或清理工作区中间产物（未发布 MPQ 批次 / 未发布报告 / 超出留存的归档）。"""
+    if keep_latest < 0:
+        console.print("[red]--keep-latest 不能为负数[/red]")
+        raise typer.Exit(1)
     if execute:
-        typer.confirm("确认清理？已发布批次默认跳过，dist 与真相源永不受影响", abort=True)
+        typer.confirm(
+            "确认清理？已发布批次与最新未发布批次默认跳过，dist 与真相源永不受影响",
+            abort=True,
+        )
 
     try:
         result = clean_workspace(
             execute=execute,
             older_than_days=older_than,
             include_published=include_published,
+            include_jobs=include_jobs,
+            keep_latest=keep_latest,
         )
     except WorkspaceCleanerError as e:
         console.print(f"[red]{e}[/red]")

@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     # 已移除：发行方内容只来自这份自存基线，不扫描 /Volumes 客户端目录。
     patch5_baseline_mpq: Path = Path("workspace/patch5-baseline/patch-zhCN-5.mpq")
 
+    # 构建收尾自动修剪：workspace/mpq 与 reports 只保留最新 N 个未发布批次
+    # （更旧的调试批次每份 ~700 MB，不修剪会堆满磁盘）。
+    patch_keep_builds: int = 3
+
     thumbnails_dir: Path = Path("workspace/assets/thumbnails")
     gltf_dir: Path = Path("workspace/assets/gltf")
     logs_dir: Path = Path("workspace/logs")

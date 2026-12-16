@@ -164,6 +164,7 @@ def cleaner_dirs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, P
         "mpq": tmp_path / "mpq",
         "reports": tmp_path / "reports",
         "dist": tmp_path / "dist",
+        "superseded": tmp_path / "dist-superseded",
     }
     for d in dirs.values():
         d.mkdir(parents=True)
@@ -171,6 +172,7 @@ def cleaner_dirs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, P
     monkeypatch.setattr(workspace_cleaner, "MPQ_DIR", dirs["mpq"])
     monkeypatch.setattr(workspace_cleaner, "REPORTS_DIR", dirs["reports"])
     monkeypatch.setattr(workspace_cleaner, "DIST_DIR", dirs["dist"])
+    monkeypatch.setattr(workspace_cleaner, "DIST_SUPERSEDED_DIR", dirs["superseded"])
     return dirs
 
 
@@ -408,26 +410,40 @@ def test_delete_patch_job_while_building(
 def test_clean_workspace_dry_run_and_execute(
     client: TestClient, cleaner_dirs: dict[str, Path]
 ) -> None:
-    """测试工作区清理：默认 dry-run 预览，execute=True 执行。"""
+    """测试工作区清理：默认 dry-run 预览，execute=True 执行。
+
+    默认不碰任务记录、最新未发布批次受保护——要清它们得显式
+    include_jobs / keep_latest=0。
+    """
     job_dir = cleaner_dirs["patch_jobs"] / "mount_0003"
     job_dir.mkdir()
-    (job_dir / "job.json").write_text("{}", encoding="utf-8")
+    (job_dir / "job.json").write_text('{"status": "generated"}', encoding="utf-8")
     batch_dir = cleaner_dirs["mpq"] / "20260101_120000"
     batch_dir.mkdir()
     (batch_dir / "patch-mounts.mpq").write_bytes(b"x" * 10)
 
-    preview = client.post("/api/patches/clean", json={})
+    default_preview = client.post("/api/patches/clean", json={})
+    assert default_preview.status_code == 200
+    assert default_preview.json()["targets"] == []
+
+    scope = {"include_jobs": True, "keep_latest": 0}
+    preview = client.post("/api/patches/clean", json=scope)
     assert preview.status_code == 200
     data = preview.json()
     assert data["dry_run"] is True
     assert len(data["targets"]) == 2
     assert job_dir.exists()  # 预览不删除
 
-    executed = client.post("/api/patches/clean", json={"execute": True})
+    executed = client.post("/api/patches/clean", json={**scope, "execute": True})
     assert executed.status_code == 200
     assert executed.json()["dry_run"] is False
     assert not job_dir.exists()
     assert not batch_dir.exists()
+
+
+def test_clean_workspace_rejects_negative_keep_latest(client: TestClient) -> None:
+    """keep_latest 为负数是 422（字段 ge=0），不会当成「全部清理」。"""
+    assert client.post("/api/patches/clean", json={"keep_latest": -1}).status_code == 422
 
 
 def test_clean_workspace_negative_older_than(

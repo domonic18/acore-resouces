@@ -1,8 +1,15 @@
 """MPQ 补丁发布服务。
 
-扫描 `workspace/mpq/` 下的批次构建结果，将每个未发布的批次移动到
+扫描 `workspace/mpq/` 下的批次构建结果，将未发布的批次移动到
 `workspace/dist/{batch_name}/` 下，并将 MPQ 文件重命名为魔兽世界客户端
 补丁命名方式 `patch-zhCN-{number}.mpq`。
+
+编号策略（2026-12-13 定案）：正式补丁统一 6 号，严禁 7/8/9。编号不再自动
+续接——客户端高编号后加载会压住低编号，dist 里编号 ≥ 目标编号的现存批次
+先归档到 `workspace/dist-superseded/{batch}/`（同卷重命名，不删），再以目标
+编号发布；归档的留存数由 ``patch clean`` 执行。一次只发布一个批次：
+`workspace/mpq/` 下有多个未发布批次而不指定 `--batch` 时直接拒绝，避免把
+调试过程中的历史批次连号发出去。
 
 发布为移动语义：`.mpq` 大文件移动（不重复占用磁盘），`manifest.json`、
 `readme.txt`、`listfile.txt`、`changelog.md` 等元数据随发布复制到 dist
@@ -23,12 +30,17 @@ from app.core.config import settings
 
 MPQ_DIR = settings.project_root / "workspace" / "mpq"
 DIST_DIR = settings.project_root / "workspace" / "dist"
+# 已归档的旧正式版：发布同编号新批次时从 dist 移到这里（回滚点），不删除。
+DIST_SUPERSEDED_DIR = settings.project_root / "workspace" / "dist-superseded"
+# 归档留存份数（按批次名倒序），超出部分由 patch clean 清理。
+SUPERSEDED_RETAIN = 2
 # 正式补丁基线快照目录：publish 成功时把补丁本体复制一份进来。
 # dist 批次可被下线删除（复用槽位流程先删后发），快照保证行保全校验
 # 与下一次构建的 DBC 合并始终有客户端基线可依。
 BASELINE_DIR = settings.project_root / "workspace" / "baseline"
-# 补丁编号系列起点（2026-12-01 定案）：5 号是我们 1 年前自制的旧补丁（玩家客户端
-# 保留），新系列从 6 号开始递增，9 号为 3.3.5 客户端硬上限。
+# 正式补丁统一编号（2026-12-13 定案）：5 号是我们 1 年前自制的旧补丁（玩家
+# 客户端保留），6 号是唯一的正式槽位；7–9 虽在客户端加载名单内，但玩家残留的
+# 高号包会压住后续重发的 6 号（「重下补丁仍崩」即此因），严禁再发。
 DEFAULT_START_NUMBER = 6
 _HASH_CHUNK = 1024 * 1024
 
@@ -219,16 +231,51 @@ def _mark_batch_jobs_applied(
             print(f"[警告] 任务 {job_id} 标记为 applied 失败：{e}")
 
 
-def _max_published_number(dist_dir: Path) -> int:
-    """扫描 dist 现有 patch-zhCN-N.mpq 的最大序号（无则 0）。"""
-    best = 0
-    if not dist_dir.exists():
-        return best
-    for mpq in dist_dir.glob("*/patch-zhCN-*.mpq"):
+def dist_batch_number(batch_dir: Path) -> int | None:
+    """dist 批次目录的补丁编号（按 patch-zhCN-N.mpq 文件名识别；无则 None）。"""
+    for mpq in batch_dir.glob("patch-zhCN-*.mpq"):
         m = re.search(r"patch-zhCN-(\d+)\.mpq$", mpq.name)
         if m:
-            best = max(best, int(m.group(1)))
-    return best
+            return int(m.group(1))
+    return None
+
+
+def superseded_conflicts(dist_dir: Path, number: int) -> list[Path]:
+    """dist 里编号 ≥ number 的批次：发布前必须归档。
+
+    客户端高编号后加载覆盖低编号——同号的旧批次会被新包覆盖同名文件，
+    更高编号的旧批次会把新包整个压住；两种都不能留在 dist。
+    """
+    if not dist_dir.exists():
+        return []
+    return [
+        batch_dir
+        for batch_dir in sorted(dist_dir.iterdir())
+        if batch_dir.is_dir() and (dist_batch_number(batch_dir) or 0) >= number
+    ]
+
+
+def archive_superseded(dist_dir: Path, archive_dir: Path, number: int) -> list[str]:
+    """把 dist 里编号 ≥ number 的批次移到归档目录，返回归档的批次名。
+
+    归档是同卷重命名（不复制大文件）、不删除。归档目录已有同名批次时
+    整体拒绝（先校验再移动，避免移到一半才报错把 dist 清空）。
+
+    Raises:
+        PatchPublisherError: 归档目录已有同名批次。
+    """
+    conflicts = superseded_conflicts(dist_dir, number)
+    for batch_dir in conflicts:
+        if (archive_dir / batch_dir.name).exists():
+            raise PatchPublisherError(
+                f"归档目录已存在同名批次 {batch_dir.name}，请先手工处理后再发布。"
+            )
+    archived: list[str] = []
+    for batch_dir in conflicts:
+        archive_dir.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(batch_dir), str(archive_dir / batch_dir.name))
+        archived.append(batch_dir.name)
+    return archived
 
 
 # Wow.exe 12340 的 MPQ 加载名单是硬编码白名单，patch-zhCN-10 起静默不加载
@@ -318,98 +365,96 @@ def publish_patches(
     batch_ids: list[str] | None = None,
     allow_missing_client_state: bool = False,
 ) -> dict[str, Any]:
-    """发布 MPQ 补丁到分发目录。
+    """发布 MPQ 补丁到分发目录（单批次、固定编号）。
 
     Args:
-        start_number: 补丁编号起始值下限；实际从 max(start_number,
-            dist 现有最大序号 + 1) 起编，确保新补丁序号始终大于已发布补丁。
-        dry_run: 为 True 时只预览，不执行发布。
-        batch_ids: 指定要发布的批次；为 None 时发布所有未发布批次。
+        start_number: 补丁编号（缺省 6，正式补丁统一 6 号）。dist 里编号
+            ≥ 该值的现存批次先归档到 dist-superseded，再以该编号发布。
+        dry_run: 为 True 时只预览（含将要归档的旧批次），不执行。
+        batch_ids: 指定要发布的批次；未发布批次多于一个时必须指定。
         allow_missing_client_state: 发行方基线不可用时是否跳过行保全校验
             （默认否——校验不通过就不许出包）。
 
     Returns:
-        包含 published, skipped, next_number 的字典。
+        包含 published, skipped, archived, preview, next_number 的字典
+        （next_number = 本次使用的编号：槽位复用，下次发布仍用它）。
+
+    Raises:
+        ValueError: 编号超出 1..9（3.3.5 客户端加载名单范围）。
+        PatchPublisherError: 待发布批次多于一个，或归档/发布失败。
     """
-    start_number = max(start_number, _max_published_number(DIST_DIR) + 1)
+    if not 1 <= start_number <= MAX_CLIENT_PATCH_NUMBER:
+        raise ValueError(
+            f"补丁编号 {start_number} 超出 3.3.5 客户端加载名单范围 "
+            f"1-{MAX_CLIENT_PATCH_NUMBER}（更大编号客户端静默不加载）。"
+        )
     batches = collect_source_batches()
     if batch_ids:
         wanted = set(batch_ids)
         batches = [b for b in batches if b.name in wanted]
-    if not batches:
+    pending: list[Path] = []
+    skipped: list[str] = []
+    for batch_dir in batches:
+        if is_batch_published(batch_dir, DIST_DIR):
+            skipped.append(batch_dir.name)
+        else:
+            pending.append(batch_dir)
+
+    if not pending:
         print("workspace/mpq/ 中没有可发布的批次。")
         return {
             "published": [],
-            "skipped": [],
+            "skipped": skipped,
+            "archived": [],
             # 字段集必须与正常路径一致——前端按固定形状读取，缺字段会崩
             "preview": [],
             "next_number": start_number,
         }
-    if start_number > MAX_CLIENT_PATCH_NUMBER:
-        raise ValueError(
-            f"补丁编号将达 {start_number}，超过 3.3.5 客户端硬上限 "
-            f"{MAX_CLIENT_PATCH_NUMBER}（更大编号客户端静默不加载）。"
-            "请先下线/合并旧批次腾出 ≤9 的槽位，再用 --start-number 指定。"
+    if len(pending) > 1:
+        raise PatchPublisherError(
+            "待发布批次多于一个："
+            + ", ".join(b.name for b in pending)
+            + "。请用 --batch 指定要发布的批次（调试过程中的历史批次用 patch clean 清理）。"
         )
-
-    published: list[tuple[str, Path]] = []
-    skipped: list[str] = []
-    preview: list[dict[str, Any]] = []
-    next_number = start_number
-
-    for batch_dir in batches:
-        if is_batch_published(batch_dir, DIST_DIR):
-            skipped.append(batch_dir.name)
-            continue
-
-        if next_number > MAX_CLIENT_PATCH_NUMBER:
-            raise ValueError(
-                f"批次 {batch_dir.name} 将分到编号 {next_number}，超过客户端硬上限 "
-                f"{MAX_CLIENT_PATCH_NUMBER}；请分批发布并先合并/下线旧批次。"
-            )
-
-        target_dir = DIST_DIR / batch_dir.name
-        mpq_target = target_dir / f"patch-zhCN-{next_number}.mpq"
-
-        if dry_run:
-            # 干跑也要如实回报「将要发布什么」——否则前端只能显示
-            # 「没有找到可发布的批次」，把预览误报成失败。
-            preview.append(
-                {
-                    "batch": batch_dir.name,
-                    "path": str(mpq_target.relative_to(settings.project_root)),
-                    "patch_number": next_number,
-                }
-            )
-            print(f"[干跑] 将发布: {batch_dir.name} -> {mpq_target}")
-            next_number += 1
-            continue
-
-        check_client_preservation(batch_dir, allow_missing_client_state=allow_missing_client_state)
-        mpq_target = publish_batch(batch_dir, DIST_DIR, next_number)
-        published.append((batch_dir.name, mpq_target))
-        preview.append(
-            {
-                "batch": batch_dir.name,
-                "path": str(mpq_target.relative_to(settings.project_root)),
-                "patch_number": next_number,
-            }
-        )
-        print(f"已发布: {batch_dir.name} -> {mpq_target.relative_to(settings.project_root)}")
-        next_number += 1
-
-    if skipped:
-        print(f"\n已跳过（已发布）: {', '.join(skipped)}")
+    batch_dir = pending[0]
+    mpq_target = DIST_DIR / batch_dir.name / f"patch-zhCN-{start_number}.mpq"
+    preview = [
+        {
+            "batch": batch_dir.name,
+            "path": str(mpq_target.relative_to(settings.project_root)),
+            "patch_number": start_number,
+        }
+    ]
+    to_archive = [b.name for b in superseded_conflicts(DIST_DIR, start_number)]
 
     if dry_run:
+        for name in to_archive:
+            print(f"[干跑] 将归档旧批次: {name} -> dist-superseded/")
+        # 干跑也要如实回报「将要发布什么」——否则前端只能显示
+        # 「没有找到可发布的批次」，把预览误报成失败。
+        print(f"[干跑] 将发布: {batch_dir.name} -> {mpq_target}")
         print("\n干跑完成，未执行任何发布。")
-    else:
-        print(f"\n共发布 {len(published)} 个批次。发布即上架，玩家可在「补丁下载」页获取。")
+        return {
+            "published": [],
+            "skipped": skipped,
+            "archived": to_archive,
+            "preview": preview,
+            "next_number": start_number,
+        }
 
+    # 行保全校验先于归档：校验不过时 dist 里的现行版本原样不动
+    check_client_preservation(batch_dir, allow_missing_client_state=allow_missing_client_state)
+    for name in archive_superseded(DIST_DIR, DIST_SUPERSEDED_DIR, start_number):
+        print(f"已归档旧批次: {name} -> dist-superseded/")
+    mpq_target = publish_batch(batch_dir, DIST_DIR, start_number)
+    print(f"已发布: {batch_dir.name} -> {mpq_target.relative_to(settings.project_root)}")
+    if skipped:
+        print(f"\n已跳过（已发布）: {', '.join(skipped)}")
+    print("\n共发布 1 个批次。发布即上架，玩家可在「补丁下载」页获取。")
     return {
-        "published": [{"batch": name, "path": str(path)} for name, path in published],
+        "published": [{"batch": batch_dir.name, "path": str(mpq_target)}],
         "skipped": skipped,
-        # 干跑时列出「将要发布什么」，真实发布时与 published 一致
+        "archived": to_archive,
         "preview": preview,
-        "next_number": next_number,
+        "next_number": start_number,
     }
