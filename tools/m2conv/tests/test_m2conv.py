@@ -589,13 +589,20 @@ class RealFlyseqTest(unittest.TestCase):
             )
             report = run_flyseq(spec)
             raw = out.read_bytes()
-        self.assertEqual(len(spec.repurpose), 9)
-        self.assertEqual(report["animation"]["half_cycles"], [193])
+        self.assertEqual(len(spec.repurpose), 15)
+        self.assertEqual(report["animation"]["half_cycles"], [])
         nseq, o = L.arr(raw, L.Header.ANIMATIONS)
+        self.assertEqual({e["id"] for e in spec.repurpose} & {4, 5, 13}, set())  # ground Run/Walk/WB keep original leg run
+        for gid in (4, 5, 13):
+            idx = _client_lookup(raw, gid)
+            self.assertIsNotNone(idx, f"ground id {gid} unresolvable")
+            self.assertNotEqual(struct.unpack_from("<f", raw, o + L.STRIDE_ANIM * idx + 8)[0], 0.0)
         for entry in spec.repurpose:
             idx = _client_lookup(raw, entry["id"])
             self.assertIsNotNone(idx, f"fly id {entry['id']} unresolvable")
             self.assertEqual(struct.unpack_from("<HH", raw, o + L.STRIDE_ANIM * idx), (entry["id"], 0))
+            if entry["id"] in (41, 42, 43, 44, 45, 193):  # air family: original tiger body at 1x, no speed scaling
+                self.assertEqual(struct.unpack_from("<f", raw, o + L.STRIDE_ANIM * idx + 8)[0], 0.0)
         for host_bone in spec.bone_map.values():
             interp, gseq, tn, vn, _ = _read_track(raw, _bone_rotation(raw, host_bone))
             self.assertEqual((interp, gseq, tn, vn), (1, L.NONE, nseq, nseq))
