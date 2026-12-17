@@ -1,13 +1,18 @@
 id: 243
 model_folder: infernalmount炎狱地狱火
-debug_status: failed
+debug_status: passed
 added_status: testing
 notes: |-
-  ## ⛔ 调试不通过（2026-11-26 用户定案）：观感不佳（塑料感），移除 fx_ice 特效层后仍不满意
+  ## ✅ 调试通过（2026-12-17 实机确认，第四轮）：整体塑料质感
+  - 根因（12-17 用户反馈「颜色对了、白模已解决，但整体像塑料，尤其本只」）：① 身体两层 pass（金属 batch[0]/岩石 batch[2]）texN=2 带全权重 armorreflect 环境贴图 → WotLK 走 VS_Diffuse_T1_Env 球面高光，浅色 ice 贴图上即塑料光泽；② 表面贴合贴花层（sub3，additive）采样的是金属漫反射贴图 → 浅色泛白冲刷
+  - 修法（仅改 skin，00/01 两份同改，M2/DBC/BLP 不动）：batch[0]/[2] texN 2→1 去环境贴图光泽；batch[4] texCombo 6→0 改采 type13 槽（=TV3 fx_blue）→ 贴花变为稀疏深蓝发光纹路
+  - 第三轮的颜色与臂部白模两项用户已确认解决（2026-12-17）
+  ## 🎨 第三轮修复（2026-12-17）：臂部白模 + 粒子配色
+  - 根因（12-17 用户反馈「胳膊处白模」）：第二轮移除 TV3 后，fx 覆盖层（sub0 臂肩火焰面片，additive 材质）引用的 type13 槽回退名为空 → 白贴图加色成白模
+  - 修法：TV3 改 infernalmount_fx_blue（深蓝火焰，规避 fx_ice 的灰白塑料感）；ParticleColorID 0→327（官方 ArcaneGolem 行：冰白 222,248,255 → 蓝 → 深蓝 34,69,201），4 个发射器 particleColorIndex=11 走 DBC 取色；仅改 DBC、不动模型
   ## 调试历程
-  - 原始状态（rock_ice + metal_ice + fx_ice 三层）：特效层在 3.3.5 退化为平铺不透明贴图，整体呈塑料感
-  - 修复尝试（patch-8）：移除 texture_variation_3（fx 层），仅留 rock_ice + metal_ice 两层 → 用户实机确认仍不通过
-  - 遗留选项：叠 opacity 微调（如 220）；或接受现状不上线
+  - 第一轮（rock_ice + metal_ice + fx_ice）：特效层在 3.3.5 退化为平铺不透明贴图，整体呈塑料感 → 2026-11-26 用户定案不通过
+  - 第二轮（patch-8）：移除 texture_variation_3（fx 层），仅留 rock_ice + metal_ice 两层 → 实机为臂部白模，仍不通过
   ## 官方信息
   - **版本**：军团再临（7.x）
   - **获取**：待查
@@ -34,6 +39,8 @@ dbc:
     opacity: 255
     texture_variation_1: infernalmount_rock_ice
     texture_variation_2: infernalmount_metal_ice
+    texture_variation_3: infernalmount_fx_blue
+    particle_color_id: 327
   spell:
     id: 80239
     visual_id: 9140239

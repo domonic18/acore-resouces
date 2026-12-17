@@ -1,11 +1,91 @@
 id: 381
 model_folder: SIBERIANTIGERGOD狮子2
-debug_status: failed
+debug_status: passed
 added_status: testing
 notes: |-
-  ## ⛔ 调试不通过（2026-11-26 用户定案）：模型上有绿色挂件，观感非常难看
-  ## 备注
-  - 与翔龙系白件同属「硬编码 glow 卡片」类问题嫌疑，待后续统一排查
+  ## ✅ 实机调试通过 + 传家宝化：同一账号可邮寄（2026-12-17，邮寄待实机复测）
+  - 2026-12-17 用户确认幽灵虎调试通过（飞行姿态 / 透明度 100 + 发光层 / scale 1.15 全部通过），`debug_status` 置 `passed`；随后要求物品改为传家宝属性（同一账号下可邮寄给小号）。
+  - AC 机制（azerothcore-wotlk 源码定案）：同账号邮寄的开关是 `item_template.Flags` 位 `ITEM_FLAG_IS_BOUND_TO_ACCOUNT = 0x08000000`（ItemTemplate.h:174），不是 bonding=5（AC 枚举 5 = BIND_QUEST_ITEM1，未使用）。`Item::IsBoundAccountWide()` 命中该位后 `CanBeTraded(mail)` 放行已灵魂绑定物品，MailHandler.cpp:255 仅拒绝「已绑定的传家宝寄给不同账号」。bonding 保持 1（拾取绑定）——官方传家宝收集品同款配置（暴雪 Murloc Egg 等收藏品 class 15：bonding=1 + Flags 含 0x08000000）。
+  - 客户端无需改 DBC：`SMSG_ITEM_QUERY_SINGLE_RESPONSE` 直接下发 `Flags`/`Bonding`（ItemHandler.cpp:424/507），「绑定至账号」提示由服务端模板驱动；Item.dbc 仅 8 字段，不含 flags/bonding。
+  - 实施：`backend/app/schemas/sql.py::ItemTemplate` 新增可选字段 `Flags`（缺省 None 不写出，其他坐骑 SQL 不变；单测 `test_build_sql_plan_item_template_flags_passthrough`）；YAML `db.item_template` 增 `Flags: 134217728`。单 job `mount_0381 --force` 重建仅为重生成 `0381_mount_add.sql`（该单 job 补丁不部署）；SQL 手工导入测试库后需重启 worldserver 生效（AC 3.3.5 无 `.reload item_template`）。实机判读：把物品拖进邮件发给同账号小号可发送、小号可取出并学习；寄给不同账号应被服务器拒绝。
+  ## 🔧 第六轮：幽灵半透明增强——身体 additive 发光层 + 显示透明度（2026-12-17，实机通过）
+  - 实机反馈（`20261217_110140` 部署后）：飞行姿态确认正常；幽灵观感仍有差距，幽灵虎应呈半透明。查证：display alpha 160（63%）已生效但偏实；虎身材质为不透明 blend 0，素材自带 `siberiantigergodglow.blp`（TEX[1]，与身体同 UV 图集）从未被任何 batch 引用。官方依据：Ghost Saber（display 4472，blend 0 的 Tiger.mdx，alpha 128）证实 3.3.5 客户端对 blend 0 同样应用 display alpha；官方幽灵虎 SpectralTiger.M2 身体即 additive 层（材质 flags 0x11 blend 4）+ 不透明部件。
+  - 修法：三张 skin（00/01/02）的身体 submesh 各追加一层 additive 发光 batch：材质 MAT[1]（flags 0x11 / blend 4）、贴图组合 1 → TEX[1] `siberiantigergodglow.blp`、权重组合 0（transparency_lookup[0]=0 → 静态 32767 满）、复用原身体 submesh（不新增顶点/骨骼/贴图），并追加对等 trail 条目 `(656, section, 1, 65535, 0)`。00/01 各 4→5 batch（43520→43564 B）；02 6→8 batch（43944→44016 B，客户端仅加载 00/01）。M2 本体未改（md5 229f55a4…，1,500,136 B）。YAML `opacity: 160 → 128`（50%，同官方 Ghost Saber）；`data/wow-dbc/src/dbc/CreatureDisplayInfo.dbc` 行 140377 alpha 同步 160→128（24488 行、ID 升序保持）。
+  - 离线校验（`/tmp/ghost_verify.py`）：三张 skin 原 lookup/indices/aux/submeshes 与既有 batch/trail 前缀逐项一致、新 batch 字段与 trail 对等、表引用全部合法（mat1 additive、TEX[1] glow、weight0 静态 32767）、序列化 roundtrip 一致；m2conv 36 测试通过；`verify mounts --id 381` 0 阻断。
+  - 全量重建 `20261217_114937`（219 job，validation all_passed；patch-mounts.mpq 674,091,853 B，md5 f2c0376f…；解包 `CreatureDisplayInfo.dbc` 行 140377 alpha=128 且 ID 升序 24507 行；解包 `siberiantigergod.m2` md5 与源一致 229f55a4…；`siberiantigergod00/01.skin` 均 5 batch、与源逐字节一致）。**2026-12-17 已部署测试机** `E:\魔兽世界\_classic_\Data\zhCN\patch-zhCN-6.mpq`（远端 md5 核对一致、无 7/8/9 号残留），取代 `20261217_110140`。
+  - 实机判读：整体应明显半透明（50% 透明度，背景可透见），虎身冰蓝条纹带 additive 发光；地面奔跑 / 空中扇翅不受影响。若仍不够幽灵感：可再降 opacity（如 100）或给须毛加 additive 层（TEX[5] `siberiantigergodwiskersglow.blp` 已就位）。
+  - 2026-12-17 复测反馈「透明度还可以再降一降」→ **opacity 128 → 100（约 39%）**，仅改 YAML + wow-dbc 行 140377（skin/M2 不变）；全量重建 `20261217_115927`（219 job all_passed；patch-mounts.mpq 674,091,306 B，md5 eb53a292…；解包 DBC 行 140377 alpha=100、M2/skin md5 与上版一致），**已部署测试机** 取代 `20261217_114937`。
+  - 2026-12-17 反馈「坐骑大小再稍微调大一些」→ `dbc.creature_display_info.scale` **1.0 → 1.15**（仓库惯例只调客户端 CreatureModelScale，0141 用 1.2 / 0006 用 1.25 已实机通过；服务端 `creature_model_info` SQL 不含 Scale 列，不动数据库）；wow-dbc 源行 140377 同步 scale 1.15（此前源行一直是 0.0，靠构建按 YAML 回写）。全量重建 `20261217_120609`（219 job all_passed；patch-mounts.mpq 674,092,379 B，md5 a751cd9c…；解包 DBC 行 140377 scale=1.15 / alpha=100，M2/skin 不变），**已部署测试机** 取代 `20261217_115927`。实机判读：虎整体放大约 15%，骑手落座随模型挂点同步放大；若仍嫌小可继续调（1.2–1.25）。
+  ## 🔧 第五轮：地面恢复原版奔跑 + 空中原版游泳族身体 1×（2026-12-17，飞行姿态已实机确认）
+  - 部署 `20261216_235933` 实机反馈：空中双翼在扇、地面翅膀收拢（扇翅/步频修复生效）；「无论空中还是地面，移动时四肢不动」。用户裁定：地面恢复原版奔跑，空中也用原版游泳族身体动画 + moveSpeed 置 0（1× 原速蹬腿，不再加速）+ 扇翅。
+  - 关键解耦依据：4/5/13 只用于地面（`0x717050` 地面分支；182333 当时 4/5/13 已改 Stand 身体而空中仍快腿可反证），空中只用 41–45/193。地面 4/5/13 **完全恢复虎原版**（不 repurpose、`anim_map` 删 4/5/13 → 翼落 default 143 收拢；原 speed 2.5/6.944/2.5 保留，腿 142–168°）；空中 41/42/43/44/45/193 改 `src=self` 自克隆原版身体（保留原腿 57–121°）+ `speed 0.0` + 供体翼 graft（41→193、42→234、43/44/45→242、193→193）。
+  - 工具：`siberiantigergod.flyseq.json` repurpose 改为 15 条（9 Fly* + 6 air，`src` 填自身 idx），`anim_map` 去掉 "4"/"5"/"13"；仍从 `.flap-143` 基线重跑（上轮产物存 `.m2.groundfly-v3`，备份 `.m2.pre-groundfly-v4`）。新 M2 md5 229f55a4…（1,500,136 B）。
+  - 离线校验（`/tmp/airlegs_verify.py`）：地面 1/2/41 记录与基线逐字段一致、翼折 82.7–93.6°、腿 142–168°；空中记录 speed 0、len 保留原值 800/1000/1333/1334、翼 19–65°、腿 57–121°；查找表/范数/表项全过；m2conv 36 测试通过（`RealFlyseqTest` 断言 15 条 + 地面非零速 + 空中六 id 速 0）；`verify mounts --id 381` 0 阻断。
+  - 全量重建 `20261217_110140`（219 job，校验 all_passed；patch-mounts.mpq 674,092,837 B，md5 d1da7128…；解包 `creature\SIBERIANTIGERGOD\siberiantigergod.m2` md5 与源一致 229f55a4…）。**2026-12-17 已部署测试机** `E:\魔兽世界\_classic_\Data\zhCN\patch-zhCN-6.mpq`（远端 md5 核对一致、无 7/8/9 号残留补丁），取代 `20261216_235933`。实机判读：空中移动/悬停双翼扇动 + 四肢 1× 原速小动作（不再快），地面移动原版四腿奔跑、翅膀收拢。
+  ## 🔧 第四轮：补齐空中真实选动画路径 41/44/193（2026-12-17，已由第五轮调整空中身体）
+  - 实机反馈补全：启动的是 `E:\魔兽世界`（非高清版，patch-6 已加载）；飞行时双翼在扇但幅度很小；腿快是在**空中**。上轮只改了 42/43/45，漏了 44 SwimRight 和空中覆盖目标 41 SwimIdle、193 Hover；182333 实机现象据此完全解释——空气中静止请求 41 SwimIdle（虎原序列腿 114° 原地动、翼来自 143 Sprint 收拢小幅摆动 ≈11°）、移动可能落 44 SwimRight（腿 96° 未改）。
+  - 反汇编（Wow.exe 12340）定案路径：移动选择器 `0x717050`（`[unit+0x7cc]` 移动输入 flags 含 `0x2200000` 飞行态）→ 方向键：strafe `bl&4 ? 43 SwimLeft : 44 SwimRight`，否则 `bl&2 ? 45 SwimBackwards : 42 Swim`；`SetAnimation 0x7385c0 @ 0x738c4e`：飞行态且无方向键 → 请求 41 SwimIdle；`0x71df30`：可切 193 Hover。
+  - 修法：`siberiantigergod.flyseq.json` 再增 `anim_map {"41":193,"44":242}` 与 repurpose idx 25(id41←src0)、39(id44←src0)、58(id193←src0) → 18 条，`half_cycles: []`（193 改 2000 ms 后直接用供体 193 整环 61 键）；仍从 `.flap-143` 基线重跑（上一轮产物已另存 `.m2.groundfly-v2`，本次备份 `.m2.pre-groundfly-v3`）。新 M2 md5 6fc57485…（1,507,960 B）。
+  - 离线校验（`/tmp/groundfly_verify.py` GROUND 9 槽）：18 槽变化、9 条 air/ground 记录 2000 ms / speed 0 / 内嵌；查找表 4/5/13/42/43/44/45/41/193 全命中；翼根角 41→19.4–61.8°、44→27.6–64.7°、193→19.4–61.8°；身体/事件/颜色表项与 Stand 一致；m2conv 36 测试通过（`RealFlyseqTest` 断言 18 条 + 九 id speed 0 + half_cycles []）；`verify mounts --id 381` 0 阻断。
+  - 全量重建 `20261216_235933`（219 job，校验 all_passed；patch-mounts.mpq 674,094,949 B，md5 0160f264…；解包 `creature\SIBERIANTIGERGOD\siberiantigergod.m2` md5 与源一致 6fc57485…）。**2026-12-17 已部署测试机** `E:\魔兽世界\_classic_\Data\zhCN\patch-zhCN-6.mpq`（远端 md5 核对一致、无 7/8/9 号残留补丁），取代 `20261216_182333`（`20261216_190542` 未部署即被本版取代）。实机判读：空中移动（前/后/左右平移）与空中悬停四腿应静止、双翼大幅扇动（供体整环 2 拍/2000 ms）；地面站立仍收拢。
+  ## 🔧 第三轮：游水族 42/43/45 也改扇翅（2026-12-17，已由第四轮取代）
+  - 实机反馈（补丁 `20261216_182333` 部署后）：「飞行状态下移动还是步频太快了」。核对新 M2：地面 Run(4)/Walk(5)/WB(13) 与全部 Fly* 已是 Stand 身体 + speed 0，不可能再快腿。反汇编证实 tier 0 下唯一残留的快速移动序列族是游水族——**42 Swim（原 moveSpeed 4.722 → 飞行 26.6 码/秒约 5.6×）、45（moveSpeed **−2.5**，客户端取 |moveSpeed| → 约 10.6×）、43 SwimBackwards**；玩家飞行触水/进入游泳状态（SWIMMING 0x40000）时被请求。
+  - 修法同前：`siberiantigergod.flyseq.json` 再增 `anim_map {"42":234,"43":242,"45":242}` 与 repurpose idx 22/37/35（src 0，speed 0.0）→ 15 条；仍从 `.flap-143` 基线重跑（上一版产物备份 `.m2.groundfly-v1`）。新 M2 md5 6887e022…（1,501,736 B）。
+  - 离线校验（`/tmp/groundfly_verify.py` 扩到 6 槽）：15 槽变化、6 条地面/游水记录 2000 ms / speed 0 / 内嵌；查找表 4/5/13/42/43/45 → idx 1/2/41/22/37/35 全命中；翼根角 19–65°；身体/事件/颜色表项与 Stand 一致；m2conv 36 测试通过（`RealFlyseqTest` 断言 15 条 + 六 id speed 0）；`verify mounts --id 381` 0 阻断。
+  - 全量重建 `20261216_190542`（219 job，校验 all_passed；patch-mounts.mpq 674,094,775 B，md5 bbc16220…；解包虎 M2 md5 与源一致 6887e022…）。部署：测试机 2026-12-17 离线，待上线后覆盖 `E:\魔兽世界\_classic_\Data\zhCN\patch-zhCN-6.mpq`；若仍报腿快，先确认启动的是哪个客户端目录（`E:\魔兽世界` vs `E:\魔兽世界高清版`，后者无 patch-6）以及是否在水面/水中飞行。
+  ## 🔧 飞行不扇翅/腿速过快：地面 Run/Walk 承载扇翅（2026-12-16，待实机复测）
+  - 定案根因（Wow.exe 反汇编 + AC 源码）：客户端只在服务端下发 AnimTier=3（`UNIT_FIELD_BYTES_1[3]`）时才把 Run/Stand 等映射成 Fly* 动画，AC 从不给玩家设 → 本服所有飞行坐骑飞行时播的都是**地面 Run**（tier 0）；原生狮鹫/双足飞龙看不出异常是因为其地面 Run 本身就是扇翅飞行。前两轮做的 Fly* 序列在 tier 0 永远不可达（无害，保留以备服务端日后设 tier）。用户裁定不改服务端，改模型。
+  - 修法：地面 Run(5)/Walk(4)/WalkBackwards(13) 三条记录改为「身体克隆 Stand + 翼轨道 = 狮鹫 FlyRun 234/FlyWalk 233/FlyWalkBackwards 242、moveSpeed 0」。客户端按 `单位速度/序列 moveSpeed` 缩放播放倍率：原 Run 800 ms/6.944 在飞行 280%（≈26.6 码/秒）下 3.8 倍速、Walk 2.5 则 10 倍，置 0 后恒 1 倍（暴雪 Fly* 全为 0）；腿随 Stand 呼吸微动不再交替；翼整环 2 拍/2000 ms（供体 1500 ms 整环重定时为 1 圈）。地面跑动也随之变为「滑行 + 扇翅」，与原生飞行模型一致。
+  - 工具：`siberiantigergod.flyseq.json` 增 `anim_map {"5":234,"4":233,"13":242}` 与三条 repurpose（idx 2/1/41 ← src 0，`speed 0.0`），从 `.flap-143` 基线重跑（上一版产物另存 `.m2.flyseq-v3`，本次备份 `.m2.pre-groundfly`）；`RealFlyseqTest` 断言 9→12 条并校验 4/5/13 的 moveSpeed=0。
+  - 离线校验：仅 12 个预期槽位记录变化（Run 800→2000 ms / 6.944→0，Walk 与 WB 1000→2000 / 2.5→0，flags 0x20 内嵌）；查找表仿真 4/5/13 → idx 1/2/41、Fly* 全命中、旧 524–658 不可达；翼根角 Run 19–62°（46 键，深拍 267/1289 ms）、Walk 19–62°、WB 28–65°，Stand 仍收拢 83–94°；非翼骨 49 根 × 三轨道 × 时间/值对表、26 事件、颜色 alpha 表项与 Stand 逐字节一致；8 翼骨范数 0 违规、时间戳单调、末键=长度；m2conv 36 测试通过；`verify mounts --id 381` 0 阻断。文件 1,295,992 → 1,493,912 B（md5 19d05cee…）。
+  - 调试补丁 `20261216_134040`（单 job `mount_0381 --force`，patch-mounts.mpq 567,464,671 B，md5 0dd469de…；含透明度 160，仅供测试机验证 0381，正式发版仍走全量重建）。实机判读：飞行与地面移动时四腿应静止、双翼约每秒一拍（深拍 + 浅回拍）；悬停 193 保持 1 拍/1.33 s；地面站立仍收拢。
+  - 全量重建 `20261216_182333`（219 job = 上次全量 220 − 已下架 0110；patch-mounts.mpq 674,095,481 B，md5 66992043…；解包虎 M2 md5 与源一致 19d05cee…，Run/Walk/WB 记录均 2000 ms / moveSpeed 0）。**2026-12-17 已部署测试机** `E:\魔兽世界\_classic_\Data\zhCN\patch-zhCN-6.mpq`（远端 md5 核对一致、无 7/8/9 号残留补丁），取代此前部署的 `20261216_004701`；实机判读同上一条。
+  ## 🔧 幽灵感：显示透明度 160（2026-12-16，方案 A，待实机复测）
+  - 玩家反馈「不像幽灵虎」。查证：官方幽灵虎是另一个模型 `Creature\SpectralTiger\SpectralTiger.mdx`（display 21973/22004/28583，alpha 255 不透明），幽灵感来自贴图 `SpectralRidingTigerArmored`（深色虎身 + 白色发光条纹），不是透明度。本模型像实体虎的原因：虎身材质为不透明混合（blend 0，贴图 alpha 被忽略）；素材包自带发光层 `siberiantigergodglow` / `siberiantigergodwiskersglow` / `siberiantigergodstripes`（浅蓝白条纹）与一条 0→满→0 脉冲贴图权重轨道，但两张 skin 都没有引用它们的 batch → 发光层从未渲染。M2 九张贴图全为 type 0（无替换槽），TextureVariation 对它无效。
+  - 方案 A（用户 2026-12-16 拍板）：`dbc.creature_display_info.opacity` 255 → 160，经管线写入 CreatureDisplayInfo `CreatureModelAlpha`。依据：官方 1265 个 display 使用 <255（128 ×440 / 160 ×158 / 180 ×124 最多），本仓库 #0021 勇气灵豹已用 150 且实机通过。只改 DBC，随飞行步频修复合并一次重建部署。效果是整体均匀半透明（身/鞍/翼都透，骑手不透），不发光。
+  - 风险：客户端对 blend 0 不透明 pass 是否同样套用 display alpha，以实机为准；若虎身不透 → 退路是把虎身材质改成 alpha 混合（M2 材质表 4 字节）。想要官方那种「发光条纹」观感再做方案 B：给两张 skin 补 glow/stripes 加色 batch（贴图与脉冲权重现成，skin 二进制改动、需实机迭代）。
+  - 补丁 `20261216_004701`（md5 8dc5f309…，676,535,225 B）全量重建 220 job，校验 0 阻断；解包 `DBFilesClient\CreatureDisplayInfo.dbc` 行 140377 alpha=160（wow-dbc 源同步 255→160，24489 行 ID 仍升序）、`creature\SIBERIANTIGERGOD\siberiantigergod.m2` md5 与源一致（3b71aa9d…）。部署：测试机仍离线，待上线后覆盖 `patch-zhCN-6.mpq`（本改动 + 飞行步频修复同一包）。
+  ## 🔧 飞行步频过快修复 + 扇翅复测（2026-12-16，待实机复测）
+  - 实机反馈（补丁 133753）：飞行时仍看不到扇翅；飞行移动时四腿步频特别快（地面移动正常）。
+  - 步频根因：客户端按 `单位速度 / 序列 movespeed` 缩放移动序列的播放倍率。首版 234/321/322 克隆自 Run（movespeed 6.94），飞行 280% ≈ 26.6 码/秒 → 3.8 倍速；233/242 克隆自 Walk（2.5）→ 约 10 倍。地面 200% ≈ 14/6.94 ≈ 2 倍尚可接受。暴雪原生飞行模型（#0393 狮鹫）全部 Fly* movespeed=0、飞行中四腿静止，不走缩放。
+  - 修复（从 `.flap-143` 备份重跑 flyseq）：9 条 Fly* 身体全部改克隆 Stand（idx 0；323 仍克隆 94 MountSpecial），记录显式 `speed: 0.0`，长度随 Stand = 2000 ms（呼吸循环天然无缝；若保留 800/1000 ms 会截断 Stand 的 2000 ms 身体轨道，每圈跳变）；翼轨道 234/321/322/233/242 改用供体整环（2 拍/2000 ms），193 Hover 保留半环（1 拍/1334 ms），458 不变（125°→51°）。工具 `flyseq.py` 新增 `[speed]` 覆盖；克隆记录 `frequency` 统一 32767（variationNext=-1 的单记录链若沿用 Stand 的 28399 权重，客户端随机选变体时约 13% 落空）。
+  - 已排除的「不扇翅」候选：M2 globalFlags bit 0x10（629 文件交叉：105 个带 Fly* 的模型没有它，含已通过的云端翔龙/始祖龙；145 个有它却无 Fly*）；CreatureModelData flags（已通过飞行坐骑同为 2）；ANIM_LOOKUP（虎的 65 条 var0 在客户端探测规则下全部命中自身；能正常扇翅的狮鹫表不符合任何构造方案却同样全部可解析——查找表不是闸门）。
+  - 离线校验：9 个 Fly id 命中、463/464 不可达（客户端按 AnimationData 回退 234/0）；记录 speed 0 / freq 32767 / vnext -1；翼根角 地面 83°、飞行 19–62°、458 125°→51°；8 骨范数 0 违规、时间戳单调；身体/事件/颜色表项与 Stand（323 与 94）逐字节一致；Blender 渲染 234 整环 t=0 下扑、t=500 高举、接缝在最低点连续；`verify mounts --id 381` 0 阻断。文件 1,295,992 → 1,486,088 B（md5 3b71aa9d…）。
+  - 实机复测判读：飞行移动时四腿应静止、双翼每秒一拍；悬停 193 一拍/1.33 s；起飞 458 展翼。若四腿仍快速交替 → 客户端根本没有选用 Fly* 序列（需反汇编核对选用路径），与扇翅问题同源。
+  - 补丁 `20261215_190130`（md5 c0c495fe…）全量重建，解包 `creature\SIBERIANTIGERGOD\siberiantigergod.m2` md5 与源一致（3b71aa9d…）。部署：测试机当时离线，待上线后覆盖 `patch-zhCN-6.mpq`。（2026-12-16 更新：已被 `20261216_004701` 取代——同一 M2 外加显示透明度 160，部署以后者为准。）
+  ## 🔧 飞行不扇翅根因修复（2026-12-15，待实机复测；2026-12-16 更正：Fly* 身体克隆 Run/Walk 导致步频 3.8 倍，已改克隆 Stand，见顶部节）
+  - 现象：实机翅膀显示正常，但起飞后不扇动、始终收拢。根因：首版移植把供体 **143** 当作飞行扇翅写进了全部内嵌序列——143 实为 Sprint（疾跑，翼收拢贴身，翼根角 83–94°）。3.3.5 客户端飞行时请求 Fly* 动画族（`AnimationData.dbc`：229 FlyStand→回退 0、234 FlyRun→5、233 FlyWalk→4、242 FlyWalkbackwards→13、321/322 FlyRunLeft/Right、323 FlyMountSpecial→94、458 ToFly、465 FlySettle），本模型没有任何 Fly* 序列 → 每个飞行动画都回退到地面等价序列 → 全是 143 收拢姿。
+  - 修复：新工具 `tools/m2conv/flyseq.py`（append-only，spec 存 `siberiantigergod.flyseq.json`，备份 `siberiantigergod.m2.flap-143`）把 9 个客户端不可达的自定义序列改造为 Fly* 动画（`AnimationData` 最大 id 505，524–658 永远不会被请求）：idx23 540→229（身体克隆 Stand）、24 542→234（Run）、26 532→233（Walk）、36 534→242（id13 倒退走）、38 536→323（94）、40 538→321 / 62 526→322（Run）、63 524→458（Stand 身体，长度改 667）、64 658→465（Stand）。骨骼/颜色 alpha/事件的逐序列对表项（441+9+234 条）从源序列复制；ANIM_LOOKUP 按客户端规则（仅 var0 记录、`id % 127`、二次探测）原位重建 60 条。翼旋转轨道按供体飞行序列重建：229/323/465 整环（2000 ms 两拍）；234/321/322/233/242/193 取供体闭环前半段（1 拍/环，避免 800 ms 塞 2 拍过急）；地面序列仍用 143 收拢。463/464 未做，按 AnimationData 回退 234/0。
+  - 离线校验：查找表仿真 9 个 Fly id 全部命中、原有 id 索引不变、旧 524–658 不可达；翼根角 地面 83°（82.7–93.6）、飞行 19–62°、458 展翼 125°→51°；8 骨 × 53 内嵌序列范数 0 违规、时间戳单调、末键=序列长、身体/事件/颜色表项与源序列逐字节一致；Blender 渲染 229 t=0 下扑 / t=750 高举、458 t=0 收拢高举，形态正常；`verify mounts --id 381` 0 阻断。文件 1,295,992 → 1,475,560 B。
+  - 实机复测点：地面各状态仍收拢；起飞 458 展翼过渡；悬停/静止飞行 229/193 扇动；飞行中 234/321/322 每 800 ms 一拍；特技 323。
+  - 补丁 `20261215_133753`（md5 f47984c0…）全量重建，解包 `creature\SIBERIANTIGERGOD\siberiantigergod.m2` md5 与源一致（25ae4925…）；已部署测试机 `patch-zhCN-6.mpq`（md5 核对一致，客户端无 7+ 号残留补丁）。
+  ## 🔧 翅膀板状根因修复（2026-12-15，待实机复测）
+  - 现象：轨道修复后翅膀已可见，但呈扁平条纹板状、不随骨骼张合。根因：移植时 `tools/m2conv/graft_writer.py` 的 `aux_value()` 把 M2 全局 `bone_lookup` 的**绝对槽位**（60–68）写进了 skin 每顶点 aux（骨骼调色板索引），而客户端把 aux 解释为**子网格骨骼窗口内的相对索引**（0..bone_count-1，暴雪原版 skin 语料实证全为相对值）。越界索引使翼顶点绑到窗口外残留的虎骨矩阵上，被拉成板子。旋转轨道、骨层级、枢轴与 `bone_lookup[60..68]` 本身均无误；离线 Blender 复核走的是 M2 顶点骨号，故未暴露。
+  - 修复：备份三张 `*.skin.abs-aux`；对翼组（`bone_combo_index`=60、`bone_count`=9）的 88 个顶点 aux 就地改写 60–68 → 0–8（权重 0 的槽位保持 0）：00/01 skin 在 aux[3067..3154]、02 skin 在 aux[3111..3198]。每张仅 164 字节变动且全部落在 aux 区，文件大小 43520/43520/43944 B 不变。离线校验：每个有权重槽位经窗口 `[105,107,109,111,2,106,108,110,112]` 解析均与 M2 顶点全局骨号一致（0 错配）；`verify mounts --id 381` 0 阻断 0 提示。
+  - 遗留：`aux_value()` 仍按绝对槽位打包（`combo_base + …`），与 `copy_track()` 缺陷一并留待修工具，再次移植前先修。
+  - Blender 离线复核（2026-12-15）：按客户端蒙皮路径（aux → `bone_lookup[combo+i]` 窗口）渲染，旧 skin 翼被拉成 y ±3.6 的扁板（与实机截图一致）；修复后翼随 105–112 翼骨张合（Stand 1000 ms/圈，翼尖 z 0.02–2.16，不穿地）。⚠️ 四元数须按 WotLK 解压 `v<0 ? (v+32768)/32767 : (v−32767)/32767`（顺序 x,y,z,w，与 apps/web `animation.ts` 一致），直接 /32767 是错的——下文「翼尖 z −0.33 穿地」系该解码错误所致，作废。补丁 `20261215_121053`（md5 eaa5f227…）已部署测试机 `patch-zhCN-6.mpq`，解包 skin md5 与源一致。
+  ## 🔧 翅膀不可见根因修复（2026-12-15，实机已可见）
+  - 实机复测：翅膀已可见，但呈板状——根因与修复见上一节。
+  - 现象：实机看不到翅膀。已排除「补丁未生效」——部署的 `patch-zhCN-6.mpq` md5 与本地构建一致，从该 MPQ 解出的 `siberiantigergod.m2` 与源文件字节相同（113 根骨、`TEX[8]` 翼贴图齐全）。
+  - 根因：移植时 `tools/m2conv/graft_writer.py` 的 `copy_track()` 误判静态轨道布局。M2 的 `times`/`values` 恒为「(count, ofs) 对表」，静态轨道（tn=vn=1）同样有一张表；旧代码把它当扁平关键帧数组直接拷贝了表本身，导致翼批次引用的三条轨道全部指向垃圾数据：`COLORS[1]` 颜色读成 (0,0,0)、alpha 读成 ≈0、`TEXTURE_WEIGHTS[2]` 读成 ≈0。翼网格本身在文件里，但颜色黑 + 透明度 0 + 贴图权重 0 ⇒ 完全不可见。
+  - 修复：备份 `siberiantigergod.m2.broken-tracks`；在文件尾部原 96 B 垃圾区（0xE9800–0xE985F）就地重写为正确的对表 + 关键帧数据，并改写三条轨道记录的 `to`/`vo`。现与供体一致：颜色 (0.431, 0.420, 0.702)、alpha 0x7FFF、贴图权重 0x7FFF；文件大小 1,295,992 B 不变，其余偏移未动。
+  - 翼网格几何离线复核无误：88 顶点、y ±3.608（供体 ±4.811 × 0.75）、骨 105–112 与胸骨 2 全部落在 bone_lookup 组合窗 60–68 内；翼批次 `mat=1(17,4)`、`TEX[8]` 与供体翼批次同材质同贴图。
+  - 遗留：`copy_track()` 的该缺陷仍在工具里（另有一处按序列分支把 times/values 共用同一张对表），再次移植前需先修工具。
+  ## ⏳ 幽灵狮鹫羽翼移植（2026-12-15，待实机复测）
+  - 就地改模：从 `#0393` 幽灵狮鹫（spectralgryphon）移植翼网格（88 顶点）与 8 根翼骨（供体 10/12/18/20/26/34/41/42 → 本模型 105–112，两条链各 4 级，翼根父骨 = 胸骨 2）；缩放 0.75，翼根落点 (0.40, 0, 1.30)（供体根参考点 (1.004, 0, 1.745)）。翼贴图 `gryphon_skin02lightblue.blp` 复制进本目录，M2 内路径 `creature\siberiantigergod\gryphon_skin02lightblue.blp`。
+  - 扇动动画：供体飞行扇翅 id 143（800 ms）按整数圈数重定时写入全部 53 个内嵌序列（Stand 2 圈/2000 ms、Walk 2 圈、Run 1 圈/1000 ms、MountSpecial 2 圈、Hover 193 2 圈/1334 ms…），时间戳严格递增、末键落在序列长度；12 个外置 `.anim` 序列（SitGround/Sleep/Emote 系列：idx 16–21/45/47–50/59）指针对置 (0,0)，此时翅膀保持绑定姿态（与本模型原有骨骼在这些序列上的 (0,0) 写法一致，不读外部文件、不越界）。（2026-12-15 更正：143 实为 Sprint 收拢姿，不是飞行扇翅——这是「飞行不扇翅」的根因，修法见顶部节。）
+  - 已知取舍：扇到最低点翼尖 z −0.33（略穿地），用户选定方案 A 接受；抬翼根 0.35 的方案 A'（z 1.65，翼尖最低 0.02）已离线验证可消除，未采用。（2026-12-15 更正：该数值系四元数解码错误所得，按正确解压翼尖最低 z ≈ 0.02，不穿地，见上节。）
+  - 写入器：`tools/m2conv/graft.py` + `graft_anim.py`（append-only 重写，三张 skin 同步加翼组，bone_lookup 组合窗 60–68）；离线校验：轨道记录逐键比对供体（`PROBLEMS: none`）、Blender 无头蒙皮帧条渲染；文件大小 m2 956,410 → 1,295,992 B，skin 42384/42384/42800 → 43520/43520/43944 B。改前备份 `siberiantigergod.m2.orig-wings` 与 `*.skin.orig-wings`（`.orig` 仍是 2019 原版）。
+  ## ⏳ 改为飞行坐骑（2026-12-14，待实机复测）
+  - 陆地坐骑形态已于 2026-12-14 实机确认外观正常（绿色挂件已消除）。
+  - 召唤法术 80377 改用飞行模板：`mount_type: 飞行坐骑`、`flight_speed: 280`（光环 207 飞行速度 +280%，光环 32 陆地速度 +100% 移至第三效果槽位），`spell_visual_id` 保留 1708（沿用本坐骑召唤音效），描述同步改为飞行坐骑标准文案；物品骑术门槛（40 级 / 150）沿用 `#0181`/`#0250`/`#0407` 惯例不变。
+  - 保留 `debug_status: pending`，待实机确认飞行形态正常后再标 `passed`。
+  ## 绿色挂件修复（2026-12-14，已实机确认外观正常）
+  - 根因：`siberiantigergod.m2` 的 `sub[2]`（1138 顶点 / 1508 面，覆盖背脊鬃毛、眉毛、脸颊胡须及四肢肘/踝刺毛）绑定 `TEX[4]`，原路径跨目录指向 `creature\flyingpanther\siberiantigergodwiskers.blp`（`TEX[5]` 为同名 `...glow.blp`）。该两张图存放在 `FlyingPanther黑曜夜之翼/FlyingPanther/`，因 `#0177` 属 `not_added` 未进补丁、`asset_closure` 又把跨目录引用归为外部官方资源，导致 `patch-zhCN-6.mpq` 与 `patch-zhCN-5.mpq` 均缺失该 BLP，3.3.5 客户端按缺图 fallback 将整片 3D 鬃毛刺毛染成纯绿色块（并非 glow 卡片问题）。
+  - 修复：备份 `siberiantigergod.m2.orig`；从 `FlyingPanther黑曜夜之翼/FlyingPanther/` 复制 `siberiantigergodwiskers.blp` 与 `siberiantigergodwiskersglow.blp` 至本目录；在 `siberiantigergod.m2` 的 `TEX[4]`/`TEX[5]` 64 B 原槽内就地改写路径为 `creature\siberiantigergod\siberiantigergodwiskers.blp`（54 B）与 `...glow.blp`（58 B），文件大小（956,410 B）与其它偏移均不变。
+  - 离线校验：`verify mounts --id 381` 0 错误 0 提示，闭包 14 个文件完整，`verify db` 四张表全命中，无外部 `.anim` 越界，7 个粒子纹理索引均合法。
+  ## 历史：⛔ 调试不通过（2026-11-26 用户定案）：模型上有绿色挂件，观感非常难看
+  - 原猜测「硬编码 glow 卡片」已于 2026-12-14 排除，实为跨目录贴图漏打包导致缺图变绿。
   ## 官方信息
   - **版本**：经典旧世（TCG 卡牌兑换）
   - **获取**：待查
@@ -28,16 +108,17 @@ dbc:
     model_id: 104377
     sound_id: 0
     extra_display_information_id: 0
-    scale: 1.0
-    opacity: 255
+    scale: 1.15
+    opacity: 100
   spell:
     id: 80377
     visual_id: 9140377
     spell_visual_id: 1708
     icon_id: 3891
     name: 幽灵虎
-    description: 召唤或解散一头可供骑乘的幽灵虎。
+    description: 召唤或解散一头可供骑乘的幽灵虎。只能在外域或诺森德召唤这种坐骑。
     speed: 100
+    flight_speed: 280
   item:
     id: 33224
     class: 15
@@ -122,7 +203,7 @@ db:
     arcane_res: 0
     VerifiedBuild: 12340
 resource_type: mount
-mount_type: 陆地坐骑
+mount_type: 飞行坐骑
 star_rating: 四星
 subtype: 狮子
 

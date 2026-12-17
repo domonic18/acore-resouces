@@ -1,8 +1,8 @@
 id: 467
 model_folder: MurlocMount鱼人坐骑
 preview_image: null
-debug_status: pending
-added_status: not_added
+debug_status: passed
+added_status: testing
 notes: '## 导入登记草稿（2026-12-02）
 
   - 来源：在位目录 /Users/deadwalk/Code/acore-resouces/sources/mounts/MurlocMount鱼人坐骑
@@ -39,39 +39,60 @@ notes: '## 导入登记草稿（2026-12-02）
 
   - murlocmount_body.blp
 
-  - murlocmount_saddle.blp'
+  - murlocmount_saddle.blp
+
+
+  ## 官方信息（2026-12-15 Wowhead 查证补齐）
+
+  - **官方名**：奔波尔鲲（Gargantuan Grrloc）；spell=315132、item=258423、mount_id=1312
+
+  - **获取**：Blizzard 商店 12 个月订阅礼包系列（不在游戏内掉落；同系列 Gigantic Grrloc item=228751 / Grandiose Grrloc item=243194 共用 murlocmount 模型族）
+
+  - **风味文本**：你这辈子见过的最大的鱼人！（It''s the biggest murloc you''ve ever seen!）
+
+  - **类型**：陆地坐骑（Ground mount）；模型贴图 fdid 3159983–3285336 属暗影国度 9.x 数据挖掘期资产
+
+  - **图标**：inv_murlocmount（SpellIcon.dbc 27412、ItemDisplayInfo.dbc 108412，均本地图标库反查命中）
+
+  - **查证口径**：wowhead CLI 搜索页解析失败，改按 spell_id 直查零售中/英文页双端交叉验证（名称/描述/图标一致）；item 中英页取描述与风味文本
+
+  - 星级四星为初判（商店趣味坐骑、无飞行），待用户确认
+
+  ## 自定义编号与贴图槽补齐（2026-12-15）
+  - 四件套取 K=464：CMD 104464 / CDI 140464 / Spell 80464 / creature 9140464；已在 YAML、wow-dbc、客户端档案链与 acore_world 四处探测空闲。K=462 已被 0454（CDI 140462）与 0061（entry 9140462）占用，K=463 是 0466 撤销后仍留在客户端档案里的行，均避开。物品沿用官方 258423（acore_world.item_template 无此 entry，也无其它 YAML 占用）。
+  - 贴图槽按 M2 替换槽语义填：TEX[0] type11（身体 sub[2]、头部小件 sub[0]、sub[4]）→ texture_variation_1 = murlocmount_body；TEX[2] type12（背部鞍具 sub[3] 与旗帜 sub[1]）→ texture_variation_2 = murlocmount_saddle；模型无 type13 槽，TV3 留空。这两张图此前不被 M2 任何槽引用，是替换槽专用贴图；目录里另有一张同样未被引用的 murlocmount_3285336.blp，想换身体配色可改用。
+  - db.item_template.description 归一为项目统一文案（此前误把法术描述拼在物品描述后）。
+  - 仍待定：星级四星为初判；spell_visual_id 未设（走陆地坐骑模板默认 5160）。
+
+  ## 实机调试通过（2026-12-16）
+  - 用户在测试机实机验证通过，`debug_status` 由 `pending` 改 `passed`，`added_status` 由 `not_added` 改 `testing`（已随 patch-zhCN-6 投放测试服）。'
 tags: []
-drop:
-  source: creature
-  entry: null
-  instance: null
-  boss: null
-  rate: null
+drop: {}
 official_db:
-  name: null
-  spell_icon_name: null
-  icon_name: null
-  spell_wowhead_url: null
-  item_wowhead_url: null
+  name: 奔波尔鲲
+  spell_icon_name: inv_murlocmount
+  icon_name: inv_murlocmount
+  spell_wowhead_url: https://www.wowhead.com/cn/spell=315132
+  item_wowhead_url: https://www.wowhead.com/cn/item=258423
   npc_wowhead_url: null
 dbc:
   creature_model_data:
-    id: null
-    flags: null
+    id: 104464
+    flags: 2
     model_name: creature\murlocmount\murlocmount.m2
     model_scale: null
     collision_width: 0.6111
     collision_height: 2.031
     mount_height: 0.0
   creature_display_info:
-    id: null
-    model_id: null
-    sound_id: null
-    extra_display_information_id: null
-    scale: null
-    opacity: null
-    texture_variation_1: null
-    texture_variation_2: null
+    id: 140464
+    model_id: 104464
+    sound_id: 0
+    extra_display_information_id: 0
+    scale: 1.0
+    opacity: 255
+    texture_variation_1: murlocmount_body
+    texture_variation_2: murlocmount_saddle
     texture_variation_3: null
     portrait_texture_name: null
     size_class: 1
@@ -81,27 +102,27 @@ dbc:
     creature_geoset_data: null
     object_effect_package_id: null
   spell:
-    id: null
-    visual_id: null
+    id: 80464
+    visual_id: 9140464
     spell_visual_id: null
-    icon_id: null
-    name: null
-    description: null
-    speed: null
+    icon_id: 27412
+    name: 奔波尔鲲
+    description: 召唤或解散这种坐骑。
+    speed: 100
     flight_speed: null
     swim_speed: null
   item:
-    id: null
-    class_: null
-    subclass: null
+    id: 258423
+    class_: 15
+    subclass: 5
     material: 4
-    display_id: null
-    inventory_type: null
-    sheath: null
+    display_id: 108412
+    inventory_type: 0
+    sheath: 0
 db:
   creature_template:
-    entry: null
-    name: null
+    entry: 9140464
+    name: 奔波尔鲲
     subname: ''
     IconName: ''
     AIName: ''
@@ -130,17 +151,17 @@ db:
     RangeVariance: 0.0
     VerifiedBuild: 0
   creature_model_info:
-    display_id: null
+    display_id: 140464
     bounding_radius: null
     combat_reach: null
     gender: null
     display_id_other_gender: null
   item_template:
-    entry: null
-    name: null
+    entry: 258423
+    name: 奔波尔鲲
     class_: 15
     subclass: 5
-    displayid: null
+    displayid: 108412
     spellid_1: 55884
     spelltrigger_1: 0
     spellcharges_1: -1
@@ -148,7 +169,7 @@ db:
     spellcooldown_1: -1
     spellcategory_1: 330
     spellcategorycooldown_1: 3000
-    spellid_2: null
+    spellid_2: 80464
     spelltrigger_2: 6
     spellcharges_2: 0
     spellppmRate_2: 0
@@ -179,8 +200,8 @@ db:
     shadow_res: 0
     arcane_res: 0
     VerifiedBuild: 12340
-mount_type: null
-star_rating: null
-subtype: null
+mount_type: 陆地坐骑
+star_rating: 四星
+subtype: 鱼人
 special_features: []
 vehicle: null

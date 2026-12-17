@@ -1,7 +1,7 @@
 {
   "version": "1.0",
   "counts": {
-    "mounts": 430,
+    "mounts": 429,
     "pets": 107,
     "npcs": 226
   },
@@ -749,14 +749,6 @@
       "file": "data/resources/mounts/0109-deathwargmount碎愿者加尔贡.yaml",
       "debug_status": "passed",
       "added_status": "testing"
-    },
-    {
-      "id": 110,
-      "name": "燃烬巨龙",
-      "model_folder": "deathwingdungeon死亡飞龙坐骑",
-      "file": "data/resources/mounts/0110-deathwingdungeon死亡飞龙坐骑.yaml",
-      "debug_status": "failed",
-      "added_status": "not_added"
     },
     {
       "id": 111,
@@ -1747,7 +1739,7 @@
       "name": "霜裂地狱火",
       "model_folder": "infernalmount炎狱地狱火",
       "file": "data/resources/mounts/0243-infernalmount炎狱地狱火.yaml",
-      "debug_status": "failed",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -2803,7 +2795,7 @@
       "name": "幽灵虎",
       "model_folder": "SIBERIANTIGERGOD狮子2",
       "file": "data/resources/mounts/0381-SIBERIANTIGERGOD狮子2.yaml",
-      "debug_status": "pending",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -3443,8 +3435,8 @@
       "name": "奔波尔鲲",
       "model_folder": "MurlocMount鱼人坐骑",
       "file": "data/resources/mounts/0467-MurlocMount鱼人坐骑.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
+      "debug_status": "passed",
+      "added_status": "testing"
     }
   ],
   "pets": [
