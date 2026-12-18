@@ -140,8 +140,8 @@ class TestFilesEndpoint:
     ) -> None:
         _make_archive(env["mpq"], "b2")
         monkeypatch.setattr(
-            mpq_inspector,
-            "_run_mpqcli",
+            mpq_inspector.listing,
+            "run_mpqcli",
             lambda args: subprocess.CompletedProcess([], 0, "", ""),
         )
         resp = client.get("/api/mpq/files", params={"archive": "mpq/b2/patch-mounts.mpq"})
@@ -198,7 +198,9 @@ class TestFileEndpoint:
     ) -> None:
         _make_archive(env["mpq"], "b1")
         _write_manifest(env["mpq"], "b1", [{"path": "readme.txt", "kind": "asset"}])
-        monkeypatch.setattr(mpq_inspector, "_run_mpqcli", _fake_extract_run(env, {"Mount.dbc"}))
+        monkeypatch.setattr(
+            mpq_inspector.extract, "run_mpqcli", _fake_extract_run(env, {"Mount.dbc"})
+        )
         resp = client.get(
             "/api/mpq/file",
             params={"archive": "mpq/b1/patch-mounts.mpq", "path": "readme.txt"},
@@ -221,8 +223,8 @@ class TestFileEndpoint:
     ) -> None:
         _make_archive(env["mpq"], "b1")
         monkeypatch.setattr(
-            mpq_inspector,
-            "_run_mpqcli",
+            mpq_inspector.extract,
+            "run_mpqcli",
             lambda args: subprocess.CompletedProcess([], 0, "", ""),
         )
         resp = client.get(
@@ -238,7 +240,9 @@ class TestDbcEndpoints:
     ) -> None:
         _make_archive(env["mpq"], "b1")
         _write_manifest(env["mpq"], "b1", [{"path": "DBFilesClient/Mount.dbc", "kind": "dbc"}])
-        monkeypatch.setattr(mpq_inspector, "_run_mpqcli", _fake_extract_run(env, {"Mount.dbc"}))
+        monkeypatch.setattr(
+            mpq_inspector.extract, "run_mpqcli", _fake_extract_run(env, {"Mount.dbc"})
+        )
         resp = client.get(
             "/api/mpq/file/records",
             params={
@@ -259,7 +263,9 @@ class TestDbcEndpoints:
     ) -> None:
         _make_archive(env["mpq"], "b1")
         _write_manifest(env["mpq"], "b1", [{"path": "DBFilesClient/Mount.dbc", "kind": "dbc"}])
-        monkeypatch.setattr(mpq_inspector, "_run_mpqcli", _fake_extract_run(env, {"Mount.dbc"}))
+        monkeypatch.setattr(
+            mpq_inspector.extract, "run_mpqcli", _fake_extract_run(env, {"Mount.dbc"})
+        )
         resp = client.get(
             "/api/mpq/file/record",
             params={
@@ -279,7 +285,9 @@ class TestDbcEndpoints:
     ) -> None:
         _make_archive(env["mpq"], "b1")
         _write_manifest(env["mpq"], "b1", [{"path": "DBFilesClient/Mount.dbc", "kind": "dbc"}])
-        monkeypatch.setattr(mpq_inspector, "_run_mpqcli", _fake_extract_run(env, {"Mount.dbc"}))
+        monkeypatch.setattr(
+            mpq_inspector.extract, "run_mpqcli", _fake_extract_run(env, {"Mount.dbc"})
+        )
         resp = client.get(
             "/api/mpq/file/record",
             params={
