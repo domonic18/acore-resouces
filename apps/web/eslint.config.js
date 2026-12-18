@@ -1,13 +1,14 @@
 // ESLint 9 flat config。分层规则（boundaries）与 docs/arch/07 §二 对齐：
 // lib（纯函数）← shared ← components ← features ← pages ← app。
-// 当前为「已满足的规则」子集；components ↛ features、features/X ↛ features/Y（auth 除外）
-// 在 P7 收编 feature 专属组件后开启。
+// 唯一待开启的规则是 components ↛ features（现有 6 个组件引用 feature），P7 收编后开启。
 import js from "@eslint/js";
 import boundaries from "eslint-plugin-boundaries";
 import reactHooks from "eslint-plugin-react-hooks";
 import reactRefresh from "eslint-plugin-react-refresh";
 import globals from "globals";
 import tseslint from "typescript-eslint";
+
+const LIB_PURE_MESSAGE = "lib 是纯函数层：不碰 React / 路由 / Query，需要 hook 放到组件层或 hooks/";
 
 export default tseslint.config(
   {
@@ -92,4 +93,19 @@ export default tseslint.config(
   },
   reactHooks.configs["recommended-latest"],
   reactRefresh.configs.vite,
+  {
+    // boundaries 只管项目内层级；npm 包（React 家族）用 no-restricted-imports 挡
+    files: ["src/lib/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: ["react", "react-dom", "react-router-dom", "@tanstack/react-query"].map(
+            (name) => ({ name, message: LIB_PURE_MESSAGE }),
+          ),
+          patterns: [{ group: ["@react-three/*"], message: LIB_PURE_MESSAGE }],
+        },
+      ],
+    },
+  },
 );
