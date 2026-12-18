@@ -72,7 +72,7 @@ export function ResourceTable({
   const colSpan = visibleDefs.length + 1;
 
   return (
-    <div className="overflow-x-auto">
+    <div className="table-scroll">
       <table className="data-table w-full">
         <thead>
           <tr>
@@ -106,7 +106,7 @@ export function ResourceTable({
           ))}
           {currentItems.length === 0 && (
             <tr>
-              <td colSpan={colSpan}>
+              <td colSpan={colSpan} className="whitespace-normal">
                 <div className="empty-state">
                   <Search className="mb-3 h-12 w-12 text-text-tertiary" />
                   <h3>暂无资源</h3>

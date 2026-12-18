@@ -140,8 +140,9 @@ npm test             # vitest run（纯函数层测试，同目录 *.test.ts）
   多栏布局单列堆叠，3D 画布面板给出确定高度（如 `h-[60vh]`）。`.topbar` / `.content` /
   `.tabs` / `.pagination` / `.viewer-container` 等语义类已内置响应式变体，新页面直接复用，
   固定宽高需带 `sm:` / `lg:` 前缀。
-- **宽表与弹层**：表格外层一律 `overflow-x-auto overscroll-x-contain`（保留列配置与横向
-  滚动语义）；弹层宽度用 `max-w-[calc(100vw-1rem)]` 兜底。
+- **宽表与弹层**：横向滚动的数据表外层用 `.table-scroll`（`overflow-x-auto overscroll-x-contain`
+  + 单元格不折行，避免窄屏把中文挤成竖排；需折行的单元格加 `whitespace-normal`）；长文本表
+  （路径表、Markdown 表格）不要套用。弹层宽度用 `max-w-[calc(100vw-1rem)]` 兜底。
 - **触控等价**：悬停专属交互必须提供点击等价物（如 `RelationshipGraph` 点击固定连线）；
   触控目标 `< lg` 高度不低于 36px，悬停处理用 `pointerType === "mouse"` 限定避免触屏卡死。
 - **文案硬编码中文**，项目没有 i18n 框架；不要引入。

@@ -166,7 +166,7 @@ export function DbcCompareDialog({ file, recordAId, recordBId, onClose }: DbcCom
             </div>
           </div>
 
-          <div className="overflow-x-auto overscroll-x-contain">
+          <div className="table-scroll">
             {diffCount === 0 ? (
               <div className="py-10 text-center text-sm text-text-secondary">两条记录完全相同</div>
             ) : (

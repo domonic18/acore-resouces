@@ -64,6 +64,7 @@ function SidebarContent({ onOpenPassword, onSignOut, onClose }: SidebarContentPr
               <NavLink
                 key={item.path}
                 to={item.path}
+                onClick={onClose}
                 className={cn(
                   "mb-0.5 flex items-center gap-3 rounded-md px-3 py-2.5 text-[13px] font-medium text-text-secondary transition-all",
                   isActive(item.path, pathname)
@@ -144,7 +145,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
         <div className="lg:hidden">
           <button
             type="button"
-            className="fixed inset-0 z-50 bg-black/60"
+            className="drawer-backdrop fixed inset-0 z-50 bg-black/60"
             aria-label="关闭导航菜单"
             onClick={onClose}
           />
@@ -152,7 +153,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
             role="dialog"
             aria-modal="true"
             aria-label="主导航"
-            className="fixed inset-y-0 left-0 z-50 flex w-60 max-w-[80vw] flex-col border-r border-border bg-bg-elevated shadow-xl"
+            className="drawer-panel fixed inset-y-0 left-0 z-50 flex w-60 max-w-[80vw] flex-col border-r border-border bg-bg-elevated shadow-xl"
           >
             <SidebarContent
               onOpenPassword={() => setPasswordOpen(true)}

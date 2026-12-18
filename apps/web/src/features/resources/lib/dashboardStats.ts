@@ -1,5 +1,5 @@
 import type { Resource } from "@/shared/types";
-import { resourceCategory, resourceTier } from "@/shared/resourceTypes";
+import { resourceCategory, resourceTier, TIER_ORDER } from "@/shared/resourceTypes";
 import { hasMissingRequired, hasOfficialItemData } from "@/features/resources/lib/resourceList";
 
 export interface StatRow {
@@ -9,7 +9,7 @@ export interface StatRow {
   colorClass: string;
 }
 
-const STAR_ORDER = ["五星", "四星", "三星", "二星", "一星"];
+const STAR_ORDER: readonly string[] = [...TIER_ORDER].reverse();
 
 const BAR_COLORS = [
   "bg-blue-500",

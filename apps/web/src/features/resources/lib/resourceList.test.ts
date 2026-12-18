@@ -22,6 +22,7 @@ import {
   sortResources,
 } from "./resourceList";
 import type { Resource } from "@/shared/types";
+import { compareTier } from "@/shared/resourceTypes";
 
 function makeResource(overrides: Record<string, unknown> = {}): Resource {
   return {
@@ -156,6 +157,20 @@ describe("sortResources", () => {
       "asc",
     );
     expect(byName.map((r) => r.id)).toEqual([2, 1]);
+  });
+
+  it("星级按 一星→五星 数值顺序排序，未设置排最后且不随升降序翻转", () => {
+    expect(compareTier("二星", "四星")).toBeLessThan(0);
+    expect(["五星", "一星", "三星"].sort(compareTier)).toEqual(["一星", "三星", "五星"]);
+
+    const tiered = [
+      makeResource({ id: 1, star_rating: "五星" }),
+      makeResource({ id: 2, star_rating: "一星" }),
+      makeResource({ id: 3, star_rating: "三星" }),
+      makeResource({ id: 4, star_rating: null }),
+    ];
+    expect(sortResources(tiered, "tier", "asc").map((r) => r.id)).toEqual([2, 3, 1, 4]);
+    expect(sortResources(tiered, "tier", "desc").map((r) => r.id)).toEqual([1, 3, 2, 4]);
   });
 });
 
