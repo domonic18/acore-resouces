@@ -10,6 +10,23 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query
 
+from app.audit.compare import compare_batches
+from app.audit.mount_view import build_patch_preview
+from app.audit.patch import load_audit_by_job
+from app.audit.reports import (
+    load_validation_report_by_batch,
+    load_validation_report_by_job,
+)
+from app.patches.artifacts import load_job_artifacts
+from app.patches.batches import list_patch_batches
+from app.patches.exporter import (
+    SUPPORTED_PATCH_RESOURCE_TYPES,
+    get_patch_job,
+    has_validation_report,
+    list_patch_jobs,
+)
+from app.patches.mount_builder import MountPatchBuilderError
+from app.patches.plans import build_live_plans, load_stored_plans
 from app.resources.store import load_resource
 from app.schemas.patch import (
     BatchCompareResult,
@@ -19,23 +36,6 @@ from app.schemas.patch import (
     PatchJobManifest,
     PatchJobStatus,
     ValidationReportOut,
-)
-from app.services.mount_patch_builder import MountPatchBuilderError
-from app.services.mount_preview import build_patch_preview
-from app.services.patch_artifacts import load_job_artifacts
-from app.services.patch_audit import load_audit_by_job
-from app.services.patch_batches import list_patch_batches
-from app.services.patch_compare import compare_batches
-from app.services.patch_exporter import (
-    SUPPORTED_PATCH_RESOURCE_TYPES,
-    get_patch_job,
-    has_validation_report,
-    list_patch_jobs,
-)
-from app.services.patch_plans import build_live_plans, load_stored_plans
-from app.services.patch_reports import (
-    load_validation_report_by_batch,
-    load_validation_report_by_job,
 )
 
 router = APIRouter(prefix="/api/patches", tags=["patches"])

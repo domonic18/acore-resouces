@@ -12,12 +12,12 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
+from app.audit.patch import load_audit_by_batch
 from app.schemas.patch import (
     BatchCompareFileEntry,
     BatchCompareJobEntry,
     BatchCompareResult,
 )
-from app.services.patch_audit import load_audit_by_batch
 
 
 def _file_hashes(report: dict[str, Any]) -> dict[str, str | None]:

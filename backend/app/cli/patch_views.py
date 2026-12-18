@@ -9,9 +9,9 @@ from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
 
+from app.patches.db_applier import JobApplyReport
+from app.patches.lineup import LineupSnapshot, lineup_job_id
 from app.schemas.resource import STAGE_LABELS, Resource, ResourceStage
-from app.services.patch_db_applier import JobApplyReport
-from app.services.patch_lineup import LineupSnapshot, lineup_job_id
 
 console = Console()
 

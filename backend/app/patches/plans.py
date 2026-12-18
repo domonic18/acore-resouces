@@ -14,12 +14,12 @@ import yaml
 
 from app.core.config import settings
 from app.core.json_io import load_json
-from app.schemas.patch import DBCPlan, JobPlansOut, SQLPlan
-from app.services import patch_store
-from app.services.mount_patch_builder import (
+from app.patches import store
+from app.patches.mount_builder import (
     MountPatchBuilderError,
     build_job_context,
 )
+from app.schemas.patch import DBCPlan, JobPlansOut, SQLPlan
 
 
 def load_stored_plans(job_id: str) -> JobPlansOut:
@@ -82,7 +82,7 @@ def build_live_plans(job_id: str) -> JobPlansOut:
 
 def _check_job_id(job_id: str) -> None:
     """校验任务 ID 合法性，防止路径穿越。"""
-    if not patch_store.is_job_id(job_id):
+    if not store.is_job_id(job_id):
         raise FileNotFoundError(f"任务 {job_id} 不存在")
 
 

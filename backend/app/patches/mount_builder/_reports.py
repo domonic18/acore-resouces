@@ -11,12 +11,11 @@ from app.core import paths
 from app.core.config import settings
 from app.core.json_io import save_json
 from app.core.path_display import project_rel
-from app.services import patch_store, workspace_cleaner
-from app.services.patch_context import JobContext
+from app.patches import store, workspace_cleaner
+from app.patches.build_log import log
+from app.patches.context import JobContext, write_yaml
 
 from ._checks import JobValidation
-from ._context import write_yaml
-from ._logging import log
 from ._sql import SQL_TYPE_LABELS
 from ._validation import validate_job
 
@@ -130,7 +129,7 @@ def update_job_records(
         }
         manifest["artifacts"] = artifacts
         if not dry_run:
-            patch_store.write_job(ctx.job_dir, manifest)
+            store.write_job(ctx.job_dir, manifest)
 
 
 def prune_old_builds(current_batch: str) -> None:

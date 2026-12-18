@@ -19,14 +19,13 @@ from app.core.config import settings
 from app.core.paths import wow_dbc_dir as default_wow_dbc_dir
 from app.dbc.reader import load_dbc_record_ids
 from app.dbc.registry import PRUNE_MIN_IDS
+from app.patches.client_state import ClientState, dbc_ids, get_client_state
+from app.patches.context import sanitize_model_folder
+from app.patches.dbc_merge import sort_records_by_id
+from app.patches.errors import MountPatchBuilderError
+from app.patches.exporter import build_dbc_plan
 from app.schemas.resource import Resource
-from app.services.client_state import ClientState, dbc_ids, get_client_state
-from app.services.dbc_merge import sort_records_by_id
-from app.services.patch_errors import MountPatchBuilderError
-from app.services.patch_exporter import build_dbc_plan
 from wow_dbc_tool import DBCFile
-
-from ._context import sanitize_model_folder
 
 _MODULE_DIR_RE = re.compile(r"^(\d{4})_(.+)$")
 _INIT_MARKER = ".release-split-initialized"

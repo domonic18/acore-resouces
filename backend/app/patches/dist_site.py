@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from app.core import paths
-from app.services.patch_store import PatchStoreError, load_batch_manifest
+from app.patches.store import PatchStoreError, load_batch_manifest
 
 # PATCH-able 元数据字段（changelog 真相源是 changelog.md 文件）
 EDITABLE_META_FIELDS = ("changelog", "mount_count", "file_count", "generated_at")

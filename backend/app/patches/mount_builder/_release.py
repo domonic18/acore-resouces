@@ -1,6 +1,6 @@
 """发布流水线（``patch build --release``）。
 
-输入是 YAML 阵容（``patch_lineup.derive_lineup``）而非任务列表：发布区三棵树
+输入是 YAML 阵容（``lineup.derive_lineup``）而非任务列表：发布区三棵树
 ——wow-dbc 工作区、模块 ``mounts/`` SQL、批次 MPQ——重建为阵容的纯函数，
 跑完一次 ``--release``，三处的 ``git status`` 差异就是本次发布的内容差异
 （docs/arch/06 §四）。
@@ -25,23 +25,22 @@ from app.core.config import settings
 from app.core.json_io import save_json
 from app.core.path_display import project_rel
 from app.core.paths import sql_mounts_dir
-from app.resources import changelog
-from app.schemas.resource import Resource
-from app.services.patch_audit import write_audit_report
-from app.services.patch_context import JobContext
-from app.services.patch_errors import DBCConflictError, ReleasePreflightError
-from app.services.patch_exporter import create_patch_job
-from app.services.patch_lineup import (
+from app.patches.audit_report import write_audit_report
+from app.patches.build_log import log, phase, progress
+from app.patches.context import JobContext, context_from_resource, ensure_sql_symlink
+from app.patches.errors import DbcConflictError, ReleasePreflightError
+from app.patches.exporter import create_patch_job
+from app.patches.lineup import (
     LineupSnapshot,
     compute_lineup_shrink,
     derive_lineup,
     lineup_job_id,
     load_release_resources,
 )
+from app.resources import changelog
+from app.schemas.resource import Resource
 
-from ._context import context_from_resource, ensure_sql_symlink
 from ._dbc import apply_dbc_operations, check_conflicts, collect_dbc_operations
-from ._logging import log, phase, progress
 from ._mpq import build_mpq
 from ._prune import (
     PRUNE_MIN_IDS,
@@ -97,7 +96,7 @@ def _collect_and_check(
             f"{job_id}: " + ", ".join(f"{dbc}#{rid}" for dbc, rid in items)
             for job_id, items in conflicts.items()
         )
-        raise DBCConflictError(
+        raise DbcConflictError(
             f"存在 DBC ID 冲突，停止发布构建：{details}", job_ids=sorted(conflicts)
         )
     return grouped
@@ -362,7 +361,7 @@ def run_release_pipeline(
 
     Raises:
         ReleasePreflightError: 现役补丁含非阵容 job 且未确认收缩（零写入）。
-        DBCConflictError: 阵容内 DBC ID 冲突。
+        DbcConflictError: 阵容内 DBC ID 冲突。
     """
     phase("lineup")
     resources = _load_resources()

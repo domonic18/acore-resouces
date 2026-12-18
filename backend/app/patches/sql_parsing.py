@@ -1,7 +1,7 @@
 """SQL 文件共享解析常量与字面量助手。
 
-补丁 SQL 生成（mount_patch_builder._sql）与调试任务 SQL 校验/回滚
-（patch_db_applier）共用同一套 INSERT 解析与自定义物品边界。
+补丁 SQL 生成（mount_builder._sql）与调试任务 SQL 校验/回滚
+（db_applier）共用同一套 INSERT 解析与自定义物品边界。
 """
 
 from __future__ import annotations

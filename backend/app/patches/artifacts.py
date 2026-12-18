@@ -11,10 +11,10 @@ from typing import Any
 
 from app.core import paths
 from app.core.path_display import project_abs, project_rel
+from app.patches import store
+from app.patches.batches import list_patch_batches
+from app.patches.store import find_batch_for_job
 from app.schemas.patch import ArtifactEntry, JobArtifactsOut
-from app.services import patch_store
-from app.services.patch_batches import list_patch_batches
-from app.services.patch_reports import find_batch_for_job
 
 # 批次目录内随包分发的说明文件
 BATCH_META_FILES: tuple[tuple[str, str], ...] = (
@@ -36,9 +36,9 @@ def load_job_artifacts(job_id: str) -> JobArtifactsOut:
     Raises:
         FileNotFoundError: 任务不存在。
     """
-    if not patch_store.is_job_id(job_id):
+    if not store.is_job_id(job_id):
         raise FileNotFoundError(f"任务 {job_id} 不存在")
-    manifest = patch_store.read_job_by_id(job_id)
+    manifest = store.read_job_by_id(job_id)
     if manifest is None:
         raise FileNotFoundError(f"任务 {job_id} 不存在")
 

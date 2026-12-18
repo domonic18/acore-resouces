@@ -3,7 +3,7 @@
 清理目标限定为白名单目录，真相源与 `workspace/dist/` 永不在范围内：
 - `workspace/patch-jobs/{job_id}/`（任务记录）——默认不碰，`include_jobs=True`
   才纳入；requested、发布阵容、所在调试批次本次仍保留的 generated 任务永不
-  删除——阵容是 `patch_lineup.derive_lineup()` 从 YAML 推出的，
+  删除——阵容是 `lineup.derive_lineup()` 从 YAML 推出的，
   ``patch build --release`` 直接以这些任务目录为输入，删了下次发布就得重建；
   `generated` 是每次构建后的终态，不能单独当「在调」判据
 - `workspace/mpq/{batch}/`（未发布的批次构建产物）
@@ -34,9 +34,9 @@ from typing import Any
 from app.core import paths
 from app.core.config import settings
 from app.core.path_display import project_abs, project_rel
+from app.patches import lineup, store
+from app.patches.publisher import SUPERSEDED_RETAIN, is_batch_published
 from app.schemas.patch import PatchJobStatus
-from app.services import patch_lineup, patch_store
-from app.services.patch_publisher import SUPERSEDED_RETAIN, is_batch_published
 
 logger = logging.getLogger(__name__)
 
@@ -90,7 +90,7 @@ def _is_production_batch(batch_dir: Path) -> bool:
         paths.mpq_dir() / batch_dir.name,
         paths.dist_dir() / batch_dir.name,
     )
-    return any(patch_lineup.batch_mode(candidate) == "production" for candidate in candidates)
+    return any(lineup.batch_mode(candidate) == "production" for candidate in candidates)
 
 
 def _protected_latest(keep_latest: int) -> set[str]:
@@ -120,17 +120,17 @@ def _archived_report_guard() -> dict[str, bool]:
 
 def _job_status(job_dir: Path) -> PatchJobStatus | None:
     """读 job.json 的 status；文件缺失/损坏或没写状态返回 None（不可读）。"""
-    data = patch_store.read_job(job_dir)
+    data = store.read_job(job_dir)
     if data is None or not data.get("status"):
         return None
-    return patch_store.normalize_job_status(data.get("status"))
+    return store.normalize_job_status(data.get("status"))
 
 
 def _jobs_in_batches(batch_names: set[str]) -> set[str]:
     """mpq/ 下给定批次 manifest 声明的 job id 并集。"""
     jobs: set[str] = set()
     for name in batch_names:
-        jobs |= patch_lineup.batch_job_ids(paths.mpq_dir() / name)
+        jobs |= lineup.batch_job_ids(paths.mpq_dir() / name)
     return jobs
 
 
@@ -265,11 +265,11 @@ def _job_record_targets(
     """
     targets: list[dict[str, Any]] = []
     skipped: list[dict[str, Any]] = []
-    lineup_job_ids = patch_lineup.derive_lineup().job_ids
+    lineup_job_ids = lineup.derive_lineup().job_ids
     for job_dir in sorted(settings.patch_jobs_dir.iterdir()):
         if not job_dir.is_dir():
             continue
-        if not patch_store.is_job_id(job_dir.name):
+        if not store.is_job_id(job_dir.name):
             skipped.append({"path": project_rel(job_dir), "reason": "非任务目录"})
             continue
         status = _job_status(job_dir)

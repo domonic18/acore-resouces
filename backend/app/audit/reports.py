@@ -1,32 +1,19 @@
 """补丁校验报告读取服务。
 
-构建时由 mount_patch_builder 写出批次级 validation-report.json；
+构建时由 ``app.patches.mount_builder`` 写出批次级 validation-report.json；
 本服务提供按批次与按任务两个加载入口，供 HTTP 层暴露给界面。
 """
 
 from __future__ import annotations
 
-import json
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from app.core import paths
 from app.core.json_io import load_json
 from app.core.path_display import project_abs
+from app.patches.store import find_batch_for_job, is_job_id, read_job_by_id
 from app.schemas.patch import ValidationReportOut
-from app.services import patch_store
-
-
-@dataclass
-class _BatchIndexCache:
-    """「任务 ID → 批次号」索引的进程级缓存，按 reports 目录路径与 mtime 失效。"""
-
-    stamp: tuple[str, float] | None = None
-    index: dict[str, str] | None = None
-
-
-_batch_index = _BatchIndexCache()
 
 
 def load_validation_report_by_batch(batch: str) -> ValidationReportOut:
@@ -49,54 +36,6 @@ def load_validation_report_by_batch(batch: str) -> ValidationReportOut:
     return _to_report(load_json(report_path), batch=batch, path=report_path)
 
 
-def find_batch_for_job(job_id: str) -> str | None:
-    """找出包含指定任务的批次号。
-
-    任务的 job.json 里登记了产物路径，正常情况下直接查得到报告；
-    但任务被重新创建过（旧实现会清空 artifacts）时登记就丢了——
-    这时从批次报告里反查，报告本身仍然覆盖该任务。
-
-    Args:
-        job_id: 补丁任务 ID。
-
-    Returns:
-        批次号；找不到时返回 None。
-    """
-    return _job_batch_index().get(job_id)
-
-
-def _job_batch_index() -> dict[str, str]:
-    """构建「任务 ID → 批次号」索引（按 reports 目录路径与 mtime 缓存）。"""
-    reports_dir = paths.reports_dir()
-    if not reports_dir.exists():
-        return {}
-
-    stamp = (str(reports_dir), reports_dir.stat().st_mtime)
-    if _batch_index.index is not None and _batch_index.stamp == stamp:
-        return _batch_index.index
-
-    index: dict[str, str] = {}
-    for batch_dir in sorted(reports_dir.iterdir()):
-        if not batch_dir.is_dir():
-            continue
-        report_path = batch_dir / "validation-report.json"
-        if not report_path.exists():
-            continue
-        try:
-            report = load_json(report_path)
-        except (json.JSONDecodeError, OSError):
-            continue
-        for job in report.get("jobs", []) or []:
-            job_id = job.get("job_id")
-            if job_id:
-                # 按目录名升序遍历，后者更新——保留最新批次
-                index[str(job_id)] = batch_dir.name
-
-    _batch_index.index = index
-    _batch_index.stamp = stamp
-    return index
-
-
 def load_validation_report_by_job(job_id: str) -> ValidationReportOut:
     """按任务 ID 读取其所属批次的校验报告切片。
 
@@ -112,9 +51,9 @@ def load_validation_report_by_job(job_id: str) -> ValidationReportOut:
     Raises:
         FileNotFoundError: 任务不存在，或任何批次报告里都找不到该任务。
     """
-    if not patch_store.is_job_id(job_id):
+    if not is_job_id(job_id):
         raise FileNotFoundError(f"任务 {job_id} 不存在")
-    manifest = patch_store.read_job_by_id(job_id)
+    manifest = read_job_by_id(job_id)
     if manifest is None:
         raise FileNotFoundError(f"任务 {job_id} 不存在")
 

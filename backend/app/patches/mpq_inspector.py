@@ -29,9 +29,9 @@ from typing import Any
 from app.core import paths as patch_paths
 from app.core.config import settings
 from app.core.path_display import display_path, project_rel_strict
-from app.services import patch_store
-from app.services.patch_exporter import get_patch_job, update_patch_job_status
-from app.services.patch_store import BatchManifest
+from app.patches import store
+from app.patches.exporter import get_patch_job, update_patch_job_status
+from app.patches.store import BatchManifest
 
 logger = logging.getLogger(__name__)
 
@@ -132,9 +132,9 @@ def _load_manifest(batch: str) -> BatchManifest | None:
     两个根下都没有文件返回 None；有文件但损坏时为空清单（``empty``）。
     """
     for root in _archive_roots().values():
-        candidate = root / batch / patch_store.MANIFEST_JSON
+        candidate = root / batch / store.MANIFEST_JSON
         if candidate.is_file():
-            return patch_store.load_batch_manifest(candidate.parent)
+            return store.load_batch_manifest(candidate.parent)
     return None
 
 

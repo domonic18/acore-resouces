@@ -26,10 +26,10 @@ from typing import Any
 
 from app.core.config import settings
 from app.dbc.query import load_item_display_icons, load_spell_icon_names
+from app.patches.client_state import ClientState
+from app.patches.dbc_merge import merge_client_table
 from app.preview.icon_index import find_icon_path
 from app.schemas.resource import Resource
-from app.services.client_state import ClientState
-from app.services.dbc_merge import merge_client_table
 
 # 图标基础设施 DBC：客户端解析图标链的必备表，每个补丁都随包分发。
 ICON_INFRA_DBC_FILES = ("SpellIcon.dbc", "ItemDisplayInfo.dbc")

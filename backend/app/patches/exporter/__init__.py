@@ -2,7 +2,7 @@
 
 补丁任务目录仅包含轻量的 job.json（任务元数据与状态），
 资源定义的唯一真相源始终是 data/resources/ 下的 YAML 文件；
-DBC/SQL 计划由补丁构建阶段（mount_patch_builder）现场从真相源生成，
+DBC/SQL 计划由补丁构建阶段（app.patches.mount_builder）现场从真相源生成，
 本模块只提供 build_dbc_plan / build_sql_plan / build_assets_json 三个纯函数。
 
 同时提供补丁任务的查询和状态更新能力。
@@ -26,6 +26,13 @@ from app.dbc.registry import (
     VEHICLE,
     VEHICLE_SEAT,
 )
+from app.patches.store import (
+    find_batch_for_job,
+    is_job_id,
+    normalize_job_status,
+    read_job,
+    write_job,
+)
 from app.preview.asset_resolver import resolve_resource_assets
 from app.preview.texture_variations import TEXTURE_VARIATION_DBC_FIELDS, TEXTURE_VARIATION_FIELDS
 from app.resources.asset_closure import compute_closure
@@ -40,8 +47,6 @@ from app.schemas.patch import (
 )
 from app.schemas.resource import Mount, Resource
 from app.schemas.vehicle import OFFICIAL_MULTI_SEAT_VEHICLE_IDS
-from app.services.patch_reports import find_batch_for_job
-from app.services.patch_store import is_job_id, normalize_job_status, read_job, write_job
 
 # 掉落来源（DropInfo.source）→ AzerothCore 掉落表；新增来源必须在此登记，不再 else 兜底
 LOOT_TABLE_BY_SOURCE: dict[str, str] = {
@@ -596,7 +601,7 @@ class ZeroRefFinding:
 def scan_zero_ref_warnings(dbc_plan: DBCPlan) -> list[ZeroRefFinding]:
     """扫描 DBC 计划中写入 0 的除零雷区字段。
 
-    预检（mount_preview）与构建校验（mount_patch_builder）共用本扫描，
+    预检（app.audit.mount_view）与构建校验（app.patches.mount_builder）共用本扫描，
     保证两处判定一致。
     """
     findings: list[ZeroRefFinding] = []
@@ -833,7 +838,7 @@ def create_patch_job(resource_type: str, resource_id: int) -> PatchJobManifest:
     if existing is not None and existing.get("job_id"):
         # job.json 可能被 builder/外部脚本裸写成枚举外状态（如剔除时代的
         # cancelled），直传会让 model_validate 抛错、整个 export 500——
-        # 状态归一化统一走 patch_store.normalize_job_status。
+        # 状态归一化统一走 store.normalize_job_status。
         existing = {**existing, "status": normalize_job_status(existing.get("status"))}
         manifest = PatchJobManifest.model_validate(existing)
         manifest.resource_name = resource.official_db.name or resource.model_folder

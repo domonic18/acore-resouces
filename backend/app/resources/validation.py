@@ -220,14 +220,6 @@ class DuplicateIdIssue:
     resources: list[tuple[int, str]]
 
 
-class DuplicateIdError(Exception):
-    """发现资源间存在重复的唯一 ID。"""
-
-    def __init__(self, issues: list[DuplicateIdIssue]) -> None:
-        self.issues = issues
-        super().__init__(f"发现 {len(issues)} 组重复 ID")
-
-
 # 坐骑资源中需要全局唯一的 ID 字段。
 MOUNT_UNIQUE_ID_FIELDS: list[UniqueIdField] = [
     UniqueIdField("dbc", "creature_model_data", "id"),

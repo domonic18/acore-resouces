@@ -13,8 +13,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
+from app.patches.db_applier import DbApplyError, run_mysql
 from app.schemas.resource import Mount
-from app.services.patch_db_applier import DbApplyError, run_mysql
 
 TABLE_CREATURE_TEMPLATE = "creature_template"
 TABLE_CREATURE_MODEL_INFO = "creature_model_info"

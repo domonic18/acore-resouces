@@ -19,7 +19,9 @@ from typing import Any
 from app.core import paths
 from app.core.config import settings
 from app.dbc.reader import load_dbc_record_ids
-from app.resources import store
+from app.patches import db_applier, store
+from app.patches.exporter import build_dbc_plan
+from app.resources import store as resource_store
 from app.schemas.patch import BatchMode
 from app.schemas.resource import (
     ADDED_STATUS_LABELS,
@@ -27,8 +29,6 @@ from app.schemas.resource import (
     DebugStatus,
     Resource,
 )
-from app.services import patch_db_applier, patch_store
-from app.services.patch_exporter import build_dbc_plan
 from wow_dbc_tool import DBCFile
 
 # 当前发布范围（docs/arch/06「不在范围」：宠物/NPC 发布流程现状不变）
@@ -38,11 +38,15 @@ RELEASE_RESOURCE_TYPES: tuple[str, ...] = ("mount",)
 def load_release_resources(resource_types: Sequence[str] | None = None) -> list[Resource]:
     """读取发布范围内的全部资源 YAML（按类型名过滤，不按模型类写死）。"""
     types = tuple(resource_types) if resource_types is not None else RELEASE_RESOURCE_TYPES
-    return [resource for resource_type in types for resource in store.list_resources(resource_type)]
+    return [
+        resource
+        for resource_type in types
+        for resource in resource_store.list_resources(resource_type)
+    ]
 
 
 def lineup_job_id(resource: Resource) -> str:
-    """阵容 job id 与 patch_exporter._build_job_id 同口径。"""
+    """阵容 job id 与 exporter._build_job_id 同口径。"""
     return f"{resource.resource_type}_{resource.id:04d}"
 
 
@@ -106,13 +110,13 @@ def derive_lineup(resources: Sequence[Resource] | None = None) -> LineupSnapshot
 
 
 def batch_mode(batch_dir: Path) -> BatchMode | None:
-    """批次身份（``patch_store.BatchManifest.mode``，按 staging / production 判定）。"""
-    return patch_store.load_batch_manifest(batch_dir).mode
+    """批次身份（``store.BatchManifest.mode``，按 staging / production 判定）。"""
+    return store.load_batch_manifest(batch_dir).mode
 
 
 def batch_obfuscation(batch_dir: Path) -> str | None:
     """批次 manifest 登记的混淆等级；缺失或非法值返回 None（按未混淆对待）。"""
-    return patch_store.load_batch_manifest(batch_dir).obfuscation
+    return store.load_batch_manifest(batch_dir).obfuscation
 
 
 def _published_batches(dist_dir: Path) -> list[Path]:
@@ -123,7 +127,7 @@ def _published_batches(dist_dir: Path) -> list[Path]:
 
 def batch_job_ids(batch_dir: Path) -> frozenset[str]:
     """批次 manifest 声明的 job id 集合；manifest 缺失/损坏返回空集。"""
-    return patch_store.load_batch_manifest(batch_dir).job_ids
+    return store.load_batch_manifest(batch_dir).job_ids
 
 
 def current_dist_jobs(dist_dir: Path | None = None) -> frozenset[str]:
@@ -148,7 +152,7 @@ def compute_lineup_shrink(
 def _batches_containing(job_id: str, root: Path) -> list[dict[str, Any]]:
     found: list[dict[str, Any]] = []
     for batch_dir in paths.batch_dirs(root):
-        manifest = patch_store.load_batch_manifest(batch_dir)
+        manifest = store.load_batch_manifest(batch_dir)
         if job_id in manifest.job_ids:
             found.append({"batch_id": batch_dir.name, "mode": manifest.mode})
     return found
@@ -159,10 +163,10 @@ def _test_db_item_state(entry: int | None) -> dict[str, Any]:
     if entry is None:
         return {"imported": None, "error": "YAML 未声明 db.item_template.entry"}
     try:
-        out = patch_db_applier.run_mysql(
+        out = db_applier.run_mysql(
             f"SELECT COUNT(*) FROM `item_template` WHERE `entry` = {int(entry)};"
         )
-    except patch_db_applier.DbApplyError as exc:
+    except db_applier.DbApplyError as exc:
         return {"imported": None, "error": str(exc)}
     return {"imported": out.strip() not in ("", "0"), "error": None}
 
@@ -225,11 +229,11 @@ def collect_mount_status(resource_id: int, *, resource_type: str = "mount") -> d
     Raises:
         LookupError: 资源不存在。
     """
-    resource = store.load_resource(resource_type, resource_id)
+    resource = resource_store.load_resource(resource_type, resource_id)
     if resource is None:
         raise LookupError(f"未找到 {resource_type} ID={resource_id}")
     job_id = lineup_job_id(resource)
-    job = patch_store.read_job_by_id(job_id)
+    job = store.read_job_by_id(job_id)
     return {
         "resource_id": resource.id,
         "job_id": job_id,
@@ -239,7 +243,7 @@ def collect_mount_status(resource_id: int, *, resource_type: str = "mount") -> d
         "stage": resource.stage,
         "stage_label": resource.stage_label,
         "in_lineup": resource.in_lineup,
-        "job": {"status": patch_store.normalize_job_status(job.get("status"))} if job else None,
+        "job": {"status": store.normalize_job_status(job.get("status"))} if job else None,
         "staging_batches": _batches_containing(job_id, paths.mpq_dir()),
         "production_batches": _batches_containing(job_id, paths.dist_dir()),
         "in_production_batch": job_id in current_dist_jobs(),

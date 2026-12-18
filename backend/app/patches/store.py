@@ -21,11 +21,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
 
+from app.core import paths
 from app.core.config import settings
 from app.core.json_io import load_json, save_json
 from app.schemas.patch import BatchMode, PatchJobStatus
 
-# 与 patch_exporter._build_job_id 的产出一致：{resource_type}_{id:04d}
+# 与 app.patches.exporter._build_job_id 的产出一致：{resource_type}_{id:04d}
 JOB_ID_PATTERN = re.compile(r"^[a-z]+_\d{4}$")
 JOB_STATUSES: frozenset[str] = frozenset({"requested", "generated", "applied", "failed"})
 JOB_JSON = "job.json"
@@ -213,3 +214,65 @@ def load_batch_manifest(batch_dir: Path, *, strict: bool = False) -> BatchManife
         except PatchStoreError:
             return BatchManifest(data={}, path=path)
     return BatchManifest(data=_read_dict(path), path=path)
+
+
+# ------------------------------------------------------ 任务 → 批次索引
+
+
+@dataclass
+class _BatchIndexCache:
+    """「任务 ID → 批次号」索引的进程级缓存，按 reports 目录路径与 mtime 失效。"""
+
+    stamp: tuple[str, float] | None = None
+    index: dict[str, str] | None = None
+
+
+_batch_index = _BatchIndexCache()
+
+
+def find_batch_for_job(job_id: str) -> str | None:
+    """找出包含指定任务的批次号。
+
+    任务的 job.json 里登记了产物路径，正常情况下直接查得到报告；
+    但任务被重新创建过（旧实现会清空 artifacts）时登记就丢了——
+    这时从批次报告里反查，报告本身仍然覆盖该任务。
+
+    Args:
+        job_id: 补丁任务 ID。
+
+    Returns:
+        批次号；找不到时返回 None。
+    """
+    return _job_batch_index().get(job_id)
+
+
+def _job_batch_index() -> dict[str, str]:
+    """构建「任务 ID → 批次号」索引（按 reports 目录路径与 mtime 缓存）。"""
+    reports_dir = paths.reports_dir()
+    if not reports_dir.exists():
+        return {}
+
+    stamp = (str(reports_dir), reports_dir.stat().st_mtime)
+    if _batch_index.index is not None and _batch_index.stamp == stamp:
+        return _batch_index.index
+
+    index: dict[str, str] = {}
+    for batch_dir in sorted(reports_dir.iterdir()):
+        if not batch_dir.is_dir():
+            continue
+        report_path = batch_dir / "validation-report.json"
+        if not report_path.exists():
+            continue
+        try:
+            report = load_json(report_path)
+        except (json.JSONDecodeError, OSError):
+            continue
+        for job in report.get("jobs", []) or []:
+            job_id = job.get("job_id")
+            if job_id:
+                # 按目录名升序遍历，后者更新——保留最新批次
+                index[str(job_id)] = batch_dir.name
+
+    _batch_index.index = index
+    _batch_index.stamp = stamp
+    return index

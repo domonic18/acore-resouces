@@ -9,9 +9,12 @@
 - wow-dbc-tool（Python API / CLI）用于 DBC 读写。
 - tools/wow-mpq-cli/build/bin/mpqcli 用于 MPQ 打包。
 
+进度日志与回调注册在 ``app.patches.build_log``，job 发现 / 通用 IO 助手与
+JobContext 在 ``app.patches.context``。
+
 公共接口（本 `__init__` 显式导出，全部为非下划线名）：
 常量 CUSTOM_ITEM_MIN_ENTRY / LOOT_TABLES / REQUIRED_DBC_FILES；错误类型
-DBCConflictError / MountPatchBuilderError / ReleasePreflightError；数据类
+DbcConflictError / MountPatchBuilderError / ReleasePreflightError；数据类
 JobContext / JobValidation / SqlFileResult / SqlGenResult / ValidationResult；
 路径函数 sql_link_dir / sql_mounts_dir / wow_dbc_dir；上下文与 IO
 build_job_context / context_from_resource / ensure_sql_symlink / find_jobs /
@@ -23,8 +26,6 @@ generate_sql / is_custom_item / job_item_entry / update_job_records /
 validate_job / write_validation_report；构建入口 build_mount_patches。
 
 包结构：
-- `_logging`         构建进度日志与回调注册
-- `_context`         job 发现 / 通用 IO 助手（JobContext 在 app.services.patch_context）
 - `_dbc`             DBC 计划汇总、冲突检查与源 DBC 编辑
 - `_sql`             坐骑 SQL 文件生成
 - `_mpq`             MPQ 打包与 manifest / readme
@@ -43,16 +44,8 @@ from app.core.json_io import load_json, save_json
 from app.core.paths import sql_link_dir, sql_mounts_dir, wow_dbc_dir
 from app.dbc.reader import load_dbc_record_ids
 from app.dbc.registry import REQUIRED_DBC_FILES
-from app.services.patch_context import JobContext
-from app.services.patch_errors import (
-    DBCConflictError,
-    MountPatchBuilderError,
-    ReleasePreflightError,
-)
-
-from ._builder import build_mount_patches
-from ._checks import JobValidation, ValidationResult
-from ._context import (
+from app.patches.context import (
+    JobContext,
     build_job_context,
     context_from_resource,
     ensure_sql_symlink,
@@ -60,6 +53,14 @@ from ._context import (
     load_yaml,
     sanitize_model_folder,
 )
+from app.patches.errors import (
+    DbcConflictError,
+    MountPatchBuilderError,
+    ReleasePreflightError,
+)
+
+from ._builder import build_mount_patches
+from ._checks import JobValidation, ValidationResult
 from ._dbc import (
     apply_dbc_operations,
     check_conflicts,
@@ -87,7 +88,7 @@ __all__ = [
     "LOOT_TABLES",
     "REQUIRED_DBC_FILES",
     # 错误类型与数据类
-    "DBCConflictError",
+    "DbcConflictError",
     "JobContext",
     "JobValidation",
     "MountPatchBuilderError",

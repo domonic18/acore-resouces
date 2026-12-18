@@ -37,7 +37,8 @@ from typing import Any
 import yaml
 
 from app.core.config import settings
-from app.services.client_state import (
+from app.core.errors import AppError
+from app.patches.client_state import (
     ClientState,
     ResolvedFile,
     dbc_ids,
@@ -55,7 +56,7 @@ logger = logging.getLogger(__name__)
 DBFilesClient_PREFIX = "dbfilesclient\\"
 
 
-class DbcMergeError(RuntimeError):
+class DbcMergeError(AppError):
     """DBC 合并失败（表无法装载 / 缺 schema 无法补行 / 合并后仍缺客户端行）。"""
 
 

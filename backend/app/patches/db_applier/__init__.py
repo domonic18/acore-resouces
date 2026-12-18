@@ -33,8 +33,9 @@ from pathlib import Path
 from typing import Any
 
 from app.core.config import settings
-from app.services.patch_store import is_job_id
-from app.services.sql_parsing import CUSTOM_ITEM_MIN_ENTRY, INSERT_RE, split_sql_values
+from app.core.errors import AppError
+from app.patches.sql_parsing import CUSTOM_ITEM_MIN_ENTRY, INSERT_RE, split_sql_values
+from app.patches.store import is_job_id
 
 logger = logging.getLogger(__name__)
 
@@ -52,7 +53,7 @@ STATUS_PENDING = "pending"
 STATE_MODULE = "MODULE"
 
 
-class DbApplyError(RuntimeError):
+class DbApplyError(AppError):
     """数据库导入失败。"""
 
 

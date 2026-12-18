@@ -22,7 +22,7 @@ from app.schemas.vehicle import (
 from ._checks import ValidationResult, find_sql_record
 from ._dbc import record_by_id
 
-# Spell.dbc 效果 / 光环编号；与 patch_exporter 注入模板（WATER_WALK_EFFECT_FIELDS /
+# Spell.dbc 效果 / 光环编号；与 app.patches.exporter 注入模板（WATER_WALK_EFFECT_FIELDS /
 # SWIM_SPEED_EFFECT_FIELDS）一致
 SPELL_EFFECT_APPLY_AURA = 6
 SPELL_AURA_WATER_WALK = 104

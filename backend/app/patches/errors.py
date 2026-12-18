@@ -1,13 +1,15 @@
 """补丁构建共享错误类型。
 
-下沉到低层模块，供 patch_exporter 等与 mount_patch_builder 包
-无循环依赖的服务直接引用。
+下沉到低层模块，供 exporter 等与 mount_builder 包
+无循环依赖的模块直接引用。
 """
 
 from __future__ import annotations
 
+from app.core.errors import AppError
 
-class MountPatchBuilderError(Exception):
+
+class MountPatchBuilderError(AppError):
     """坐骑补丁构建过程中的通用错误。"""
 
     def __init__(self, message: str, job_ids: list[str] | None = None) -> None:
@@ -16,7 +18,7 @@ class MountPatchBuilderError(Exception):
         self.job_ids = job_ids or []
 
 
-class DBCConflictError(MountPatchBuilderError):
+class DbcConflictError(MountPatchBuilderError):
     """检测到 DBC 记录 ID 冲突。"""
 
 

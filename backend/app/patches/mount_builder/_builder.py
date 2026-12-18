@@ -11,14 +11,13 @@ from pathlib import Path
 from typing import Any
 
 from app.core.config import settings
+from app.patches.audit_report import write_audit_report
+from app.patches.build_log import log, phase, progress, reset_callbacks, set_callbacks
+from app.patches.context import JobContext, find_jobs
+from app.patches.errors import DbcConflictError, MountPatchBuilderError
 from app.resources import changelog
-from app.services.patch_audit import write_audit_report
-from app.services.patch_context import JobContext
-from app.services.patch_errors import DBCConflictError, MountPatchBuilderError
 
-from ._context import find_jobs
 from ._dbc import apply_dbc_operations, check_conflicts, collect_dbc_operations
-from ._logging import log, phase, progress, reset_callbacks, set_callbacks
 from ._mpq import build_mpq
 from ._release import run_release_pipeline
 from ._reports import (
@@ -73,7 +72,7 @@ def build_mount_patches(
 
     Raises:
         ReleasePreflightError: 发布预检未通过（尚未改动任何文件）。
-        DBCConflictError: 检测到 DBC ID 冲突。
+        DbcConflictError: 检测到 DBC ID 冲突。
         MountPatchBuilderError: 其他构建错误（含未知的混淆等级）。
     """
     if obfuscation is None:
@@ -118,7 +117,7 @@ def _build_mount_patches_impl(
     conflicts = check_conflicts(grouped_ops)
     if conflicts:
         _log_conflicts(conflicts)
-        raise DBCConflictError("存在 DBC ID 冲突，停止构建。", job_ids=sorted(conflicts))
+        raise DbcConflictError("存在 DBC ID 冲突，停止构建。", job_ids=sorted(conflicts))
     log("无冲突。\n")
 
     _dump_or_clear_plans(contexts, dry_run)

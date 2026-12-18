@@ -22,19 +22,19 @@ from app.core.config import settings
 from app.core.json_io import save_json
 from app.core.paths import wow_dbc_dir
 from app.dbc.registry import REQUIRED_DBC_FILES, VEHICLE, VEHICLE_DBC_FAMILY
+from app.patches.build_log import log
+from app.patches.client_state import ClientState, get_client_state
+from app.patches.context import JobContext
+from app.patches.dbc_merge import DbcMergeError, RetiredRows, merge_client_table
+from app.patches.errors import MountPatchBuilderError
+from app.patches.exporter import SUPPORTED_PATCH_RESOURCE_TYPES
+from app.patches.icon_infra import stage_icon_infrastructure
+from app.patches.mpq_obfuscator import MpqObfuscationError, obfuscate_mpq_file
 from app.resources.store import list_resources
 from app.schemas.patch import BatchMode
 from app.schemas.resource import Resource
-from app.services.client_state import ClientState, get_client_state
-from app.services.dbc_merge import DbcMergeError, RetiredRows, merge_client_table
-from app.services.icon_infrastructure import stage_icon_infrastructure
-from app.services.mpq_obfuscator import MpqObfuscationError, obfuscate_mpq_file
-from app.services.patch_context import JobContext
-from app.services.patch_errors import MountPatchBuilderError
-from app.services.patch_exporter import SUPPORTED_PATCH_RESOURCE_TYPES
 
 from ._baseline import stage_patch5_baseline
-from ._logging import log
 
 _GAME_ASSET_EXTENSIONS = {".m2", ".blp", ".anim", ".skin", ".phys"}
 _NON_GAME_ASSET_EXTENSIONS = {".png", ".gif", ".jpg", ".jpeg", ".txt", ".md", ".ini"}

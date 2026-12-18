@@ -20,8 +20,8 @@ from typing import Any
 
 from app.core import paths
 from app.core.config import settings
-from app.services.client_state import MPQCLI_TIMEOUT
-from app.services.patch_errors import MountPatchBuilderError
+from app.patches.client_state import MPQCLI_TIMEOUT
+from app.patches.errors import MountPatchBuilderError
 
 # MPQ 内部文件不进补丁：mpqcli create 会生成自己的清单/属性文件。
 _MPQ_INTERNAL_FILES = ("(listfile)", "(attributes)")

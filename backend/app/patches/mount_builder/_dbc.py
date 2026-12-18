@@ -11,10 +11,10 @@ from typing import Any, cast
 from app.core.paths import wow_dbc_dir
 from app.dbc.reader import load_dbc_record_ids
 from app.dbc.registry import DBC_TABLES
+from app.patches.context import JobContext
+from app.patches.dbc_merge import sort_records_by_id
+from app.patches.errors import MountPatchBuilderError
 from app.schemas.patch import DBCPlan
-from app.services.dbc_merge import sort_records_by_id
-from app.services.patch_context import JobContext
-from app.services.patch_errors import MountPatchBuilderError
 from wow_dbc_tool import DBCFile
 from wow_dbc_tool.core.dbc_record import DBCRecord
 

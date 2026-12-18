@@ -13,14 +13,7 @@ from pydantic import BaseModel, Field
 
 from app.auth.security import AuthUser, require_admin
 from app.core import paths
-from app.schemas.dist import (
-    DistAdminBatchesOut,
-    DistBatchDeleteOut,
-    DistBatchMeta,
-    DistChangelogOut,
-    DistTreeNode,
-)
-from app.services.dist_site import (
+from app.patches.dist_site import (
     BatchNotFoundError,
     DistSiteError,
     build_dist_tree,
@@ -32,6 +25,13 @@ from app.services.dist_site import (
     resolve_debug_download,
     resolve_download,
     update_batch_meta,
+)
+from app.schemas.dist import (
+    DistAdminBatchesOut,
+    DistBatchDeleteOut,
+    DistBatchMeta,
+    DistChangelogOut,
+    DistTreeNode,
 )
 
 router = APIRouter(prefix="/api/dist", tags=["dist"])

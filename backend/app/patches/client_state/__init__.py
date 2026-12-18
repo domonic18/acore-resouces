@@ -11,7 +11,7 @@ MPQ 里的 DBC 是**整文件覆盖**：编号大的补丁里出现同名文件�
 * **patch-5 全量内容基线** ``workspace/patch5-baseline/patch-zhCN-5.mpq``
   —— 1 年前自制的 MCC 全量内容包（29441 文件：发行方图标库、历史坐骑资产、
   18 张 DBC），以发行方档案身份注册、槽位 5。它既是打包的底包（整包铺进
-  staging，见 ``mount_patch_builder._baseline``），也是 DBC 合并的发行方基线；
+  staging，见 ``mount_builder._baseline``），也是 DBC 合并的发行方基线；
 * **正式补丁基线** ``workspace/baseline/baseline.mpq`` + dist 现存批次
   —— publish 成功时滚动的快照，是行保全校验与合并的「我们已发布状态」依据。
 
@@ -42,8 +42,9 @@ from typing import Any
 
 from app.core import paths
 from app.core.config import settings
+from app.core.errors import AppError
 from app.dbc.reader import WDBC_HEADER_SIZE
-from app.services import patch_store
+from app.patches import store
 
 logger = logging.getLogger(__name__)
 
@@ -165,7 +166,7 @@ def mpq_read(archive_path: Path, inner_path: str) -> bytes:
     return proc.stdout
 
 
-class ClientStateError(RuntimeError):
+class ClientStateError(AppError):
     """客户端状态读取失败。"""
 
 
@@ -235,8 +236,8 @@ class ClientState:
                         number = int(meta.get("patch_number") or 0)
                         label = str(meta.get("patch_file") or label)
                 archives.append(ClientArchive(snapshot, ArchiveRole.OURS, number, label))
-            for manifest_path in sorted(paths.dist_dir().glob(f"*/{patch_store.MANIFEST_JSON}")):
-                manifest = patch_store.load_batch_manifest(manifest_path.parent)
+            for manifest_path in sorted(paths.dist_dir().glob(f"*/{store.MANIFEST_JSON}")):
+                manifest = store.load_batch_manifest(manifest_path.parent)
                 if manifest.patch_file is None or manifest.patch_number is None:
                     continue
                 mpq = manifest_path.parent / manifest.patch_file

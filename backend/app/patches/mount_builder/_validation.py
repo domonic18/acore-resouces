@@ -10,9 +10,9 @@ from pathlib import Path
 from typing import Any
 
 from app.core.paths import wow_dbc_dir
+from app.patches.context import JobContext, sanitize_model_folder
+from app.patches.exporter import scan_zero_ref_warnings
 from app.schemas.resource import Mount, Resource
-from app.services.patch_context import JobContext
-from app.services.patch_exporter import scan_zero_ref_warnings
 
 from ._checks import (
     JobValidation,
@@ -21,7 +21,6 @@ from ._checks import (
     is_ascii_path,
     normalize_path,
 )
-from ._context import sanitize_model_folder
 from ._dbc import record_by_id
 from ._feature_checks import (
     check_accessory_tag_consistency,

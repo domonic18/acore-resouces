@@ -16,6 +16,9 @@ from app.core import paths
 from app.core.config import settings
 from app.core.json_io import load_json
 from app.core.paths import MPQ_FILENAME
+from app.patches import store
+from app.patches.lineup import batch_mode
+from app.patches.store import find_batch_for_job
 from app.schemas.patch import (
     BatchMode,
     PatchBatch,
@@ -23,9 +26,6 @@ from app.schemas.patch import (
     PatchBatchJobAudit,
     PatchJobStatus,
 )
-from app.services import patch_store
-from app.services.patch_lineup import batch_mode
-from app.services.patch_reports import find_batch_for_job
 
 PENDING_BATCH_ID = "pending"
 
@@ -54,7 +54,7 @@ def _batch_key(job: dict[str, Any]) -> str:
 def _batch_created_at(key: str, jobs: list[dict[str, Any]]) -> str | None:
     """批次创建时间：优先 mpq manifest.json 的 generated_at，回退 job 时间戳最大值。"""
     if key != PENDING_BATCH_ID:
-        generated = patch_store.load_batch_manifest(paths.mpq_dir() / key).generated_at
+        generated = store.load_batch_manifest(paths.mpq_dir() / key).generated_at
         if generated:
             return generated
     stamps = [
@@ -68,7 +68,7 @@ def _batch_created_at(key: str, jobs: list[dict[str, Any]]) -> str | None:
 
 def _aggregate_status(jobs: list[dict[str, Any]]) -> PatchJobStatus:
     """聚合批次状态：含 failed 优先 failed；全部 generated/applied 才算 generated。"""
-    statuses = {patch_store.normalize_job_status(j.get("status")) for j in jobs}
+    statuses = {store.normalize_job_status(j.get("status")) for j in jobs}
     if "failed" in statuses:
         return "failed"
     if statuses and statuses <= {"generated", "applied"}:
@@ -179,7 +179,7 @@ def list_patch_batches(status: PatchJobStatus | None = None) -> list[PatchBatch]
         for job_dir in sorted(jobs_dir.iterdir()):
             if not job_dir.is_dir():
                 continue
-            job = patch_store.read_job(job_dir)
+            job = store.read_job(job_dir)
             if job is None:
                 continue
             groups.setdefault(_batch_key(job), []).append(job)
@@ -195,7 +195,7 @@ def list_patch_batches(status: PatchJobStatus | None = None) -> list[PatchBatch]
                 job_id=str(j.get("job_id") or "?"),
                 resource_id=int(j.get("resource_id") or 0),
                 resource_name=str(j.get("resource_name") or j.get("resource_model_folder") or "?"),
-                status=patch_store.normalize_job_status(j.get("status")),
+                status=store.normalize_job_status(j.get("status")),
                 completed_at=j.get("completed_at"),
                 summary=j.get("summary"),
                 audit=audits.get(str(j.get("job_id"))),

@@ -38,9 +38,9 @@ from typing import Any
 from app.core import paths
 from app.core.json_io import save_json
 from app.core.path_display import project_rel
-from app.services import client_state, dbc_merge, patch_exporter
-from app.services.patch_lineup import batch_mode, batch_obfuscation
-from app.services.patch_store import PatchStoreError, load_batch_manifest
+from app.patches import client_state, dbc_merge, exporter
+from app.patches.lineup import batch_mode, batch_obfuscation
+from app.patches.store import PatchStoreError, load_batch_manifest
 
 logger = logging.getLogger(__name__)
 
@@ -191,20 +191,18 @@ def _mark_batch_jobs_applied(
     for job_id in job_ids:
         try:
             if new_mpq:
-                manifest = patch_exporter.get_patch_job(job_id)
+                manifest = exporter.get_patch_job(job_id)
                 if manifest is not None:
                     output = dict(manifest.artifacts.output)
                     output["mpq"] = new_mpq
-                    patch_exporter.update_patch_job_status(
+                    exporter.update_patch_job_status(
                         job_id,
                         "applied",
                         summary=f"已发布批次 {batch_name}",
                         output_artifacts=output,
                     )
                     continue
-            patch_exporter.update_patch_job_status(
-                job_id, "applied", summary=f"已发布批次 {batch_name}"
-            )
+            exporter.update_patch_job_status(job_id, "applied", summary=f"已发布批次 {batch_name}")
         except Exception as e:
             logger.warning("任务 %s 标记为 applied 失败：%s", job_id, e)
 

@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from app.core import paths
-from app.services import mpq_inspector, patch_store
+from app.patches import mpq_inspector, store
 
 logger = logging.getLogger(__name__)
 
@@ -104,8 +104,8 @@ def obfuscate_archive(rel: str) -> dict[str, Any]:
         )
 
     try:
-        manifest = patch_store.load_batch_manifest(path.parent, strict=True)
-    except patch_store.PatchStoreError as exc:
+        manifest = store.load_batch_manifest(path.parent, strict=True)
+    except store.PatchStoreError as exc:
         if exc.missing:
             raise MpqObfuscationError(
                 "该档案缺少 manifest.json，无法安全混淆；请重新构建补丁"

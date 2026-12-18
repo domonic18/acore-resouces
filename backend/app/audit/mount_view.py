@@ -13,6 +13,16 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.patches.exporter import (
+    build_assets_json,
+    build_dbc_plan,
+    build_sql_plan,
+    scan_zero_ref_warnings,
+)
+from app.patches.mount_builder import (
+    find_existing_dbc_records,
+    sanitize_model_folder,
+)
 from app.resources.store import list_resources
 from app.resources.validation import (
     check_duplicate_resource_ids,
@@ -30,16 +40,6 @@ from app.schemas.patch import (
     SQLPlan,
 )
 from app.schemas.resource import Resource
-from app.services.mount_patch_builder import (
-    find_existing_dbc_records,
-    sanitize_model_folder,
-)
-from app.services.patch_exporter import (
-    build_assets_json,
-    build_dbc_plan,
-    build_sql_plan,
-    scan_zero_ref_warnings,
-)
 
 
 def build_patch_preview(
