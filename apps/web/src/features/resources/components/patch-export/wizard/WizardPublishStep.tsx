@@ -37,6 +37,16 @@ export function WizardPublishStep({
           </code>
           。发布即上架：发布后玩家立即可在「补丁下载」页下载该补丁。
         </p>
+        <div className="mb-2 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
+          向导构建的是调试批次（mode=staging），不可发布。正式发布：把 YAML
+          状态翻到 testing/official 进入发布阵容后，用 CLI{" "}
+          <code className="font-mono text-text-primary">
+            patch build --release
+          </code>{" "}
+          按阵容生成发布批次，再{" "}
+          <code className="font-mono text-text-primary">patch publish</code>{" "}
+          上架（或在右侧批次列表对发布批次点「发布」）。
+        </div>
 
         <div className="flex flex-wrap items-center gap-4 text-sm">
           <label className="flex items-center gap-2">

@@ -7,16 +7,15 @@ import { useDeleteMpqArchive } from "@/features/mpq/hooks/useDeleteMpqArchive";
 import { useObfuscateMpqArchive } from "@/features/mpq/hooks/useObfuscateMpqArchive";
 import { DeleteArchiveDialog } from "@/features/mpq/components/DeleteArchiveDialog";
 import { ObfuscateArchiveDialog } from "@/features/mpq/components/ObfuscateArchiveDialog";
+import { BatchModeBadge } from "@/components/badges/BatchModeBadge";
 import type { MpqArchiveItem } from "@/shared/types";
 
-const OBFUSCATION_BADGES: Record<
-  string,
-  { label: string; className: string }
-> = {
-  none: { label: "none", className: "badge-gray" },
-  basic: { label: "basic", className: "badge-orange" },
-  encrypted: { label: "encrypted", className: "badge-danger" },
-};
+const OBFUSCATION_BADGES: Record<string, { label: string; className: string }> =
+  {
+    none: { label: "none", className: "badge-gray" },
+    basic: { label: "basic", className: "badge-orange" },
+    encrypted: { label: "encrypted", className: "badge-danger" },
+  };
 
 function ObfuscationBadge({ level }: { level: string | null }) {
   if (!level) {
@@ -30,9 +29,7 @@ function ObfuscationBadge({ level }: { level: string | null }) {
     label: level,
     className: "badge-gray",
   };
-  return (
-    <span className={`badge ${conf.className}`}>{conf.label} 混淆</span>
-  );
+  return <span className={`badge ${conf.className}`}>{conf.label} 混淆</span>;
 }
 
 interface MpqArchiveListProps {
@@ -61,8 +58,11 @@ export function MpqArchiveList({
   onViewChangelog,
 }: MpqArchiveListProps) {
   const [search, setSearch] = useState("");
-  const [pendingDelete, setPendingDelete] = useState<MpqArchiveItem | null>(null);
-  const [pendingObfuscate, setPendingObfuscate] = useState<MpqArchiveItem | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<MpqArchiveItem | null>(
+    null,
+  );
+  const [pendingObfuscate, setPendingObfuscate] =
+    useState<MpqArchiveItem | null>(null);
   const { data, isLoading, isError } = useMpqArchives();
   const deleteMutation = useDeleteMpqArchive();
   const obfuscateMutation = useObfuscateMpqArchive();
@@ -81,7 +81,8 @@ export function MpqArchiveList({
         <div>
           <div className="card-title">MPQ 档案</div>
           <div className="card-subtitle font-mono text-[11px]">
-            workspace/mpq · workspace/dist（dist 下带补丁号的批次已上架「补丁下载」页）
+            workspace/mpq · workspace/dist（dist
+            下带补丁号的批次已上架「补丁下载」页）
           </div>
         </div>
       </div>
@@ -183,6 +184,7 @@ export function MpqArchiveList({
               </div>
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                 <ObfuscationBadge level={item.obfuscation} />
+                <BatchModeBadge mode={item.mode} />
                 {item.published && (
                   <span className="badge badge-success">已上架</span>
                 )}
@@ -196,8 +198,7 @@ export function MpqArchiveList({
                 )}
               </div>
               <div className="mt-1 truncate text-[10px] text-text-tertiary">
-                批次 {item.batch} ·{" "}
-                {new Date(item.mtime).toLocaleString()}
+                批次 {item.batch} · {new Date(item.mtime).toLocaleString()}
               </div>
             </div>
           ))}

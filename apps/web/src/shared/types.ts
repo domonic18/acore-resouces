@@ -48,6 +48,13 @@ export type DebugStatus = "pending" | "passed" | "failed";
 /** 补丁添加状态：未添加 / 测试添加（仅进补丁包测试）/ 正式添加（随游戏补丁发布） */
 export type AddedStatus = "not_added" | "testing" | "official";
 
+/** 资源阶段（展示态）：候选 / 测试中 / 已上线 / 已下架 / 已淘汰；发布资格只看 in_lineup */
+export type ResourceStage =
+  "candidate" | "testing" | "shipped" | "retired" | "eliminated";
+
+/** 批次身份：staging = 调试构建；production = 发布构建（唯一可 publish 的来源） */
+export type BatchMode = "staging" | "production";
+
 export interface Resource {
   id: number;
   resource_type: "mount" | "pet" | "npc";
@@ -56,6 +63,10 @@ export interface Resource {
   preview_image: string | null;
   debug_status: DebugStatus;
   added_status: AddedStatus;
+  /** 发布阵容：唯一发布门（debug passed ∧ added testing/official） */
+  in_lineup: boolean;
+  stage: ResourceStage;
+  stage_label: string;
   created_at: string | null;
   updated_at: string | null;
   notes?: string | null;
@@ -203,6 +214,8 @@ export interface PatchBatch {
   created_at: string | null;
   status: "requested" | "generated" | "applied" | "failed";
   job_count: number;
+  /** null = 分层上线前的历史批次，按 staging 对待 */
+  mode: BatchMode | null;
   output: Record<string, unknown> & {
     mpq?: string;
     manifest?: string;
@@ -666,6 +679,8 @@ export interface MpqArchiveItem {
   has_manifest: boolean;
   has_changelog: boolean;
   published: boolean;
+  /** null = 分层上线前的历史批次，按 staging 对待 */
+  mode: BatchMode | null;
 }
 
 export interface MpqArchivesPage {
