@@ -15,8 +15,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from wow_dbc_tool import DBCFile
-from wow_dbc_tool.schema.registry import SchemaRegistry
 
 import app.services.mount_patch_builder as mpb
 from app.core.config import settings
@@ -29,6 +27,8 @@ from app.services import (
 from app.services.dbc_merge import RetiredRows
 from app.services.mount_patch_builder import _builder, _prune, _release, _reports, _sql
 from tests.unit.test_patch_prune import _mount
+from wow_dbc_tool import DBCFile
+from wow_dbc_tool.schema.registry import SchemaRegistry
 
 _TABLES = ("CreatureModelData.dbc", "CreatureDisplayInfo.dbc", "Spell.dbc", "Item.dbc")
 

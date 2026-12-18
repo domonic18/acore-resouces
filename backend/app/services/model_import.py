@@ -72,7 +72,7 @@ def _extract_zip(zip_path: Path, target: Path) -> None:
 
 
 def _flatten_single_root(target: Path) -> None:
-    """zip 只有一个打包根目录时，把其内容上移一层。"""
+    """Zip 只有一个打包根目录时，把其内容上移一层。"""
     entries = sorted(target.iterdir())
     if len(entries) == 1 and entries[0].is_dir():
         root = entries[0]
@@ -166,7 +166,7 @@ def build_model_name(model_dir: Path, m2_path: Path) -> str:
     relative_dir = m2_path.parent.relative_to(model_dir)
     parts = (
         ["creature", *relative_dir.parts]
-        if relative_dir != Path(".")
+        if relative_dir != Path()
         else ["creature", m2_path.stem]
     )
     return "\\".join([*parts, m2_path.stem + m2_path.suffix.lower()])

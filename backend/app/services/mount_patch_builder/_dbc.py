@@ -8,15 +8,14 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, cast
 
-from wow_dbc_tool import DBCFile
-from wow_dbc_tool.core.dbc_record import DBCRecord
-
 from app.schemas.patch import DBCPlan
 from app.services.dbc_merge import sort_records_by_id
 from app.services.dbc_reader import load_dbc_record_ids
 from app.services.dbc_registry import DBC_TABLES
 from app.services.patch_context import JobContext
 from app.services.patch_errors import MountPatchBuilderError
+from wow_dbc_tool import DBCFile
+from wow_dbc_tool.core.dbc_record import DBCRecord
 
 from ._paths import wow_dbc_dir
 

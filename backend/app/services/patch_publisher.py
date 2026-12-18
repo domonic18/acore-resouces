@@ -206,12 +206,12 @@ def _mark_batch_jobs_applied(
             patch_exporter.update_patch_job_status(
                 job_id, "applied", summary=f"已发布批次 {batch_name}"
             )
-        except Exception as e:  # noqa: BLE001 - 标记失败不应影响发布结果
+        except Exception as e:
             logger.warning("任务 %s 标记为 applied 失败：%s", job_id, e)
 
 
 def dist_batch_number(batch_dir: Path) -> int | None:
-    """dist 批次目录的补丁编号（按 patch-zhCN-N.mpq 文件名识别；无则 None）。
+    """Dist 批次目录的补丁编号（按 patch-zhCN-N.mpq 文件名识别；无则 None）。
 
     同目录残留多个编号时取最大——客户端高编号覆盖低编号，取最大才是
     「这个批次会不会压住新包」的真实答案。
@@ -225,7 +225,7 @@ def dist_batch_number(batch_dir: Path) -> int | None:
 
 
 def superseded_conflicts(dist_dir: Path, number: int) -> list[Path]:
-    """dist 里编号 ≥ number 的批次：发布前必须归档。
+    """Dist 里编号 ≥ number 的批次：发布前必须归档。
 
     客户端高编号后加载覆盖低编号——同号的旧批次会被新包覆盖同名文件，
     更高编号的旧批次会把新包整个压住；两种都不能留在 dist。

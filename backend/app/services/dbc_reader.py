@@ -20,11 +20,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from wow_dbc_tool import DBCFile, DBCRecord, FieldDef, SchemaRegistry
-from wow_dbc_tool.core.exceptions import DBCError, DBCSchemaError
-
 from app.core.config import settings
 from app.services.path_display import display_path
+from wow_dbc_tool import DBCFile, DBCRecord, FieldDef, SchemaRegistry
+from wow_dbc_tool.core.exceptions import DBCError, DBCSchemaError
 
 logger = logging.getLogger(__name__)
 

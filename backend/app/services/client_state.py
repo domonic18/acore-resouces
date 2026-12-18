@@ -124,7 +124,7 @@ def normalize_path(path: str) -> str:
 def mpq_listing(archive_path: Path) -> dict[str, str]:
     """列举 MPQ 档案内容：归一化路径 → 原始路径。"""
     try:
-        proc = subprocess.run(  # noqa: S603 - 固定二进制路径 + 参数化列表
+        proc = subprocess.run(
             [str(patch_paths.mpqcli_path()), "list", str(archive_path)],
             capture_output=True,
             text=True,
@@ -148,7 +148,7 @@ def mpq_listing(archive_path: Path) -> dict[str, str]:
 def mpq_read(archive_path: Path, inner_path: str) -> bytes:
     """读取 MPQ 档案内文件的原始字节。"""
     try:
-        proc = subprocess.run(  # noqa: S603 - 固定二进制路径 + 参数化列表
+        proc = subprocess.run(
             [str(patch_paths.mpqcli_path()), "read", inner_path, str(archive_path)],
             capture_output=True,
             timeout=MPQCLI_TIMEOUT,

@@ -77,7 +77,7 @@ class AuthUser:
         return self.role == "admin"
 
     def has_perm(self, code: str) -> bool:
-        """admin 隐式全量；viewer 按 JWT 中的权限集合判断。"""
+        """Admin 隐式全量；viewer 按 JWT 中的权限集合判断。"""
         return self.is_admin or code in self.permissions
 
 
@@ -162,7 +162,7 @@ def _bearer_from_request(request: Request) -> str | None:
 
 
 def _viewer_permitted(user: AuthUser, path: str) -> bool:
-    """viewer 按权限访问对应前缀；admin 恒通（调用方已先判 is_admin 时不会走到这）。"""
+    """Viewer 按权限访问对应前缀；admin 恒通（调用方已先判 is_admin 时不会走到这）。"""
     if path.startswith("/api/auth"):
         return True
     if path.startswith("/api/dist"):

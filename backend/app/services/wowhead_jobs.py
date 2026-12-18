@@ -118,7 +118,7 @@ def _run(job: WowheadQuery) -> None:
                 job.result = result if isinstance(result, dict) else {"raw": result}
                 job.error = str(error) if error else None
                 job.status = "failed" if error else "succeeded"
-        except Exception as exc:  # noqa: BLE001 - 收敛到任务状态，不让线程静默死掉
+        except Exception as exc:
             with job.lock:
                 job.error = f"查询异常：{exc}"
                 job.status = "failed"

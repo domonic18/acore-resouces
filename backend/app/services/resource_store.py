@@ -40,7 +40,7 @@ SQLITE_EXTRA_COLUMNS = (
 
 
 def _sqlite_extra_value(attr: str, value: Any) -> Any:
-    """tags 为列表，落 SQLite Text 列时序列化为逗号拼接串。"""
+    """Tags 为列表，落 SQLite Text 列时序列化为逗号拼接串。"""
     if attr == "tags" and isinstance(value, list):
         return ",".join(value)
     return value

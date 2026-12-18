@@ -31,8 +31,6 @@ import struct
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from m2conv import layout as m2_layout
-
 from app.preview.asset_resolver import resolve_resource_dir
 from app.preview.m2_reader import (
     M2Metadata,
@@ -48,6 +46,7 @@ from app.preview.model_paths import (
 )
 from app.schemas.resource import Resource
 from app.services.dbc_registry import TEXTURE_VARIATION_FIELDS, TEXTURE_VARIATION_SLOTS
+from m2conv import layout as m2_layout
 
 # 客户端只加载这两个皮肤文件（由 model_name 推导）
 CLIENT_SKIN_SUFFIXES = ("00.skin", "01.skin")

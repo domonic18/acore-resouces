@@ -16,8 +16,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from wow_dbc_tool import DBCFile
-
 from app.core.config import settings
 from app.schemas.patch import BatchMode
 from app.schemas.resource import (
@@ -29,6 +27,7 @@ from app.schemas.resource import (
 from app.services import patch_db_applier, patch_paths, patch_store, resource_store
 from app.services.dbc_reader import load_dbc_record_ids
 from app.services.patch_exporter import build_dbc_plan
+from wow_dbc_tool import DBCFile
 
 # 当前发布范围（docs/arch/06「不在范围」：宠物/NPC 发布流程现状不变）
 RELEASE_RESOURCE_TYPES: tuple[str, ...] = ("mount",)

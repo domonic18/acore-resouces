@@ -672,7 +672,7 @@ def build_sql_plan(resource: Resource) -> SQLPlan:
 
     # item_template
     it_full = resource.db.item_template.model_dump(by_alias=True, exclude_none=False)
-    spell_id = resource.dbc.spell.id if resource.dbc.spell.id else None
+    spell_id = resource.dbc.spell.id or None
     if it_full and it_full.get("entry"):
         # spellid_2 默认从 dbc.spell.id 推导；若 YAML 已显式填写则保留 YAML 值。
         if spell_id and not it_full.get("spellid_2"):

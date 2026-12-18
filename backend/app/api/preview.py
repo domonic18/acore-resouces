@@ -42,8 +42,7 @@ def _resolve_source_path(path: str, *, suffixes: frozenset[str]) -> Path:
     """
     # 去除可能的 .webp 后缀（缓存路径命中时前端可能误传）
     raw = path
-    if raw.endswith(".webp"):
-        raw = raw[:-5]
+    raw = raw.removesuffix(".webp")
 
     requested = (settings.project_root / raw).resolve()
     if requested.suffix.lower() not in suffixes:

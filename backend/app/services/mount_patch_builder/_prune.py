@@ -15,8 +15,6 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from wow_dbc_tool import DBCFile
-
 from app.core.config import settings
 from app.schemas.resource import Resource
 from app.services.client_state import ClientState, dbc_ids, get_client_state
@@ -25,6 +23,7 @@ from app.services.dbc_reader import load_dbc_record_ids
 from app.services.dbc_registry import PRUNE_MIN_IDS
 from app.services.patch_errors import MountPatchBuilderError
 from app.services.patch_exporter import build_dbc_plan
+from wow_dbc_tool import DBCFile
 
 from ._context import sanitize_model_folder
 from ._paths import wow_dbc_dir as default_wow_dbc_dir

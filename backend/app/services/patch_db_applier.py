@@ -437,7 +437,7 @@ def collect_job_sql_files(job_id: str) -> list[Path]:
 
 
 def _reused_official_items(path: Path) -> list[int]:
-    """add 文件里 INSERT 的官方物品 entry（低于自定义段 = 复用的官方物品）。"""
+    """Add 文件里 INSERT 的官方物品 entry（低于自定义段 = 复用的官方物品）。"""
     entries: set[int] = set()
     for match in INSERT_RE.finditer(path.read_text(encoding="utf-8")):
         if match.group("table") != "item_template":

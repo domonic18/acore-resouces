@@ -152,8 +152,7 @@ def cleanup_missing_sources(size: tuple[int, int] | None = None) -> int:
         for file_path in directory.rglob("*.webp"):
             # 缓存路径为 {rel_source_path}.webp，去掉 .webp 得到源相对路径
             rel_str = str(file_path.relative_to(directory))
-            if rel_str.endswith(".webp"):
-                rel_str = rel_str[:-5]
+            rel_str = rel_str.removesuffix(".webp")
             source_path = settings.project_root / rel_str
             if not source_path.exists():
                 file_path.unlink()

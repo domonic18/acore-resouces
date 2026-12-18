@@ -35,9 +35,6 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from wow_dbc_tool import DBCFile
-from wow_dbc_tool.core.exceptions import DBCError
-from wow_dbc_tool.schema.registry import SchemaRegistry
 
 from app.core.config import settings
 from app.services.client_state import (
@@ -49,6 +46,9 @@ from app.services.client_state import (
     mpq_listing,
     mpq_read,
 )
+from wow_dbc_tool import DBCFile
+from wow_dbc_tool.core.exceptions import DBCError
+from wow_dbc_tool.schema.registry import SchemaRegistry
 
 logger = logging.getLogger(__name__)
 

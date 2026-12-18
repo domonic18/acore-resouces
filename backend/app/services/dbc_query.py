@@ -11,10 +11,9 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from wow_dbc_tool import DBCFile, FieldDef
-
 from app.core.config import settings
 from app.schemas.dbc import ItemDisplayInfoEntry
+from wow_dbc_tool import DBCFile, FieldDef
 
 logger = logging.getLogger(__name__)
 
@@ -73,7 +72,7 @@ def _load_index() -> dict[int, str | None]:
     for record in dbc.all():
         icon = record.get("InventoryIcon")
         record_id = record.get("ID")
-        index[int(record_id)] = icon if icon else None
+        index[int(record_id)] = icon or None
 
     _cache.clear()
     _cache[cache_key] = index

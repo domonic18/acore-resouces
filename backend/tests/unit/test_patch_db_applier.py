@@ -105,7 +105,7 @@ def test_apply_sql_files_dry_run_does_not_import(
 ) -> None:
     sql = tmp_path / "0001_demo.sql"
     sql.write_bytes(b"a")
-    monkeypatch.setattr(applier, "fetch_applied_updates", lambda: {})
+    monkeypatch.setattr(applier, "fetch_applied_updates", dict)
 
     def _fail_import(path: Path) -> str:
         raise AssertionError("dry-run 不应触发导入")

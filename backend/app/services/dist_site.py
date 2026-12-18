@@ -74,7 +74,7 @@ def list_batches(listed_only: bool = True) -> list[dict[str, Any]]:
 
 
 def list_admin_batches() -> dict[str, Any]:
-    """admin 视角批次清单：全部批次 + 孤儿目录（无合法批次名）。"""
+    """Admin 视角批次清单：全部批次 + 孤儿目录（无合法批次名）。"""
     batches = list_batches(listed_only=False)
     orphans: list[str] = []
     dist_dir = patch_paths.dist_dir()

@@ -209,7 +209,7 @@ def write_changelog(mpq_dir: Path, ctx: dict[str, Any]) -> str:
             if ai_text.strip():
                 content = ai_text.strip()
                 source = "ai"
-        except Exception as exc:  # noqa: BLE001 - AI 失败必须回退模板，不能阻塞构建
+        except Exception as exc:
             logger.warning("changelog AI 生成失败，回退模板：%s", exc)
             content = f"> ⚠️ AI 生成失败，已回退模板：{exc}\n\n" + render_template(ctx)
     target = Path(mpq_dir) / "changelog.md"

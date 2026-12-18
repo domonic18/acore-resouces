@@ -36,9 +36,7 @@ class SQLRecord(BaseModel):
             hint = hints.get(key)
             if key in empty_str_fields:
                 normalized[key] = value
-            elif value == "":
-                normalized[key] = None
-            elif hint == (str | None) and value == 0:
+            elif value == "" or (hint == (str | None) and value == 0):
                 normalized[key] = None
             else:
                 normalized[key] = value

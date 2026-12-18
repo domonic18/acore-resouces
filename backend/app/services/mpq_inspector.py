@@ -64,7 +64,7 @@ def _archive_roots() -> dict[str, Path]:
 def _run_mpqcli(args: list[str]) -> subprocess.CompletedProcess[str]:
     """执行 mpqcli 并捕获输出（超时保护），返回 CompletedProcess。"""
     try:
-        return subprocess.run(  # noqa: S603 - 固定二进制路径 + 参数化列表
+        return subprocess.run(
             [str(patch_paths.mpqcli_path()), *args],
             capture_output=True,
             text=True,
@@ -266,7 +266,7 @@ def _dir_size_bytes(path: Path) -> int:
 
 
 def _normalize_list_lines(stdout: str) -> list[str]:
-    """mpqcli list 行归一：去空白、反斜杠转正斜杠、去空行。"""
+    """Mpqcli list 行归一：去空白、反斜杠转正斜杠、去空行。"""
     return [norm for line in stdout.splitlines() if (norm := line.strip().replace("\\", "/"))]
 
 
@@ -328,7 +328,7 @@ def _children(files: list[dict[str, Any]], prefix: str) -> list[dict[str, Any]]:
 
 
 def get_archive_info(archive_rel: str) -> dict[str, str]:
-    """mpqcli info 输出解析为键值 dict（键小写、空格转连字符）。"""
+    """Mpqcli info 输出解析为键值 dict（键小写、空格转连字符）。"""
     archive = _resolve_archive(archive_rel)
     proc = _run_mpqcli(["info", str(archive)])
     _check_proc(proc, archive.name)

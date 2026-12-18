@@ -54,8 +54,40 @@ line-length = 100
 target-version = "py311"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "N", "W", "UP"]
-ignore = ["E501"]
+select = [
+    "E", "F", "I", "N", "W", "UP", "B", "C4", "SIM", "RET", "RSE", "ARG", "PTH",
+    "FURB", "G", "RUF", "PL", "C90", "D", "ANN", "EM", "TRY", "PERF", "PIE", "T20",
+]
+ignore = [
+    "RUF001", "RUF002", "RUF003",  # 中文字符串标点，项目级放行
+    "COM812", "ISC001",            # 与 ruff format 冲突
+    "D415",                        # 中文句号「。」
+    "EM101", "EM102", "TRY003",    # 领域 *Error 类承载类别，消息允许 f-string
+    "ANN401",                      # 与 mypy 显式 Any 口径一致
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.isort]
+known-first-party = ["app", "m2conv", "wow_dbc_tool"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = [
+    "fastapi.Depends", "fastapi.Body", "fastapi.Query", "fastapi.Path", "fastapi.Header",
+    "typer.Option", "typer.Argument",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D", "ANN", "PLR2004", "SLF001", "ARG", "PLC0415"]  # fixture/stub 签名镜像生产代码；局部 import 隔离 monkeypatch
+"app/cli/**" = ["PLR0913"]            # Typer 签名即 CLI 契约，永久
+"app/api/**" = ["PLR0913"]            # FastAPI 路由签名即 HTTP 查询参数契约，永久
+# 临时（P4 拆分完成后删除）：
+"app/services/wowhead.py" = ["C901"]
+"app/services/patch_exporter.py" = ["C901", "PLR0912", "PLR0913", "PLR0915"]
 
 [tool.mypy]
 python_version = "3.11"

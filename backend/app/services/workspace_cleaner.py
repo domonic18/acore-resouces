@@ -201,7 +201,7 @@ def _superseded_targets(
     retention: dict[str, bool] = {}
     for index, batch_dir in enumerate(
         patch_paths.batch_dirs(patch_paths.dist_superseded_dir(), reverse=True)
-    ):  # noqa: E501
+    ):
         kept = index < retain
         retention[batch_dir.name] = kept
         if kept:
