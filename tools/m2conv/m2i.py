@@ -4,7 +4,9 @@ Byte layout verified against LunNova/blender-m2i-scripts fork (both import and
 export sides read/written identically). Only 8.x is supported: 4.x lacks the
 second UV set, which mount models require.
 """
+
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from . import layout as L
 
@@ -72,6 +74,7 @@ class _Reader:
 
     def _read(self, fmt):
         import struct
+
         values = struct.unpack_from("<" + fmt, self.data, self.pos)
         self.pos += struct.calcsize(fmt)
         return values
@@ -102,13 +105,13 @@ class _Reader:
 
     def nulstr(self):
         end = self.data.index(b"\x00", self.pos)
-        s = self.data[self.pos:end].decode("utf-8", "replace")
+        s = self.data[self.pos : end].decode("utf-8", "replace")
         self.pos = end + 1
         return s
 
 
 def read_m2i(path):
-    with open(path, "rb") as fh:
+    with Path(path).open("rb") as fh:
         data = fh.read()
     r = _Reader(data)
     if r.u32() != L.M2I_MAGIC:
@@ -138,41 +141,48 @@ def read_m2i(path):
         m.original_mesh_index = r.s32()
         m.level = r.u16()
         for _ in range(r.u32()):  # vertices
-            m.vertices.append(M2IVertex(
-                pos=r.f32x3(),
-                weights=r.bytes4(),
-                bones=r.bytes4(),
-                normal=r.f32x3(),
-                tex=(r.f32(), r.f32()),
-                tex2=(r.f32(), r.f32()),
-            ))
+            m.vertices.append(
+                M2IVertex(
+                    pos=r.f32x3(),
+                    weights=r.bytes4(),
+                    bones=r.bytes4(),
+                    normal=r.f32x3(),
+                    tex=(r.f32(), r.f32()),
+                    tex2=(r.f32(), r.f32()),
+                )
+            )
         for _ in range(r.u32()):  # triangles
             m.triangles.append((r.u16(), r.u16(), r.u16()))
         f.meshes.append(m)
     for _ in range(r.u32()):  # bones
-        f.bones.append(M2IBone(
-            index=r.u16(),
-            parent=r.s16(),
-            position=r.f32x3(),
-            has_data=bool(r.u8()),
-            flags=r.u32(),
-            submesh_id=r.u16(),
-            unknown0=r.u16(),
-            unknown1=r.u16(),
-        ))
+        f.bones.append(
+            M2IBone(
+                index=r.u16(),
+                parent=r.s16(),
+                position=r.f32x3(),
+                has_data=bool(r.u8()),
+                flags=r.u32(),
+                submesh_id=r.u16(),
+                unknown0=r.u16(),
+                unknown1=r.u16(),
+            )
+        )
     for _ in range(r.u32()):  # attachments
-        f.attachments.append(M2IAttachment(
-            id=r.u32(),
-            parent=r.s16(),
-            position=r.f32x3(),
-            scale=r.f32(),
-        ))
+        f.attachments.append(
+            M2IAttachment(
+                id=r.u32(),
+                parent=r.s16(),
+                position=r.f32x3(),
+                scale=r.f32(),
+            )
+        )
     return f
 
 
 class _Writer:
     def __init__(self):
         import struct
+
         self._struct = struct
         self.buf = bytearray()
 
@@ -256,5 +266,5 @@ def write_m2i(f, path):
         w.f32x3(a.position)
         w.f32(a.scale)
     w.u32(0)  # camera count, empty
-    with open(path, "wb") as fh:
+    with Path(path).open("wb") as fh:
         fh.write(bytes(w.buf))

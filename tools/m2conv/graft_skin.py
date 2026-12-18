@@ -1,4 +1,5 @@
-"""Parse a .skin file into raw tables, append graft groups, serialize back with the same table order."""
+"""Parse a .skin file into raw tables, append graft groups, serialize back in the same order."""
+
 from __future__ import annotations
 
 import struct
@@ -33,34 +34,51 @@ class SkinTables:
     submeshes: list[bytes]
     batches: list[bytes]
     trail: list[bytes]
-    head_0x2C: bytes
+    head_0x2c: bytes
     head_0x38: bytes
 
     @classmethod
-    def parse(cls, raw: bytes) -> "SkinTables":
+    def parse(cls, raw: bytes) -> SkinTables:
         if raw[:4] != SKIN_MAGIC:
             raise ValueError(f"not a skin file: {raw[:4]!r}")
-        nT, oT = struct.unpack_from("<II", raw, 0x30)
-        nS, oS = struct.unpack_from("<II", raw, 0x1C)
-        nK, oK = struct.unpack_from("<II", raw, 0x24)
-        nL, oL = struct.unpack_from("<II", raw, 0x04)
-        nI, oI = struct.unpack_from("<II", raw, 0x0C)
-        nA, oA = struct.unpack_from("<II", raw, 0x14)
+        n_trail, o_trail = struct.unpack_from("<II", raw, 0x30)
+        n_sub, o_sub = struct.unpack_from("<II", raw, 0x1C)
+        n_batch, o_batch = struct.unpack_from("<II", raw, 0x24)
+        n_lookup, o_lookup = struct.unpack_from("<II", raw, 0x04)
+        n_index, o_index = struct.unpack_from("<II", raw, 0x0C)
+        n_aux, o_aux = struct.unpack_from("<II", raw, 0x14)
         return cls(
-            lookup=list(struct.unpack_from(f"<{nL}H", raw, oL)),
-            indices=list(struct.unpack_from(f"<{nI}H", raw, oI)),
-            aux=list(struct.unpack_from(f"<{nA}I", raw, oA)),
-            submeshes=[raw[oS + STRIDE_SUBMESH * i:oS + STRIDE_SUBMESH * (i + 1)] for i in range(nS)],
-            batches=[raw[oK + STRIDE_BATCH * i:oK + STRIDE_BATCH * (i + 1)] for i in range(nK)],
-            trail=[raw[oT + STRIDE_TRAIL * i:oT + STRIDE_TRAIL * (i + 1)] for i in range(nT)],
-            head_0x2C=raw[0x2C:0x30],
+            lookup=list(struct.unpack_from(f"<{n_lookup}H", raw, o_lookup)),
+            indices=list(struct.unpack_from(f"<{n_index}H", raw, o_index)),
+            aux=list(struct.unpack_from(f"<{n_aux}I", raw, o_aux)),
+            submeshes=[
+                raw[o_sub + STRIDE_SUBMESH * i : o_sub + STRIDE_SUBMESH * (i + 1)]
+                for i in range(n_sub)
+            ],
+            batches=[
+                raw[o_batch + STRIDE_BATCH * i : o_batch + STRIDE_BATCH * (i + 1)]
+                for i in range(n_batch)
+            ],
+            trail=[
+                raw[o_trail + STRIDE_TRAIL * i : o_trail + STRIDE_TRAIL * (i + 1)]
+                for i in range(n_trail)
+            ],
+            head_0x2c=raw[0x2C:0x30],
             head_0x38=raw[0x38:0x40],
         )
 
     def windows(self) -> list[tuple[int, int]]:
         return [(f[7], f[7] + f[6]) for f in (submesh_fields(s) for s in self.submeshes)]
 
-    def add_group(self, lookup: list[int], aux: list[int], indices: list[int], submesh: bytes, batch: bytes, trail: bytes) -> None:
+    def add_group(
+        self,
+        lookup: list[int],
+        aux: list[int],
+        indices: list[int],
+        submesh: bytes,
+        batch: bytes,
+        trail: bytes,
+    ) -> None:
         self.lookup += lookup
         self.aux += aux
         self.indices += indices
@@ -85,6 +103,6 @@ class SkinTables:
         put(0x1C, b"".join(self.submeshes), STRIDE_SUBMESH)
         put(0x24, b"".join(self.batches), STRIDE_BATCH)
         put(0x30, b"".join(self.trail), STRIDE_TRAIL)
-        out[0x2C:0x30] = self.head_0x2C
+        out[0x2C:0x30] = self.head_0x2c
         out[0x38:0x40] = self.head_0x38
         return bytes(out)

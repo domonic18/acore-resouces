@@ -20,20 +20,23 @@ the script translates them to Blender empty location axes.
 
 M2I_SCRIPTS_DIR env var points at the fork checkout (default /tmp/m2i-scripts).
 """
+
 import os
 import sys
 import traceback
 
 M2I_SCRIPTS_DIR = os.environ.get("M2I_SCRIPTS_DIR", "/tmp/m2i-scripts")
 
-argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
 if len(argv) < 2:
     print("usage: -- <in.m2i> <out.m2i> [ATTACH_ID dx dy dz ...]", file=sys.stderr)
     sys.exit(2)
 
 in_path, out_path = argv[0], argv[1]
-moves = [(int(argv[i]), float(argv[i + 1]), float(argv[i + 2]), float(argv[i + 3]))
-         for i in range(2, len(argv), 4)]
+moves = [
+    (int(argv[i]), float(argv[i + 1]), float(argv[i + 2]), float(argv[i + 3]))
+    for i in range(2, len(argv), 4)
+]
 
 sys.path.insert(0, M2I_SCRIPTS_DIR)
 

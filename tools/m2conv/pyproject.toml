@@ -12,3 +12,27 @@ requires-python = ">=3.11"
 packages = ["m2conv"]
 package-dir = {m2conv = "."}
 package-data = {m2conv = ["py.typed"]}
+
+# 门禁镜像 backend 的机械规则族；D / ANN / PL / C90 等需要全量注释与拆分的族
+# 随 P8（repair-anim-stand 并入 + 补测试）一次到位
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "B", "UP", "C4", "SIM", "PTH", "PERF", "RET", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"] # 中文字符串标点
+
+[tool.ruff.lint.per-file-ignores]
+"*.py" = [
+    "N812", # `from . import layout as L`：二进制布局代码统一用 L.OFF_X / L.STRIDE_X 读偏移表
+    "B905", # zip 按最短截断是有意语义：比较两个模型的 diff、权重数组长度可不同
+]
+
+[tool.mypy]
+python_version = "3.11"
+exclude = ["tests"]
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+warn_unreachable = true

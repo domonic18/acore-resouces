@@ -1,4 +1,6 @@
-"""Per-sequence rotation tracks for grafted bones: donor keyframes retimed onto the host sequence table.
+"""Per-sequence rotation tracks for grafted bones.
+
+Donor keyframes are retimed onto the host sequence table.
 
 External host sequences (flags & 0x130 == 0, data lives in .anim files) get empty (0, 0) pairs.
 Embedded ones get the donor sequence's keys copied verbatim (8B compressed quaternions), with
@@ -7,10 +9,11 @@ timestamps warped so that an integer number of donor cycles fits the host length
 Host sequences listed in ``half_cycles`` instead use the closed first half of the donor loop, so a
 short host loop (e.g. a one-shot transition) flaps once instead of twice.
 """
+
 from __future__ import annotations
 
 import struct
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 
 from . import layout as L
 from .graft_writer import Appender
@@ -38,7 +41,11 @@ def sequence_table(raw: bytes) -> list[SequenceRow]:
 
 def donor_index(donor_seqs: list[SequenceRow], ref: int | str) -> int:
     """Sequence index for an animation id (int: first record with that id) or an "id:var" string."""
-    want_id, want_var = (int(ref), None) if isinstance(ref, int) else (int(ref.split(":")[0]), int(ref.split(":")[1]))
+    want_id, want_var = (
+        (int(ref), None)
+        if isinstance(ref, int)
+        else (int(ref.split(":")[0]), int(ref.split(":")[1]))
+    )
     for i, (sid, var, _, _) in enumerate(donor_seqs):
         if sid == want_id and var == want_var:
             return i
@@ -51,7 +58,7 @@ def donor_index(donor_seqs: list[SequenceRow], ref: int | str) -> int:
 def resolve_mapping(
     host_seqs: list[SequenceRow],
     donor_seqs: list[SequenceRow],
-    anim_map: dict[int, int | str],
+    anim_map: Mapping[int, int | str],
     default_anim: int | str,
 ) -> list[int | None]:
     """Donor sequence index per host sequence; None for external host sequences."""
@@ -67,21 +74,31 @@ def resolve_mapping(
 def read_block(raw: bytes, bone: int, seq_idx: int) -> tuple[int, list[int], list[bytes]]:
     """(count, times, 8B values) of one donor rotation block plus the track header checks."""
     _, ob = L.arr(raw, L.Header.BONES)
-    interp, gseq, tn, to, vn, vo = struct.unpack_from("<HHIIII", raw, ob + L.STRIDE_BONE * bone + L.BONE_TRACK_ROTATION)
+    interp, gseq, tn, to, vn, vo = struct.unpack_from(
+        "<HHIIII", raw, ob + L.STRIDE_BONE * bone + L.BONE_TRACK_ROTATION
+    )
     nseq = L.arr(raw, L.Header.ANIMATIONS)[0]
     if interp != 1 or gseq != NONE or tn != nseq or vn != nseq:
-        raise GraftAnimError(f"donor bone {bone}: unsupported rotation track interp={interp} gseq={gseq} ts={tn} vals={vn} (nseq={nseq})")
+        raise GraftAnimError(
+            f"donor bone {bone}: unsupported rotation track interp={interp} gseq={gseq} "
+            f"ts={tn} vals={vn} (nseq={nseq})"
+        )
     cnt, tofs = struct.unpack_from("<II", raw, to + 8 * seq_idx)
     if cnt == 0:
         return 0, [], []
     _, vofs = struct.unpack_from("<II", raw, vo + 8 * seq_idx)
     times = list(struct.unpack_from(f"<{cnt}I", raw, tofs))
-    values = [raw[vofs + QUAT_SIZE * k:vofs + QUAT_SIZE * (k + 1)] for k in range(cnt)]
+    values = [raw[vofs + QUAT_SIZE * k : vofs + QUAT_SIZE * (k + 1)] for k in range(cnt)]
     return cnt, times, values
 
 
-def retime(times: list[int], values: list[bytes], donor_len: int, host_len: int) -> tuple[list[int], list[bytes]]:
-    """Repeat the donor loop an integral number of times so the speed stays near native; end exactly at host_len."""
+def retime(
+    times: list[int], values: list[bytes], donor_len: int, host_len: int
+) -> tuple[list[int], list[bytes]]:
+    """Repeat the donor loop an integral number of times so the speed stays near native.
+
+    The last key lands exactly at host_len.
+    """
     if host_len <= 0 or not times:
         return [0], values[:1]
     cycles = max(1, round(host_len / donor_len)) if donor_len > 0 else 1
@@ -101,8 +118,10 @@ def retime(times: list[int], values: list[bytes], donor_len: int, host_len: int)
     return out_t, out_v
 
 
-def half_cycle(times: list[int], values: list[bytes], donor_len: int) -> tuple[list[int], list[bytes], int]:
-    """Closed first half of a donor loop: keys before the midpoint plus a closing key at the midpoint.
+def half_cycle(
+    times: list[int], values: list[bytes], donor_len: int
+) -> tuple[list[int], list[bytes], int]:
+    """Closed first half of a donor loop: keys before the midpoint plus a closing key.
 
     Returns (times, values, donor_len) unchanged when the loop is too short to halve.
     """
@@ -121,7 +140,7 @@ def build_rotation_track(
     host_seqs: list[SequenceRow],
     half_cycles: Collection[int] = (),
 ) -> bytes:
-    """Append key blocks + pair tables for one host bone and return its 20B rotation track header."""
+    """Append key blocks + pair tables for one host bone; return its 20B rotation track header."""
     interp, gseq = 1, NONE
     ts_pairs: list[tuple[int, int]] = []
     val_pairs: list[tuple[int, int]] = []
@@ -149,7 +168,7 @@ def build_rotation_track(
 
 
 def sequence_len(raw: bytes, seq_idx: int) -> int:
-    n, o = L.arr(raw, L.Header.ANIMATIONS)
+    _, o = L.arr(raw, L.Header.ANIMATIONS)
     return L.u32(raw, o + L.STRIDE_ANIM * seq_idx + L.ANIM_LENGTH)
 
 
@@ -157,11 +176,13 @@ def apply_bone_animation(
     ap: Appender,
     donor_raw: bytes,
     bone_map: dict[int, int],
-    anim_map: dict[int, int | str],
+    anim_map: Mapping[int, int | str],
     default_anim: int | str,
     half_cycles: Collection[int] = (),
 ) -> dict[str, object]:
-    """Write rotation tracks for every grafted bone in the (already relocated) BONES table of ap.buf.
+    """Write rotation tracks for every grafted bone.
+
+    The BONES table of ap.buf must already be relocated.
 
     Args:
         ap: Appender holding the rewritten host M2.
@@ -182,12 +203,14 @@ def apply_bone_animation(
     for donor_bone, host_bone in bone_map.items():
         track = build_rotation_track(ap, donor_raw, donor_bone, mapping, host_seqs, half)
         base = ob + L.STRIDE_BONE * host_bone + L.BONE_TRACK_ROTATION
-        ap.buf[base:base + L.STRIDE_TRACK] = track
+        ap.buf[base : base + L.STRIDE_TRACK] = track
     used = sorted({m for m in mapping if m is not None})
     return {
         "host_sequences": len(host_seqs),
         "external": sum(1 for m in mapping if m is None),
         "donor_sequences_used": [(i, donor_seqs[i][0], donor_seqs[i][2]) for i in used],
         "bones": len(bone_map),
-        "half_cycles": [sid for (sid, _, _, _), m in zip(host_seqs, mapping) if m is not None and sid in half],
+        "half_cycles": [
+            sid for (sid, _, _, _), m in zip(host_seqs, mapping) if m is not None and sid in half
+        ],
     }
