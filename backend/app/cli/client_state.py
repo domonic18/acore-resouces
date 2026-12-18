@@ -14,8 +14,8 @@ from rich.console import Console
 from rich.table import Table
 
 from app.core.config import settings
-from app.services.client_state import dbc_ids, get_client_state
-from app.services.dbc_merge import merge_table, resolve_merge_copies
+from app.patches.client_state import dbc_ids, get_client_state
+from app.patches.dbc_merge import merge_table, resolve_merge_copies
 
 app = typer.Typer(help="客户端状态")
 console = Console()

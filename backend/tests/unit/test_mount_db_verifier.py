@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
+from app.patches.db_applier import verify as verifier
 from app.schemas.resource import Mount
-from app.services import mount_db_verifier as verifier
 
 
 def _make_mount(

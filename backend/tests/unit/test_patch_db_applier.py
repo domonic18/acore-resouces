@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from app.services import patch_db_applier as applier
+from app.patches import db_applier as applier
 
 
 def test_collect_sql_files_filters_by_mount_id(

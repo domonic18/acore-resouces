@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from app.core.config import settings
-from app.services import mpq_inspector
+from app.patches import mpq_inspector
 
 
 @pytest.fixture

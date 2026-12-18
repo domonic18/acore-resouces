@@ -7,7 +7,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query
 
 from app.dbc import reader
-from app.services import mpq_inspector, mpq_obfuscator
+from app.patches import mpq_inspector, mpq_obfuscator
 
 router = APIRouter(prefix="/api/mpq", tags=["mpq"])
 

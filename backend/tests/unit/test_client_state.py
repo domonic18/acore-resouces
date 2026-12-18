@@ -9,8 +9,8 @@ from pathlib import Path
 import pytest
 
 from app.core.config import settings
-from app.services import client_state
-from app.services.client_state import (
+from app.patches import client_state
+from app.patches.client_state import (
     ArchiveRole,
     ClientArchive,
     ClientState,

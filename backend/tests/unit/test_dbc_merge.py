@@ -9,9 +9,9 @@ import pytest
 import yaml
 
 from app.core.config import settings
-from app.services import dbc_merge
-from app.services.client_state import dbc_ids
-from app.services.dbc_merge import (
+from app.patches import dbc_merge
+from app.patches.client_state import dbc_ids
+from app.patches.dbc_merge import (
     DbcMergeError,
     RetiredRows,
     load_retired_ids,
@@ -166,7 +166,7 @@ class TestVerifyMpqPreservesClientRows:
 
     def _patch_mpq(self, monkeypatch: pytest.MonkeyPatch, tables: dict[str, bytes]) -> Path:
         """伪造 MPQ 读取：清单与文件内容由测试给定。"""
-        from app.services import dbc_merge
+        from app.patches import dbc_merge
 
         listing = {f"dbfilesclient\\{name}".lower(): name for name in tables}
         monkeypatch.setattr(dbc_merge, "mpq_listing", lambda _path: listing)
@@ -251,7 +251,7 @@ class TestVerifyMpqPreservesClientRows:
     def test_obfuscated_mpq_without_tables_raises(self, monkeypatch: pytest.MonkeyPatch) -> None:
         # 混淆包清单只剩占位名：不传 tables 就无法枚举表，静默放行等于
         # 丢行事故复发（2026-12-13 实锤），必须显式报错
-        from app.services import dbc_merge
+        from app.patches import dbc_merge
 
         monkeypatch.setattr(
             dbc_merge,
@@ -264,7 +264,7 @@ class TestVerifyMpqPreservesClientRows:
     def test_obfuscated_mpq_verified_with_explicit_tables(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
-        from app.services import dbc_merge
+        from app.patches import dbc_merge
 
         baseline_table = _write(
             tmp_path, Path("baseline") / "Item.dbc", _wdbc([_item_row(1), _item_row(90007)])

@@ -23,7 +23,7 @@ model: sonnet
    - 3.3.5a 客户端硬上限为 `9`（`patch-zhCN-10` 起静默不加载），且 MPQ 按编号大覆盖小，测试期随手产生的 `patch-zhCN-7/8/9.mpq` 会在客户端残留并静默压过后续所有 6 号包。
    - 后端拒收 `--start-number` 超出 1–9（ValueError），`10` 起直接报错。
 2. **复用 6 号槽位：旧 dist 批次由 publish 自动归档，不要再手工 `mv`**：
-   - 发布前 `patch_publisher.archive_superseded` 把 `workspace/dist/` 里编号 ≥ 目标编号的批次移入 `workspace/dist-superseded/<批次>/`（同卷改名，回滚点不删）；`--dry-run` 会打印「将归档旧批次」清单。
+   - 发布前 `patches/publisher.py` 的 `archive_superseded` 把 `workspace/dist/` 里编号 ≥ 目标编号的批次移入 `workspace/dist-superseded/<批次>/`（同卷改名，回滚点不删）；`--dry-run` 会打印「将归档旧批次」清单。
    - 归档目录已有同名批次时发布中止（「归档目录已存在同名批次」），需手工处理后再发。
    - `dist-superseded/` 只保留最近 2 份（`patch clean` 清更早的），回滚用 `mv workspace/dist-superseded/<旧批次> workspace/dist/`。
 3. **永远显式传 `--batch <批次时间戳>`**：

@@ -1,18 +1,18 @@
-"""icon_infrastructure 单元测试（不依赖真实 DBC / 图标库，全部注入）。"""
+"""app.patches.icon_infra 单元测试（不依赖真实 DBC / 图标库，全部注入）。"""
 
 from __future__ import annotations
 
 import struct
 from pathlib import Path
 
-from app.schemas.resource import Mount
-from app.services.icon_infrastructure import (
+from app.patches.icon_infra import (
     ICON_INFRA_DBC_FILES,
     MPQ_DBC_DIR,
     MPQ_ICON_DIR,
     collect_referenced_icon_names,
     stage_icon_infrastructure,
 )
+from app.schemas.resource import Mount
 
 
 def _wdbc(records: list[tuple[int, ...]], *, field_count: int = 8) -> bytes:

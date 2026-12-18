@@ -11,11 +11,11 @@ import pytest
 from typer.testing import CliRunner
 
 from app.cli import patch as patch_cli
+from app.patches.db_applier import JobApplyReport
+from app.patches.lineup import LineupExclusion, LineupSnapshot
+from app.patches.mount_builder import DbcConflictError, ReleasePreflightError
+from app.patches.publisher import PatchPublisherError
 from app.schemas.resource import AddedStatus, DebugStatus, Mount
-from app.services.mount_patch_builder import DBCConflictError, ReleasePreflightError
-from app.services.patch_db_applier import JobApplyReport
-from app.services.patch_lineup import LineupExclusion, LineupSnapshot
-from app.services.patch_publisher import PatchPublisherError
 
 runner = CliRunner()
 
@@ -54,7 +54,7 @@ def test_build_release_dry_run_json_keeps_stdout_pure(monkeypatch: pytest.Monkey
 
     def _fake_build(**kwargs: Any) -> dict[str, Any]:
         seen.update(kwargs)
-        # 模拟服务层 _logging.log 的 stdout 进度流
+        # 模拟服务层 build_log.log 的 stdout 进度流
         sys.stdout.write("进度：计算 DBC 修剪计划...\n")
         return {
             "jobs": ["mount_0001"],
@@ -102,7 +102,7 @@ def test_build_release_preflight_exit_3_with_shrink(monkeypatch: pytest.MonkeyPa
 
 def test_build_conflict_exit_2_and_generic_exit_1(monkeypatch: pytest.MonkeyPatch) -> None:
     def _conflict(**_kwargs: Any) -> dict[str, Any]:
-        raise DBCConflictError("存在 DBC ID 冲突，停止构建。", job_ids=["mount_0002"])
+        raise DbcConflictError("存在 DBC ID 冲突，停止构建。", job_ids=["mount_0002"])
 
     monkeypatch.setattr(patch_cli, "build_mount_patches", _conflict)
     result = runner.invoke(patch_cli.app, ["build", "--jobs", "mount_0002", "--json"])

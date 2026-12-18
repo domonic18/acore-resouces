@@ -2,10 +2,7 @@
 
 from __future__ import annotations
 
-import pytest
-
 from app.resources.validation import (
-    DuplicateIdError,
     check_duplicate_resource_ids,
     format_duplicate_issue,
 )
@@ -130,17 +127,3 @@ def test_format_duplicate_issue() -> None:
     assert "dbc.spell.id=42" in text
     assert "0001-alpha" in text
     assert "0002-beta" in text
-
-
-def test_duplicate_id_error() -> None:
-    with pytest.raises(DuplicateIdError) as exc_info:
-        raise DuplicateIdError(
-            check_duplicate_resource_ids(
-                [
-                    _mount(1, "a", dbc={"spell": {"id": 1}}),
-                    _mount(2, "b", dbc={"spell": {"id": 1}}),
-                ]
-            )
-        )
-    assert "1 组重复 ID" in str(exc_info.value)
-    assert len(exc_info.value.issues) == 1

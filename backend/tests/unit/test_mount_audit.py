@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from app.audit import mount as mount_audit
 from app.schemas.resource import Mount
-from app.services import mount_audit
 
 
 def _write_m2(path: Path, textures: list[tuple[int, str]]) -> None:

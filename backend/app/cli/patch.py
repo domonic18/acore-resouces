@@ -13,6 +13,7 @@ import typer
 from rich.markup import escape
 from rich.table import Table
 
+from app.audit.patch import load_audit_by_batch, load_audit_by_job
 from app.cli.patch_views import (
     console,
     format_size,
@@ -23,36 +24,35 @@ from app.cli.patch_views import (
     print_release_result,
 )
 from app.core import paths
-from app.schemas.patch import PatchJobStatus
-from app.schemas.resource import Resource
-from app.services.mount_patch_builder import (
-    DBCConflictError,
-    MountPatchBuilderError,
-    ReleasePreflightError,
-    build_mount_patches,
-)
-from app.services.patch_audit import load_audit_by_batch, load_audit_by_job
-from app.services.patch_db_applier import (
+from app.patches.db_applier import (
     DbApplyError,
     DbApplyReport,
     apply_job_sql,
     apply_sql_files,
     collect_sql_files,
 )
-from app.services.patch_exporter import (
+from app.patches.exporter import (
     create_patch_job,
     delete_patch_job,
     get_patch_job,
     list_patch_jobs,
     update_patch_job_status,
 )
-from app.services.patch_lineup import collect_mount_status, derive_lineup, lineup_job_id
-from app.services.patch_publisher import (
+from app.patches.lineup import collect_mount_status, derive_lineup, lineup_job_id
+from app.patches.mount_builder import (
+    DbcConflictError,
+    MountPatchBuilderError,
+    ReleasePreflightError,
+    build_mount_patches,
+)
+from app.patches.publisher import (
     DEFAULT_START_NUMBER,
     PatchPublisherError,
     publish_patches,
 )
-from app.services.workspace_cleaner import clean_workspace
+from app.patches.workspace_cleaner import clean_workspace
+from app.schemas.patch import PatchJobStatus
+from app.schemas.resource import Resource
 
 app = typer.Typer(help="补丁任务管理命令")
 
@@ -186,7 +186,7 @@ def build_patch(
             details={"lineup_shrink": e.shrink, "job_ids": e.job_ids},
             code=3,
         ) from e
-    except DBCConflictError as e:
+    except DbcConflictError as e:
         raise _fail(json_output, error=str(e), details={"job_ids": e.job_ids}, code=2) from e
     except MountPatchBuilderError as e:
         raise _fail(json_output, error=str(e), details={"job_ids": e.job_ids}, code=1) from e

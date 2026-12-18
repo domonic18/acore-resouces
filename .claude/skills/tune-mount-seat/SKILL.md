@@ -49,7 +49,7 @@ table[0..21] = [20, 34, 19, 21, 22, 17, 23, 24, 25, 15, 16, 37, 38, 39, 40, 41, 
 - **分支 B（备选：模型无 `m2AttId` 或 `AttachmentID = -1`）**：回退到载具整体原点 + 朝向，偏移按世界坐标米数叠加；缺点是不随种族缩放与骨骼动画联动。
 
 其他硬规则：
-- **自建 `VehicleSeat.dbc` 必须带 `m_flags = 0xDE00800B`**（含 `CAN_ENTER_OR_EXIT = 0x02000000`）；管线常量 `backend/app/services/patch_exporter.py` 的 `CUSTOM_VEHICLE_SEAT_DEFAULTS` 已自动按位写入。
+- **自建 `VehicleSeat.dbc` 必须带 `m_flags = 0xDE00800B`**（含 `CAN_ENTER_OR_EXIT = 0x02000000`）；管线常量 `backend/app/patches/exporter/__init__.py` 的 `CUSTOM_VEHICLE_SEAT_DEFAULTS` 已自动按位写入。
 - **UI 225 槽位对齐**：三人载具 `Vehicle.dbc` 应沿用官方 312 形态设 `seat_ids: [0, <左座>, <右座>]`（槽位 0 留空给 Aura 78 骑手，挂件 `seat_id` 填 `1` / `2`，与 `VehicleUIIndSeat` 的左右驱逐按钮一致）。
 
 ## 执行流程

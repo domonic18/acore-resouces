@@ -7,7 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from app.services import patch_reports
+from app.audit import reports
+from app.patches import store
 
 
 @pytest.fixture
@@ -45,8 +46,8 @@ def fake_reports(workspace_dirs: dict[str, Path], monkeypatch: pytest.MonkeyPatc
         ),
         encoding="utf-8",
     )
-    monkeypatch.setattr(patch_reports._batch_index, "index", None)
-    monkeypatch.setattr(patch_reports._batch_index, "stamp", None)
+    monkeypatch.setattr(store._batch_index, "index", None)
+    monkeypatch.setattr(store._batch_index, "stamp", None)
     return reports_dir
 
 
@@ -69,8 +70,8 @@ def _write_job(jobs_dir: Path, job_id: str, output: dict) -> None:
 
 
 def test_find_batch_for_job(fake_reports: Path) -> None:
-    assert patch_reports.find_batch_for_job("mount_0003") == "20260101_000000"
-    assert patch_reports.find_batch_for_job("mount_9999") is None
+    assert store.find_batch_for_job("mount_0003") == "20260101_000000"
+    assert store.find_batch_for_job("mount_9999") is None
 
 
 def test_report_falls_back_to_batch_when_registration_lost(
@@ -79,7 +80,7 @@ def test_report_falls_back_to_batch_when_registration_lost(
     """任务自身登记丢失时，从批次报告反查该任务的记录。"""
     _write_job(workspace_dirs["patch_jobs"], "mount_0003", {})
 
-    report = patch_reports.load_validation_report_by_job("mount_0003")
+    report = reports.load_validation_report_by_job("mount_0003")
     assert report.batch == "20260101_000000"
     assert len(report.jobs) == 1
     assert report.jobs[0].job_id == "mount_0003"
@@ -92,4 +93,4 @@ def test_report_raises_when_no_report_anywhere(
     _write_job(workspace_dirs["patch_jobs"], "mount_8888", {})
 
     with pytest.raises(FileNotFoundError):
-        patch_reports.load_validation_report_by_job("mount_8888")
+        reports.load_validation_report_by_job("mount_8888")

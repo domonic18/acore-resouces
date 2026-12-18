@@ -6,8 +6,8 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query
 
+from app.audit.mount_flow import get_mount_flow_state
 from app.preview.asset_resolver import resolve_resource_assets
-from app.resources.mount_flow import get_mount_flow_state
 from app.resources.store import list_resources, load_resource, save_resource
 from app.resources.update import (
     DuplicateResourceIdError,
