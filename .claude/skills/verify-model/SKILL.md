@@ -104,13 +104,13 @@ curl -s -o /dev/null -w "%{http_code}\n" "http://localhost:5173/api/preview/mode
 1. **`nVertices <= 65535`**（M2 头 `0x3C`）：3.3.5 u16 顶点索引上限；
 2. **`.skin` submesh `bone_count > 0`**（每个 48B submesh `+12` 处 u16）：哪怕是 `vc==0 && ic==0` 的空段，`bone_count == 0` 也会在加载 skin 时触发 `INT_DIVIDE_BY_ZERO`（`Wow.exe+0x436A90`）；
 3. **粒子发射器纹理索引 `< nTextures`**（M2 头 `0x128/0x12C`，stride `0x1DC`，`u16@+0x16`）：越界会导致 `0x47BF7C`/`0x47BF3E` 读堆垃圾（表现为同字节既成功也崩溃）；
-4. **`0x130` 组头完好且存在 Stand 动画（`animID == 0`）**：`python3 tools/m2_repair_anim_stand.py --scan`；
+4. **`0x130` 组头完好且存在 Stand 动画（`animID == 0`）**：`PYTHONPATH=tools python3 -m m2conv repair-anim-stand sources`；
 5. **外部 `.anim` 偏移不越界**：动画记录 `count(+0x0C) == 0` 且 `<stem><animID:04d>-00.anim` 存在时，M2 记录 `ofs(+0x04) < anim_file_size`（客户端仅读 `-00.anim`，忽略 `_00.anim`）。
 
 ```bash
 # 快速体检：m2conv 往返自检 + 红线 1/2/3/5 + 0x130/Stand 检查
 PYTHONPATH=tools python3 -m m2conv.cli selftest "<main_m2>" /tmp/verify_selftest.m2i
-python3 tools/m2_repair_anim_stand.py --scan
+PYTHONPATH=tools python3 -m m2conv repair-anim-stand sources
 
 python3 - "<main_m2>" <<'PY'
 import struct, sys

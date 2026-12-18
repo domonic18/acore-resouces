@@ -1,43 +1,3 @@
-export const DBC_TABS = [
-  { key: "creature_display_info", label: "CreatureDisplayInfo", source: "dbc" },
-  { key: "creature_model_data", label: "CreatureModelData", source: "dbc" },
-  { key: "spell", label: "Spell", source: "dbc" },
-  { key: "item", label: "Item", source: "dbc" },
-  { key: "creature_template", label: "CreatureTemplate", source: "sql" },
-  { key: "creature_model_info", label: "CreatureModelInfo", source: "sql" },
-  { key: "item_template", label: "ItemTemplate", source: "sql" },
-];
-
-// 宠物分类受控词表，与后端 backend/app/schemas/resource.py 的 PET_TYPES 保持同步
-export const PET_TYPES = [
-  "龙类",
-  "走兽",
-  "飞禽",
-  "水生",
-  "机械",
-  "元素",
-  "人形",
-  "亡灵",
-  "小动物",
-  "异怪",
-  "恶魔",
-];
-
-// NPC 生物类型受控词表，与后端 backend/app/schemas/resource.py 的 NPC_TYPES 保持同步
-// 顺序对应 3.3.5 creature_template.type：野兽=1 … 机械=9，未指定=0
-export const NPC_TYPES = [
-  "野兽",
-  "龙类",
-  "恶魔",
-  "元素",
-  "巨人",
-  "亡灵",
-  "人形生物",
-  "小动物",
-  "机械",
-  "未指定",
-];
-
 export const QUALITY_OPTIONS = [
   { value: 0, label: "0 灰色 粗糙（Poor）" },
   { value: 1, label: "1 白色 普通（Common）" },
@@ -55,46 +15,6 @@ export const BONDING_OPTIONS = [
   { value: 1, label: "1 拾取绑定（BoP）" },
   { value: 2, label: "2 装备绑定（BoE）" },
   { value: 3, label: "3 使用绑定（BoU）" },
-];
-
-export const REQUIRED_SKILL_OPTIONS = [
-  { value: 0, label: "0 无要求" },
-  { value: 762, label: "762 骑术（Riding）" },
-];
-
-// WLK 骑术等级：75/150 地面，225/300 飞行；375 宗师为 CTM 内容
-export const RIDING_SKILL_RANK_OPTIONS = [
-  { value: 0, label: "0 无要求" },
-  { value: 75, label: "75 初级骑术（60% 地面）" },
-  { value: 150, label: "150 中级骑术（100% 地面）" },
-  { value: 225, label: "225 专家级骑术（150% 飞行）" },
-  { value: 300, label: "300 大师级骑术（280%+ 飞行）" },
-];
-
-export const CLASS_FLAGS = [
-  { value: 1, label: "Warrior 战士" },
-  { value: 2, label: "Paladin 圣骑士" },
-  { value: 4, label: "Hunter 猎人" },
-  { value: 8, label: "Rogue 盗贼" },
-  { value: 16, label: "Priest 牧师" },
-  { value: 32, label: "Death Knight 死亡骑士" },
-  { value: 64, label: "Shaman 萨满" },
-  { value: 128, label: "Mage 法师" },
-  { value: 256, label: "Warlock 术士" },
-  { value: 1024, label: "Druid 德鲁伊" },
-];
-
-export const RACE_FLAGS = [
-  { value: 1, label: "Human 人类" },
-  { value: 2, label: "Orc 兽人" },
-  { value: 4, label: "Dwarf 矮人" },
-  { value: 8, label: "Night Elf 暗夜精灵" },
-  { value: 16, label: "Undead 亡灵" },
-  { value: 32, label: "Tauren 牛头人" },
-  { value: 64, label: "Gnome 侏儒" },
-  { value: 128, label: "Troll 巨魔" },
-  { value: 512, label: "Blood Elf 血精灵" },
-  { value: 1024, label: "Draenei 德莱尼" },
 ];
 
 // 枚举来源：azerothcore-wotlk/src/server/game/Entities/Item/ItemTemplate.h

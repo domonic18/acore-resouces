@@ -8,9 +8,10 @@ from pydantic import BaseModel
 
 
 class HealthOut(BaseModel):
-    """存活探针响应。"""
+    """存活探针响应：`app` 标识后端身份，桌面端据此拒绝任意占用端口的进程。"""
 
     status: Literal["ok"]
+    app: Literal["acore-resouces"] = "acore-resouces"
 
 
 class SystemPaths(BaseModel):

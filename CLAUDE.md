@@ -42,7 +42,7 @@ acore-resouces 采用 **Electron 桌面外壳 + Python FastAPI 后端 + React/Vi
 |------|------|------|
 | `backend/` | [CLAUDE.md](backend/CLAUDE.md) | Python 规范、uv 工具链、分层架构 |
 | `apps/web/` | [CLAUDE.md](apps/web/CLAUDE.md) | 前端技术栈、npm 命令、构建流程 |
-| `apps/desktop/` | （待补充） | Electron 主进程、打包配置 |
+| `apps/desktop/` | [CLAUDE.md](apps/desktop/CLAUDE.md) | Electron 主进程、打包配置 |
 
 ## 3. 通用编码规范与 AI 指令
 

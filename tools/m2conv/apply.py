@@ -13,128 +13,49 @@ v1 scope (by design):
 - refuses: bone count change, per-submesh vertex count change
 """
 
+from __future__ import annotations
+
 import struct
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import layout as L
-from .m2i import read_m2i
-from .model import read_m2
+from .apply_match import ApplyError, match_vertices
+from .m2i import M2IAttachment, M2IFile, M2IMesh, read_m2i
+from .model import M2Model, Skin, Submesh, read_m2
 
 POS_EPSILON = 1e-5
 
 
-class ApplyError(Exception):
-    pass
-
-
 @dataclass
 class ApplyReport:
+    """回写结果统计：各表补丁计数、挂点表重建标志与警告列表。"""
+
     patched_vertices: int = 0
     moved_vertices: int = 0
     patched_bones: int = 0
     moved_bones: int = 0
     patched_attachments: int = 0
     rebuilt_attachments: bool = False
-    warnings: list = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
 
 
-def _vertex_signature(v):
-    """Roundtrip-stable vertex identity: quantized UVs + bone indices + weight presence.
-
-    Accepts both model.Vertex (uv1/uv2/bone_indices) and m2i.M2IVertex (tex/tex2/bones).
-    """
-    if hasattr(v, "uv1"):
-        uv1, uv2, bones, weights = v.uv1, v.uv2, v.bone_indices, v.weights
-    else:
-        uv1, uv2, bones, weights = v.tex, v.tex2, v.bones, v.weights
-    return (
-        tuple(round(x, 4) for x in uv1),
-        tuple(round(x, 4) for x in uv2),
-        tuple(bones),
-        tuple(1 if w else 0 for w in weights),
-    )
-
-
-def _match_vertices(orig_verts, m2i_verts, submesh_index):
-    """Map each m2i vertex to one original local vertex index. Raises ApplyError."""
-    n = len(orig_verts)
-    if len(m2i_verts) != n:
-        raise ApplyError(
-            f"submesh {submesh_index}: vertex count changed "
-            f"({n} -> {len(m2i_verts)}); topology edits are not supported in v1"
-        )
-    by_pos: dict[tuple[float, float, float], list[int]] = {}
-    for i, v in enumerate(orig_verts):
-        by_pos.setdefault(tuple(v.pos), []).append(i)
-    mapping = {}
-    used = set()
-
-    def take(mi, cands):
-        if len(cands) == 1:
-            mapping[mi] = cands[0]
-            used.add(cands[0])
-            return True
-        return False
-
-    # pass A: exact position; a signature mismatch on a positional candidate
-    # means the roundtrip altered UVs or rig — leave it for later passes
-    for mi, mv in enumerate(m2i_verts):
-        cands = [c for c in by_pos.get(tuple(mv.pos), []) if c not in used]
-        sig = _vertex_signature(mv)
-        cands = [c for c in cands if _vertex_signature(orig_verts[c]) == sig]
-        take(mi, cands)
-    # pass B: unique signature among leftovers
-    sig_index: dict[tuple[object, ...], list[int]] = {}
-    for i, v in enumerate(orig_verts):
-        if i not in used:
-            sig_index.setdefault(_vertex_signature(v), []).append(i)
-    for mi, mv in enumerate(m2i_verts):
-        if mi in mapping:
-            continue
-        take(mi, [c for c in sig_index.get(_vertex_signature(mv), []) if c not in used])
-    # pass C: nearest position within signature group, one-to-one
-    for mi, mv in enumerate(m2i_verts):
-        if mi in mapping:
-            continue
-        sig = _vertex_signature(mv)
-        cands = [c for c in sig_index.get(sig, []) if c not in used]
-        if cands:
-            best = min(
-                cands, key=lambda c: sum((a - b) ** 2 for a, b in zip(orig_verts[c].pos, mv.pos))
-            )
-            mapping[mi] = best
-            used.add(best)
-    if len(mapping) != n:
-        missing = sum(1 for mi in range(len(m2i_verts)) if mi not in mapping)
-        raise ApplyError(
-            f"submesh {submesh_index}: {missing} vertices unmapped after "
-            f"exact/signature/nearest passes; model too heavily restructured"
-        )
-    # Blender dedupe must not silently overwrite differing rigs
-    by_orig: dict[int, list] = {}
-    for mi, oi in mapping.items():
-        by_orig.setdefault(oi, []).append(m2i_verts[mi])
-    for oi, mvs in by_orig.items():
-        rigs = {(tuple(v.bones), tuple(1 if w else 0 for w in v.weights)) for v in mvs}
-        if len(rigs) > 1:
-            raise ApplyError(
-                f"submesh {submesh_index}: Blender dedupe merged vertices with "
-                f"different bone assignments at original vertex {oi}; refusing"
-            )
-    return mapping
-
-
-def _check_triangles(skin, submesh, submesh_index, mapping, m2i_mesh):
+def _check_triangles(
+    skin: Skin,
+    submesh: Submesh,
+    submesh_index: int,
+    mapping: dict[int, int],
+    m2i_mesh: M2IMesh,
+) -> None:
     """Mapped triangle multiset must equal the original local triangle multiset.
 
     skin.indices hold GLOBAL skin-vertex indices; the local form subtracts
     the submesh vertex_start (validated corpus-wide, 612 files).
     """
-    orig = set()
+    orig: set[tuple[int, ...]] = set()
     for k in range(submesh.index_start, submesh.index_start + submesh.index_count, 3):
         orig.add(tuple(sorted(i - submesh.vertex_start for i in skin.indices[k : k + 3])))
-    mapped = set()
+    mapped: set[tuple[int, ...]] = set()
     for tri in m2i_mesh.triangles:
         mapped.add(tuple(sorted(mapping[t] for t in tri)))
     if orig != mapped:
@@ -144,7 +65,12 @@ def _check_triangles(skin, submesh, submesh_index, mapping, m2i_mesh):
         )
 
 
-def _rig_changed(orig_weights, orig_bones, new_weights, new_bones):
+def _rig_changed(
+    orig_weights: tuple[int, ...],
+    orig_bones: tuple[int, ...],
+    new_weights: tuple[int, ...],
+    new_bones: tuple[int, ...],
+) -> bool:
     """True unless the change is pure weight-renormalization noise.
 
     The fork exporter recomputes weights as int(w/sum*255) then tops up to
@@ -157,7 +83,14 @@ def _rig_changed(orig_weights, orig_bones, new_weights, new_bones):
     return any(abs(a - b) > 1 for a, b in zip(orig_weights, new_weights))
 
 
-def _patch_vertices(model, submesh, mapping, m2i_mesh, report):
+def _patch_vertices(
+    model: M2Model,
+    submesh: Submesh,
+    mapping: dict[int, int],
+    m2i_mesh: M2IMesh,
+    report: ApplyReport,
+) -> None:
+    """将 m2i 顶点的原位位置/权重/骨骼改动写回 M2 原始顶点记录。"""
     skin = model.skin
     for mi, mv in enumerate(m2i_mesh.vertices):
         local = mapping[mi]
@@ -176,7 +109,8 @@ def _patch_vertices(model, submesh, mapping, m2i_mesh, report):
             report.moved_vertices += 1
 
 
-def _patch_bones(model, m2i, report):
+def _patch_bones(model: M2Model, m2i: M2IFile, report: ApplyReport) -> None:
+    """将 m2i 骨骼的位置/父级/子网格/名称 CRC/标志原位写回 M2 骨骼表。"""
     nbones = len(model.bones)
     if len(m2i.bones) != nbones:
         raise ApplyError(
@@ -213,7 +147,8 @@ def _patch_bones(model, m2i, report):
             report.patched_bones += 1
 
 
-def _patch_attachments(model, m2i, report):
+def _patch_attachments(model: M2Model, m2i: M2IFile, report: ApplyReport) -> None:
+    """挂点 id 集合不变时原位补写父骨骼与位置；集合变化则重建挂点表。"""
     m2i_atts = {a.id: a for a in m2i.attachments}
     orig_ids = {a.id for a in model.attachments}
     if set(m2i_atts) != orig_ids or len(m2i_atts) != len(m2i.attachments):
@@ -235,12 +170,15 @@ def _patch_attachments(model, m2i, report):
             report.patched_attachments += 1
 
 
-def _attachment_ofs(model, record_index):
+def _attachment_ofs(model: M2Model, record_index: int) -> int:
+    """返回第 record_index 条挂点记录在 M2 原始字节中的偏移。"""
     _, ofs = L.arr(model.raw, L.Header.ATTACHMENTS)
     return ofs + record_index * L.STRIDE_ATTACHMENT
 
 
-def _rebuild_attachments(model, attachments, report):
+def _rebuild_attachments(
+    model: M2Model, attachments: list[M2IAttachment], report: ApplyReport
+) -> None:
     """Attachment id-set changed: append new records + lookup at EOF, re-point header."""
     raw = model.raw
     orig_by_id = {a.id: a for a in model.attachments}
@@ -267,7 +205,7 @@ def _rebuild_attachments(model, attachments, report):
     report.rebuilt_attachments = True
 
 
-def apply_m2i(m2_path, m2i_path):
+def apply_m2i(m2_path: str | Path, m2i_path: str | Path) -> ApplyReport:
     """Merge an (edited) m2i back into the original M2 file. Returns ApplyReport."""
     model = read_m2(m2_path)
     m2i = read_m2i(m2i_path)
@@ -282,7 +220,7 @@ def apply_m2i(m2_path, m2i_path):
             model.vertices[skin.vertices[k]]
             for k in range(submesh.vertex_start, submesh.vertex_start + submesh.vertex_count)
         ]
-        mapping = _match_vertices(orig_verts, mesh.vertices, submesh_index)
+        mapping = match_vertices(orig_verts, mesh.vertices, submesh_index)
         _check_triangles(skin, submesh, submesh_index, mapping, mesh)
         _patch_vertices(model, submesh, mapping, mesh, report)
     _patch_bones(model, m2i, report)

@@ -114,3 +114,5 @@ export function useAccountsPage() {
     openReset,
   };
 }
+
+export type AccountsPageState = ReturnType<typeof useAccountsPage>;

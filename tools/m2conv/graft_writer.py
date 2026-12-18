@@ -14,10 +14,11 @@ EMPTY_TRACK = struct.pack("<HHIIII", 0, NONE, 0, 0, 0, 0)
 class Appender:
     """Byte wrapper that only ever adds data at the end and repoints header fields."""
 
-    def __init__(self, base: bytes):
+    def __init__(self, base: bytes) -> None:
         self.buf = bytearray(base)
 
     def add(self, data: bytes, align: int = 16) -> int:
+        """在末尾追加数据（先按 align 对齐补零），返回新数据的起始偏移。"""
         while len(self.buf) % align:
             self.buf.append(0)
         offset = len(self.buf)
@@ -25,6 +26,7 @@ class Appender:
         return offset
 
     def add_table(self, header_field: int, data: bytes, item_size: int) -> int:
+        """追加一张表并把 (count, offset) 写回 header_field，返回表偏移。"""
         offset = self.add(data)
         struct.pack_into("<II", self.buf, header_field, len(data) // item_size, offset)
         return offset

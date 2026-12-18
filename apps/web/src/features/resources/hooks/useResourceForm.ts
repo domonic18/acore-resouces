@@ -187,3 +187,6 @@ export function useResourceForm(resource?: Resource) {
     liveDb,
   };
 }
+
+/** 资源详情编辑表单的整体状态（基础字段 + 图标 / Wowhead URL / DBC 与 DB 切片） */
+export type ResourceFormState = ReturnType<typeof useResourceForm>;

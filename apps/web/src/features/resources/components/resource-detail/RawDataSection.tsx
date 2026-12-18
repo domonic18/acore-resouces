@@ -1,7 +1,7 @@
 import { SectionCard } from "@/features/resources/components/form/SectionCard";
 import { FormGroup } from "@/features/resources/components/form/FormGroup";
 import { cn } from "@/shared/utils";
-import { DBC_TABS } from "../../constants";
+import { DBC_TABS } from "../../lib/constants/resourceTypes";
 import { getTabData } from "../../lib/detailHelpers";
 
 interface RawDataSectionProps {

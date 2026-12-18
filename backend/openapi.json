@@ -5931,6 +5931,12 @@
             "type": "string",
             "const": "ok",
             "title": "Status"
+          },
+          "app": {
+            "type": "string",
+            "const": "acore-resouces",
+            "title": "App",
+            "default": "acore-resouces"
           }
         },
         "type": "object",
@@ -5938,7 +5944,7 @@
           "status"
         ],
         "title": "HealthOut",
-        "description": "存活探针响应。"
+        "description": "存活探针响应：`app` 标识后端身份，桌面端据此拒绝任意占用端口的进程。"
       },
       "IconUpdateRequest": {
         "properties": {

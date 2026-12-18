@@ -75,6 +75,7 @@ PYTHONPATH=tools python3 -m m2conv.cli <command> ...
 | `diff` | `diff <orig.m2> <edited.m2> [--limit 10]` | 对比两份同源 M2 的顶点、骨骼、挂点差异 |
 | `selftest` | `selftest <model.m2> <tmp.m2i>` | 执行 `M2 → m2i → 读回` 逻辑一致性自检 |
 | `flyseq` | `flyseq <spec.json>` | 按 spec 把宿主不可达序列改造为 `Fly*` 动画，并围绕新序列重接翅膀扇动轨道 |
+| `repair-anim-stand` | `repair-anim-stand <sources\|model.m2> [--apply] [--backup-dir DIR]` | 体检/修复 0x130 组头损坏与缺失的站立动画（`animID=0`）；默认只体检，`--apply` 就地修复（原件先备份到 `workspace/m2-repair-backup/`） |
 
 > `to-m2i` 与 `apply` 均要求 `<model.m2>` 同目录下存在对应的 `<stem>00.skin`（例如 `Saber2Mount.m2` 对应 `Saber2Mount00.skin`）。
 
@@ -195,7 +196,7 @@ att.location.z += dz   # WoW +Z（上）
   - 骨骼增删（骨骼总数变化或骨骼索引缺失/重复）。
   - Blender 去重合并了绑骨不同的原顶点。
 - **不写回（沿用原 M2 数据）**：法线、UV、骨骼 `key_bone_id`、动画轨道（含位移/旋转/缩放轨）、材质/贴图/RenderFlags、`.skin` 文件、包围盒与碰撞体（若移动了顶点，`apply` 会输出 `0xA0` 包围盒过期警告）。
-- **挂点缩放不可经 m2i 修改**：`WowTools` 导出器将 `Attachment.Scale` 硬编码为 `1.0`；涉及骨骼缩放轨（例如改骑手缩放）、动画组头或空 submesh `bone_count` 等二进制级修复请勿走 Blender，直接用专用脚本处理（参见 `tools/m2_repair_anim_stand.py`）。
+- **挂点缩放不可经 m2i 修改**：`WowTools` 导出器将 `Attachment.Scale` 硬编码为 `1.0`；涉及骨骼缩放轨（例如改骑手缩放）、动画组头或空 submesh `bone_count` 等二进制级修复请勿走 Blender，直接用专用脚本处理（组头/站立动画用 `m2conv repair-anim-stand`）。
 - **挂点与骨骼 pivot 联动**：修改骑手主挂点 `att0`（`Attach00`）前后/上下位置时，请按实际需要核对所属骨骼 `pivot` 与 `CreatureModelData.dbc` 的 `MountHeight`。
 - **无头清场踩坑**：在同一 Blender 进程中连续处理多个模型时，**不要调用 `bpy.ops.wm.read_factory_settings()`**，否则会清除 `WowTools` 注册的 RNA 属性（`wow_props` 等）；应通过移除 data-block 清场，或每个模型单独起一个 `blender --background --factory-startup` 进程。
 

@@ -1,27 +1,17 @@
 {
   "files": {
-    "apps/web/src/features/dbc/components/DbcRecordsPanel.tsx": 345,
+    "apps/web/src/features/dbc/components/DbcRecordsPanel.tsx": 344,
     "apps/web/src/features/mpq/components/MpqDbcViewer.tsx": 344,
-    "apps/web/src/features/resources/components/ResourceTable.tsx": 425,
     "apps/web/src/features/resources/components/resource-detail/CreatureDisplayInfoSection.tsx": 331,
-    "apps/web/src/features/resources/components/resource-detail/ItemInfoSection.tsx": 570,
     "apps/web/src/features/resources/components/resource-detail/RelationshipGraph.tsx": 309,
-    "apps/web/src/features/resources/components/resource-detail/SpellInfoSection.tsx": 416,
     "apps/web/src/features/resources/components/resource-detail/VehicleSection.tsx": 320,
-    "apps/web/src/features/resources/constants.ts": 314,
     "apps/web/src/features/resources/lib/resourceList.ts": 339,
     "apps/web/src/features/settings/components/AiConfigCard.tsx": 417,
-    "apps/web/src/lib/m2/animation.ts": 922,
-    "apps/web/src/lib/m2/parser.ts": 666,
-    "apps/web/src/pages/AccountsPage.tsx": 326,
-    "apps/web/src/pages/DistPage.tsx": 408,
-    "apps/web/src/pages/ResourceDetailPage.tsx": 454,
     "backend/app/patches/mount_builder/_release.py": 364,
     "backend/app/patches/mount_builder/_sql.py": 363,
     "backend/app/patches/workspace_cleaner.py": 391,
     "backend/app/preview/m2_reader.py": 405,
     "backend/app/resources/asset_closure.py": 458,
-    "backend/app/resources/validation.py": 454,
-    "tools/m2conv/graft.py": 511
+    "backend/app/resources/validation.py": 454
   }
 }

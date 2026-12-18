@@ -15,6 +15,13 @@ export function selectValue(value: unknown): string | number | undefined {
   return undefined;
 }
 
+export function scrollToSection(id: string) {
+  document.getElementById(id)?.scrollIntoView({
+    behavior: "smooth",
+    block: "start",
+  });
+}
+
 export function getTabData(
   data: { dbc: Record<string, unknown>; db: Record<string, unknown> },
   key: string,

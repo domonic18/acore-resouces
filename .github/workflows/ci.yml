@@ -125,6 +125,10 @@ jobs:
         working-directory: apps/desktop
         run: npm run type-check
 
+      - name: Lint / 代码质量
+        working-directory: apps/desktop
+        run: npm run lint
+
   # ============================================================
   # Stage 2: 后端代码检查与测试
   # ============================================================

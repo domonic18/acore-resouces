@@ -5,7 +5,9 @@ Run:
     python3 -m pytest tools/m2conv/tests -q            (pytest)
 """
 
+import contextlib
 import dataclasses
+import io
 import json
 import struct
 import sys
@@ -13,12 +15,16 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import ClassVar
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 from m2conv import layout as L  # noqa: E402
-from m2conv.apply import ApplyError, _match_vertices, apply_m2i  # noqa: E402
+from m2conv import repair_anim_stand as RS  # noqa: E402
+from m2conv.apply import ApplyError, apply_m2i  # noqa: E402
+from m2conv.apply_match import match_vertices  # noqa: E402
+from m2conv.cli import main as cli_main  # noqa: E402
 from m2conv.flyseq import (  # noqa: E402
     FlyseqError,
     FlySpec,
@@ -173,29 +179,29 @@ class MatchVerticesTest(unittest.TestCase):
     def test_exact_positions(self):
         orig = [self._v((0, 0, 0)), self._v((1, 0, 0))]
         m2i = [self._v((1, 0, 0)), self._v((0, 0, 0))]
-        self.assertEqual(_match_vertices(orig, m2i, 0), {0: 1, 1: 0})
+        self.assertEqual(match_vertices(orig, m2i, 0), {0: 1, 1: 0})
 
     def test_signature_breaks_position_ties(self):
         orig = [self._v((0, 0, 0), tex=(0.1, 0.2)), self._v((0, 0, 0), tex=(0.3, 0.4))]
         m2i = [self._v((0, 0, 0), tex=(0.3, 0.4)), self._v((0, 0, 0), tex=(0.1, 0.2))]
-        self.assertEqual(_match_vertices(orig, m2i, 0), {0: 1, 1: 0})
+        self.assertEqual(match_vertices(orig, m2i, 0), {0: 1, 1: 0})
 
     def test_nearest_fallback(self):
         orig = [self._v((0, 0, 0)), self._v((1, 0, 0))]
         m2i = [self._v((0.99, 0, 0)), self._v((-0.01, 0, 0))]
-        self.assertEqual(_match_vertices(orig, m2i, 0), {0: 1, 1: 0})
+        self.assertEqual(match_vertices(orig, m2i, 0), {0: 1, 1: 0})
 
     def test_count_change_refused(self):
         orig = [self._v((0, 0, 0))]
         m2i = [self._v((0, 0, 0)), self._v((1, 0, 0))]
         with self.assertRaises(ApplyError):
-            _match_vertices(orig, m2i, 0)
+            match_vertices(orig, m2i, 0)
 
     def test_dedupe_rig_conflict_refused(self):
         orig = [self._v((0, 0, 0), bones=(1, 0, 0, 0)), self._v((0, 0, 0), bones=(2, 0, 0, 0))]
         m2i = [self._v((0, 0, 0), bones=(1, 0, 0, 0)), self._v((0, 0, 0), bones=(1, 0, 0, 0))]
         with self.assertRaises(ApplyError):
-            _match_vertices(orig, m2i, 0)
+            match_vertices(orig, m2i, 0)
 
 
 @unittest.skipUnless(REAL_M2.exists(), "real mount corpus not present")
@@ -811,6 +817,205 @@ class RealFlyseqTest(unittest.TestCase):
         for host_bone in spec.bone_map.values():
             interp, gseq, tn, vn, _ = _read_track(raw, _bone_rotation(raw, host_bone))
             self.assertEqual((interp, gseq, tn, vn), (1, L.NONE, nseq, nseq))
+
+
+def _repair_m2_bytes(
+    records,
+    *,
+    anim_offset=0x140,
+    lookup=(),
+    global_flags=0x8,
+    group_header=None,
+    group_array=(1, 4),
+    group_array_offset=0x300,
+    total_size=0x340,
+    magic=b"MD20",
+):
+    """Synthetic MD20 v264 with the header fields repair_anim_stand reads."""
+    lookup_count = len(lookup)
+    lookup_offset = 0x1C0 if lookup_count else 0
+    data = bytearray(total_size)
+    data[:4] = magic
+    struct.pack_into("<I", data, L.Header.GLOBAL_FLAGS, global_flags)
+    struct.pack_into("<II", data, L.Header.ANIMATIONS, len(records), anim_offset)
+    struct.pack_into("<II", data, L.Header.ANIM_LOOKUP, lookup_count, lookup_offset)
+    struct.pack_into("<I", data, L.Header.TEX_UNIT_LOOKUP + 4, group_array_offset + 4)
+    for i, anim_id in enumerate(records):
+        struct.pack_into("<I", data, anim_offset + i * L.STRIDE_ANIM, anim_id)
+    for i, value in enumerate(lookup):
+        struct.pack_into("<H", data, lookup_offset + i * 2, value)
+    struct.pack_into("<HH", data, group_array_offset, *group_array)
+    if group_header is not None:
+        struct.pack_into("<II", data, L.Header.HEADER_SIZE, *group_header)
+    return bytes(data)
+
+
+class RepairAnimStandTest(unittest.TestCase):
+    KEY = "mounts/test/testmount/testmount.m2"
+    EXPECTED_GROUP = (2, 0x300)
+
+    @staticmethod
+    def _normal():
+        return _repair_m2_bytes([0], lookup=[0] + [L.NONE] * 7)
+
+    @staticmethod
+    def _write(root, rel, data):
+        path = root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+        return path
+
+    @staticmethod
+    def _run(root, **kwargs):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = RS.repair(root, **kwargs)
+        return code, buf.getvalue()
+
+    def test_scan_filters_and_targets(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            self._write(root, "mounts/test/normal/normal.m2", self._normal())
+            damaged = _repair_m2_bytes([0, 0], anim_offset=0x130, lookup=[1] + [L.NONE] * 7)
+            self._write(root, "mounts/test/damaged/damaged.m2", damaged)
+            self._write(root, "mounts/test/short/short.m2", b"MD20" + b"\0" * 16)
+            self._write(root, "mounts/test/notm2/notm2.m2", _repair_m2_bytes([0], magic=b"XXXX"))
+            (root / "notes.txt").write_text("x")
+            keys = [m.key for m in RS.scan(root)]
+        self.assertEqual(keys, ["mounts/test/damaged/damaged.m2"])
+
+    def test_restores_damaged_group_header(self):
+        data = _repair_m2_bytes([0, 0], anim_offset=0x130, lookup=[1] + [L.NONE] * 7)
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            path = self._write(root, self.KEY, data)
+            backup_base = root / "backup"
+
+            code, out = self._run(root)
+            self.assertEqual(code, 0)
+            self.assertIn("组头 (0, 0x0) → (2, 0x300)", out)
+            self.assertIn("待处理项 0", out)
+            self.assertEqual(path.read_bytes(), data)
+
+            code, out = self._run(root, apply=True, backup_base=backup_base)
+            self.assertEqual(code, 0)
+            self.assertIn("已恢复组头 1 个", out)
+            fixed = path.read_bytes()
+            self.assertEqual((L.u32(fixed, 0x130), L.u32(fixed, 0x134)), self.EXPECTED_GROUP)
+            backups = list(backup_base.rglob("*.m2"))
+            self.assertEqual(len(backups), 1)
+            self.assertEqual(backups[0].read_bytes(), data)
+
+    def test_damaged_group_bad_array_blocks_write(self):
+        data = _repair_m2_bytes(
+            [0, 0],
+            anim_offset=0x130,
+            lookup=[1] + [L.NONE] * 7,
+            group_array=(9, 9),
+        )
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            path = self._write(root, self.KEY, data)
+            backup_base = root / "backup"
+            code, out = self._run(root, apply=True, backup_base=backup_base)
+            self.assertEqual(path.read_bytes(), data)
+            self.assertFalse(backup_base.exists())
+        self.assertEqual(code, 1)
+        self.assertIn("[组数组内容异常]", out)
+
+    def test_promotes_variant_record_as_stand(self):
+        lookup = [L.NONE] * 8
+        lookup[4] = 0
+        data = _repair_m2_bytes([4, 0x10000], lookup=lookup)
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            path = self._write(root, self.KEY, data)
+            backup_base = root / "backup"
+            with mock.patch.dict(RS.STAND_PROMOTION, {self.KEY: (1, 0x10000)}):
+                code, out = self._run(root)
+                self.assertEqual(code, 0)
+                self.assertIn("提升记录 #1（animID 65536 → 0）", out)
+                self.assertEqual(path.read_bytes(), data)
+
+                code, out = self._run(root, apply=True, backup_base=backup_base)
+            self.assertEqual(code, 0)
+            self.assertIn("提升站立动画 1 个", out)
+            fixed = RS.M2File(path, root)
+            self.assertEqual(fixed.anim_id(0), 4)
+            self.assertEqual(fixed.anim_id(1), 0)
+            self.assertEqual(fixed.lookup()[0], 1)
+            self.assertTrue(fixed.has_stand())
+
+    def test_promotion_mismatch_reports_and_skips_write(self):
+        lookup = [L.NONE] * 8
+        lookup[4] = 0
+        data = _repair_m2_bytes([4, 0x10000], lookup=lookup)
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            path = self._write(root, self.KEY, data)
+            backup_base = root / "backup"
+            with mock.patch.dict(RS.STAND_PROMOTION, {self.KEY: (1, 0x10001)}):
+                code, out = self._run(root, apply=True, backup_base=backup_base)
+            self.assertEqual(path.read_bytes(), data)
+            self.assertFalse(backup_base.exists())
+        self.assertEqual(code, 1)
+        self.assertIn("[提升失败]", out)
+
+    def test_rebuilds_anim_table_with_stand(self):
+        # 损坏态：表在 0x130，record 0 的 animID 被写成 0（组头 (0,0)），
+        # 恢复组头后 record 0 变回 animID=2，查找表 slot0 → 0 查不到站立动画。
+        data = _repair_m2_bytes([0, 4], anim_offset=0x130, lookup=[0] + [L.NONE] * 7)
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            path = self._write(root, self.KEY, data)
+            backup_base = root / "backup"
+            with mock.patch.dict(RS.STAND_TABLE_REBUILD, {self.KEY: {"stand_from": 1}}):
+                code, out = self._run(root, apply=True, backup_base=backup_base)
+            self.assertEqual(code, 0)
+            self.assertIn("重建动画表到文件尾", out)
+            self.assertIn("重建动画表 1 个", out)
+            fixed = RS.M2File(path, root)
+            self.assertNotEqual(fixed.anim_offset, 0x130)
+            self.assertEqual(fixed.anim_offset % 16, 0)
+            self.assertEqual(fixed.anim_id(0), 0)
+            self.assertEqual(fixed.anim_id(1), 4)
+            self.assertEqual(fixed.group_header(), self.EXPECTED_GROUP)
+            self.assertTrue(fixed.has_stand())
+            self.assertEqual(len(list(backup_base.rglob("*.m2"))), 1)
+
+    def test_known_skip_restores_header_only(self):
+        data = _repair_m2_bytes([0, 4], anim_offset=0x130, lookup=[0] + [L.NONE] * 7)
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            path = self._write(root, self.KEY, data)
+            backup_base = root / "backup"
+            with mock.patch.dict(RS.STAND_SKIP, {self.KEY: "未登记模型，客户端从不加载"}):
+                code, out = self._run(root, apply=True, backup_base=backup_base)
+            self.assertEqual(code, 0)
+            self.assertIn("[已知跳过] 未登记模型，客户端从不加载，只恢复组头", out)
+            fixed = path.read_bytes()
+            self.assertEqual((L.u32(fixed, 0x130), L.u32(fixed, 0x134)), self.EXPECTED_GROUP)
+            self.assertEqual(len(list(backup_base.rglob("*.m2"))), 1)
+
+    def test_unknown_missing_stand_reports_problem(self):
+        data = _repair_m2_bytes([4], lookup=[L.NONE] * 8)
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            self._write(root, self.KEY, data)
+            code, out = self._run(root)
+        self.assertEqual(code, 1)
+        self.assertIn("找不到站立动画（animID=0）", out)
+        self.assertIn("[缺站立动画方案] 没有可复用的变体记录，保持原样", out)
+
+    def test_cli_dry_run_normal_dir(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            self._write(root, self.KEY, self._normal())
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                code = cli_main(["repair-anim-stand", str(root)])
+        self.assertEqual(code, 0)
+        self.assertIn("组头与站立动画均正常，无需修复。", buf.getvalue())
 
 
 if __name__ == "__main__":

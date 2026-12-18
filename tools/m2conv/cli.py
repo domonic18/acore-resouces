@@ -1,11 +1,14 @@
-"""m2conv CLI — probe / to-m2i / apply / diff / selftest / flyseq.
+"""m2conv CLI — probe / to-m2i / apply / diff / selftest / flyseq / repair-anim-stand.
 
 Run (repo root or anywhere):
-    PYTHONPATH=<repo>/tools python3 -m m2conv.cli <command> ...
+    PYTHONPATH=<repo>/tools python3 -m m2conv <command> ...
 Pure stdlib, no venv needed.
 """
 
+from __future__ import annotations
+
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -15,10 +18,13 @@ from .flyseq import run as run_flyseq
 from .graft_anim import GraftAnimError
 from .m2i import read_m2i
 from .model import read_m2
+from .repair_anim_stand import DEFAULT_BACKUP_BASE
+from .repair_anim_stand import repair as repair_anim_stand
 from .to_m2i import m2_to_m2i
 
 
-def cmd_probe(args):
+def cmd_probe(args: argparse.Namespace) -> None:
+    """打印 M2 与 00.skin 的结构摘要，指定 --json 时附带 JSON 输出。"""
     model = read_m2(args.m2)
     skin = model.skin
     print(f"M2: {args.m2}")
@@ -50,8 +56,6 @@ def cmd_probe(args):
     for t in model.textures:
         print(f"    type={t.type} flags={t.flags:#x} name={t.name!r}")
     if args.json:
-        import json
-
         data = {
             "name": model.name,
             "bones": len(model.bones),
@@ -75,7 +79,8 @@ def cmd_probe(args):
         print(json.dumps(data, ensure_ascii=False, indent=2))
 
 
-def cmd_to_m2i(args):
+def cmd_to_m2i(args: argparse.Namespace) -> None:
+    """把 M2 与 00.skin 转换为 m2i 8.1 文件并打印统计。"""
     f, warnings = m2_to_m2i(args.m2, args.out)
     for w in warnings:
         print(f"warning: {w}", file=sys.stderr)
@@ -85,7 +90,8 @@ def cmd_to_m2i(args):
     )
 
 
-def cmd_apply(args):
+def cmd_apply(args: argparse.Namespace) -> None:
+    """把编辑后的 m2i 合并回 M2（原地修补）并打印报告。"""
     report = apply_m2i(args.m2, args.m2i)
     print(f"applied {args.m2i} -> {args.m2}")
     print(f"  vertices: {report.patched_vertices} patched ({report.moved_vertices} moved)")
@@ -98,7 +104,8 @@ def cmd_apply(args):
         print(f"warning: {w}", file=sys.stderr)
 
 
-def cmd_diff(args):
+def cmd_diff(args: argparse.Namespace) -> int:
+    """对比两个 M2 的顶点、骨骼与挂点差异并打印变更计数，返回退出码。"""
     a = read_m2(args.m2_a)
     b = read_m2(args.m2_b)
     changes = 0
@@ -137,7 +144,9 @@ def cmd_diff(args):
     return 0
 
 
-def cmd_selftest(args):
+def cmd_selftest(  # noqa: C901, PLR0912  # 往返校验逐段对比，保持单函数报告顺序
+    args: argparse.Namespace,
+) -> int:
     """Roundtrip identity check: M2 -> m2i -> read back, compare logically."""
     f, warnings = m2_to_m2i(args.m2, args.out)
     g = read_m2i(args.out)
@@ -183,10 +192,8 @@ def cmd_selftest(args):
     return 0
 
 
-def cmd_flyseq(args):
+def cmd_flyseq(args: argparse.Namespace) -> int:
     """Repurpose unreachable host sequences as Fly* and re-graft the wing tracks around them."""
-    import json
-
     try:
         report = run_flyseq(FlySpec.load(args.spec))
     except (FlyseqError, GraftAnimError) as e:
@@ -196,7 +203,17 @@ def cmd_flyseq(args):
     return 0
 
 
-def main(argv=None):
+def cmd_repair_anim_stand(args: argparse.Namespace) -> int:
+    """Scan/fix 0x130 group headers and missing stand animations (animID=0)."""
+    return repair_anim_stand(
+        args.path,
+        apply=args.apply,
+        backup_base=args.backup_dir or DEFAULT_BACKUP_BASE,
+    )
+
+
+def main(argv: list[str] | None = None) -> int:
+    """解析命令行参数并分发到对应子命令处理器，返回退出码。"""
     ap = argparse.ArgumentParser(prog="m2conv", description=__doc__)
     sub = ap.add_subparsers(dest="command", required=True)
 
@@ -230,8 +247,27 @@ def main(argv=None):
     p.add_argument("spec", type=Path)
     p.set_defaults(func=cmd_flyseq)
 
+    p = sub.add_parser(
+        "repair-anim-stand",
+        help="scan/fix 0x130 group headers and missing stand animations (animID=0)",
+    )
+    p.add_argument("path", type=Path, help="M2 file or directory to scan")
+    p.add_argument(
+        "--apply",
+        action="store_true",
+        help="repair in place (backs up originals first)",
+    )
+    p.add_argument(
+        "--backup-dir",
+        type=Path,
+        default=None,
+        help="backup base directory (default: workspace/m2-repair-backup)",
+    )
+    p.set_defaults(func=cmd_repair_anim_stand)
+
     args = ap.parse_args(argv)
-    return args.func(args) or 0
+    result: int | None = args.func(args)
+    return result or 0
 
 
 if __name__ == "__main__":

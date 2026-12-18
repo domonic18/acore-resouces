@@ -103,7 +103,7 @@ ssh win 'powershell -NoProfile -Command "[Console]::OutputEncoding=[Text.UTF8Enc
 | 1 | **`nVertices > 65535`** | 召唤即崩（3.3.5 u16 顶点索引上限） | M2 头 `0x3C` `nVertices > 65535` | 核对所有 `.skin` 联合引用的最大顶点下标；若未超 65535，把头 `0x3C` 下调为实际引用数（0024 实证 `113766 → 36987`） |
 | 2 | **`.skin` submesh `bone_count == 0`** | `INT_DIVIDE_BY_ZERO`（`Wow.exe+0x436A90` / `0x837A90`） | 任意 submesh（含 `vc==0 && ic==0` 空段）`bone_count == 0` | 把空 section `+12` 处 u16 `0 → 1`（空段不画三角形，零风险；0024 实证 `252×4` 处） |
 | 3 | **粒子纹理索引越界** | `0x47BF7C`（bind `RefAdd`）或 `0x47BF3E`（销毁 `Release`）；**同字节既成功也崩溃** | M2 头 `0x128/0x12C` 粒子表（stride `0x1DC`），`u16@+0x16 >= nTextures` | 把 `+0x16` 改为合法纹理下标（如 `0`；#266 实证 `1056 → 0`） |
-| 4 | **`0x130` 组头损坏 / 缺 Stand (`animID==0`)** | `0x836A41` 空指针 / `0x832CF0` 读 `record[0xFFFF]` 越界 | `globalFlags & 0x8` 时 `0x130` 组头非 `(2, o88-4)` 或动画表查不到 `animID==0` | `python3 tools/m2_repair_anim_stand.py --scan` 体检并用 `--apply` 修复 |
+| 4 | **`0x130` 组头损坏 / 缺 Stand (`animID==0`)** | `0x836A41` 空指针 / `0x832CF0` 读 `record[0xFFFF]` 越界 | `globalFlags & 0x8` 时 `0x130` 组头非 `(2, o88-4)` 或动画表查不到 `animID==0` | `PYTHONPATH=tools python3 -m m2conv repair-anim-stand sources` 体检并用 `--apply` 修复 |
 | 5 | **外部 `.anim` 偏移越界** | `0x832CF0` 读越界（`0xC0000005`） | 动画记录 `count(+0x0C) == 0` 且 `<stem><animID:04d>-00.anim` 存在时 `ofs(+0x04) >= anim_size` | 将损坏的 `.anim` 改名 `.anim.bak` 排除出 MPQ 后整包重建（客户端只读 `-00.anim`，忽略 `_00.anim`） |
 | 6 | **DBC ID 非升序 / 载具表不同源** | 召唤查不到模型或载具挂件上车除零 | `Spell/CDI/CMD/Vehicle/VehicleSeat.dbc` 主键未严格升序，或 MPQ 缺载具 4 表 | 检查 `patch build` 写出排序与 `_mpq.py` 载具 4 表打包逻辑 |
 
@@ -179,7 +179,7 @@ for k, items in hits.items():
 PY
 
 # 同步体检红线 4（0x130 组头 + Stand 动画）
-python3 tools/m2_repair_anim_stand.py --scan
+PYTHONPATH=tools python3 -m m2conv repair-anim-stand sources
 ```
 
 > 校验 MPQ 包内修复效果时注意：`patch build` 的闭包只打包 DBC `model_name` 对应的主模型系文件；同目录中无 DBC 引用的残留子模型来自 patch-5 基线铺底，客户端永不加载，校验只看主模型系文件。

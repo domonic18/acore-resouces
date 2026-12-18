@@ -14,20 +14,23 @@ import math
 import shutil
 import struct
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import layout as L
 from .graft_anim import GraftAnimError, apply_bone_animation
+from .graft_geometry import AXIS_COUNT, Point, expand_bounds, transform_point
 from .graft_skin import SkinTables, batch_fields, trail_index
-from .graft_writer import EMPTY_TRACK, Appender, aux_value, copy_track, remap_vertex
+from .graft_tables import HostTables, find_combo_start, resolve_group_tables, write_m2_tables
+from .graft_writer import Appender, aux_value, remap_vertex
 from .layout import NONE
-
-AUX_SLOT_LIMIT = 256
 
 
 @dataclass
 class GraftSpec:
+    """坐骑部件嫁接的 spec（宿主/供体路径、输出目录、骨映射与变换参数）。"""
+
     host_m2: Path
     donor_m2: Path
     out_dir: Path
@@ -45,6 +48,7 @@ class GraftSpec:
 
     @classmethod
     def load(cls, path: Path) -> GraftSpec:
+        """从 JSON 文件读取并构造 GraftSpec。"""
         d = json.loads(Path(path).read_text())
         return cls(
             host_m2=Path(d["host_m2"]),
@@ -69,6 +73,8 @@ class GraftSpec:
 
 @dataclass
 class Group:
+    """一个被嫁接供体子网格的索引顺序、重映射顶点、批次与表索引。"""
+
     donor_submesh: int
     order: list[int]
     tris: list[int]
@@ -88,6 +94,7 @@ class Group:
 
 
 def host_skin_paths(spec: GraftSpec) -> list[tuple[str, Path]]:
+    """返回宿主 M2 各 skin 视图的 (两位标签, 路径)，缺失即报错。"""
     with spec.host_m2.open("rb") as fh:
         n_views = struct.unpack_from("<I", fh.read(L.Header.NUM_VIEWS + 4), L.Header.NUM_VIEWS)[0]
     paths = [
@@ -101,8 +108,13 @@ def host_skin_paths(spec: GraftSpec) -> list[tuple[str, Path]]:
 
 
 def extract_groups(
-    spec: GraftSpec, donor_raw: bytes, donor_skin: SkinTables, bone_map: dict[int, int], xf
+    spec: GraftSpec,
+    donor_raw: bytes,
+    donor_skin: SkinTables,
+    bone_map: dict[int, int],
+    xf: Callable[[Point], Point],
 ) -> list[Group]:
+    """从供体子网格提取顶点顺序、重映射顶点与批次信息，返回 Group 列表。"""
     _, dov = L.arr(donor_raw, L.Header.VERTICES)
     groups = []
     for sub_idx in spec.donor_submeshes:
@@ -138,223 +150,8 @@ def extract_groups(
     return groups
 
 
-def find_combo_start(skins: list[SkinTables], needed: int) -> int:
-    used: set[int] = set()
-    for sk in skins:
-        for a, b in sk.windows():
-            used.update(range(a, b))
-    run = 0
-    for i in range(AUX_SLOT_LIMIT - needed + 1):
-        run = run + 1 if i not in used else 0
-        if run == needed:
-            return i - needed + 1
-    raise SystemExit(f"no free bone_lookup window of {needed} slots below {AUX_SLOT_LIMIT}")
-
-
-@dataclass
-class HostTables:
-    raw: bytes
-    tex_lookup: list[int]
-    transp_lookup: list[int]
-    n_colors: int
-    n_transp: int
-    mats: list[bytes]
-    new_tex: list[bytes] = field(default_factory=list)
-    new_names: list[bytes] = field(default_factory=list)
-    new_mats: list[bytes] = field(default_factory=list)
-    new_colors: list[bytes] = field(default_factory=list)
-    new_transp: list[bytes] = field(default_factory=list)
-    tex_keys: dict[tuple, int] = field(default_factory=dict)
-
-    @classmethod
-    def read(cls, raw: bytes) -> HostTables:
-        ntlk, otlk = L.arr(raw, L.Header.TEXTURE_LOOKUP)
-        ntrl, otrl = L.arr(raw, L.Header.TRANSPARENCY_LOOKUP)
-        nmat, omat = L.arr(raw, L.Header.MATERIALS)
-        return cls(
-            raw=raw,
-            tex_lookup=list(struct.unpack_from(f"<{ntlk}H", raw, otlk)),
-            transp_lookup=list(struct.unpack_from(f"<{ntrl}H", raw, otrl)),
-            n_colors=L.arr(raw, L.Header.COLORS)[0],
-            n_transp=L.arr(raw, L.Header.TEXTURE_WEIGHTS)[0],
-            mats=[raw[omat + 4 * i : omat + 4 * (i + 1)] for i in range(nmat)],
-        )
-
-    def texture_record(self, donor_raw: bytes, donor_idx: int, texture_dir: str) -> int:
-        _, dot = L.arr(donor_raw, L.Header.TEXTURES)
-        t, fl, nn, no = struct.unpack_from("<iiII", donor_raw, dot + L.STRIDE_TEXTURE * donor_idx)
-        base = donor_raw[no : no + nn].rstrip(b"\0").replace(b"/", b"\\").split(b"\\")[-1]
-        name = (texture_dir.encode("ascii") + b"\\" if texture_dir else b"") + base + b"\0"
-        key = (t, fl, name)
-        if key not in self.tex_keys:
-            self.tex_keys[key] = L.arr(self.raw, L.Header.TEXTURES)[0] + len(self.new_tex)
-            self.new_names.append(name)
-            self.new_tex.append(struct.pack("<iiII", t, fl, len(name), 0xFFFFFFFF))
-        return self.tex_keys[key]
-
-    def material_record(self, donor_raw: bytes, donor_idx: int) -> int:
-        _, dmat = L.arr(donor_raw, L.Header.MATERIALS)
-        rec = donor_raw[
-            dmat + L.STRIDE_MATERIAL * donor_idx : dmat + L.STRIDE_MATERIAL * (donor_idx + 1)
-        ]
-        pool = self.mats + self.new_mats
-        if rec not in pool:
-            self.new_mats.append(rec)
-            return len(pool)
-        return pool.index(rec)
-
-
-def resolve_group_tables(
-    ap: Appender,
-    host: HostTables,
-    donor_raw: bytes,
-    groups: list[Group],
-    spec: GraftSpec,
-    donor_nseq: int,
-) -> None:
-    dntlk = L.arr(donor_raw, L.Header.TEXTURE_LOOKUP)[1]
-    dntrl = L.arr(donor_raw, L.Header.TRANSPARENCY_LOOKUP)[1]
-    docol = L.arr(donor_raw, L.Header.COLORS)[1]
-    dotr = L.arr(donor_raw, L.Header.TEXTURE_WEIGHTS)[1]
-    for g in groups:
-        b = g.batch
-        g.tex_combo = len(host.tex_lookup)
-        for k in range(b[7]):
-            g.tex_records.append(
-                host.texture_record(
-                    donor_raw,
-                    struct.unpack_from("<H", donor_raw, dntlk + 2 * (b[8] + k))[0],
-                    spec.texture_dir,
-                )
-            )
-        host.tex_lookup += g.tex_records
-        g.material = host.material_record(donor_raw, b[5])
-        if b[4] != NONE:
-            g.color = host.n_colors + len(host.new_colors)
-            base = docol + 40 * b[4]
-            host.new_colors.append(
-                copy_track(ap, donor_raw, base, 12, donor_nseq)
-                + copy_track(ap, donor_raw, base + 20, 4, donor_nseq)
-            )
-        if b[10] != NONE:
-            g.tex_weight = len(host.transp_lookup)
-            rec_idx = struct.unpack_from("<H", donor_raw, dntrl + 2 * b[10])[0]
-            host.transp_lookup.append(host.n_transp + len(host.new_transp))
-            host.new_transp.append(
-                copy_track(ap, donor_raw, dotr + L.STRIDE_TRACK * rec_idx, 4, donor_nseq)
-            )
-
-
-def write_m2_tables(
-    ap: Appender,
-    host: HostTables,
-    donor_raw: bytes,
-    groups: list[Group],
-    spec: GraftSpec,
-    bone_map: dict[int, int],
-    combo_base: int,
-) -> None:
-    raw = host.raw
-    nv, ov = L.arr(raw, L.Header.VERTICES)
-    nb, ob = L.arr(raw, L.Header.BONES)
-    _, dob = L.arr(donor_raw, L.Header.BONES)
-    root_point = spec.root_point
-    if root_point is None:
-        raise ValueError("spec.root_point must be resolved before writing tables")
-
-    def xf(p):
-        return tuple(spec.target_point[i] + spec.scale * (p[i] - root_point[i]) for i in range(3))
-
-    ap.add_table(
-        L.Header.VERTICES,
-        raw[ov : ov + L.STRIDE_VERTEX * nv] + b"".join(vb for g in groups for vb in g.vbytes),
-        L.STRIDE_VERTEX,
-    )
-    bones = bytearray(raw[ob : ob + L.STRIDE_BONE * nb])
-    for d in spec.donor_bones:
-        rec = bytearray(donor_raw[dob + L.STRIDE_BONE * d : dob + L.STRIDE_BONE * (d + 1)])
-        struct.pack_into("<i", rec, 0, -1)
-        parent = struct.unpack_from("<h", donor_raw, dob + L.STRIDE_BONE * d + 8)[0]
-        struct.pack_into("<h", rec, 8, bone_map.get(parent, spec.host_parent_bone))
-        rec[0x10:0x4C] = EMPTY_TRACK * 3
-        struct.pack_into(
-            "<3f",
-            rec,
-            0x4C,
-            *xf(struct.unpack_from("<3f", donor_raw, dob + L.STRIDE_BONE * d + 0x4C)),
-        )
-        bones += rec
-    ap.add_table(L.Header.BONES, bytes(bones), L.STRIDE_BONE)
-
-    tex_records = []
-    for tex_rec, name in zip(host.new_tex, host.new_names):
-        tex_records.append(tex_rec[:12] + struct.pack("<I", ap.add(name)))
-    nt, ot = L.arr(raw, L.Header.TEXTURES)
-    ap.add_table(
-        L.Header.TEXTURES,
-        raw[ot : ot + L.STRIDE_TEXTURE * nt] + b"".join(tex_records),
-        L.STRIDE_TEXTURE,
-    )
-    ap.add_table(
-        L.Header.TEXTURE_LOOKUP, struct.pack(f"<{len(host.tex_lookup)}H", *host.tex_lookup), 2
-    )
-
-    nmat, omat = L.arr(raw, L.Header.MATERIALS)
-    ap.add_table(L.Header.MATERIALS, raw[omat : omat + 4 * nmat] + b"".join(host.new_mats), 4)
-    ncol, ocol = L.arr(raw, L.Header.COLORS)
-    ap.add_table(L.Header.COLORS, raw[ocol : ocol + 40 * ncol] + b"".join(host.new_colors), 40)
-    ntr, otr = L.arr(raw, L.Header.TEXTURE_WEIGHTS)
-    ap.add_table(
-        L.Header.TEXTURE_WEIGHTS,
-        raw[otr : otr + L.STRIDE_TRACK * ntr] + b"".join(host.new_transp),
-        L.STRIDE_TRACK,
-    )
-    ap.add_table(
-        L.Header.TRANSPARENCY_LOOKUP,
-        struct.pack(f"<{len(host.transp_lookup)}H", *host.transp_lookup),
-        2,
-    )
-
-    nl, ol = L.arr(raw, L.Header.BONE_LOOKUP)
-    data = b"".join(struct.pack("<H", b) for g in groups for b in g.combo)
-    end = combo_base + len(data) // 2
-    if end > AUX_SLOT_LIMIT:
-        raise SystemExit(f"combo window {combo_base}..{end} exceeds aux u8 limit")
-    if end <= nl:
-        ap.buf[ol + 2 * combo_base : ol + 2 * end] = data
-    else:
-        table = bytearray(raw[ol : ol + 2 * nl]) + bytearray(2 * (end - nl))
-        table[2 * combo_base : 2 * end] = data
-        ap.add_table(L.Header.BONE_LOOKUP, bytes(table), 2)
-
-
-def expand_bounds(ap: Appender, positions: list[tuple[float, float, float]], pad: float) -> None:
-    mn = [min(p[i] for p in positions) - pad for i in range(3)]
-    mx = [max(p[i] for p in positions) + pad for i in range(3)]
-
-    def grow(cur: tuple[float, ...]) -> tuple[float, ...]:
-        return tuple(min(cur[i], mn[i]) if i < 3 else max(cur[i], mx[i - 3]) for i in range(6))
-
-    def radius(box: tuple[float, ...]) -> float:
-        return max(
-            math.dist((0, 0, 0), c)
-            for c in ((box[i], box[j], box[k]) for i in (0, 3) for j in (1, 4) for k in (2, 5))
-        )
-
-    box = grow(struct.unpack_from("<6f", ap.buf, L.Header.BBOX))
-    struct.pack_into("<6f", ap.buf, L.Header.BBOX, *box)
-    old = struct.unpack_from("<f", ap.buf, L.Header.BOUNDING_RADIUS)[0]
-    struct.pack_into("<f", ap.buf, L.Header.BOUNDING_RADIUS, max(old, radius(box)))
-    n_anim, o_anim = L.arr(bytes(ap.buf), L.Header.ANIMATIONS)
-    for i in range(n_anim):
-        r = o_anim + L.STRIDE_ANIM * i
-        box = grow(struct.unpack_from("<6f", ap.buf, r + 0x20))
-        struct.pack_into("<6f", ap.buf, r + 0x20, *box)
-        old = struct.unpack_from("<f", ap.buf, r + 0x38)[0]
-        struct.pack_into("<f", ap.buf, r + 0x38, max(old, radius(box)))
-
-
 def build_skin(skin: SkinTables, groups: list[Group], center_bone: int) -> bytes:
+    """把嫁接的 Group 追加到 skin 表并序列化整个 skin 文件。"""
     for g in groups:
         n = len(g.positions)
         center = [sum(p[i] for p in g.positions) / n for i in range(3)]
@@ -402,7 +199,8 @@ def build_skin(skin: SkinTables, groups: list[Group], center_bone: int) -> bytes
     return skin.serialize()
 
 
-def run(spec: GraftSpec) -> dict:
+def run(spec: GraftSpec) -> dict[str, object]:
+    """执行一次嫁接：读取输入、构建各类表、写出 M2/skin/贴图并返回报告。"""
     host_raw = spec.host_m2.read_bytes()
     donor_raw = spec.donor_m2.read_bytes()
     donor_skin = SkinTables.parse(
@@ -419,15 +217,16 @@ def run(spec: GraftSpec) -> dict:
         if struct.unpack_from("<h", donor_raw, dob + L.STRIDE_BONE * d + 8)[0]
         not in spec.donor_bones
     ]
-    if spec.root_point is None:
+    root_point = spec.root_point
+    if root_point is None:
         pivots = [
             struct.unpack_from("<3f", donor_raw, dob + L.STRIDE_BONE * d + 0x4C) for d in roots
         ]
-        spec.root_point = [sum(p[i] for p in pivots) / len(pivots) for i in range(3)]
-    root_point = spec.root_point
+        root_point = [sum(p[i] for p in pivots) / len(pivots) for i in range(AXIS_COUNT)]
+        spec.root_point = root_point
 
-    def xf(p):
-        return tuple(spec.target_point[i] + spec.scale * (p[i] - root_point[i]) for i in range(3))
+    def xf(p: Point) -> Point:
+        return transform_point(p, spec.target_point, spec.scale, root_point)
 
     groups = extract_groups(spec, donor_raw, donor_skin, bone_map, xf)
     vcursor = L.arr(host_raw, L.Header.VERTICES)[0]
@@ -499,6 +298,7 @@ def run(spec: GraftSpec) -> dict:
 
 
 def main(argv: list[str]) -> None:
+    """命令行入口：读取 spec 文件路径并执行嫁接。"""
     try:
         report = run(GraftSpec.load(Path(argv[1])))
     except GraftAnimError as e:
