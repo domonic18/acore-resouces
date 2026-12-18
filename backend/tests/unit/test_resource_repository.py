@@ -10,11 +10,11 @@ import os
 from pathlib import Path
 
 import pytest
-import yaml
 
 from app.core.config import settings
 from app.resources import repository as repo
 from app.resources.store import _update_registry
+from tests.factories import make_mount, write_resource
 
 
 @pytest.fixture()
@@ -25,14 +25,9 @@ def resources_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def _write_mount(dir_path: Path, resource_id: int, folder: str, name: str) -> Path:
-    path = dir_path / "mounts" / f"{resource_id:04d}-{folder}.yaml"
-    data = {
-        "id": resource_id,
-        "model_folder": folder,
-        "official_db": {"name": name},
-    }
-    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
-    return path
+    return write_resource(
+        dir_path, make_mount(resource_id, model_folder=folder, official_db={"name": name})
+    )
 
 
 def _bump_mtime(path: Path, stamp_ns: int) -> None:

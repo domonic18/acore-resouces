@@ -14,6 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
+from tests.factories import write_job
 
 
 @pytest.fixture
@@ -35,24 +36,15 @@ def audit_env(workspace_dirs: dict[str, Path]) -> Path:
 
 
 def _write_job(patch_jobs_dir: Path, job_id: str, **overrides: Any) -> None:
-    """落一份 requested 状态的任务记录。"""
-    record: dict[str, Any] = {
-        "job_id": job_id,
-        "created_at": "2026-01-01T12:00:00+00:00",
-        "created_by": "test",
-        "resource_type": "mount",
-        "resource_id": int(job_id.split("_")[1]),
-        "resource_name": "集成测试坐骑",
-        "resource_model_folder": "integration_mount",
-        "status": "requested",
-        "artifacts": {"output": {}},
-    }
-    record.update(overrides)
-    job_dir = patch_jobs_dir / job_id
-    job_dir.mkdir(parents=True, exist_ok=True)
-    (job_dir / "job.json").write_text(
-        json.dumps(record, ensure_ascii=False),
-        encoding="utf-8",
+    """落一份 requested 状态的任务记录；``overrides`` 按 key 覆盖基线字段。"""
+    write_job(
+        patch_jobs_dir,
+        job_id,
+        resource_name="集成测试坐骑",
+        resource_model_folder="integration_mount",
+        created_at="2026-01-01T12:00:00+00:00",
+        created_by="test",
+        **overrides,
     )
 
 

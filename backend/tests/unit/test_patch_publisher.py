@@ -13,6 +13,7 @@ from app.patches import publisher, superseded
 from app.patches.dbc_merge import RetiredRows
 from app.patches.preservation import check_client_preservation
 from app.patches.publisher import PatchPublisherError, publish_batch, publish_patches
+from tests.factories import make_batch_dir
 
 
 @pytest.fixture
@@ -46,20 +47,17 @@ def _make_batch(
     obfuscation 缺省 basic：传 "none" 或 None（manifest 不登记）构造被混淆
     守卫拒绝的未混淆批次。
     """
-    batch = mpq_dir / name
-    batch.mkdir(parents=True)
-    (batch / "patch-mounts.mpq").write_bytes(b"MPQ\x1a fake")
     manifest: dict[str, object] = {}
     if obfuscation is not None:
         manifest["obfuscation"] = obfuscation
     if mode is not None:
         manifest["mode"] = mode
-    (batch / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
-    (batch / "readme.txt").write_text("readme", encoding="utf-8")
-    (batch / "changelog.md").write_text("## 玩家公告", encoding="utf-8")
-    (batch / "staging").mkdir()
-    (batch / "staging" / "tmp.txt").write_text("x", encoding="utf-8")
-    return batch
+    return make_batch_dir(
+        mpq_dir,
+        name,
+        manifest=manifest,
+        files={"readme.txt": "readme", "changelog.md": "## 玩家公告", "staging/tmp.txt": "x"},
+    )
 
 
 def test_publish_batch_moves_mpq_and_copies_metadata(pub_dirs: dict[str, Path]) -> None:

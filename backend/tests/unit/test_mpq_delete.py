@@ -9,6 +9,7 @@ import pytest
 
 from app.core.config import settings
 from app.patches import mpq_inspector
+from tests.factories import make_batch_dir
 
 
 @pytest.fixture
@@ -28,14 +29,13 @@ def fake_roots(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Pat
 
 
 def _make_batch(root: Path, batch: str, name: str = "patch-zhCN-7.mpq") -> Path:
-    batch_dir = root / batch
-    batch_dir.mkdir(parents=True, exist_ok=True)
-    (batch_dir / name).write_bytes(b"MPQ fake")
-    (batch_dir / "manifest.json").write_text(
-        json.dumps({"patch_number": 7, "jobs": ["mount_0003"]}), encoding="utf-8"
+    return make_batch_dir(
+        root,
+        batch,
+        archive=name,
+        manifest={"patch_number": 7, "jobs": ["mount_0003"]},
+        files={"changelog.md": "# 变更"},
     )
-    (batch_dir / "changelog.md").write_text("# 变更", encoding="utf-8")
-    return batch_dir
 
 
 def test_delete_archive_removes_mpq_keeps_metadata(

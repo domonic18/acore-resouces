@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import struct
 from pathlib import Path
 
 from app.patches.icon_infra import (
@@ -14,13 +13,7 @@ from app.patches.icon_infra import (
     stage_icon_infrastructure,
 )
 from app.schemas.resource import Mount
-
-
-def _wdbc(records: list[tuple[int, ...]], *, field_count: int = 8) -> bytes:
-    """构造 WDBC 字节流（字段全为 int32，无字符串块）。"""
-    record_size = field_count * 4
-    body = b"".join(struct.pack(f"<{field_count}I", *record) for record in records)
-    return b"WDBC" + struct.pack("<4I", len(records), field_count, record_size, 0) + body
+from tests.factories import make_mount, make_wdbc
 
 
 def _make_mount(
@@ -44,11 +37,11 @@ def _make_mount(
     }
     if template_displayid is not None:
         db_dict["item_template"]["displayid"] = template_displayid
-    return Mount(
-        id=mount_id,
+    return make_mount(
+        mount_id,
         model_folder="x_test",
-        dbc=dbc_dict,  # type: ignore[arg-type]
-        db=db_dict,  # type: ignore[arg-type]
+        dbc=dbc_dict,
+        db=db_dict,
         mount_type="陆地坐骑",
         star_rating="三星",
         subtype="测试",
@@ -231,7 +224,7 @@ class TestStageIconInfrastructureClientScope:
         dbc_dir.mkdir()
         for name in ICON_INFRA_DBC_FILES:
             # 合并路径要求源文件是合法 WDBC
-            (dbc_dir / name).write_bytes(_wdbc([(1, 0, 0, 0, 0, 0, 0, 0)]))
+            (dbc_dir / name).write_bytes(make_wdbc([(1, 0, 0, 0, 0, 0, 0, 0)]))
         lib_icon = tmp_path / "icons" / "inv_brontosaurusmount.blp"
         lib_icon.parent.mkdir()
         lib_icon.write_bytes(b"BLP")

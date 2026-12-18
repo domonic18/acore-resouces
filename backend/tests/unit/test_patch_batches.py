@@ -10,6 +10,7 @@ import pytest
 
 from app.core import paths
 from app.patches import batches as patch_batches
+from tests.factories import write_job
 
 BATCH_TS = "20260906_011935"
 MPQ_REL = f"workspace/mpq/{BATCH_TS}/patch-mounts.mpq"
@@ -29,8 +30,6 @@ def _write_job(
     sql_files: list[str] | None = None,
 ) -> Path:
     """写入一个真实形状的 job.json（builder 裸写、绕过 Pydantic 校验）。"""
-    job_dir = jobs_dir / job_id
-    job_dir.mkdir(parents=True, exist_ok=True)
     output: dict[str, Any] = {
         "dbc_dir": "data/wow-dbc/src/dbc",
         "sql_files": sql_files or [],
@@ -39,20 +38,16 @@ def _write_job(
         output["mpq"] = mpq
         output["validation_report"] = f"workspace/reports/{BATCH_TS}/validation-report.json"
         output["audit"] = f"workspace/reports/{BATCH_TS}/audit-report.json"
-    data = {
-        "job_id": job_id,
-        "created_at": "2026-09-06T00:00:00+00:00",
-        "created_by": "system",
-        "resource_type": "mount",
-        "resource_id": int(job_id.split("_")[1]),
-        "resource_name": f"坐骑{job_id.split('_')[1]}",
-        "resource_model_folder": "test",
-        "status": status,
-        "completed_at": "2026-09-06T01:00:00+00:00",
-        "artifacts": {"output": output},
-    }
-    (job_dir / "job.json").write_text(json.dumps(data), encoding="utf-8")
-    return job_dir
+    return write_job(
+        jobs_dir,
+        job_id,
+        resource_name=f"坐骑{job_id.split('_')[1]}",
+        status=status,
+        output=output,
+        created_at="2026-09-06T00:00:00+00:00",
+        created_by="system",
+        completed_at="2026-09-06T01:00:00+00:00",
+    )
 
 
 def _write_batch_artifacts() -> None:

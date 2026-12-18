@@ -120,7 +120,7 @@ omit = [
 # 覆盖率棘轮：只能上调（P5 补测后抬高），下调需用户裁定。
 # 基线按 CI 实测校准：CI 无 sources/ 与 DBC 源（58 个本地语料用例自动跳过），
 # 本地含语料实测高于此值属预期。
-fail_under = 70
+fail_under = 74
 show_missing = true
 exclude_lines = [
     "pragma: no cover",

@@ -11,6 +11,7 @@ import pytest
 from app.core.config import Settings
 from app.patches import exporter
 from app.schemas.patch import PatchJobManifest
+from tests.factories import write_job
 
 
 @pytest.fixture
@@ -30,22 +31,16 @@ def patch_jobs_dir(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
 
 def _write_job(jobs_dir: Path, job_id: str, output: dict[str, Any] | None = None) -> Path:
     """写入一个真实形状的 job.json（builder 裸写、绕过 Pydantic 校验）。"""
-    job_dir = jobs_dir / job_id
-    job_dir.mkdir(parents=True, exist_ok=True)
-    data = {
-        "job_id": job_id,
-        "created_at": "2026-09-06T00:00:00+00:00",
-        "created_by": "system",
-        "resource_type": "mount",
-        "resource_id": int(job_id.split("_")[1]),
-        "resource_name": "测试坐骑",
-        "resource_model_folder": "test",
-        "status": "generated",
-        "artifacts": {"output": output or {}},
-        "summary": "处理 1 个坐骑",
-    }
-    (job_dir / "job.json").write_text(json.dumps(data), encoding="utf-8")
-    return job_dir
+    return write_job(
+        jobs_dir,
+        job_id,
+        resource_name="测试坐骑",
+        status="generated",
+        output=output,
+        created_at="2026-09-06T00:00:00+00:00",
+        created_by="system",
+        summary="处理 1 个坐骑",
+    )
 
 
 def test_manifest_parses_list_valued_output() -> None:

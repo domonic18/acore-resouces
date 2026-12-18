@@ -11,6 +11,7 @@ import pytest
 from app.audit import patch
 from app.patches import audit_report
 from app.schemas.resource import Mount
+from tests.factories import write_job
 
 
 @dataclasses.dataclass
@@ -219,22 +220,19 @@ def _batch_report() -> dict:
 
 
 def _write_job(audit_dirs: Path, job_id: str, *, with_audit: bool = True) -> Path:
-    job_dir = audit_dirs / "patch-jobs" / job_id
-    job_dir.mkdir(parents=True, exist_ok=True)
+    """落一份 generated 任务记录；``with_audit`` 决定是否登记审计报告路径。"""
     output: dict = {"sql_files": ["data/sql/a.sql"]}  # 列表值：裸读不经 Pydantic
     if with_audit:
         output["audit"] = "reports/20260101_120000/audit-report.json"
-    manifest = {
-        "job_id": job_id,
-        "resource_type": "mount",
-        "resource_id": 3,
-        "resource_name": "审计测试",
-        "resource_model_folder": "audit_test_mount",
-        "status": "generated",
-        "artifacts": {"output": output},
-    }
-    (job_dir / "job.json").write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
-    return job_dir
+    return write_job(
+        audit_dirs / "patch-jobs",
+        job_id,
+        resource_id=3,
+        resource_name="审计测试",
+        resource_model_folder="audit_test_mount",
+        status="generated",
+        output=output,
+    )
 
 
 def test_load_audit_by_job_filters_entries(audit_dirs: Path) -> None:

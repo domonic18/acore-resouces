@@ -5,17 +5,12 @@ from __future__ import annotations
 import pytest
 
 from app.schemas.patch import PatchBatch
-from app.schemas.resource import (
-    STAGE_LABELS,
-    AddedStatus,
-    DebugStatus,
-    Mount,
-    ResourceStage,
-)
+from app.schemas.resource import STAGE_LABELS, AddedStatus, DebugStatus, Mount, ResourceStage
+from tests.factories import make_mount
 
 
 def _mount(debug: DebugStatus, added: AddedStatus) -> Mount:
-    return Mount(id=1, model_folder="m", debug_status=debug, added_status=added)
+    return make_mount(1, model_folder="m", debug_status=debug, added_status=added)
 
 
 STAGE_TRUTH_TABLE = [

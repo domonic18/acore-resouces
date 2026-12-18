@@ -5,12 +5,12 @@ from __future__ import annotations
 import json
 import subprocess
 from pathlib import Path
-from typing import Any
 
 import pytest
 
 from app.core.config import settings
 from app.patches import mpq_inspector, mpq_obfuscator
+from tests.factories import make_batch_dir
 
 
 @pytest.fixture
@@ -24,17 +24,6 @@ def env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Path]:
     monkeypatch.setattr(settings, "workspace_dir", ws)
     monkeypatch.setattr(settings, "mpq_output_dir", mpq_dir)
     return {"mpq": mpq_dir, "dist": dist_dir}
-
-
-def _make_archive(root: Path, batch: str, name: str = "patch-mounts.mpq") -> Path:
-    path = root / batch / name
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(b"MPQ\x1a fake")
-    return path
-
-
-def _write_manifest(root: Path, batch: str, manifest: dict[str, Any]) -> None:
-    (root / batch / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
 
 
 def _mock_run(
@@ -63,7 +52,7 @@ class TestGuards:
     def test_dist_archive_rejected(
         self, env: dict[str, Path], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        _make_archive(env["dist"], "b1", "patch-zhCN-4.mpq")
+        make_batch_dir(env["dist"], "b1", archive="patch-zhCN-4.mpq")
         calls = _mock_run(monkeypatch)
 
         with pytest.raises(mpq_obfuscator.MpqObfuscationError, match="下架"):
@@ -73,7 +62,7 @@ class TestGuards:
     def test_missing_manifest_rejected(
         self, env: dict[str, Path], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        _make_archive(env["mpq"], "b2")
+        make_batch_dir(env["mpq"], "b2")
         _mock_run(monkeypatch)
 
         with pytest.raises(mpq_obfuscator.MpqObfuscationError, match="manifest"):
@@ -82,7 +71,7 @@ class TestGuards:
     def test_corrupt_manifest_rejected(
         self, env: dict[str, Path], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        _make_archive(env["mpq"], "b3")
+        make_batch_dir(env["mpq"], "b3")
         (env["mpq"] / "b3" / "manifest.json").write_text("{broken", encoding="utf-8")
         _mock_run(monkeypatch)
 
@@ -92,8 +81,8 @@ class TestGuards:
     def test_already_obfuscated_rejected(
         self, env: dict[str, Path], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        _make_archive(env["mpq"], "b4")
-        _write_manifest(env["mpq"], "b4", {"obfuscation": "basic"})
+        make_batch_dir(env["mpq"], "b4")
+        make_batch_dir(env["mpq"], "b4", archive=None, manifest={"obfuscation": "basic"})
         calls = _mock_run(monkeypatch)
 
         with pytest.raises(mpq_obfuscator.MpqObfuscationError, match="已是混淆"):
@@ -112,8 +101,10 @@ class TestObfuscate:
     def test_success_updates_manifest(
         self, env: dict[str, Path], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        _make_archive(env["mpq"], "b5")
-        _write_manifest(env["mpq"], "b5", {"batch": "b5", "obfuscation": "none"})
+        make_batch_dir(env["mpq"], "b5")
+        make_batch_dir(
+            env["mpq"], "b5", archive=None, manifest={"batch": "b5", "obfuscation": "none"}
+        )
         calls = _mock_run(monkeypatch)
 
         result = mpq_obfuscator.obfuscate_archive("mpq/b5/patch-mounts.mpq")
@@ -128,8 +119,8 @@ class TestObfuscate:
     def test_mpqcli_failure_raises(
         self, env: dict[str, Path], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        _make_archive(env["mpq"], "b6")
-        _write_manifest(env["mpq"], "b6", {"obfuscation": "none"})
+        make_batch_dir(env["mpq"], "b6")
+        make_batch_dir(env["mpq"], "b6", archive=None, manifest={"obfuscation": "none"})
         _mock_run(monkeypatch, obfuscate_exit=1)
 
         with pytest.raises(mpq_obfuscator.MpqObfuscationError, match="obfuscate 失败"):
@@ -140,8 +131,8 @@ class TestObfuscate:
     def test_verification_leak_raises(
         self, env: dict[str, Path], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        _make_archive(env["mpq"], "b7")
-        _write_manifest(env["mpq"], "b7", {"obfuscation": "none"})
+        make_batch_dir(env["mpq"], "b7")
+        make_batch_dir(env["mpq"], "b7", archive=None, manifest={"obfuscation": "none"})
         _mock_run(
             monkeypatch,
             list_stdout="DBFilesClient/Mount.dbc\nInterface/icons/a.blp\n",
@@ -155,8 +146,8 @@ class TestObfuscate:
     def test_list_failure_raises(
         self, env: dict[str, Path], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        _make_archive(env["mpq"], "b8")
-        _write_manifest(env["mpq"], "b8", {"obfuscation": "none"})
+        make_batch_dir(env["mpq"], "b8")
+        make_batch_dir(env["mpq"], "b8", archive=None, manifest={"obfuscation": "none"})
         _mock_run(monkeypatch, list_exit=2)
 
         with pytest.raises(mpq_obfuscator.MpqObfuscationError, match="校验失败"):

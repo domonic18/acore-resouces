@@ -9,9 +9,12 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
 
 from app.auth.security import AuthMiddleware
 from app.core.config import settings
+from app.resources import store
 
 
 @pytest.fixture(autouse=True)
@@ -52,4 +55,31 @@ def workspace_dirs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str,
     monkeypatch.setattr(settings, "patch_jobs_dir", dirs["patch_jobs"])
     monkeypatch.setattr(settings, "mpq_output_dir", dirs["mpq"])
     monkeypatch.setattr(settings, "reports_dir", dirs["reports"])
+    return dirs
+
+
+@pytest.fixture
+def resource_workspace(
+    workspace_dirs: dict[str, Path], monkeypatch: pytest.MonkeyPatch
+) -> dict[str, Path]:
+    """在 workspace_dirs 之上把资源真相源也指到临时目录。
+
+    额外给出 ``resources``（YAML 根）与 ``sources``（原始素材根）；registry 与
+    SQLite 缓存一并隔离——store 的写路径会同步缓存，不隔离会把测试数据写进
+    真实缓存库。配合 ``tests.factories.write_resource`` 落 YAML。
+    """
+    root = workspace_dirs["root"]
+    dirs = {
+        **workspace_dirs,
+        "resources": root / "data" / "resources",
+        "sources": root / "sources",
+    }
+    dirs["resources"].mkdir(parents=True)
+    dirs["sources"].mkdir(parents=True)
+    monkeypatch.setattr(settings, "resources_dir", dirs["resources"])
+    monkeypatch.setattr(settings, "sources_dir", dirs["sources"])
+    monkeypatch.setattr(settings, "registry_file", root / "data" / "registry.json")
+    test_engine = create_engine(f"sqlite:///{root / 'cache.db'}")
+    monkeypatch.setattr(store, "engine", test_engine)
+    monkeypatch.setattr(store, "SessionLocal", sessionmaker(bind=test_engine))
     return dirs

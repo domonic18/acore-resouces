@@ -21,14 +21,7 @@ from app.patches.dbc_merge import (
     verify_row_preservation,
 )
 from app.patches.dbc_merge import client as dbc_client
-
-
-def _wdbc(records: list[tuple[int, ...]], *, field_count: int = 8) -> bytes:
-    """构造 WDBC 字节流（字段全为 int32，无字符串块）。"""
-    record_size = field_count * 4
-    body = b"".join(struct.pack(f"<{field_count}I", *record) for record in records)
-    header = b"WDBC" + struct.pack("<4I", len(records), field_count, record_size, 0)
-    return header + body
+from tests.factories import make_wdbc
 
 
 def _item_row(item_id: int, display_id: int = 100) -> tuple[int, ...]:
@@ -46,7 +39,7 @@ def _write(tmp_path: Path, name: str | Path, data: bytes) -> Path:
 
 class TestMergeTable:
     def test_copies_our_table_when_client_has_none(self, tmp_path: Path) -> None:
-        ours = _write(tmp_path, "Item.dbc", _wdbc([_item_row(1), _item_row(2)]))
+        ours = _write(tmp_path, "Item.dbc", make_wdbc([_item_row(1), _item_row(2)]))
         out = tmp_path / "out" / "Item.dbc"
         result = merge_table("Item.dbc", ours, out, None)
         assert out.read_bytes() == ours.read_bytes()
@@ -56,8 +49,8 @@ class TestMergeTable:
         assert result.restored_ids == []
 
     def test_keeps_our_file_verbatim_when_client_rows_are_subset(self, tmp_path: Path) -> None:
-        ours = _write(tmp_path, "Item.dbc", _wdbc([_item_row(1), _item_row(2)]))
-        client = _write(tmp_path, Path("client") / "Item.dbc", _wdbc([_item_row(1)]))
+        ours = _write(tmp_path, "Item.dbc", make_wdbc([_item_row(1), _item_row(2)]))
+        client = _write(tmp_path, Path("client") / "Item.dbc", make_wdbc([_item_row(1)]))
         out = tmp_path / "out" / "Item.dbc"
         result = merge_table("Item.dbc", ours, out, ClientCopies([client]))
         # 不重写：字符串块顺序不动，客户端有而我们没有的行数为 0
@@ -66,8 +59,8 @@ class TestMergeTable:
         assert result.merged_rows == 2
 
     def test_records_conflicts_when_same_id_differs(self, tmp_path: Path) -> None:
-        ours = _write(tmp_path, "Item.dbc", _wdbc([_item_row(1, 100), _item_row(2, 101)]))
-        client = _write(tmp_path, Path("client") / "Item.dbc", _wdbc([_item_row(2, 999)]))
+        ours = _write(tmp_path, "Item.dbc", make_wdbc([_item_row(1, 100), _item_row(2, 101)]))
+        client = _write(tmp_path, Path("client") / "Item.dbc", make_wdbc([_item_row(2, 999)]))
         out = tmp_path / "out" / "Item.dbc"
         result = merge_table("Item.dbc", ours, out, ClientCopies([client]))
         assert result.conflict_ids == [2]
@@ -75,11 +68,11 @@ class TestMergeTable:
         assert out.read_bytes() == ours.read_bytes()
 
     def test_restores_client_only_rows(self, tmp_path: Path) -> None:
-        ours = _write(tmp_path, "Item.dbc", _wdbc([_item_row(1), _item_row(2)]))
+        ours = _write(tmp_path, "Item.dbc", make_wdbc([_item_row(1), _item_row(2)]))
         client = _write(
             tmp_path,
             Path("client") / "Item.dbc",
-            _wdbc([_item_row(1), _item_row(2), _item_row(90007)]),
+            make_wdbc([_item_row(1), _item_row(2), _item_row(90007)]),
         )
         out = tmp_path / "out" / "Item.dbc"
         result = merge_table(
@@ -91,8 +84,10 @@ class TestMergeTable:
 
     def test_merged_rows_sorted_by_id(self, tmp_path: Path) -> None:
         # 客户端按 ID 二分查找，追加行落在升序区间外会查不到
-        ours = _write(tmp_path, "Item.dbc", _wdbc([_item_row(10)]))
-        client = _write(tmp_path, Path("client") / "Item.dbc", _wdbc([_item_row(5), _item_row(10)]))
+        ours = _write(tmp_path, "Item.dbc", make_wdbc([_item_row(10)]))
+        client = _write(
+            tmp_path, Path("client") / "Item.dbc", make_wdbc([_item_row(5), _item_row(10)])
+        )
         out = tmp_path / "out" / "Item.dbc"
         merge_table("Item.dbc", ours, out, ClientCopies([client]))
         data = out.read_bytes()
@@ -105,25 +100,27 @@ class TestMergeTable:
         assert ids == sorted(ids)
 
     def test_shape_mismatch_raises(self, tmp_path: Path) -> None:
-        ours = _write(tmp_path, "Item.dbc", _wdbc([_item_row(1)]))
-        client = _write(tmp_path, Path("client") / "Item.dbc", _wdbc([(1, 2)], field_count=2))
+        ours = _write(tmp_path, "Item.dbc", make_wdbc([_item_row(1)]))
+        client = _write(tmp_path, Path("client") / "Item.dbc", make_wdbc([(1, 2)], field_count=2))
         with pytest.raises(DbcMergeError, match="字段布局不一致"):
             merge_table("Item.dbc", ours, tmp_path / "out.dbc", ClientCopies([client]))
 
     def test_missing_rows_without_schema_raises(self, tmp_path: Path) -> None:
         # SpellIcon.dbc 的 schema 是空壳，没有注册 schema 就不能补行
-        ours = _write(tmp_path, "SpellIcon.dbc", _wdbc([(1, 0, 0, 0, 0, 0, 0, 0)]))
+        ours = _write(tmp_path, "SpellIcon.dbc", make_wdbc([(1, 0, 0, 0, 0, 0, 0, 0)]))
         client = _write(
             tmp_path,
             Path("client") / "SpellIcon.dbc",
-            _wdbc([(1, 0, 0, 0, 0, 0, 0, 0), (2, 0, 0, 0, 0, 0, 0, 0)]),
+            make_wdbc([(1, 0, 0, 0, 0, 0, 0, 0), (2, 0, 0, 0, 0, 0, 0, 0)]),
         )
         with pytest.raises(DbcMergeError, match="schema"):
             merge_table("SpellIcon.dbc", ours, tmp_path / "out.dbc", ClientCopies([client]))
 
     def test_result_dict_shape(self, tmp_path: Path) -> None:
-        ours = _write(tmp_path, "Item.dbc", _wdbc([_item_row(1)]))
-        client = _write(tmp_path, Path("client") / "Item.dbc", _wdbc([_item_row(1), _item_row(2)]))
+        ours = _write(tmp_path, "Item.dbc", make_wdbc([_item_row(1)]))
+        client = _write(
+            tmp_path, Path("client") / "Item.dbc", make_wdbc([_item_row(1), _item_row(2)])
+        )
         result = merge_table(
             "Item.dbc",
             ours,
@@ -141,15 +138,17 @@ class TestMergeTable:
 
 class TestVerifyRowPreservation:
     def test_reports_missing_ids(self, tmp_path: Path) -> None:
-        merged = _write(tmp_path, Path("merged") / "Item.dbc", _wdbc([_item_row(1)]))
+        merged = _write(tmp_path, Path("merged") / "Item.dbc", make_wdbc([_item_row(1)]))
         client = _write(
-            tmp_path, Path("client") / "Item.dbc", _wdbc([_item_row(1), _item_row(90007)])
+            tmp_path, Path("client") / "Item.dbc", make_wdbc([_item_row(1), _item_row(90007)])
         )
         assert verify_row_preservation(merged, client) == [90007]
 
     def test_passes_when_superset(self, tmp_path: Path) -> None:
-        merged = _write(tmp_path, Path("merged") / "Item.dbc", _wdbc([_item_row(1), _item_row(2)]))
-        client = _write(tmp_path, Path("client") / "Item.dbc", _wdbc([_item_row(1)]))
+        merged = _write(
+            tmp_path, Path("merged") / "Item.dbc", make_wdbc([_item_row(1), _item_row(2)])
+        )
+        client = _write(tmp_path, Path("client") / "Item.dbc", make_wdbc([_item_row(1)]))
         assert verify_row_preservation(merged, client) == []
 
 
@@ -177,7 +176,7 @@ class TestVerifyMpqPreservesClientRows:
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
         client = _write(
-            tmp_path, Path("client") / "Item.dbc", _wdbc([_item_row(1), _item_row(90007)])
+            tmp_path, Path("client") / "Item.dbc", make_wdbc([_item_row(1), _item_row(90007)])
         )
         volume_copy = self._copy("/v/patch-5.mpq", "patch-zhCN-5.mpq", "File00000007.dbc")
 
@@ -193,7 +192,7 @@ class TestVerifyMpqPreservesClientRows:
             def extract_table(self, _resolved: object, name: str | None = None) -> Path:
                 return client
 
-        mpq = self._patch_mpq(monkeypatch, {"Item.dbc": _wdbc([_item_row(1)])})
+        mpq = self._patch_mpq(monkeypatch, {"Item.dbc": make_wdbc([_item_row(1)])})
         problems = verify_mpq_preserves_client_rows(mpq, _State())  # type: ignore[arg-type]
         assert len(problems) == 1
         assert "90007" in problems[0]
@@ -201,7 +200,7 @@ class TestVerifyMpqPreservesClientRows:
     def test_passes_when_mpq_table_is_superset(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
-        client = _write(tmp_path, Path("client") / "Item.dbc", _wdbc([_item_row(1)]))
+        client = _write(tmp_path, Path("client") / "Item.dbc", make_wdbc([_item_row(1)]))
         client_bytes = client.read_bytes()
         volume_copy = self._copy("/v/patch-5.mpq", "patch-zhCN-5.mpq", "DBFilesClient\\Item.dbc")
 
@@ -226,7 +225,7 @@ class TestVerifyMpqPreservesClientRows:
         # 客户端卷没挂载时，正式补丁基线兜底：新补丁不得比已发布的
         # 正式补丁少任何行（2026-11-29 图标消失事故的回归防线）
         baseline_table = _write(
-            tmp_path, Path("baseline") / "Item.dbc", _wdbc([_item_row(1), _item_row(90007)])
+            tmp_path, Path("baseline") / "Item.dbc", make_wdbc([_item_row(1), _item_row(90007)])
         )
         baseline_copy = self._copy("/b/baseline.mpq", "patch-zhCN-9.mpq", "DBFilesClient\\Item.dbc")
 
@@ -242,7 +241,7 @@ class TestVerifyMpqPreservesClientRows:
             def extract_table(self, _resolved: object, name: str | None = None) -> Path:
                 return baseline_table
 
-        mpq = self._patch_mpq(monkeypatch, {"Item.dbc": _wdbc([_item_row(1)])})
+        mpq = self._patch_mpq(monkeypatch, {"Item.dbc": make_wdbc([_item_row(1)])})
         problems = verify_mpq_preserves_client_rows(mpq, _State())  # type: ignore[arg-type]
         assert len(problems) == 1
         assert "patch-zhCN-9.mpq" in problems[0]
@@ -265,7 +264,7 @@ class TestVerifyMpqPreservesClientRows:
     ) -> None:
 
         baseline_table = _write(
-            tmp_path, Path("baseline") / "Item.dbc", _wdbc([_item_row(1), _item_row(90007)])
+            tmp_path, Path("baseline") / "Item.dbc", make_wdbc([_item_row(1), _item_row(90007)])
         )
         baseline_copy = self._copy("/b/baseline.mpq", "patch-zhCN-6.mpq", "DBFilesClient\\Item.dbc")
 
@@ -284,7 +283,7 @@ class TestVerifyMpqPreservesClientRows:
         monkeypatch.setattr(
             dbc_client, "mpq_listing", lambda _path: {"file00000001.dbc": "File00000001.dbc"}
         )
-        monkeypatch.setattr(dbc_client, "mpq_read", lambda _path, _inner: _wdbc([_item_row(1)]))
+        monkeypatch.setattr(dbc_client, "mpq_read", lambda _path, _inner: make_wdbc([_item_row(1)]))
         problems = verify_mpq_preserves_client_rows(
             Path("fake.mpq"),
             _State(),
@@ -413,11 +412,11 @@ class TestRetiredRows:
         assert RetiredRows.load().for_table("Item.dbc") == frozenset()
 
     def test_merge_does_not_restore_auto_retired_rows(self, tmp_path: Path) -> None:
-        ours = _write(tmp_path, "Item.dbc", _wdbc([_item_row(1), _item_row(2)]))
+        ours = _write(tmp_path, "Item.dbc", make_wdbc([_item_row(1), _item_row(2)]))
         client = _write(
             tmp_path,
             Path("client") / "Item.dbc",
-            _wdbc([_item_row(1), _item_row(2), _item_row(91000)]),
+            make_wdbc([_item_row(1), _item_row(2), _item_row(91000)]),
         )
         out = tmp_path / "out" / "Item.dbc"
         retired = RetiredRows.load(auto={"Item.dbc": [91000]})
@@ -430,11 +429,11 @@ class TestRetiredRows:
     def test_merge_does_not_restore_retired_rows(self, tmp_path: Path) -> None:
         # 客户端（已发布基线）有、我们撤回了：既不补回，也不触发重写
         _retire(tmp_path / "dbc-retired.yaml", "Item.dbc", [90007])
-        ours = _write(tmp_path, "Item.dbc", _wdbc([_item_row(1), _item_row(2)]))
+        ours = _write(tmp_path, "Item.dbc", make_wdbc([_item_row(1), _item_row(2)]))
         client = _write(
             tmp_path,
             Path("client") / "Item.dbc",
-            _wdbc([_item_row(1), _item_row(2), _item_row(90007)]),
+            make_wdbc([_item_row(1), _item_row(2), _item_row(90007)]),
         )
         out = tmp_path / "out" / "Item.dbc"
         result = merge_table("Item.dbc", ours, out, ClientCopies([client]))
@@ -445,11 +444,11 @@ class TestRetiredRows:
 
     def test_merge_restores_only_non_retired_rows(self, tmp_path: Path) -> None:
         _retire(tmp_path / "dbc-retired.yaml", "Item.dbc", [90007])
-        ours = _write(tmp_path, "Item.dbc", _wdbc([_item_row(1)]))
+        ours = _write(tmp_path, "Item.dbc", make_wdbc([_item_row(1)]))
         client = _write(
             tmp_path,
             Path("client") / "Item.dbc",
-            _wdbc([_item_row(1), _item_row(90007), _item_row(90008)]),
+            make_wdbc([_item_row(1), _item_row(90007), _item_row(90008)]),
         )
         out = tmp_path / "out" / "Item.dbc"
         result = merge_table("Item.dbc", ours, out, ClientCopies([client]))
@@ -460,15 +459,15 @@ class TestRetiredRows:
     def test_stale_retired_row_in_source_raises(self, tmp_path: Path) -> None:
         # 名单是「撤回」的承诺：源表还留着这行就是操作序漏了一步，不能带着出包
         _retire(tmp_path / "dbc-retired.yaml", "Item.dbc", [90007])
-        ours = _write(tmp_path, "Item.dbc", _wdbc([_item_row(1), _item_row(90007)]))
+        ours = _write(tmp_path, "Item.dbc", make_wdbc([_item_row(1), _item_row(90007)]))
         with pytest.raises(DbcMergeError, match="退役行"):
             merge_table("Item.dbc", ours, tmp_path / "out.dbc", None)
 
     def test_verify_row_preservation_exempts_retired_only_with_table(self, tmp_path: Path) -> None:
         _retire(tmp_path / "dbc-retired.yaml", "Item.dbc", [90007])
-        merged = _write(tmp_path, Path("merged") / "Item.dbc", _wdbc([_item_row(1)]))
+        merged = _write(tmp_path, Path("merged") / "Item.dbc", make_wdbc([_item_row(1)]))
         client = _write(
-            tmp_path, Path("client") / "Item.dbc", _wdbc([_item_row(1), _item_row(90007)])
+            tmp_path, Path("client") / "Item.dbc", make_wdbc([_item_row(1), _item_row(90007)])
         )
         assert verify_row_preservation(merged, client) == [90007]
         assert verify_row_preservation(merged, client, table="Item.dbc") == []
@@ -484,7 +483,7 @@ class TestRetiredRows:
         baseline_table = _write(
             tmp_path,
             Path("baseline") / "Item.dbc",
-            _wdbc([_item_row(1), *(_item_row(rid) for rid in extra_ids)]),
+            make_wdbc([_item_row(1), *(_item_row(rid) for rid in extra_ids)]),
         )
         baseline_copy = TestVerifyMpqPreservesClientRows._copy(
             "/b/baseline.mpq", "patch-zhCN-6.mpq", "DBFilesClient\\Item.dbc"
@@ -507,7 +506,7 @@ class TestRetiredRows:
             "mpq_listing",
             lambda _path: {"dbfilesclient\\item.dbc": "DBFilesClient\\Item.dbc"},
         )
-        monkeypatch.setattr(dbc_client, "mpq_read", lambda _path, _inner: _wdbc([_item_row(1)]))
+        monkeypatch.setattr(dbc_client, "mpq_read", lambda _path, _inner: make_wdbc([_item_row(1)]))
         return _State()
 
     def test_verify_mpq_exempts_retired_rows(
