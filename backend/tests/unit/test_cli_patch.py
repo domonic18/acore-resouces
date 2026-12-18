@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import sys
 from pathlib import Path
@@ -15,6 +16,7 @@ from app.cli.patch import _common, lifecycle, release
 from app.patches.db_applier import DbApplyError, JobApplyReport
 from app.patches.lineup import LineupExclusion, LineupSnapshot
 from app.patches.mount_builder import (
+    BuildOptions,
     DbcConflictError,
     MountPatchBuilderError,
     ReleasePreflightError,
@@ -57,8 +59,8 @@ def test_build_release_dry_run_json_keeps_stdout_pure(monkeypatch: pytest.Monkey
     """--json：进度流转 stderr，stdout 只有结果 JSON；参数原样传到服务层。"""
     seen: dict[str, Any] = {}
 
-    def _fake_build(**kwargs: Any) -> dict[str, Any]:
-        seen.update(kwargs)
+    def _fake_build(options: BuildOptions) -> dict[str, Any]:
+        seen.update(dataclasses.asdict(options))
         # 模拟服务层 build_log.log 的 stdout 进度流
         sys.stdout.write("进度：计算 DBC 修剪计划...\n")
         return {
@@ -88,7 +90,7 @@ def test_build_release_dry_run_json_keeps_stdout_pure(monkeypatch: pytest.Monkey
 
 
 def test_build_release_preflight_exit_3_with_shrink(monkeypatch: pytest.MonkeyPatch) -> None:
-    def _raise(**_kwargs: Any) -> dict[str, Any]:
+    def _raise(_options: BuildOptions) -> dict[str, Any]:
         raise ReleasePreflightError("现役补丁含非阵容 job：mount_0385", shrink=["mount_0385"])
 
     monkeypatch.setattr(lifecycle, "build_mount_patches", _raise)
@@ -106,7 +108,7 @@ def test_build_release_preflight_exit_3_with_shrink(monkeypatch: pytest.MonkeyPa
 
 
 def test_build_conflict_exit_2_and_generic_exit_1(monkeypatch: pytest.MonkeyPatch) -> None:
-    def _conflict(**_kwargs: Any) -> dict[str, Any]:
+    def _conflict(_options: BuildOptions) -> dict[str, Any]:
         raise DbcConflictError("存在 DBC ID 冲突，停止构建。", job_ids=["mount_0002"])
 
     monkeypatch.setattr(lifecycle, "build_mount_patches", _conflict)
@@ -114,7 +116,7 @@ def test_build_conflict_exit_2_and_generic_exit_1(monkeypatch: pytest.MonkeyPatc
     assert result.exit_code == 2
     assert _stdout_json(result)["job_ids"] == ["mount_0002"]
 
-    def _generic(**_kwargs: Any) -> dict[str, Any]:
+    def _generic(_options: BuildOptions) -> dict[str, Any]:
         raise MountPatchBuilderError("boom")
 
     monkeypatch.setattr(lifecycle, "build_mount_patches", _generic)
@@ -132,10 +134,10 @@ def test_build_requires_scope_or_release() -> None:
 def test_build_passes_split_job_ids(monkeypatch: pytest.MonkeyPatch) -> None:
     seen: dict[str, Any] = {}
 
-    def _fake_build(**kwargs: Any) -> dict[str, Any]:
-        seen.update(kwargs)
+    def _fake_build(options: BuildOptions) -> dict[str, Any]:
+        seen.update(dataclasses.asdict(options))
         return {
-            "jobs": kwargs["job_ids"],
+            "jobs": options.job_ids,
             "sql_files": [],
             "mpq_path": "/x.mpq",
             "report_path": "/r.json",

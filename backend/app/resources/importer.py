@@ -217,12 +217,12 @@ def import_resource(
     folder: str | None = None,
     model_name_hint: str | None = None,
     rid: int | None = None,
-    execute: bool = False,
 ) -> ImportResult:
     """执行导入：解析来源 → 选主模型 → 预检 → 构造草稿。
 
-    execute=False 只做登记演练（不落 YAML）；execute=True 写入草稿文件。
-    预检存在 error 时不构造草稿（resource=None），由调用方展示报告后失败退出。
+    只构造草稿不落 YAML——是否写入由调用方决定（CLI 确认后
+    ``store.save_resource``）。预检存在 error 时不构造草稿（resource=None），
+    由调用方展示报告后失败退出。
     """
     if resource_type not in SCHEMA_BY_TYPE:
         raise ModelImportError(f"未知资源类型：{resource_type}（可选 mount/pet/npc）")
@@ -253,6 +253,4 @@ def import_resource(
         notes=build_notes(resolved, report),
     )
     resource.dbc.creature_model_data.model_name = model_name
-    if execute:
-        store.save_resource(resource)
     return ImportResult(report=report, source=resolved, resource=resource)

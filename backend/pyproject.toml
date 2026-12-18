@@ -87,14 +87,8 @@ extend-immutable-calls = [
 "tests/**" = ["D", "ANN", "PLR2004", "SLF001", "ARG", "PLC0415", "C90", "PLR09"]  # fixture/stub 签名镜像生产代码；局部 import 隔离 monkeypatch；测试夹具按用例编排分支
 "app/cli/**" = ["PLR0913"]            # Typer 签名即 CLI 契约，永久
 "app/api/**" = ["PLR0913"]            # FastAPI 路由签名即 HTTP 查询参数契约，永久
-# 临时（P4 拆分 / 参数对象收口完成后删除，清单见 docs/arch/07 §九）：
+# 临时（P4 拆分完成后删除，清单见 docs/arch/07 §九）：
 "app/resources/update.py" = ["C901", "PLR0911", "PLR0912", "PLR0915"]
-"app/patches/mount_builder/_builder.py" = ["PLR0913"]
-"app/patches/mount_builder/_reports.py" = ["PLR0913"]
-"app/patches/audit_report.py" = ["PLR0913"]
-"app/dbc/reader.py" = ["PLR0913"]
-"app/patches/icon_infra.py" = ["PLR0913"]
-"app/resources/importer.py" = ["PLR0913"]
 
 [tool.mypy]
 python_version = "3.11"

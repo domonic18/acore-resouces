@@ -16,6 +16,7 @@ from app.cli.patch._common import (
 from app.cli.patch_views import console, print_release_result
 from app.patches.exporter import create_patch_job
 from app.patches.mount_builder import (
+    BuildOptions,
     DbcConflictError,
     MountPatchBuilderError,
     ReleasePreflightError,
@@ -96,13 +97,15 @@ def build_patch(
     try:
         with _progress_to_stderr(json_output):
             result = build_mount_patches(
-                all_requested=all_requested,
-                job_ids=job_ids,
-                dry_run=dry_run,
-                force=force,
-                obfuscation=obfuscation,
-                release=release,
-                accept_lineup_shrink=accept_lineup_shrink,
+                BuildOptions(
+                    all_requested=all_requested,
+                    job_ids=job_ids,
+                    dry_run=dry_run,
+                    force=force,
+                    obfuscation=obfuscation,
+                    release=release,
+                    accept_lineup_shrink=accept_lineup_shrink,
+                )
             )
     except ReleasePreflightError as e:
         raise _fail(

@@ -7,6 +7,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query
 
 from app.dbc import annotation, query, reader
+from app.dbc.record_filter import DbcInvalidQueryError, RecordFilter
 from app.resources.store import list_resources
 from app.schemas.dbc import (
     ItemDisplayInfoEntry,
@@ -115,13 +116,16 @@ def query_dbc_records_endpoint(
     """分页查询指定 DBC 文件的记录（可选单字段过滤），附字段元数据与来源资源标注。"""
     try:
         result = reader.query_records(
-            file, page=page, page_size=page_size, field=field, op=op, value=value
+            file,
+            page=page,
+            page_size=page_size,
+            record_filter=RecordFilter(field, value, op) if field is not None else None,
         )
     except reader.DbcFileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except reader.DbcUnreadableError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except reader.DbcInvalidQueryError as exc:
+    except DbcInvalidQueryError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     record_ids = [item["_record_id"] for item in result["items"]]

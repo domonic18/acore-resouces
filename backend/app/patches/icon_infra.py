@@ -52,6 +52,23 @@ class ReferencedIcons:
     missing: list[dict[str, Any]] = field(default_factory=list)
 
 
+@dataclass(frozen=True)
+class IconSources:
+    """图标基础设施的输入来源（缺省取本地 wow-dbc 工作区与图标索引）。
+
+    Attributes:
+        dbc_dir: SpellIcon / ItemDisplayInfo 源表所在目录；None 用 data/wow-dbc。
+        icon_lookup: 图标名 → 本地 .blp 路径。
+        spell_icon_names: SpellIcon 行号 → 图标名；None 时从本地 DBC 加载。
+        item_display_icons: ItemDisplayInfo 行号 → 图标名；None 时从本地 DBC 加载。
+    """
+
+    dbc_dir: Path | None = None
+    icon_lookup: Callable[[str | None], Path | None] = find_icon_path
+    spell_icon_names: dict[int, str] | None = None
+    item_display_icons: dict[int, str] | None = None
+
+
 def collect_referenced_icon_names(
     resources: Sequence[Resource],
     spell_icon_names: dict[int, str] | None = None,
@@ -116,10 +133,8 @@ def collect_referenced_icon_names(
 def stage_icon_infrastructure(
     staging: Path,
     resources: Sequence[Resource],
-    dbc_dir: Path | None = None,
-    icon_lookup: Callable[[str | None], Path | None] = find_icon_path,
-    spell_icon_names: dict[int, str] | None = None,
-    item_display_icons: dict[int, str] | None = None,
+    *,
+    sources: IconSources | None = None,
     client_state: ClientState | None = None,
 ) -> dict[str, Any]:
     """把图标表与被引用的图标贴图写入 MPQ staging。
@@ -127,10 +142,7 @@ def stage_icon_infrastructure(
     Args:
         staging: MPQ staging 根目录。
         resources: 资源列表（mount + pet，用于确定要携带哪些图标贴图）。
-        dbc_dir: 源 DBC 目录；缺省用 data/wow-dbc/src/dbc。
-        icon_lookup: 图标名 → 本地 .blp 路径；缺省用图标索引。
-        spell_icon_names: SpellIcon 行号 → 图标名；缺省时从本地 DBC 加载。
-        item_display_icons: ItemDisplayInfo 行号 → 图标名；缺省时从本地 DBC 加载。
+        sources: 输入来源（源表目录、图标查找、预载的行号→图标名表），缺省取本地。
         client_state: 客户端状态视图；发行方已有的图标不再打包（补丁里的同名
             文件会覆盖客户端版本）。只按发行方档案判断——我们自己的旧补丁
             不算「客户端已有」，否则换了补丁就没人提供这些图标了。
@@ -139,9 +151,12 @@ def stage_icon_infrastructure(
         ``{"dbc": [归档内路径], "icons": [归档内路径], "missing": [缺失清单],
         "skipped": [客户端已有而跳过的图标]}``，供 manifest 记录。
     """
-    dbc_dir = dbc_dir or settings.wow_dbc_dir
+    sources = sources or IconSources()
+    dbc_dir = sources.dbc_dir or settings.wow_dbc_dir
     referenced = collect_referenced_icon_names(
-        resources, spell_icon_names=spell_icon_names, item_display_icons=item_display_icons
+        resources,
+        spell_icon_names=sources.spell_icon_names,
+        item_display_icons=sources.item_display_icons,
     )
 
     dbc_written: list[Path] = []
@@ -185,7 +200,7 @@ def stage_icon_infrastructure(
                     }
                 )
                 continue
-        icon_src = icon_lookup(name)
+        icon_src = sources.icon_lookup(name)
         if icon_src is None or not icon_src.exists():
             referenced.missing.append(
                 {

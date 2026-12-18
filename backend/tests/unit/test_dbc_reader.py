@@ -9,6 +9,7 @@ import pytest
 
 from app.core.config import settings
 from app.dbc import reader
+from app.dbc.record_filter import DbcInvalidQueryError, RecordFilter
 from wow_dbc_tool import FieldDef, SchemaRegistry
 
 
@@ -124,40 +125,50 @@ def test_query_records_pagination(test_dbc_dir: Path) -> None:
 
 def test_query_records_filter_contains(test_dbc_dir: Path) -> None:
     """字符串 contains 过滤。"""
-    result = reader.query_records("Test.dbc", field="Name", op="contains", value="am")
+    result = reader.query_records(
+        "Test.dbc", record_filter=RecordFilter(field="Name", op="contains", value="am")
+    )
     assert result["total"] == 1
     assert result["items"][0]["Name"] == "gamma"
 
 
 def test_query_records_filter_gt_numeric(test_dbc_dir: Path) -> None:
     """数值 gt 过滤按字段类型转换值。"""
-    result = reader.query_records("Test.dbc", field="ID", op="gt", value="1")
+    result = reader.query_records(
+        "Test.dbc", record_filter=RecordFilter(field="ID", op="gt", value="1")
+    )
     assert result["total"] == 2
     assert {item["ID"] for item in result["items"]} == {2, 3}
 
 
 def test_query_records_unknown_field(test_dbc_dir: Path) -> None:
     """未知字段抛非法查询异常。"""
-    with pytest.raises(reader.DbcInvalidQueryError, match="字段不存在"):
-        reader.query_records("Test.dbc", field="NoSuch", op="eq", value="1")
+    with pytest.raises(DbcInvalidQueryError, match="字段不存在"):
+        reader.query_records(
+            "Test.dbc", record_filter=RecordFilter(field="NoSuch", op="eq", value="1")
+        )
 
 
 def test_query_records_invalid_op(test_dbc_dir: Path) -> None:
     """非法操作符抛非法查询异常。"""
-    with pytest.raises(reader.DbcInvalidQueryError, match="不支持的操作符"):
-        reader.query_records("Test.dbc", field="ID", op="gte", value="1")
+    with pytest.raises(DbcInvalidQueryError, match="不支持的操作符"):
+        reader.query_records(
+            "Test.dbc", record_filter=RecordFilter(field="ID", op="gte", value="1")
+        )
 
 
 def test_query_records_value_type_mismatch(test_dbc_dir: Path) -> None:
     """数值字段收到非数值过滤值抛非法查询异常。"""
-    with pytest.raises(reader.DbcInvalidQueryError, match="不接受值"):
-        reader.query_records("Test.dbc", field="ID", op="gt", value="abc")
+    with pytest.raises(DbcInvalidQueryError, match="不接受值"):
+        reader.query_records(
+            "Test.dbc", record_filter=RecordFilter(field="ID", op="gt", value="abc")
+        )
 
 
 def test_query_records_missing_value(test_dbc_dir: Path) -> None:
     """有字段无值抛非法查询异常。"""
-    with pytest.raises(reader.DbcInvalidQueryError, match="不能为空"):
-        reader.query_records("Test.dbc", field="ID", op="eq", value="")
+    with pytest.raises(DbcInvalidQueryError, match="不能为空"):
+        reader.query_records("Test.dbc", record_filter=RecordFilter(field="ID", op="eq", value=""))
 
 
 def test_get_record_by_id(test_dbc_dir: Path) -> None:

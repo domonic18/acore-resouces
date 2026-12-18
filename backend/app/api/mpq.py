@@ -7,6 +7,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query
 
 from app.dbc import reader
+from app.dbc.record_filter import DbcInvalidQueryError, RecordFilter
 from app.patches import mpq_inspector, mpq_obfuscator
 
 router = APIRouter(prefix="/api/mpq", tags=["mpq"])
@@ -121,9 +122,7 @@ def query_mpq_dbc_records_endpoint(
             target.name,
             page=page,
             page_size=page_size,
-            field=field,
-            op=op,
-            value=value,
+            record_filter=RecordFilter(field, value, op) if field is not None else None,
             base_dir=target.parent,
         )
     except mpq_inspector.MpqArchiveNotFoundError as exc:
@@ -138,7 +137,7 @@ def query_mpq_dbc_records_endpoint(
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except reader.DbcUnreadableError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except reader.DbcInvalidQueryError as exc:
+    except DbcInvalidQueryError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 

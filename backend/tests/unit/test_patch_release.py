@@ -219,7 +219,7 @@ def test_release_dry_run_writes_plan_without_touching_anything(env: _Env) -> Non
     """dry-run 只落结构化计划：阵容、修剪、模块目录、SQL 比对，其余文件字节不变。"""
     before = _snapshot(env.root)
 
-    result = mpb.build_mount_patches(release=True, dry_run=True)
+    result = mpb.build_mount_patches(mpb.BuildOptions(release=True, dry_run=True))
 
     assert result["mode"] == "production" and result["dry_run"] is True
     assert result["jobs"] == ["mount_0001", "mount_0002"]
@@ -262,13 +262,15 @@ def test_release_preflight_blocks_on_lineup_shrink(env: _Env) -> None:
     )
 
     with pytest.raises(mpb.ReleasePreflightError) as exc_info:
-        mpb.build_mount_patches(release=True, dry_run=True)
+        mpb.build_mount_patches(mpb.BuildOptions(release=True, dry_run=True))
     assert exc_info.value.shrink == ["mount_0003"]
     assert "mount_0003" in str(exc_info.value)
     assert not env.reports_dir.exists()
     assert not env.jobs_dir.exists()
 
-    result = mpb.build_mount_patches(release=True, dry_run=True, accept_lineup_shrink=True)
+    result = mpb.build_mount_patches(
+        mpb.BuildOptions(release=True, dry_run=True, accept_lineup_shrink=True)
+    )
     plan = json.loads(Path(result["release_plan_path"]).read_text(encoding="utf-8"))
     assert plan["lineup_shrink"] == ["mount_0003"]
 
@@ -276,7 +278,7 @@ def test_release_preflight_blocks_on_lineup_shrink(env: _Env) -> None:
 def test_release_rebuilds_release_area_from_lineup(env: _Env) -> None:
     """实跑后：DBC 只剩阵容行且升序、模块目录 == 阵容、MPQ 为 production
     且缺省 basic 混淆、SQL 落模块。"""
-    result = mpb.build_mount_patches(release=True)
+    result = mpb.build_mount_patches(mpb.BuildOptions(release=True))
 
     assert result["mode"] == "production" and result["dry_run"] is False
     assert result["obfuscation"] == "basic"
@@ -375,11 +377,11 @@ def test_release_conflict_aborts_before_touching_release_area(env: _Env) -> None
     sql_before = _snapshot(env.sql_mounts)
 
     with pytest.raises(mpb.DbcConflictError) as exc_info:
-        mpb.build_mount_patches(release=True, dry_run=True)
+        mpb.build_mount_patches(mpb.BuildOptions(release=True, dry_run=True))
     assert exc_info.value.job_ids == ["mount_0002"]
     assert not env.reports_dir.exists()
     with pytest.raises(mpb.DbcConflictError):
-        mpb.build_mount_patches(release=True)
+        mpb.build_mount_patches(mpb.BuildOptions(release=True))
     assert _snapshot(env.dbc_dir) == dbc_before
     assert _snapshot(env.sql_mounts) == sql_before
     assert env.mpq_calls == []
@@ -387,8 +389,8 @@ def test_release_conflict_aborts_before_touching_release_area(env: _Env) -> None
 
 def test_release_second_run_is_stable(env: _Env) -> None:
     """发布区已是阵容纯函数时再跑一次：零修剪、SQL 全 unchanged、模块目录不再变动。"""
-    mpb.build_mount_patches(release=True)
-    result = mpb.build_mount_patches(release=True)
+    mpb.build_mount_patches(mpb.BuildOptions(release=True))
+    result = mpb.build_mount_patches(mpb.BuildOptions(release=True))
 
     report = json.loads(Path(result["release_report_path"]).read_text(encoding="utf-8"))
     assert report["dbc"]["pruned"] == {}
@@ -407,7 +409,7 @@ def test_debug_build_keeps_sql_in_job_dir_and_marks_staging(env: _Env) -> None:
     for mount in env.mounts[:2]:
         _write_job_json(env.jobs_dir / f"mount_{mount.id:04d}", mount)
 
-    result = mpb.build_mount_patches(job_ids=["mount_0001", "mount_0002"])
+    result = mpb.build_mount_patches(mpb.BuildOptions(job_ids=["mount_0001", "mount_0002"]))
 
     assert result["mode"] == "staging"
     assert result["obfuscation"] == "none"
@@ -441,4 +443,4 @@ def test_job_summary_uses_resource_type_label() -> None:
 def test_build_rejects_unknown_obfuscation_level(env: _Env) -> None:
     """混淆等级只认 none/basic——非法值不能静默当成不混淆放过去。"""
     with pytest.raises(mpb.MountPatchBuilderError, match="混淆等级"):
-        mpb.build_mount_patches(release=True, obfuscation="encrypted")
+        mpb.build_mount_patches(mpb.BuildOptions(release=True, obfuscation="encrypted"))

@@ -12,11 +12,8 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
 
 from app.core.config import settings
-from app.resources import store
 from app.resources.import_check import run_prechecks
 from app.resources.importer import (
     ModelImportError,
@@ -335,21 +332,3 @@ def test_import_resource_blocked_by_errors(import_env: SimpleNamespace) -> None:
 
     assert result.resource is None
     assert result.report.has_errors
-
-
-def test_import_resource_execute_saves_yaml(
-    import_env: SimpleNamespace,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    test_engine = create_engine(f"sqlite:///{tmp_path / 'cache.db'}")
-    monkeypatch.setattr(store, "engine", test_engine)
-    monkeypatch.setattr(store, "SessionLocal", sessionmaker(bind=test_engine))
-    model_dir = _make_model_dir(import_env.sources / "mounts" / "Saved已存")
-
-    result = import_resource(model_dir, "mount", execute=True)
-
-    assert result.resource is not None
-    yaml_files = list((import_env.resources / "mounts").glob("0001-*.yaml"))
-    assert len(yaml_files) == 1
-    assert store.list_resources("mount")[0].model_folder == "Saved已存"

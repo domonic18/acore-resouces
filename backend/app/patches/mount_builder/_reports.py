@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import shutil
 from collections import Counter
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -89,6 +90,26 @@ def clear_plans(contexts: list[JobContext]) -> None:
         shutil.rmtree(ctx.job_dir / "plans", ignore_errors=True)
 
 
+@dataclass(frozen=True)
+class BatchArtifacts:
+    """一次构建落盘的批次产物路径（任务状态回写与结果汇总共用）。
+
+    Attributes:
+        mpq_path: 批次 MPQ 文件。
+        report_path: 校验报告 validation-report.json。
+        audit_path: 审计报告 audit-report.json。
+    """
+
+    mpq_path: Path
+    report_path: Path
+    audit_path: Path
+
+    @property
+    def batch(self) -> str:
+        """批次时间戳目录名（YYYYMMDD_HHMMSS）。"""
+        return self.mpq_path.parent.name
+
+
 def _contexts_summary(contexts: list[JobContext]) -> str:
     """任务摘要按资源类型计数，不把宠物 job 写成坐骑。"""
     counts = Counter(ctx.resource.resource_type for ctx in contexts)
@@ -104,9 +125,7 @@ def _contexts_summary(contexts: list[JobContext]) -> str:
 def update_job_records(
     contexts: list[JobContext],
     sql_files: list[Path],
-    mpq_path: Path,
-    report_path: Path,
-    audit_path: Path,
+    artifacts: BatchArtifacts,
     dry_run: bool = False,
 ) -> None:
     """更新各任务 job.json 为 generated 状态。"""
@@ -119,15 +138,15 @@ def update_job_records(
         manifest["updated_at"] = now
         manifest["completed_at"] = now
         manifest["summary"] = summary
-        artifacts = manifest.get("artifacts") or {}
-        artifacts["output"] = {
+        artifacts_out = manifest.get("artifacts") or {}
+        artifacts_out["output"] = {
             "dbc_dir": "data/wow-dbc/src/dbc",
             "sql_files": relative_sql_files,
-            "mpq": project_rel(mpq_path),
-            "validation_report": project_rel(report_path),
-            "audit": project_rel(audit_path),
+            "mpq": project_rel(artifacts.mpq_path),
+            "validation_report": project_rel(artifacts.report_path),
+            "audit": project_rel(artifacts.audit_path),
         }
-        manifest["artifacts"] = artifacts
+        manifest["artifacts"] = artifacts_out
         if not dry_run:
             store.write_job(ctx.job_dir, manifest)
 
