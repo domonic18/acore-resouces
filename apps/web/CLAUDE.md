@@ -47,8 +47,8 @@ npm install
 npm run dev          # 开发服务器
 npm run build        # tsc && vite build
 npm run type-check   # tsc --noEmit
-npm run lint         # eslint，--max-warnings 0
-npm run format       # prettier --write
+npm run lint         # eslint（9 flat config：eslint.config.js），--max-warnings 0
+npm run format       # prettier --write（.prettierrc：printWidth 100）
 ```
 
 > **没有 `npm run test`**——前端尚未引入 vitest，UI 行为依赖人工与桌面端实测。
@@ -61,12 +61,22 @@ npm run format       # prettier --write
 - 业务组件放 `features/<业务>/`，跨业务的通用组件放 `components/`，
   与业务无关的通用原语放 `shared/components/ui/`。
 - 组件超过 300 行考虑拆分。
+- **分层由 `eslint-plugin-boundaries` 强制**（规则在 `eslint.config.js`）：
+  `app` 可引用任何层；`pages` / `features` / `components` 不得引用 `app`；
+  `shared` 只能引用 `shared` / `lib`；`lib` 只能引用 `lib`；
+  feature 之间不得互相引用（例外：`features/auth` 是横切层，`mpq → dbc` 复用列配置）。
 
 ### 类型安全
 
 - 所有 props、state、API 响应使用 TypeScript 类型，优先 `interface`。
-- **不使用 `any`**。后端模型在 `src/shared/types.ts` 手工镜像，字段名保持
-  后端的 snake_case（如 `common_value`），不要在前端改成 camelCase。
+- **不使用 `any`**（ESLint `no-explicit-any: error` 强制）。后端模型在
+  `src/shared/types.ts` 手工镜像，字段名保持后端的 snake_case
+  （如 `common_value`），不要在前端改成 camelCase。
+- tsconfig 开启 `noUncheckedIndexedAccess`：下标读取是 `T | undefined`。
+  `src/lib/m2/*` 统一用 `src/lib/m2/access.ts` 的 `atOrThrow`（已做边界检查的
+  普通数组，越界即数据损坏）或 `typedAt`（TypedArray 回落 NaN，由既有的
+  `Number.isFinite` 守卫过滤）；组件层用显式守卫 / 提前返回，不要用 `!` 断言。
+- 类型导入用 `import type`（ESLint `consistent-type-imports` 强制）。
 - API 客户端函数集中在 `src/shared/*.ts`（按域分文件），组件不直接写 fetch。
 
 ### 样式
