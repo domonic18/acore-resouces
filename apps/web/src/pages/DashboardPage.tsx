@@ -2,16 +2,16 @@ import { Link, useNavigate } from "react-router-dom";
 import { useState } from "react";
 import { Eye, Search, Compass, PawPrint, Users, Bug, ArrowRight } from "lucide-react";
 import { ResourceThumb } from "@/components/ResourceThumb";
-import { StatCard } from "@/components/cards/StatCard";
-import { DistributionCard } from "@/components/cards/DistributionCard";
-import { QuickActionCard } from "@/components/cards/QuickActionCard";
-import { ResourceTypeBadge } from "@/components/badges/ResourceTypeBadge";
-import { ResourceStatusBadge } from "@/components/badges/ResourceStatusBadge";
+import { StatCard } from "@/features/dashboard/components/StatCard";
+import { DistributionCard } from "@/features/dashboard/components/DistributionCard";
+import { QuickActionCard } from "@/features/dashboard/components/QuickActionCard";
+import { ResourceTypeBadge } from "@/features/resources/components/badges/ResourceTypeBadge";
+import { ResourceStatusBadge } from "@/features/resources/components/badges/ResourceStatusBadge";
 import { useResourceStats } from "@/features/resources/hooks/useResourceStats";
 import { useRecentResources } from "@/features/resources/hooks/useRecentResources";
 import { useResourceListData } from "@/features/resources/hooks/useResourceListData";
-import { computeMountStats } from "@/features/resources/lib/dashboard-stats";
-import { resourceCategory, resourceTier } from "@/shared/resource-types";
+import { computeMountStats } from "@/features/resources/lib/dashboardStats";
+import { resourceCategory, resourceTier } from "@/shared/resourceTypes";
 
 export function DashboardPage() {
   const navigate = useNavigate();

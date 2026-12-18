@@ -1,6 +1,6 @@
-import { SectionCard } from "@/components/form/SectionCard";
-import { FormGroup } from "@/components/form/FormGroup";
-import { FieldHint } from "@/components/form/FieldHint";
+import { SectionCard } from "@/features/resources/components/form/SectionCard";
+import { FormGroup } from "@/features/resources/components/form/FormGroup";
+import { FieldHint } from "@/features/resources/components/form/FieldHint";
 import { cn } from "@/shared/utils";
 import type { FormState } from "../../hooks/useResourceForm";
 

@@ -79,6 +79,11 @@ jobs:
         working-directory: apps/web
         run: npm run type-check
 
+      - name: Unit Tests / 单元测试
+        if: github.event.inputs.skip_test != 'true'
+        working-directory: apps/web
+        run: npm test
+
       - name: API Contract Drift Check / 接口契约漂移检查
         working-directory: apps/web
         run: |

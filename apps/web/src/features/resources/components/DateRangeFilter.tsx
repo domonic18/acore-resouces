@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Calendar } from "lucide-react";
-import { DATE_PRESETS, formatDateInputValue, parseDateInputValue } from "../lib/resource-list";
-import type { DatePresetKey } from "../lib/resource-list";
+import { DATE_PRESETS, formatDateInputValue, parseDateInputValue } from "../lib/resourceList";
+import type { DatePresetKey } from "../lib/resourceList";
 
 interface DateRangeFilterProps {
   start: string;

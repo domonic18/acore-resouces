@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import {
   ChevronRight,
   ChevronDown,
@@ -11,7 +10,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { cn } from "@/shared/utils";
-import { getFileTreeChildren } from "@/shared/files";
+import { useFileTreeChildren } from "@/features/files/hooks/useFileTreeChildren";
 import type { FileTreeNode } from "@/shared/files";
 
 interface FolderTreeProps {
@@ -50,12 +49,7 @@ function TreeNode({
   const initialEmpty = hasKnownChildren && node.children!.length === 0;
   const shouldFetch = isDirectory && expanded && !hasKnownChildren;
 
-  const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ["file-tree-children", root, node.path],
-    queryFn: () => getFileTreeChildren(root, node.path),
-    enabled: shouldFetch,
-    staleTime: 5 * 60 * 1000,
-  });
+  const { data, isLoading, error, refetch } = useFileTreeChildren(root, node.path, shouldFetch);
 
   const children = data?.children ?? node.children;
   const hasChildren = isDirectory && (children?.length ?? 0) > 0;

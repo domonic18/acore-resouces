@@ -1,10 +1,10 @@
 import type { Resource } from "@/shared/types";
 import { z } from "zod";
-import { ADDED_STATUS_OPTIONS, DEBUG_STATUS_OPTIONS } from "@/shared/resource-status";
-import { resourceFeatures, resourceTier } from "@/shared/resource-types";
-import { extractWowheadId } from "./id-origin";
+import { ADDED_STATUS_OPTIONS, DEBUG_STATUS_OPTIONS } from "@/shared/resourceStatus";
+import { resourceFeatures, resourceTier } from "@/shared/resourceTypes";
+import { extractWowheadId } from "./idOrigin";
 import { getMissingRequiredFields } from "../requiredFields";
-import { SPECIAL_FEATURE_META } from "./special-features";
+import { SPECIAL_FEATURE_META } from "./specialFeatures";
 
 export type StatusTagValue =
   "passed" | "pending" | "failed" | "official" | "testing" | "not_added" | "conflict";

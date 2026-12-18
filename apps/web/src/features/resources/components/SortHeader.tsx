@@ -1,5 +1,5 @@
 import { ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
-import type { SortOrder } from "@/features/resources/lib/resource-list";
+import type { SortOrder } from "@/features/resources/lib/resourceList";
 
 interface SortHeaderProps {
   label: string;

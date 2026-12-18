@@ -1,9 +1,11 @@
-import { apiGetJson } from "@/shared/api";
+import { apiFetch, apiGetJson } from "@/shared/api";
 import type {
   DbcRecordDetail,
   DbcRecordsPage,
   MpqArchivesPage,
+  MpqArchiveDeleteOut,
   MpqChangelog,
+  MpqObfuscateOut,
   MpqFilePreview,
   MpqFilesPage,
 } from "@/shared/types";
@@ -71,4 +73,18 @@ export function fetchMpqDbcRecord(
 export function fetchMpqChangelog(archive: string): Promise<MpqChangelog> {
   const query = new URLSearchParams({ archive });
   return apiGetJson<MpqChangelog>(`/api/mpq/changelog?${query.toString()}`);
+}
+
+/** 删除一个 MPQ 档案及其批次元数据 */
+export function deleteMpqArchive(archive: string): Promise<MpqArchiveDeleteOut> {
+  return apiFetch(`/api/mpq/archives/${archive}`, { method: "DELETE" }).then(
+    (res) => res.json() as Promise<MpqArchiveDeleteOut>,
+  );
+}
+
+/** 对一个构建侧 MPQ 档案执行 basic 混淆（dist 已上架档案会被后端拒绝） */
+export function obfuscateMpqArchive(archive: string): Promise<MpqObfuscateOut> {
+  return apiFetch(`/api/mpq/archives/${archive}/obfuscate`, { method: "POST" }).then(
+    (res) => res.json() as Promise<MpqObfuscateOut>,
+  );
 }

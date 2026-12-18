@@ -1,6 +1,6 @@
 import ReactMarkdown from "react-markdown";
 import { useMpqChangelog } from "@/features/mpq/hooks/useMpqViewer";
-import { markdownComponents } from "@/shared/markdown";
+import { markdownComponents } from "@/shared/components/MarkdownRenderer";
 import { Dialog } from "@/shared/components/ui/Dialog";
 
 interface MpqChangelogDialogProps {

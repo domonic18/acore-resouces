@@ -7,7 +7,7 @@ import { useDeleteMpqArchive } from "@/features/mpq/hooks/useDeleteMpqArchive";
 import { useObfuscateMpqArchive } from "@/features/mpq/hooks/useObfuscateMpqArchive";
 import { DeleteArchiveDialog } from "@/features/mpq/components/DeleteArchiveDialog";
 import { ObfuscateArchiveDialog } from "@/features/mpq/components/ObfuscateArchiveDialog";
-import { BatchModeBadge } from "@/components/badges/BatchModeBadge";
+import { BatchModeBadge } from "@/features/mpq/components/BatchModeBadge";
 import type { MpqArchiveItem } from "@/shared/types";
 
 const OBFUSCATION_BADGES: Record<string, { label: string; className: string }> = {

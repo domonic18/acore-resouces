@@ -2,13 +2,13 @@ import { useState, useMemo } from "react";
 import type { ReactNode } from "react";
 import { useParams, Link, useLocation, Navigate } from "react-router-dom";
 import { ArrowLeft, Save } from "lucide-react";
-import { useCanWrite, useAuth, resourcePermsOf } from "@/features/auth/useAuth";
+import { useCanWrite, useAuth, resourcePermsOf } from "@/features/auth/hooks/useAuth";
 import { useResourceDetail } from "@/features/resources/hooks/useResourceDetail";
 import { useResourceAssets } from "@/features/resources/hooks/useResourceAssets";
 import { useResourceIcons } from "@/features/resources/hooks/useResourceIcons";
 import { useResourceForm } from "@/features/resources/hooks/useResourceForm";
 import { useResourceUpdate } from "@/features/resources/hooks/useResourceUpdate";
-import { normalizeFloat } from "@/features/resources/lib/detail-helpers";
+import { normalizeFloat } from "@/features/resources/lib/detailHelpers";
 import { BasicInfoSection } from "@/features/resources/components/resource-detail/BasicInfoSection";
 import { ItemInfoSection } from "@/features/resources/components/resource-detail/ItemInfoSection";
 import { SpellInfoSection } from "@/features/resources/components/resource-detail/SpellInfoSection";
@@ -32,8 +32,8 @@ import {
   RESOURCE_TYPE_REGISTRY,
   getResourceTypeMeta,
   parseResourceType,
-} from "@/shared/resource-types";
-import type { ResourceDetailSectionId } from "@/shared/resource-types";
+} from "@/shared/resourceTypes";
+import type { ResourceDetailSectionId } from "@/shared/resourceTypes";
 import type { AssetFile } from "@/shared/types";
 
 function scrollToSection(id: string) {

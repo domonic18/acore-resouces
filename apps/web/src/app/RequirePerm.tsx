@@ -1,6 +1,6 @@
 import { Navigate } from "react-router-dom";
 import type { ReactNode } from "react";
-import { useAuth, viewerHome } from "@/features/auth/useAuth";
+import { useAuth, viewerHome } from "@/features/auth/hooks/useAuth";
 
 /**
  * 查看权限守卫：viewer 必须拥有 perm（或 RESOURCE_VIEW 任一）才可进入，

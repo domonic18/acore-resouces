@@ -1,6 +1,8 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { fetchAllResources } from "@/shared/resources";
+import { STALE_TIME } from "@/shared/queryClient";
+import { queryKeys } from "@/shared/queryKeys";
 import type { Resource } from "@/shared/types";
 
 export interface FieldReferenceStat {
@@ -94,9 +96,9 @@ function computeReferenceStats(resources: Resource[]): Map<string, FieldReferenc
 
 export function useFieldReference(resourceType: Resource["resource_type"]) {
   const { data } = useQuery({
-    queryKey: ["field-reference", resourceType],
+    queryKey: queryKeys.resources.fieldReference(resourceType),
     queryFn: () => fetchAllResources(resourceType, { addedOnly: true }),
-    staleTime: 5 * 60 * 1000,
+    staleTime: STALE_TIME.long,
   });
 
   const stats = useMemo(() => computeReferenceStats(data ?? []), [data]);

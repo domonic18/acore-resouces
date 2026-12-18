@@ -82,6 +82,8 @@ export type MpqFileEntry = S["MpqDirEntry"] | S["MpqFileEntry"];
 export type MpqFilesPage = S["MpqFilesOut"];
 export type MpqFilePreview = S["MpqFilePreviewOut"];
 export type MpqChangelog = Serialized<S["MpqChangelogOut"]>;
+export type MpqArchiveDeleteOut = Serialized<S["MpqArchiveDeleteOut"]>;
+export type MpqObfuscateOut = Serialized<S["MpqObfuscateOut"]>;
 
 /* ---------- 系统 / 设置 ---------- */
 

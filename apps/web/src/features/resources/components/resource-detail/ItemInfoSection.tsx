@@ -1,16 +1,16 @@
 import { useMemo, useState } from "react";
 import { AlertTriangle, Image as ImageIcon, Search } from "lucide-react";
-import { SectionCard } from "@/components/form/SectionCard";
-import { FormGroup } from "@/components/form/FormGroup";
-import { NumberInput } from "@/components/form/NumberInput";
-import { FieldHint } from "@/components/form/FieldHint";
+import { SectionCard } from "@/features/resources/components/form/SectionCard";
+import { FormGroup } from "@/features/resources/components/form/FormGroup";
+import { NumberInput } from "@/features/resources/components/form/NumberInput";
+import { FieldHint } from "@/features/resources/components/form/FieldHint";
 import { useFieldReference } from "@/features/resources/hooks/useFieldReference";
 import { useLinkedFieldValue } from "../../hooks/useLinkedFieldValue";
 import { useItemDisplayInfo } from "../../hooks/useItemDisplayInfo";
 import { getIconPreviewUrl } from "@/shared/resources";
 import { cn } from "@/shared/utils";
-import { BitmaskDropdown } from "@/components/form/BitmaskDropdown";
-import { OptionSelect } from "@/components/form/OptionSelect";
+import { BitmaskDropdown } from "@/features/resources/components/form/BitmaskDropdown";
+import { OptionSelect } from "@/features/resources/components/form/OptionSelect";
 import { IconEditor } from "./IconEditor";
 import { LinkedIdField } from "./LinkedIdField";
 import { IdOriginBadge } from "./IdOriginBadge";
@@ -27,7 +27,7 @@ import {
   RACE_FLAGS,
   INVENTORY_TYPE_OPTIONS,
 } from "../../constants";
-import { normalizeInt } from "../../lib/detail-helpers";
+import { normalizeInt } from "../../lib/detailHelpers";
 import { isRequiredEmpty, REQUIRED_FIELD_HINT } from "../../requiredFields";
 
 interface ItemInfoSectionProps {

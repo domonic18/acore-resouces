@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { useParams, Link } from "react-router-dom";
 import {
   ArrowLeft,
@@ -10,7 +9,9 @@ import {
   Box,
   Image as ImageIcon,
 } from "lucide-react";
-import { getResource, getResourceAssets, getModelPreview } from "@/shared/resources";
+import { useResourceDetail } from "@/features/resources/hooks/useResourceDetail";
+import { useResourceAssets } from "@/features/resources/hooks/useResourceAssets";
+import { useModelPreview } from "@/features/resources/hooks/useModelPreview";
 import { AssetFileTree } from "@/components/viewer/AssetFileTree";
 import { ModelViewer } from "@/components/viewer/ModelViewer";
 import { ModelMetadataPanel } from "@/components/viewer/ModelMetadataPanel";
@@ -34,23 +35,11 @@ export function PreviewPage() {
     data: resource,
     isLoading,
     error,
-  } = useQuery({
-    queryKey: ["resource", resourceType, resourceId],
-    queryFn: () => getResource(resourceType!, resourceId),
-    enabled: !!resourceType && resourceId > 0,
-  });
+  } = useResourceDetail(resourceType ?? "", resourceId, !!resourceType && resourceId > 0);
 
-  const { data: assets } = useQuery({
-    queryKey: ["assets", resourceType, resourceId],
-    queryFn: () => getResourceAssets(resourceType!, resourceId),
-    enabled: !!resource,
-  });
+  const { data: assets } = useResourceAssets(resourceType ?? "", resourceId, !!resource);
 
-  const { data: modelPreview } = useQuery({
-    queryKey: ["model-preview", resource?.model_folder, resourceType],
-    queryFn: () => getModelPreview(resource!.model_folder, resourceType),
-    enabled: !!resource,
-  });
+  const { data: modelPreview } = useModelPreview(resource?.model_folder, resourceType, !!resource);
 
   if (!resourceType || !id) {
     return (

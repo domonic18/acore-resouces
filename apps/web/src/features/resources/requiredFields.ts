@@ -1,5 +1,5 @@
 import type { Resource } from "@/shared/types";
-import { RESOURCE_TYPE_REGISTRY } from "@/shared/resource-types";
+import { RESOURCE_TYPE_REGISTRY } from "@/shared/resourceTypes";
 
 export const REQUIRED_FIELD_HINT = "必填：导出时不会自动补默认值";
 

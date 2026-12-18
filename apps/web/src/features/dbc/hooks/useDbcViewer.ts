@@ -1,31 +1,33 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { fetchDbcFiles, fetchDbcRecord, fetchDbcRecords, type DbcRecordQuery } from "@/shared/dbc";
+import { STALE_TIME } from "@/shared/queryClient";
+import { queryKeys } from "@/shared/queryKeys";
 
 export function useDbcFiles() {
   return useQuery({
-    queryKey: ["dbc", "files"],
+    queryKey: queryKeys.dbc.files(),
     queryFn: fetchDbcFiles,
-    staleTime: 5 * 60 * 1000,
+    staleTime: STALE_TIME.long,
   });
 }
 
 export function useDbcRecords(file: string | null, params: DbcRecordQuery) {
   return useQuery({
-    queryKey: ["dbc", "records", file, params],
+    queryKey: queryKeys.dbc.records(file, params),
     queryFn: () => fetchDbcRecords(file as string, params),
     enabled: !!file,
     placeholderData: keepPreviousData,
-    staleTime: 60 * 1000,
+    staleTime: STALE_TIME.default,
     retry: false,
   });
 }
 
 export function useDbcRecord(file: string | null, recordId: number | null) {
   return useQuery({
-    queryKey: ["dbc", "record", file, recordId],
+    queryKey: queryKeys.dbc.record(file, recordId),
     queryFn: () => fetchDbcRecord(file as string, recordId as number),
     enabled: !!file && recordId !== null,
     retry: false,
-    staleTime: 60 * 1000,
+    staleTime: STALE_TIME.default,
   });
 }

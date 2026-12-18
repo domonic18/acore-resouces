@@ -1,11 +1,10 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { FolderTree, Layers, Eye, Box, Image as ImageIcon, Maximize2 } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
 import { AssetFileTree } from "@/components/viewer/AssetFileTree";
 import { ImageGallery } from "@/components/media/ImageGallery";
 import { ModelViewer } from "@/components/viewer/ModelViewer";
-import { getModelPreview } from "@/shared/resources";
+import { useModelPreview } from "@/features/resources/hooks/useModelPreview";
 import { uniqueFiles } from "@/shared/utils";
 import type { AssetFile, ModelPreview } from "@/shared/types";
 
@@ -78,11 +77,7 @@ export function ResourceDetailSidebar({
 }: ResourceDetailSidebarProps) {
   const [activeTab, setActiveTab] = useState<PreviewTab>("model");
 
-  const { data: modelPreview } = useQuery({
-    queryKey: ["model-preview", assets?.model_folder, resourceType],
-    queryFn: () => getModelPreview(assets!.model_folder, resourceType),
-    enabled: !!assets?.model_folder,
-  });
+  const { data: modelPreview } = useModelPreview(assets?.model_folder, resourceType);
 
   const effectivePreview = useMemo(
     () => buildEffectivePreview(modelPreview, modelName),

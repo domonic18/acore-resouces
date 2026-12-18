@@ -1,26 +1,25 @@
 import { useSearchParams, useLocation, Navigate } from "react-router-dom";
 import { Search, X } from "lucide-react";
 import { cn } from "@/shared/utils";
+import { PAGE_SIZE } from "@/shared/constants";
 import { useEffect, useMemo } from "react";
 import {
   ALL_RESOURCE_TYPES,
   RESOURCE_TYPE_REGISTRY,
   getResourceTypeMeta,
   parseResourceType,
-} from "@/shared/resource-types";
+} from "@/shared/resourceTypes";
 import type { ResourceType } from "@/shared/types";
 import { useResourceListData } from "@/features/resources/hooks/useResourceListData";
 import { useResourceListFilters } from "@/features/resources/hooks/useResourceListFilters";
 import { ResourceFilters } from "@/features/resources/components/ResourceFilters";
 import { ResourceColumnConfig } from "@/features/resources/components/ResourceColumnConfig";
 import { ResourceTable } from "@/features/resources/components/ResourceTable";
-import { useResourceColumnVisibility } from "@/features/resources/lib/tableColumns";
+import { useResourceColumnVisibility } from "@/features/resources/hooks/useResourceColumnVisibility";
 import type { ResourceColumnKey } from "@/features/resources/lib/tableColumns";
 import { ResourcePagination } from "@/features/resources/components/ResourcePagination";
 import { toJobMap, useMountPatchJobs } from "@/features/resources/hooks/useMountPatchJobs";
-import { useAuth, resourcePermsOf } from "@/features/auth/useAuth";
-
-const PAGE_SIZE = 20;
+import { useAuth, resourcePermsOf } from "@/features/auth/hooks/useAuth";
 
 export function ResourceListPage() {
   const [searchParams] = useSearchParams();

@@ -1,5 +1,3 @@
-import { useCallback, useEffect, useState } from "react";
-
 export type ResourceColumnKey =
   | "resource"
   | "id"
@@ -32,7 +30,7 @@ export const RESOURCE_COLUMNS: { key: ResourceColumnKey; label: string }[] = [
 ];
 
 /** 恒显列（不参与显隐配置） */
-const ALWAYS_VISIBLE: ResourceColumnKey[] = ["resource"];
+export const ALWAYS_VISIBLE: ResourceColumnKey[] = ["resource"];
 
 /** 参与配置的列（配置面板展示用） */
 export const CONFIGURABLE_COLUMNS = RESOURCE_COLUMNS.filter((c) => !ALWAYS_VISIBLE.includes(c.key));
@@ -81,37 +79,4 @@ export function saveHiddenColumns(type: string, hidden: ResourceColumnKey[]): vo
   } catch {
     // localStorage 不可用时静默降级为会话内记忆
   }
-}
-
-export function useResourceColumnVisibility(type: string) {
-  const [hidden, setHidden] = useState<ResourceColumnKey[]>(() => loadHiddenColumns(type));
-
-  // 页签切换类型时重读该类型的持久化配置
-  useEffect(() => {
-    setHidden(loadHiddenColumns(type));
-  }, [type]);
-
-  const update = useCallback(
-    (next: ResourceColumnKey[]) => {
-      setHidden(next);
-      saveHiddenColumns(type, next);
-    },
-    [type],
-  );
-
-  const toggle = useCallback(
-    (key: ResourceColumnKey) => {
-      update(hidden.includes(key) ? hidden.filter((k) => k !== key) : [...hidden, key]);
-    },
-    [hidden, update],
-  );
-
-  const reset = useCallback(() => update(defaultHiddenColumns(type)), [type, update]);
-
-  const isVisible = useCallback(
-    (key: ResourceColumnKey) => ALWAYS_VISIBLE.includes(key) || !hidden.includes(key),
-    [hidden],
-  );
-
-  return { hidden, toggle, reset, isVisible };
 }

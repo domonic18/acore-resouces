@@ -1,12 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getAiConfig, testAiConfig, updateAiConfig } from "@/shared/settings";
+import { STALE_TIME } from "@/shared/queryClient";
+import { queryKeys } from "@/shared/queryKeys";
 import type { AiConfigUpdateRequest } from "@/shared/types";
 
 export function useAiConfig() {
   return useQuery({
-    queryKey: ["ai-config"],
+    queryKey: queryKeys.settings.aiConfig(),
     queryFn: getAiConfig,
-    staleTime: 60 * 1000,
+    staleTime: STALE_TIME.default,
   });
 }
 
@@ -15,7 +17,7 @@ export function useUpdateAiConfig() {
   return useMutation({
     mutationFn: (body: AiConfigUpdateRequest) => updateAiConfig(body),
     onSuccess: (data) => {
-      queryClient.setQueryData(["ai-config"], data);
+      queryClient.setQueryData(queryKeys.settings.aiConfig(), data);
     },
   });
 }
@@ -25,7 +27,7 @@ export function useTestAiConfig() {
   return useMutation({
     mutationFn: () => testAiConfig(),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["ai-config"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.settings.aiConfig() });
     },
   });
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { KeyRound, Loader2, Plug, Save, Sparkles } from "lucide-react";
-import { useCanWrite } from "@/features/auth/useAuth";
+import { useCanWrite } from "@/features/auth/hooks/useAuth";
 import {
   useAiConfig,
   useTestAiConfig,

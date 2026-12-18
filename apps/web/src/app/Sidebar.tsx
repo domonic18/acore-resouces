@@ -15,7 +15,7 @@ import {
 import { cn } from "@/shared/utils";
 import { LogoIcon } from "@/shared/components/ui/LogoIcon";
 import { SHORT_VERSION } from "@/shared/config/version";
-import { useAuth, resourcePermsOf } from "@/features/auth/useAuth";
+import { useAuth, resourcePermsOf } from "@/features/auth/hooks/useAuth";
 import { ChangePasswordDialog } from "@/features/auth/ChangePasswordDialog";
 
 interface NavItem {

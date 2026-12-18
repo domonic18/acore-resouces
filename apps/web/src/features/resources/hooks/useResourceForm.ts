@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { resourceVehicle } from "@/shared/resource-types";
+import { resourceVehicle } from "@/shared/resourceTypes";
 import type { AddedStatus, DebugStatus, Resource, VehicleConfig } from "@/shared/types";
 
 export interface FormState {

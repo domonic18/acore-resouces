@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
-import { SectionCard } from "@/components/form/SectionCard";
-import { FormGroup } from "@/components/form/FormGroup";
-import { NumberInput } from "@/components/form/NumberInput";
-import { FieldHint } from "@/components/form/FieldHint";
+import { SectionCard } from "@/features/resources/components/form/SectionCard";
+import { FormGroup } from "@/features/resources/components/form/FormGroup";
+import { NumberInput } from "@/features/resources/components/form/NumberInput";
+import { FieldHint } from "@/features/resources/components/form/FieldHint";
 import { useFieldReference } from "@/features/resources/hooks/useFieldReference";
 import { useLinkedFieldValue } from "../../hooks/useLinkedFieldValue";
 import { isRequiredEmpty, REQUIRED_FIELD_HINT } from "../../requiredFields";

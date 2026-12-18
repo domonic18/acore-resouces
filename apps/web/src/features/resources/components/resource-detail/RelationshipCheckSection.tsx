@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { List, GitBranch } from "lucide-react";
-import { SectionCard } from "@/components/form/SectionCard";
+import { SectionCard } from "@/features/resources/components/form/SectionCard";
 import { cn } from "@/shared/utils";
 import { useResourceRelationships } from "../../hooks/useResourceRelationships";
 import { RelationshipChain } from "./RelationshipChain";

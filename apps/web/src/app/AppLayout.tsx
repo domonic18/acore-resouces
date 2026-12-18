@@ -1,8 +1,8 @@
 import { Outlet } from "react-router-dom";
 import { Eye } from "lucide-react";
 import { TooltipProvider } from "@radix-ui/react-tooltip";
-import { Sidebar } from "@/components/Sidebar";
-import { useAuth } from "@/features/auth/useAuth";
+import { Sidebar } from "@/app/Sidebar";
+import { useAuth } from "@/features/auth/hooks/useAuth";
 
 export function AppLayout() {
   const { isAdmin } = useAuth();

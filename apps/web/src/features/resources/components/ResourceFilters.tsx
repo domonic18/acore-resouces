@@ -3,13 +3,13 @@ import {
   STATUS_TAG_OPTIONS,
   RESOURCE_TAG_OPTIONS,
   SPECIAL_FEATURE_OPTIONS,
-} from "../lib/resource-list";
-import type { ResourceTagValue } from "../lib/resource-list";
+} from "../lib/resourceList";
+import type { ResourceTagValue } from "../lib/resourceList";
 import {
   getResourceTypeMeta,
   getUnofficialLabel,
   type ResourceTypeFilter,
-} from "@/shared/resource-types";
+} from "@/shared/resourceTypes";
 import { DateRangeFilter } from "./DateRangeFilter";
 
 interface ResourceFiltersProps {

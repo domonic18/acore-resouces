@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/shared/utils";
-import { pageButtons } from "../lib/resource-list";
+import { pageButtons } from "../lib/resourceList";
 
 interface ResourcePaginationProps {
   total: number;
