@@ -408,7 +408,7 @@ def clean_workspace_cmd(
     include_jobs: bool = typer.Option(
         False,
         "--include-jobs",
-        help="包含任务记录（进行中 requested/generated 与发布阵容的任务永不删除）",
+        help="包含任务记录（requested、发布阵容与所在调试批次仍保留的任务永不删除）",
     ),
     keep_latest: int = typer.Option(
         1, "--keep-latest", help="保留最新 N 个未发布调试批次（待部署/验证），0 表示不保留"

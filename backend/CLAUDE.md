@@ -177,8 +177,9 @@ uv add --group dev <package>
   构建收尾自动修剪：`patch build` 完成后只保留最新 `patch_keep_builds`（缺省 3）
   个未发布批次，更旧的直接删（`workspace_cleaner.prune_build_batches`）；
   `patch clean` 默认不含任务记录、保留最新 1 个未发布批次；任务记录只保留
-  `requested/generated` 与阵容（`patch lineup`，= 调试通过且 testing/official）内的
-  job，其余可删，发布批次（production）永不清理；
+  `requested`、阵容（`patch lineup`，= 调试通过且 testing/official）内、以及所在
+  调试批次本次仍被保留的 `generated` job（`generated` 是构建终态，不单独算在调），
+  其余可删，发布批次（production）永不清理；
   档案链自存不依赖客户端卷（卷加载已移除）：发行方基线 =
   `workspace/patch5-baseline/patch-zhCN-5.mpq`（打包整包铺底 + DBC 合并基线），
   正式补丁基线 = `workspace/baseline/` publish 滚动快照 + dist 现存批次，

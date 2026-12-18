@@ -59,10 +59,14 @@ def cleaner_dirs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, P
     return dirs
 
 
-def _batch(parent: Path, name: str, size: int = 100) -> Path:
+def _batch(parent: Path, name: str, size: int = 100, *, jobs: list[str] | None = None) -> Path:
     batch = parent / name
     batch.mkdir()
     (batch / "patch-mounts.mpq").write_bytes(b"x" * size)
+    if jobs is not None:
+        (batch / "manifest.json").write_text(
+            json.dumps({"batch": name, "mode": "staging", "jobs": jobs}), encoding="utf-8"
+        )
     return batch
 
 
@@ -172,25 +176,55 @@ def test_execute_removes_targets_keeps_protected(cleaner_dirs: dict[str, Path]) 
 def test_include_jobs_keeps_open_and_lineup_jobs(
     cleaner_dirs: dict[str, Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """include_jobs=True 才删任务记录；进行中与阵容任务永不删除，applied 不再豁免。"""
+    """include_jobs=True 才删任务记录；requested、阵容与所在调试批次仍保留的任务不删。
+
+    `generated` 是每次构建后的终态：只有在受保护批次的 manifest 里才算在调，
+    只出现在将被清理的批次里的 generated 任务跟随批次一起走。
+    """
     _make_tree(cleaner_dirs)
+    for name, jobs in (("20260101_090000", ["mount_0007"]), ("20260101_120000", ["mount_0008"])):
+        (cleaner_dirs["mpq"] / name / "manifest.json").write_text(
+            json.dumps({"batch": name, "mode": "staging", "jobs": jobs}), encoding="utf-8"
+        )
     _job(cleaner_dirs["patch_jobs"], "mount_0005", "failed")
     _job(cleaner_dirs["patch_jobs"], "mount_0006", "requested")
-    monkeypatch.setattr(patch_lineup, "derive_lineup", lambda: _lineup(4))
+    _job(cleaner_dirs["patch_jobs"], "mount_0007", "generated")
+    _job(cleaner_dirs["patch_jobs"], "mount_0008", "generated")
+    _job(cleaner_dirs["patch_jobs"], "mount_0009", "generated")
+    monkeypatch.setattr(patch_lineup, "derive_lineup", lambda: _lineup(4, 9))
 
     result = clean_workspace(execute=True, include_jobs=True)
 
-    assert (cleaner_dirs["patch_jobs"] / "mount_0003").exists()  # generated：进行中
+    assert not (cleaner_dirs["patch_jobs"] / "mount_0003").exists()  # generated 但无批次引用
     assert (cleaner_dirs["patch_jobs"] / "mount_0004").exists()  # applied + 阵容
     assert (cleaner_dirs["patch_jobs"] / "mount_0006").exists()  # requested：进行中
     assert not (cleaner_dirs["patch_jobs"] / "mount_0005").exists()  # failed 且不在阵容
+    assert not (cleaner_dirs["patch_jobs"] / "mount_0007").exists()  # 所在批次被清理
+    assert (cleaner_dirs["patch_jobs"] / "mount_0008").exists()  # 所在批次受保护
+    assert (cleaner_dirs["patch_jobs"] / "mount_0009").exists()  # generated + 阵容
     assert (cleaner_dirs["patch_jobs"] / "not-a-job").exists()
-    assert _reasons(result)["patch-jobs/mount_0005"] == "任务记录"
+    reasons = _reasons(result)
+    assert reasons["patch-jobs/mount_0005"] == "任务记录"
+    assert reasons["patch-jobs/mount_0007"] == "任务记录"
     skipped = _reasons(result, skipped=True)
-    assert skipped["patch-jobs/mount_0003"] == workspace_cleaner.OPEN_JOB_REASON
     assert skipped["patch-jobs/mount_0006"] == workspace_cleaner.OPEN_JOB_REASON
+    assert skipped["patch-jobs/mount_0008"] == workspace_cleaner.DEBUGGING_JOB_REASON
     assert skipped["patch-jobs/mount_0004"] == workspace_cleaner.LINEUP_JOB_REASON
+    assert skipped["patch-jobs/mount_0009"] == workspace_cleaner.LINEUP_JOB_REASON
     assert skipped["patch-jobs/not-a-job"] == "非任务目录"
+
+
+def test_generated_job_kept_only_while_its_batch_survives(
+    cleaner_dirs: dict[str, Path],
+) -> None:
+    """keep_latest=0 时没有任何调试批次受保护，其 generated 任务随之清理。"""
+    _batch(cleaner_dirs["mpq"], "20260101_120000", jobs=["mount_0003"])
+    _job(cleaner_dirs["patch_jobs"], "mount_0003", "generated")
+
+    result = clean_workspace(include_jobs=True, keep_latest=0)
+
+    assert "mpq/20260101_120000" in _reasons(result)
+    assert "patch-jobs/mount_0003" in _reasons(result)
 
 
 def test_include_jobs_cleans_applied_job_outside_lineup(cleaner_dirs: dict[str, Path]) -> None:
@@ -349,8 +383,9 @@ def test_older_than_filters_recent_dirs(cleaner_dirs: dict[str, Path]) -> None:
     assert not any("20260101_120000" in p for p in paths)
 
     skipped = [s["reason"] for s in result["skipped"]]
-    # 非阵容 applied 任务 / 旧批次的报告（未改 mtime）/ 最新批次的 mpq 与报告，共 4 项
-    assert skipped.count("未到期") == 4
+    # 非阵容 generated/applied 任务 / 旧批次的报告（未改 mtime）/ 120000 批次的
+    # mpq 与报告，共 5 项
+    assert skipped.count("未到期") == 5
 
 
 def test_clean_refused_while_building(

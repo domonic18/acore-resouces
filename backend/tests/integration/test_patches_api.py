@@ -429,12 +429,13 @@ def test_clean_workspace_dry_run_and_execute(
     """测试工作区清理：默认 dry-run 预览，execute=True 执行。
 
     默认不碰任务记录、最新未发布批次受保护——要清它们得显式
-    include_jobs / keep_latest=0。任务只删「已结束且不在发布阵容」的：
-    generated 进行中、阵容成员都跳过。
+    include_jobs / keep_latest=0。任务只删「不在发布阵容且不在调」的：
+    requested 进行中、阵容成员都跳过（generated 是否在调看所在批次是否保留，
+    见 test_workspace_cleaner）。
     """
     open_dir = cleaner_dirs["patch_jobs"] / "mount_0002"
     open_dir.mkdir()
-    (open_dir / "job.json").write_text('{"status": "generated"}', encoding="utf-8")
+    (open_dir / "job.json").write_text('{"status": "requested"}', encoding="utf-8")
     lineup_dir = cleaner_dirs["patch_jobs"] / "mount_0003"
     lineup_dir.mkdir()
     (lineup_dir / "job.json").write_text('{"status": "applied"}', encoding="utf-8")

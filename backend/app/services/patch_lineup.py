@@ -122,6 +122,11 @@ def _published_batches(dist_dir: Path) -> list[Path]:
     return [d for d in sorted(dist_dir.iterdir()) if d.is_dir() and any(d.glob(_DIST_PATCH_GLOB))]
 
 
+def batch_job_ids(batch_dir: Path) -> set[str]:
+    """批次 manifest 声明的 job id 集合；manifest 缺失/损坏返回空集。"""
+    return _manifest_job_ids(load_batch_manifest(batch_dir))
+
+
 def current_dist_jobs(dist_dir: Path | None = None) -> frozenset[str]:
     """现役 dist 批次（含 patch-zhCN-*.mpq）的 job 并集——「现在补丁里有什么」。
 
