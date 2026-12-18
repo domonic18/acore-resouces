@@ -196,8 +196,8 @@ def _chat_openai(
     data = resp.json()
     try:
         return data["choices"][0]["message"]["content"] or ""
-    except (KeyError, IndexError, TypeError) as e:
-        raise AiConfigError(f"响应结构异常: {str(data)[:200]}") from e
+    except (KeyError, IndexError, TypeError) as exc:
+        raise AiConfigError(f"响应结构异常: {str(data)[:200]}") from exc
 
 
 def _chat_anthropic(
@@ -231,8 +231,8 @@ def _chat_anthropic(
     try:
         blocks = data["content"]
         return "".join(b.get("text", "") for b in blocks if b.get("type") == "text")
-    except (KeyError, TypeError) as e:
-        raise AiConfigError(f"响应结构异常: {str(data)[:200]}") from e
+    except (KeyError, TypeError) as exc:
+        raise AiConfigError(f"响应结构异常: {str(data)[:200]}") from exc
 
 
 def test_connection(db: Session) -> tuple[bool, str | None]:
@@ -253,10 +253,10 @@ def test_connection(db: Session) -> tuple[bool, str | None]:
     try:
         chat_completions(cfg, [{"role": "user", "content": "ping"}], timeout=15, max_tokens=1)
         ok = True
-    except AiConfigError as e:
-        err = str(e)
-    except httpx.HTTPError as e:
-        err = f"连接失败: {e}"
+    except AiConfigError as exc:
+        err = str(exc)
+    except httpx.HTTPError as exc:
+        err = f"连接失败: {exc}"
     row.last_tested_at = datetime.now(UTC)  # type: ignore[assignment]
     row.last_test_status = "ok" if ok else "error"  # type: ignore[assignment]
     row.last_test_error = err  # type: ignore[assignment]

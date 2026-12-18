@@ -47,8 +47,8 @@ def dist_changelog(batch: str) -> DistChangelogOut:
     """批次玩家公告（Markdown）。"""
     try:
         content = read_changelog(batch)
-    except BatchNotFoundError as e:
-        raise HTTPException(404, str(e)) from e
+    except BatchNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
     return DistChangelogOut(batch=batch, changelog=content)
 
 
@@ -61,8 +61,8 @@ def dist_download(path: str) -> FileResponse:
     """
     try:
         target = resolve_download(path)
-    except DistSiteError as e:
-        raise HTTPException(403, str(e)) from e
+    except DistSiteError as exc:
+        raise HTTPException(403, str(exc)) from exc
     return FileResponse(target, media_type="application/octet-stream", filename=target.name)
 
 
@@ -81,10 +81,10 @@ def dist_debug_download(batch: str, filename: str | None = None) -> FileResponse
     """
     try:
         target, save_name = resolve_debug_download(batch, filename)
-    except BatchNotFoundError as e:
-        raise HTTPException(404, str(e)) from e
-    except DistSiteError as e:
-        raise HTTPException(403, str(e)) from e
+    except BatchNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except DistSiteError as exc:
+        raise HTTPException(403, str(exc)) from exc
     return FileResponse(target, media_type="application/octet-stream", filename=save_name)
 
 
@@ -116,10 +116,10 @@ def dist_update_batch_meta(
         raise HTTPException(400, "没有要更新的字段")
     try:
         return DistBatchMetaOut.model_validate(update_batch_meta(batch, updates))
-    except BatchNotFoundError as e:
-        raise HTTPException(404, str(e)) from e
-    except DistSiteError as e:
-        raise HTTPException(409, str(e)) from e
+    except BatchNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except DistSiteError as exc:
+        raise HTTPException(409, str(exc)) from exc
 
 
 @router.delete("/batches/{batch}", response_model=DistBatchDeleteOut)
@@ -128,6 +128,6 @@ def dist_delete_batch(batch: str, _admin: AuthUser = Depends(require_admin)) -> 
     _require_valid_batch(batch)
     try:
         get_batch(batch)
-    except BatchNotFoundError as e:
-        raise HTTPException(404, str(e)) from e
+    except BatchNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
     return DistBatchDeleteOut.model_validate(delete_batch(batch))

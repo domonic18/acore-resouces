@@ -34,9 +34,9 @@ def export_patch(
     """为单个资源创建补丁任务。"""
     try:
         manifest = create_patch_job(resource_type, resource_id)
-    except ValueError as e:
-        console.print(f"[red]{e}[/red]")
-        raise typer.Exit(1) from e
+    except ValueError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(1) from exc
 
     console.print(f"[green]已创建补丁任务: {manifest.job_id}[/green]")
     console.print(f"任务目录: workspace/patch-jobs/{manifest.job_id}/（仅含 job.json）")
@@ -104,18 +104,18 @@ def build_patch(
                     accept_lineup_shrink=accept_lineup_shrink,
                 )
             )
-    except ReleasePreflightError as e:
+    except ReleasePreflightError as exc:
         raise _fail(
             json_output,
-            error=str(e),
+            error=str(exc),
             hint="核对 lineup_shrink：无误则加 --accept-lineup-shrink 重跑；有误则先修 YAML 状态",
-            details={"lineup_shrink": e.shrink, "job_ids": e.job_ids},
+            details={"lineup_shrink": exc.shrink, "job_ids": exc.job_ids},
             code=3,
-        ) from e
-    except DbcConflictError as e:
-        raise _fail(json_output, error=str(e), details={"job_ids": e.job_ids}, code=2) from e
-    except MountPatchBuilderError as e:
-        raise _fail(json_output, error=str(e), details={"job_ids": e.job_ids}, code=1) from e
+        ) from exc
+    except DbcConflictError as exc:
+        raise _fail(json_output, error=str(exc), details={"job_ids": exc.job_ids}, code=2) from exc
+    except MountPatchBuilderError as exc:
+        raise _fail(json_output, error=str(exc), details={"job_ids": exc.job_ids}, code=1) from exc
 
     if json_output:
         _emit_json({"ok": True, **result})
@@ -184,10 +184,10 @@ def publish_patch(
             allow_missing_client_state=allow_missing_client_state,
             allow_unobfuscated=allow_unobfuscated,
         )
-    except PatchPublisherError as e:
-        raise _fail(json_output, error=str(e)) from e
-    except ValueError as e:
-        raise _fail(json_output, error=str(e)) from e
+    except PatchPublisherError as exc:
+        raise _fail(json_output, error=str(exc)) from exc
+    except ValueError as exc:
+        raise _fail(json_output, error=str(exc)) from exc
 
     if json_output:
         _emit_json({"ok": True, **result})

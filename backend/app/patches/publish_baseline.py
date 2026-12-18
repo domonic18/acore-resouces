@@ -48,8 +48,8 @@ def roll_baseline_snapshot(mpq_target: Path, number: int) -> None:
             baseline / BASELINE_META_NAME,
             {"patch_file": mpq_target.name, "patch_number": number},
         )
-    except OSError as e:
-        logger.warning("基线快照滚动失败（校验将退回 dist 现存批次）：%s", e)
+    except OSError as exc:
+        logger.warning("基线快照滚动失败（校验将退回 dist 现存批次）：%s", exc)
 
 
 def mark_batch_jobs_applied(
@@ -87,5 +87,5 @@ def mark_batch_jobs_applied(
                     )
                     continue
             exporter.update_patch_job_status(job_id, "applied", summary=f"已发布批次 {batch_name}")
-        except Exception as e:
-            logger.warning("任务 %s 标记为 applied 失败：%s", job_id, e)
+        except Exception as exc:
+            logger.warning("任务 %s 标记为 applied 失败：%s", job_id, exc)

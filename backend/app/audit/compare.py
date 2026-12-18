@@ -59,12 +59,12 @@ def compare_batches(base_batch: str, against_batch: str) -> BatchCompareResultOu
         raise ValueError("不能与自身对比")
     try:
         base_report = load_audit_by_batch(base_batch)
-    except FileNotFoundError as e:
-        raise FileNotFoundError(f"批次 {base_batch} 无审计报告") from e
+    except FileNotFoundError as exc:
+        raise FileNotFoundError(f"批次 {base_batch} 无审计报告") from exc
     try:
         against_report = load_audit_by_batch(against_batch)
-    except FileNotFoundError as e:
-        raise FileNotFoundError(f"批次 {against_batch} 无审计报告") from e
+    except FileNotFoundError as exc:
+        raise FileNotFoundError(f"批次 {against_batch} 无审计报告") from exc
 
     base_files = _file_hashes(base_report)
     against_files = _file_hashes(against_report)

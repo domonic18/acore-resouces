@@ -105,9 +105,9 @@ def audit_patch(
                 f"[bold]任务审计 · {escape(key)} "
                 f"{escape(str(report.get('resource_name') or ''))}[/bold]\n"
             )
-    except FileNotFoundError as e:
-        console.print(f"[red]{e}[/red]")
-        raise typer.Exit(1) from e
+    except FileNotFoundError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(1) from exc
 
     if json_output:
         console.print_json(json.dumps(report, ensure_ascii=False, indent=2))
@@ -136,8 +136,8 @@ def delete_patch(
 
     try:
         delete_patch_job(job_id)
-    except ValueError as e:
-        console.print(f"[red]{e}[/red]")
-        raise typer.Exit(1) from e
+    except ValueError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(1) from exc
 
     console.print(f"[green]已删除任务 {job_id}[/green]")
