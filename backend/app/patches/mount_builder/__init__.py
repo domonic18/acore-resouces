@@ -15,7 +15,8 @@ JobContext 在 ``app.patches.context``。
 公共接口（本 `__init__` 显式导出，全部为非下划线名）：
 常量 CUSTOM_ITEM_MIN_ENTRY / LOOT_TABLES / REQUIRED_DBC_FILES；错误类型
 DbcConflictError / MountPatchBuilderError / ReleasePreflightError；数据类
-JobContext / JobValidation / SqlFileResult / SqlGenResult / ValidationResult；
+JobContext / JobValidation / SqlFileResult / SqlGenResult / ValidationResult /
+MpqBuildRequest；
 路径函数 sql_link_dir / sql_mounts_dir / wow_dbc_dir；上下文与 IO
 build_job_context / context_from_resource / ensure_sql_symlink / find_jobs /
 load_json / load_yaml / sanitize_model_folder / save_json；DBC 操作
@@ -28,7 +29,8 @@ validate_job / write_validation_report；构建入口 build_mount_patches。
 包结构：
 - `_dbc`             DBC 计划汇总、冲突检查与源 DBC 编辑
 - `_sql`             坐骑 SQL 文件生成
-- `_mpq`             MPQ 打包与 manifest / readme
+- `_mpq`             MPQ 打包与 manifest / readme（`MpqBuildRequest` 参数对象）
+- `_mpq_assets`      各任务资产闭包复制进 staging 与闭包完整性校验
 - `_checks`          校验结果数据类与 sql-plan 查询小助手
 - `_feature_checks`  载具/挂件/特性标签一致性校验
 - `_validation`      单任务一致性校验（validate_job）
@@ -68,7 +70,7 @@ from ._dbc import (
     find_existing_dbc_records,
     record_by_id,
 )
-from ._mpq import build_mpq
+from ._mpq import MpqBuildRequest, build_mpq
 from ._reports import clear_plans, dump_plans, update_job_records, write_validation_report
 from ._sql import (
     CUSTOM_ITEM_MIN_ENTRY,
@@ -92,6 +94,7 @@ __all__ = [
     "JobContext",
     "JobValidation",
     "MountPatchBuilderError",
+    "MpqBuildRequest",
     "ReleasePreflightError",
     "SqlFileResult",
     "SqlGenResult",

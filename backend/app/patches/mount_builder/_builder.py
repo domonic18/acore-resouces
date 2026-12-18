@@ -18,7 +18,7 @@ from app.patches.errors import DbcConflictError, MountPatchBuilderError
 from app.resources import changelog
 
 from ._dbc import apply_dbc_operations, check_conflicts, collect_dbc_operations
-from ._mpq import build_mpq
+from ._mpq import MpqBuildRequest, build_mpq
 from ._release import run_release_pipeline
 from ._reports import (
     clear_plans,
@@ -132,9 +132,8 @@ def _build_mount_patches_impl(
 
     phase("build_mpq")
     log("构建 MPQ...")
-    mpq_path, job_assets, mpq_manifest = build_mpq(
-        contexts, sql_files, dry_run=dry_run, obfuscation=obfuscation
-    )
+    request = MpqBuildRequest(contexts=contexts, sql_files=sql_files, obfuscation=obfuscation)
+    mpq_path, job_assets, mpq_manifest = build_mpq(request, dry_run=dry_run)
     log(f"  {mpq_path}\n")
 
     timestamp = mpq_path.parent.name

@@ -81,16 +81,11 @@ def _snapshot(root: Path) -> dict[str, bytes]:
 
 def _fake_build_mpq(env: _Env):
     def _build(
-        contexts: list[mpb.JobContext],
-        sql_files: list[Path],
-        dry_run: bool = False,
-        resources: Any = None,
-        obfuscation: str = "none",
-        client_state: Any = None,
-        mode: str = "staging",
-        manifest_extra: dict[str, Any] | None = None,
-        retired_auto: dict[str, list[int]] | None = None,
+        request: mpb.MpqBuildRequest, *, dry_run: bool = False
     ) -> tuple[Path, dict[str, list[Path]], dict[str, Any]]:
+        contexts, sql_files = request.contexts, request.sql_files
+        mode, obfuscation = request.mode, request.obfuscation
+        manifest_extra, retired_auto = request.manifest_extra, request.retired_auto
         batch = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
         batch_dir = env.mpq_dir / batch
         batch_dir.mkdir(parents=True, exist_ok=True)

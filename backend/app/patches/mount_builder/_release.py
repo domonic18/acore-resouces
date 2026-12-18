@@ -41,7 +41,7 @@ from app.resources import changelog
 from app.schemas.resource import Resource
 
 from ._dbc import apply_dbc_operations, check_conflicts, collect_dbc_operations
-from ._mpq import build_mpq
+from ._mpq import MpqBuildRequest, build_mpq
 from ._prune import (
     PRUNE_MIN_IDS,
     PrunePlan,
@@ -274,14 +274,15 @@ def _run_release(
     phase("build_mpq")
     log("构建 production MPQ...")
     retired_auto = prune_plan.retired_auto
-    mpq_path, job_assets, manifest = build_mpq(
-        contexts,
-        sql_files,
-        obfuscation=obfuscation,
+    request = MpqBuildRequest(
+        contexts=contexts,
+        sql_files=sql_files,
         mode="production",
+        obfuscation=obfuscation,
         manifest_extra={"retired_auto": retired_auto, "lineup_shrink": shrink},
         retired_auto=retired_auto,
     )
+    mpq_path, job_assets, manifest = build_mpq(request)
     batch = mpq_path.parent.name
     log(f"  {mpq_path}\n")
 
