@@ -6,8 +6,6 @@ HTTP 面不暴露写接口。
 
 from __future__ import annotations
 
-from typing import Any
-
 from fastapi import APIRouter, HTTPException, Query
 
 from app.audit.compare import compare_batches
@@ -37,45 +35,50 @@ from app.schemas.patch import (
     PatchJobStatus,
     ValidationReportOut,
 )
+from app.schemas.patch_response import (
+    JobAuditOut,
+    PatchBatchListOut,
+    PatchJobListOut,
+    PatchJobOut,
+)
 
 router = APIRouter(prefix="/api/patches", tags=["patches"])
 
 
-def _job_payload(manifest: PatchJobManifest) -> dict[str, Any]:
+def _job_payload(manifest: PatchJobManifest) -> PatchJobOut:
     """任务响应体：清单字段 + 是否查得到校验报告。"""
     payload = manifest.model_dump(exclude_none=False)
     payload["has_validation_report"] = has_validation_report(manifest)
-    return payload
+    return PatchJobOut.model_validate(payload)
 
 
-@router.get("")
+@router.get("", response_model=PatchJobListOut)
 def list_jobs(
     resource_type: str | None = Query(None, description="资源类型"),
     resource_id: int | None = Query(None, description="资源 ID"),
     status: PatchJobStatus | None = Query(None, description="任务状态"),
     page: int = Query(1, ge=1, description="页码"),
     page_size: int = Query(20, ge=1, le=100, description="每页数量"),
-) -> dict[str, Any]:
+) -> PatchJobListOut:
     """分页列出补丁任务。"""
-    return list_patch_jobs(
-        resource_type=resource_type,
-        resource_id=resource_id,
-        status=status,
-        page=page,
-        page_size=page_size,
+    return PatchJobListOut.model_validate(
+        list_patch_jobs(
+            resource_type=resource_type,
+            resource_id=resource_id,
+            status=status,
+            page=page,
+            page_size=page_size,
+        )
     )
 
 
-@router.get("/batches")
+@router.get("/batches", response_model=PatchBatchListOut)
 def list_batches(
     status: PatchJobStatus | None = Query(None, description="批次聚合状态"),
-) -> dict[str, Any]:
+) -> PatchBatchListOut:
     """按导出批次（MPQ 构建批次）聚合列出补丁任务。"""
     items = list_patch_batches(status=status)
-    return {
-        "total": len(items),
-        "items": [b.model_dump(exclude_none=False) for b in items],
-    }
+    return PatchBatchListOut(total=len(items), items=items)
 
 
 @router.get("/batches/{batch_id}/compare", response_model=BatchCompareResult)
@@ -155,8 +158,8 @@ def get_job_artifacts(job_id: str) -> JobArtifactsOut:
         raise HTTPException(404, str(e)) from e
 
 
-@router.get("/{job_id}")
-def get_job(job_id: str) -> dict[str, Any]:
+@router.get("/{job_id}", response_model=PatchJobOut)
+def get_job(job_id: str) -> PatchJobOut:
     """获取单个补丁任务详情。"""
     manifest = get_patch_job(job_id)
     if manifest is None:
@@ -164,10 +167,10 @@ def get_job(job_id: str) -> dict[str, Any]:
     return _job_payload(manifest)
 
 
-@router.get("/{job_id}/audit")
-def get_job_audit(job_id: str) -> dict[str, Any]:
+@router.get("/{job_id}/audit", response_model=JobAuditOut)
+def get_job_audit(job_id: str) -> JobAuditOut:
     """获取任务的字段级审计切片（批次报告按 job 过滤）。"""
     try:
-        return load_audit_by_job(job_id)
+        return JobAuditOut.model_validate(load_audit_by_job(job_id))
     except FileNotFoundError as e:
         raise HTTPException(404, str(e)) from e

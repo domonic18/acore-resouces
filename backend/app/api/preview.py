@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Any
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse
@@ -14,6 +14,7 @@ from app.preview.asset_resolver import resolve_resource_dir
 from app.preview.icon_index import find_icon_path, refresh_icon_index
 from app.preview.m2_reader import m2_metadata_to_dict, read_m2_metadata
 from app.preview.thumbnail_cache import get_or_create_thumbnail
+from app.schemas.preview import M2MetadataOut, ModelPreviewOut, PreviewResourceType
 
 router = APIRouter(prefix="/api/preview", tags=["preview"])
 logger = logging.getLogger(__name__)
@@ -23,7 +24,7 @@ logger = logging.getLogger(__name__)
 # /api/files/artifact；根目录绝不能用 project_root——容器里它是 /。
 STREAM_SUFFIXES = frozenset({".m2", ".skin", ".anim"})
 IMAGE_SUFFIXES = frozenset({".blp", ".png", ".gif", ".jpg", ".jpeg", ".webp"})
-RESOURCE_TYPES = ("mount", "pet", "npc")
+RESOURCE_TYPES: tuple[PreviewResourceType, ...] = ("mount", "pet", "npc")
 
 
 def _preview_roots() -> tuple[Path, ...]:
@@ -139,11 +140,13 @@ def _list_files_by_extensions(
     return sorted(p for p in directory.rglob("*") if p.is_file() and p.suffix.lower() in ext_lower)
 
 
-@router.get("/model/{model_folder:path}")
+@router.get(
+    "/model/{model_folder:path}", response_model=ModelPreviewOut, response_model_exclude_unset=True
+)
 def preview_model(
     model_folder: str,
     resource_type: str | None = Query(None, description="资源类型：mount/pet/npc"),
-) -> dict[str, Any]:
+) -> ModelPreviewOut:
     """获取 M2 模型元数据、贴图列表与 skin 文件列表，用于前端原生 M2 渲染。"""
     if resource_type is None:
         # 依次尝试 mounts/pets/npcs 定位 model_folder
@@ -168,17 +171,17 @@ def preview_model(
 
     m2_files = _list_files_by_extensions(resource_dir, {".m2"})
     if not m2_files:
-        return {
-            "model_folder": model_folder,
-            "resource_type": resource_type,
-            "status": "not_found",
-            "m2_files": [],
-            "skin_files": [],
-            "blp_files": [],
-            "anim_files": [],
-            "metadata": None,
-            "message": "未找到 .m2 文件",
-        }
+        return ModelPreviewOut(
+            model_folder=model_folder,
+            resource_type=resource_type,
+            status="not_found",
+            m2_files=[],
+            skin_files=[],
+            blp_files=[],
+            anim_files=[],
+            metadata=None,
+            message="未找到 .m2 文件",
+        )
 
     # 优先选择主视图 .m2（排除 _lod、_saddle 等变体）
     main_m2 = min(
@@ -196,19 +199,19 @@ def preview_model(
     except (ValueError, FileNotFoundError) as exc:
         raise HTTPException(status_code=422, detail=f"无法解析 M2：{exc}") from exc
 
-    status = "available" if skin_files else "skin_missing"
+    status: Literal["available", "skin_missing"] = "available" if skin_files else "skin_missing"
 
-    return {
-        "model_folder": model_folder,
-        "resource_type": resource_type,
-        "status": status,
-        "m2_files": [str(p.relative_to(settings.project_root)) for p in m2_files],
-        "main_m2": str(main_m2.relative_to(settings.project_root)),
-        "skin_files": [str(p.relative_to(settings.project_root)) for p in skin_files],
-        "blp_files": [str(p.relative_to(settings.project_root)) for p in blp_files],
-        "anim_files": [str(p.relative_to(settings.project_root)) for p in anim_files],
-        "metadata": m2_metadata_to_dict(metadata),
-    }
+    return ModelPreviewOut(
+        model_folder=model_folder,
+        resource_type=resource_type,
+        status=status,
+        m2_files=[str(p.relative_to(settings.project_root)) for p in m2_files],
+        main_m2=str(main_m2.relative_to(settings.project_root)),
+        skin_files=[str(p.relative_to(settings.project_root)) for p in skin_files],
+        blp_files=[str(p.relative_to(settings.project_root)) for p in blp_files],
+        anim_files=[str(p.relative_to(settings.project_root)) for p in anim_files],
+        metadata=M2MetadataOut.model_validate(m2_metadata_to_dict(metadata)),
+    )
 
 
 @router.get("/m2/{model_folder:path}/file/{relative_path:path}")

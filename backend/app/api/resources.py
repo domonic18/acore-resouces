@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query
+from pydantic import TypeAdapter
 
 from app.audit.mount_flow import get_mount_flow_state
 from app.preview.asset_resolver import resolve_resource_assets
@@ -24,26 +25,31 @@ from app.resources.validation import (
     resource_key,
 )
 from app.schemas.flow import ResourceFlowState, ResourceRelationshipReport
+from app.schemas.patch import PreviewAssetFile
 from app.schemas.resource import AddedStatus, DebugStatus, Resource
+from app.schemas.resource_response import (
+    ResourceAssetsOut,
+    ResourceListOut,
+    ResourceResponse,
+    ResourceResponseUnion,
+)
 from app.schemas.resource_update import IconUpdateRequest, ResourceUpdateRequest
 
 router = APIRouter(prefix="/api/resources", tags=["resources"])
 
+_RESPONSE_ADAPTER: TypeAdapter[ResourceResponseUnion] = TypeAdapter(ResourceResponse)
 
-def _resource_to_dict(
+
+def _resource_response(
     resource: Resource,
     duplicate_issues: list[dict[str, Any]] | None = None,
-) -> dict[str, Any]:
+) -> ResourceResponseUnion:
     data = resource.model_dump(by_alias=True)
-    data["name"] = resource.official_db.name or resource.model_folder
     data["duplicate_issues"] = duplicate_issues or []
-    data["in_lineup"] = resource.in_lineup
-    data["stage"] = resource.stage
-    data["stage_label"] = resource.stage_label
-    return data
+    return _RESPONSE_ADAPTER.validate_python(data)
 
 
-@router.get("/{resource_type}")
+@router.get("/{resource_type}", response_model=ResourceListOut)
 def list_resources_endpoint(
     resource_type: str,
     search: str | None = Query(None, description="关键词搜索"),
@@ -53,7 +59,7 @@ def list_resources_endpoint(
     page_size: int = Query(20, ge=1, le=100, description="每页数量"),
     sort_by: str | None = Query(None, description="排序字段，如 updated_at"),
     sort_order: str = Query("desc", description="排序方向：asc 或 desc"),
-) -> dict[str, Any]:
+) -> ResourceListOut:
     """分页列出资源。"""
     resources = list_resources(resource_type)
 
@@ -93,25 +99,25 @@ def list_resources_endpoint(
     end = start + page_size
     items = resources[start:end]
 
-    return {
-        "total": total,
-        "page": page,
-        "page_size": page_size,
-        "items": [
-            _resource_to_dict(
+    return ResourceListOut(
+        total=total,
+        page=page,
+        page_size=page_size,
+        items=[
+            _resource_response(
                 r,
                 duplicate_issue_map.get(resource_key(r)),
             )
             for r in items
         ],
-    }
+    )
 
 
-@router.get("/{resource_type}/{resource_id}")
+@router.get("/{resource_type}/{resource_id}", response_model=ResourceResponse)
 def get_resource_endpoint(
     resource_type: str,
     resource_id: int,
-) -> dict[str, Any]:
+) -> ResourceResponseUnion:
     """获取单个资源详情。"""
     resource = load_resource(resource_type, resource_id)
     if not resource:
@@ -119,7 +125,7 @@ def get_resource_endpoint(
             status_code=404,
             detail=f"未找到 {resource_type} ID={resource_id}",
         )
-    return _resource_to_dict(resource)
+    return _resource_response(resource)
 
 
 @router.get(
@@ -177,12 +183,12 @@ def get_resource_flow(
     return get_mount_flow_state(resource)
 
 
-@router.put("/{resource_type}/{resource_id}")
+@router.put("/{resource_type}/{resource_id}", response_model=ResourceResponse)
 def update_resource_endpoint(
     resource_type: str,
     resource_id: int,
     body: ResourceUpdateRequest,
-) -> dict[str, Any]:
+) -> ResourceResponseUnion:
     """更新资源基础字段。"""
     try:
         resource = update_resource_fields(resource_type, resource_id, body)
@@ -193,15 +199,15 @@ def update_resource_endpoint(
             status_code=400,
             detail={"error": "duplicate_id", "issues": exc.issues},
         ) from exc
-    return _resource_to_dict(resource)
+    return _resource_response(resource)
 
 
-@router.put("/{resource_type}/{resource_id}/icon")
+@router.put("/{resource_type}/{resource_id}/icon", response_model=ResourceResponse)
 def update_resource_icon(
     resource_type: str,
     resource_id: int,
     body: IconUpdateRequest,
-) -> dict[str, Any]:
+) -> ResourceResponseUnion:
     """更新资源的图标字段。"""
     resource = load_resource(resource_type, resource_id)
     if not resource:
@@ -212,14 +218,14 @@ def update_resource_icon(
     resource.official_db.icon_name = body.icon_name
     resource.official_db.spell_icon_name = body.icon_name
     save_resource(resource)
-    return _resource_to_dict(resource)
+    return _resource_response(resource)
 
 
-@router.get("/{resource_type}/{resource_id}/assets")
+@router.get("/{resource_type}/{resource_id}/assets", response_model=ResourceAssetsOut)
 def get_resource_assets_endpoint(
     resource_type: str,
     resource_id: int,
-) -> dict[str, Any]:
+) -> ResourceAssetsOut:
     """获取指定资源的文件树、贴图关联与图标。"""
     resource = load_resource(resource_type, resource_id)
     if not resource:
@@ -229,32 +235,32 @@ def get_resource_assets_endpoint(
         )
 
     assets = resolve_resource_assets(resource)
-    return {
-        "model_folder": assets.model_folder,
-        "resource_dir": str(assets.resource_dir),
-        "exists": assets.resource_dir.exists(),
-        "m2_files": [
-            {"name": f.name, "relative_path": f.relative_path, "file_type": f.file_type}
+    return ResourceAssetsOut(
+        model_folder=assets.model_folder,
+        resource_dir=str(assets.resource_dir),
+        exists=assets.resource_dir.exists(),
+        m2_files=[
+            PreviewAssetFile(name=f.name, relative_path=f.relative_path, file_type=f.file_type)
             for f in assets.m2_files
         ],
-        "texture_files": [
-            {"name": f.name, "relative_path": f.relative_path, "file_type": f.file_type}
+        texture_files=[
+            PreviewAssetFile(name=f.name, relative_path=f.relative_path, file_type=f.file_type)
             for f in assets.texture_files
         ],
-        "image_files": [
-            {"name": f.name, "relative_path": f.relative_path, "file_type": f.file_type}
+        image_files=[
+            PreviewAssetFile(name=f.name, relative_path=f.relative_path, file_type=f.file_type)
             for f in assets.image_files
         ],
-        "icon_files": [
-            {"name": f.name, "relative_path": f.relative_path, "file_type": f.file_type}
+        icon_files=[
+            PreviewAssetFile(name=f.name, relative_path=f.relative_path, file_type=f.file_type)
             for f in assets.icon_files
         ],
-        "matched_textures": [
-            {"name": f.name, "relative_path": f.relative_path, "file_type": f.file_type}
+        matched_textures=[
+            PreviewAssetFile(name=f.name, relative_path=f.relative_path, file_type=f.file_type)
             for f in assets.matched_textures
         ],
-        "anim_files": [
-            {"name": f.name, "relative_path": f.relative_path, "file_type": f.file_type}
+        anim_files=[
+            PreviewAssetFile(name=f.name, relative_path=f.relative_path, file_type=f.file_type)
             for f in assets.anim_files
         ],
-    }
+    )

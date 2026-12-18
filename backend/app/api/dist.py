@@ -5,11 +5,8 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
 
 from app.auth.security import AuthUser, require_admin
 from app.core import paths
@@ -31,6 +28,8 @@ from app.schemas.dist import (
     DistBatchDeleteOut,
     DistBatchMeta,
     DistChangelogOut,
+    DistDebugBatchesOut,
+    DistMetaUpdateRequest,
     DistTreeNode,
 )
 
@@ -38,9 +37,9 @@ router = APIRouter(prefix="/api/dist", tags=["dist"])
 
 
 @router.get("/tree", response_model=DistTreeNode)
-def dist_tree() -> dict[str, Any]:
+def dist_tree() -> DistTreeNode:
     """玩家下载树：批次目录 + MPQ 文件节点。"""
-    return build_dist_tree()
+    return DistTreeNode.model_validate(build_dist_tree())
 
 
 @router.get("/changelog/{batch}", response_model=DistChangelogOut)
@@ -67,10 +66,10 @@ def dist_download(path: str) -> FileResponse:
     return FileResponse(target, media_type="application/octet-stream", filename=target.name)
 
 
-@router.get("/debug/batches")
-def dist_debug_batches() -> dict[str, Any]:
+@router.get("/debug/batches", response_model=DistDebugBatchesOut)
+def dist_debug_batches() -> DistDebugBatchesOut:
     """调试补丁批次清单（workspace/mpq 构建产物，测试下载用）。"""
-    return {"batches": list_debug_batches()}
+    return DistDebugBatchesOut.model_validate({"batches": list_debug_batches()})
 
 
 @router.get("/debug/download/{batch}")
@@ -102,15 +101,6 @@ def dist_admin_batches(_admin: AuthUser = Depends(require_admin)) -> DistAdminBa
 def _require_valid_batch(batch: str) -> None:
     if not paths.is_batch_name(batch):
         raise HTTPException(404, f"非法批次名：{batch}")
-
-
-class DistMetaUpdateRequest(BaseModel):
-    """更新批次元数据请求。"""
-
-    changelog: str | None = None
-    mount_count: int | None = Field(None, ge=0)
-    file_count: int | None = Field(None, ge=0)
-    generated_at: str | None = None
 
 
 @router.patch("/batches/{batch}", response_model=DistBatchMeta)

@@ -1,0 +1,62 @@
+"""预览 API 响应模型（/api/preview/model）。"""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict
+
+PreviewResourceType = Literal["mount", "pet", "npc"]
+
+
+class M2TextureOut(BaseModel):
+    """M2 贴图表的一条记录（type 0 为硬编码文件名，11/12/13 为替换槽）。"""
+
+    type: int
+    flags: int
+    filename: str
+
+
+class M2SkinFileOut(BaseModel):
+    """模型目录下的一个 .skin 文件摘要。"""
+
+    model_config = ConfigDict(extra="allow")
+
+    file: str
+    submeshes_count: int
+
+
+class M2MetadataOut(BaseModel):
+    """M2 头部元数据（解析失败时为部分结果，``partial`` 标记）。"""
+
+    version: int
+    name: str
+    file_size: int
+    vertices_count: int | None = None
+    animations_count: int | None = None
+    textures_count: int | None = None
+    geosets_count: int
+    partial: bool
+    partial_reason: str | None = None
+    textures: list[M2TextureOut] = []
+    texture_lookups: list[int] = []
+    skin_files: list[M2SkinFileOut] = []
+
+
+class ModelPreviewOut(BaseModel):
+    """前端原生 M2 渲染所需的模型元数据与文件清单。
+
+    路由以 ``exclude_unset`` 序列化：``main_m2`` 仅在找到 .m2 时存在，
+    ``message`` 仅 ``not_found`` 时存在。
+    """
+
+    model_folder: str
+    resource_type: PreviewResourceType
+    status: Literal["available", "skin_missing", "not_found"]
+    m2_files: list[str]
+    main_m2: str | None = None
+    skin_files: list[str]
+    blp_files: list[str]
+    anim_files: list[str]
+    metadata: M2MetadataOut | None
+    message: str | None = None

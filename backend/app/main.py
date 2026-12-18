@@ -20,6 +20,7 @@ from app.api import (
     wowhead,
 )
 from app.auth.security import AuthMiddleware
+from app.schemas.system import HealthOut
 
 app = FastAPI(title="acore-resouces API", version="0.1.0")
 
@@ -50,9 +51,9 @@ app.include_router(wowhead.router)
 
 
 @app.get("/health")
-def health() -> dict[str, str]:
+def health() -> HealthOut:
     """存活探针（不经鉴权，桌面端/容器用它确认后端身份）。"""
-    return {"status": "ok"}
+    return HealthOut(status="ok")
 
 
 # 生产/容器部署：挂载前端构建产物，并支持 SPA 路由回退
