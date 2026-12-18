@@ -24,7 +24,7 @@ apps/web/src/
 ├── app/                  # 路由与入口
 │   └── router.tsx        # createBrowserRouter，唯一的路由表
 ├── features/
-│   ├── resources/        # 资源业务（列表 / 详情 / 补丁导出）
+│   ├── resources/        # 资源业务（列表 / 详情 / 只读补丁流程面板）
 │   │   ├── components/
 │   │   ├── hooks/
 │   │   └── lib/          # 业务常量与纯函数
@@ -81,7 +81,7 @@ npm run format       # prettier --write
 
 - 服务端状态一律用 TanStack Query（`useQuery` / `useMutation`）。
 - 查询 hook 放在 `features/<业务>/hooks/`，错误处理在 hook 层收敛。
-- 轮询：构建进度用 `refetchInterval`（运行中 2s，停了自动停）。
+- 补丁任务 / 批次 / 报告在 Web 端只读；补丁制作（创建 / 构建 / 发布 / 清理）没有 HTTP 写入口，由 Agent 经 CLI 执行。
 
 ### UI 约定
 
@@ -89,8 +89,8 @@ npm run format       # prettier --write
   徽标用 `<Badge tone="...">`。不要再手写 `fixed inset-0 z-50` 的遮罩层。
 - **四态齐全**：每个数据区域都要有 loading / empty / error / success 四种表现，
   空态用 `.empty-state`，错误用 `.badge-danger` 风格的边框条。
-- **多步流程**：用 `<StepIndicator steps={...} current={n} />`，
-  步骤从 `patch-flow.ts` 之类的**单一常量**取，不要在组件里硬编码步骤数组。
+- **流程步骤条**：资源详情页 `MountFlowStepper` 的步骤从 `patch-flow.ts` 的
+  `PATCH_FLOW_STEPS` **单一常量**取，不要在组件里硬编码步骤数组。
 - **文案硬编码中文**，项目没有 i18n 框架；不要引入。
 - 图标统一用 lucide-react，不要混用字符图标。
 

@@ -251,8 +251,6 @@ Agent 收到"把坐骑 X 加入游戏"指令
    ↓
 CLI patch export 创建补丁任务（仅写 workspace/patch-jobs/{job_id}/job.json）
    ↓
-（或 Web 导出页 /export：勾选资源创建任务 → 构建 → 发布，全流程可视化）
-   ↓
 CLI patch build --all-requested
    ├─ 按 job.json 中的资源 ID 现场读取 data/resources/ YAML 生成计划
    ├─ 调用 wow-dbc-tool 编辑 DBC → data/wow-dbc/src/dbc/
@@ -302,7 +300,7 @@ CLI patch publish --start-number {next}
 | `enrich-mount-data` / `enrich-pet-data` | 缺失 Wowhead 官方字段 | YAML + 图像识别 → 补全 `official_db` / 图标 |
 | `configure-mount-spell` | 需要按坐骑类型调整 Spell.dbc 字段 | YAML → 指导 Attributes / Mechanic / Aura 配置 |
 | `build-mount-patch` | 已有补丁任务（job.json），需要生成最终 DBC/SQL/MPQ | `patch-jobs/{id}/job.json` + `data/resources/` 真相源 → `data/wow-dbc/` / `data/sql/` / `workspace/mpq/` |
-| `export-mount-jobs` | Web 端批量勾选坐骑导出 | 资源 ID 列表 → 多个 `patch-jobs/{id}/` |
+| `export-mount-jobs` | 按筛选条件批量创建坐骑补丁任务 | 资源 ID 列表 → 多个 `patch-jobs/{id}/` |
 | `publish-patch` | 将 `workspace/mpq/` 发布到 `workspace/dist/` | 批次目录 → `patch-zhCN-N.mpq` |
 
 ---
@@ -415,11 +413,8 @@ uv run --project backend python -m app.cli patch export --type mount --id 3
 | `GET /api/files/tree/{root}?path=...` | 子目录树 |
 | `GET /api/dbc/item-display-info` | 查询 ItemDisplayInfo.dbc 记录（分页/搜索） |
 | `GET /api/dbc/item-display-info/{record_id}` | 查询单条 ItemDisplayInfo 记录 |
-| `POST /api/patches/export-request` | 批量创建补丁任务（当前仅 mount） |
 | `GET /api/patches` | 分页列出补丁任务（支持 `status` 筛选） |
 | `GET /api/patches/{job_id}` | 获取单个补丁任务 |
-| `PUT /api/patches/{job_id}` | 更新补丁任务状态 |
-| `POST /api/patches/build` | 启动后台构建（`all_requested`/`job_ids`、`dry_run`、`force`；202 返回，冲突运行返回 409） |
-| `GET /api/patches/build/status` | 查询构建运行状态与上次结果 |
-| `POST /api/patches/publish` | 发布 MPQ 到分发目录（`start_number`、`dry_run`） |
 | `GET /api/system/info` | 只读系统信息（路径配置、资源计数、健康检查） |
+
+> 补丁制作（创建任务 / 构建 / 发布 / 清理 / 任务增删）没有 HTTP 写端点——统一由 Agent 经 CLI `patch *` 执行；`/api/patches` 面只读。

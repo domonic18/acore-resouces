@@ -3,7 +3,6 @@ import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
   Boxes,
-  Download,
   FolderTree,
   Database,
   Package,
@@ -105,11 +104,6 @@ const adminNavGroups: NavGroup[] = [
   {
     label: "补丁工坊",
     items: [
-      {
-        label: "导出补丁",
-        path: "/export",
-        icon: <Download className="h-[18px] w-[18px]" />,
-      },
       {
         label: "MPQ 查看",
         path: "/mpq",

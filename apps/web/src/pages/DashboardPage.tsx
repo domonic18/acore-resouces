@@ -1,7 +1,6 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useState } from "react";
 import {
-  Download,
   Eye,
   Search,
   Compass,
@@ -242,13 +241,6 @@ export function DashboardPage() {
           </div>
           <div className="card-body">
             <div className="space-y-3">
-              <QuickActionCard
-                to="/export"
-                icon={<Download className="h-5 w-5" />}
-                title="导出补丁"
-                desc="生成 DBC/SQL 补丁"
-                color="purple"
-              />
               <QuickActionCard
                 to="/resources"
                 icon={<Eye className="h-5 w-5" />}

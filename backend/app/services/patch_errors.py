@@ -1,7 +1,7 @@
 """补丁构建共享错误类型。
 
-下沉到低层模块，供 build_runner / patch_exporter 等与
-mount_patch_builder 包无循环依赖的服务直接引用。
+下沉到低层模块，供 patch_exporter 等与 mount_patch_builder 包
+无循环依赖的服务直接引用。
 """
 
 from __future__ import annotations
@@ -31,7 +31,3 @@ class ReleasePreflightError(MountPatchBuilderError):
     def __init__(self, message: str, *, shrink: list[str] | None = None) -> None:
         super().__init__(message)
         self.shrink = list(shrink or [])
-
-
-class BuildAlreadyRunningError(Exception):
-    """已有一个构建任务在执行。"""

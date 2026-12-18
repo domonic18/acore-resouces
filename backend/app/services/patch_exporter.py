@@ -30,7 +30,6 @@ from app.schemas.patch import (
 from app.schemas.resource import Mount, Resource
 from app.schemas.vehicle import OFFICIAL_MULTI_SEAT_VEHICLE_IDS
 from app.services.asset_closure import compute_closure
-from app.services.build_state import is_build_running
 from app.services.dbc_registry import (
     CREATURE_DISPLAY_INFO,
     CREATURE_MODEL_DATA,
@@ -41,7 +40,6 @@ from app.services.dbc_registry import (
     VEHICLE,
     VEHICLE_SEAT,
 )
-from app.services.patch_errors import BuildAlreadyRunningError
 from app.services.patch_reports import find_batch_for_job
 from app.services.patch_store import is_job_id, normalize_job_status, read_job, write_job
 from app.services.resource_store import load_resource
@@ -1002,12 +1000,9 @@ def delete_patch_job(job_id: str) -> bool:
 
     Raises:
         ValueError: job_id 不符合命名模式（防路径穿越）。
-        BuildAlreadyRunningError: 构建任务运行中，拒绝删除。
     """
     if not is_job_id(job_id):
         raise ValueError(f"非法任务 ID: {job_id}")
-    if is_build_running():
-        raise BuildAlreadyRunningError("构建任务运行中，禁止删除任务")
 
     job_dir = settings.patch_jobs_dir / job_id
     if not job_dir.exists():

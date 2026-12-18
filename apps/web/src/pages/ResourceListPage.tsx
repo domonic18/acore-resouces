@@ -1,7 +1,7 @@
 import { useSearchParams, useLocation, Navigate } from "react-router-dom";
 import { Search, X } from "lucide-react";
 import { cn } from "@/shared/utils";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import {
   ALL_RESOURCE_TYPES,
   RESOURCE_TYPE_REGISTRY,
@@ -17,7 +17,6 @@ import { ResourceTable } from "@/features/resources/components/ResourceTable";
 import { useResourceColumnVisibility } from "@/features/resources/lib/tableColumns";
 import type { ResourceColumnKey } from "@/features/resources/lib/tableColumns";
 import { ResourcePagination } from "@/features/resources/components/ResourcePagination";
-import { BulkPatchExportButton } from "@/features/resources/components/BulkPatchExportButton";
 import {
   toJobMap,
   useMountPatchJobs,
@@ -74,8 +73,6 @@ export function ResourceListPage() {
     tagOptions,
   } = useResourceListFilters(allItems);
 
-  const [selectedIds, setSelectedIds] = useState<number[]>([]);
-
   // 列显隐：按类型持久化在 localStorage（resource-cols:{type}:v1）
   const columnVisibility = useResourceColumnVisibility(typeParam);
 
@@ -104,29 +101,6 @@ export function ResourceListPage() {
   const patchJobMap = useMemo(
     () => toJobMap(patchJobsQuery.data ?? []),
     [patchJobsQuery.data],
-  );
-
-  const handleSelect = (id: number, selected: boolean) => {
-    setSelectedIds((prev) =>
-      selected ? [...prev, id] : prev.filter((itemId) => itemId !== id),
-    );
-  };
-
-  const handleSelectAll = (selected: boolean) => {
-    const pageIds = currentItems.map((r) => r.id);
-    setSelectedIds((prev) => {
-      const withoutPage = prev.filter((id) => !pageIds.includes(id));
-      return selected ? [...withoutPage, ...pageIds] : withoutPage;
-    });
-  };
-
-  const canBulkExport =
-    getResourceTypeMeta(typeParam)?.supportsPatchExport ?? false;
-
-  // 选中的坐骑对象（对话框里要显示名称与预检结果）
-  const selectedResources = useMemo(
-    () => (allItems ?? []).filter((item) => selectedIds.includes(item.id)),
-    [allItems, selectedIds],
   );
 
   // 无 ?type（parse 回退 "all"）或越权类型 → 落到首个允许类型（admin 即坐骑）
@@ -195,47 +169,6 @@ export function ResourceListPage() {
           }
         />
 
-        {/* 批量勾选与补丁导出是编辑者（管理员）的工作流，查看者不展示 */}
-        {isAdmin && (
-          <div className="flex items-center justify-between gap-4 border-b border-border bg-bg-surface px-5 py-3">
-            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-secondary">
-              {selectedResources.length > 0 ? (
-                <>
-                  <span className="shrink-0">已选</span>
-                  <span className="font-semibold tabular-nums text-text-primary">
-                    {selectedResources.length}
-                  </span>
-                  <span className="shrink-0">项：</span>
-                  {selectedResources.slice(0, 4).map((item) => (
-                    <span
-                      key={item.id}
-                      className="badge badge-gray max-w-[12rem] truncate"
-                      title={item.name || item.model_folder}
-                    >
-                      {item.name || item.model_folder}
-                    </span>
-                  ))}
-                  {selectedResources.length > 4 && (
-                    <span className="shrink-0 text-text-tertiary">
-                      等 {selectedResources.length} 项
-                    </span>
-                  )}
-                </>
-              ) : (
-                <span className="text-text-tertiary">
-                  勾选资源后可批量进入补丁向导
-                </span>
-              )}
-            </div>
-            <div className="shrink-0">
-              <BulkPatchExportButton
-                resources={selectedResources}
-                disabled={!canBulkExport}
-              />
-            </div>
-          </div>
-        )}
-
         <ResourceTable
           currentItems={currentItems}
           sortKey={sortKey}
@@ -243,9 +176,6 @@ export function ResourceListPage() {
           setSort={setSort}
           isLoading={isLoading}
           error={error}
-          selectedIds={isAdmin ? selectedIds : undefined}
-          onSelect={isAdmin ? handleSelect : undefined}
-          onSelectAll={isAdmin ? handleSelectAll : undefined}
           showFeatures={meta.hasFeatures}
           showItemColumn={meta.hasItem}
           showPatchStatus={meta.hasPatchJobs && isAdmin}

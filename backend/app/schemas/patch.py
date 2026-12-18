@@ -224,14 +224,6 @@ class JobArtifactsOut(BaseModel):
     entries: list[ArtifactEntry] = Field(default_factory=list)
 
 
-class PatchJobUpdateRequest(BaseModel):
-    """更新补丁任务状态请求。"""
-
-    status: PatchJobStatus | None = None
-    artifacts: dict[str, Any] | None = None
-    summary: str | None = None
-
-
 class PatchBatchJobAudit(BaseModel):
     """批次内单个任务的审计摘要（文件/表级聚合，不含字段级 before/after）。"""
 

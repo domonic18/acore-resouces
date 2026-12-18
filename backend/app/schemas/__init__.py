@@ -12,7 +12,6 @@ from app.schemas.patch import (
     PatchArtifacts,
     PatchJobManifest,
     PatchJobStatus,
-    PatchJobUpdateRequest,
     SQLPlan,
     SQLPlanTable,
 )
@@ -47,7 +46,6 @@ __all__ = [
     "PatchArtifacts",
     "PatchJobManifest",
     "PatchJobStatus",
-    "PatchJobUpdateRequest",
     "SQLPlan",
     "SQLPlanTable",
     "DbInfo",

@@ -119,7 +119,7 @@ export const PATCH_FLOW_STEPS: PatchFlowStep[] = [
     phase: "build",
     automation: "auto",
     summary:
-      "为每只待调试坐骑创建 workspace/patch-jobs/mount_XXXX/job.json；发布构建不需要逐只建任务。",
+      "Agent 经 CLI patch export 为每只待调试坐骑创建 workspace/patch-jobs/mount_XXXX/job.json；发布构建不需要逐只建任务。",
     entryCriteria: "步骤 5 通过。",
     exitCriteria: ["每个候选都有 job.json 且 status 为 requested"],
     outputs: ["workspace/patch-jobs/{job_id}/job.json"],
@@ -132,7 +132,7 @@ export const PATCH_FLOW_STEPS: PatchFlowStep[] = [
     phase: "build",
     automation: "auto",
     summary:
-      "写入 DBC 记录、生成 SQL 到任务目录、打包 MPQ 并产出校验/审计报告；产物只落 workspace，不进模块 SQL。",
+      "Agent 经 CLI patch build 写入 DBC 记录、生成 SQL 到任务目录、打包 MPQ 并产出校验/审计报告；产物只落 workspace，不进模块 SQL。",
     entryCriteria: "步骤 6 完成。",
     exitCriteria: [
       "job.json status 为 generated",
@@ -195,34 +195,12 @@ export const FLOW_AUTOMATION_LABELS: Record<FlowAutomation, string> = {
   auto: "自动",
 };
 
-/** 导出向导覆盖的子流程：全流程的第 6~9 步 */
-export const WIZARD_FLOW_STEP_IDS = [
-  "create-jobs",
-  "build-patch",
-  "review-artifacts",
-  "publish-deploy",
-] as const;
-
-/** 向导内部步骤下标 ← 全流程步骤 id */
-export const WIZARD_STEP_INDEX: Record<string, number> = {
-  "create-jobs": 0,
-  "build-patch": 1,
-  "review-artifacts": 2,
-  "publish-deploy": 3,
-};
-
 export function getFlowStep(id: string): PatchFlowStep | undefined {
   return PATCH_FLOW_STEPS.find((step) => step.id === id);
 }
 
 export function getFlowStepIndex(id: string): number {
   return PATCH_FLOW_STEPS.findIndex((step) => step.id === id);
-}
-
-export function getWizardFlowSteps(): PatchFlowStep[] {
-  return WIZARD_FLOW_STEP_IDS.map((id) => getFlowStep(id)).filter(
-    (step): step is PatchFlowStep => step !== undefined,
-  );
 }
 
 /** 全流程文档地址，供界面提供「查看完整流程」入口 */
