@@ -112,7 +112,7 @@ uv run --project backend python -m app.cli patch publish --start-number 6 --batc
 SQL_FILE="data/sql/azerothcore-updates/mounts/<目录>/<文件>.sql"
 
 python3 - "$SQL_FILE" <<'PY'
-import pathlib, subprocess, sys
+import os, pathlib, subprocess, sys
 
 sql_path = pathlib.Path(sys.argv[1])
 if not sql_path.is_file():
@@ -129,14 +129,15 @@ if not world_info:
     sys.exit("未在 acore-deploy/.env 中找到 AC_WORLD_DATABASE_INFO")
 
 _host, _port, user, password, db = world_info.split(";", 4)
+# 密码经环境透传（-e MYSQL_PWD 不带值），不进 argv：argv 对同机进程可见（ps）
 cmd = [
     "docker", "exec", "-i",
-    "-e", f"MYSQL_PWD={password}",
+    "-e", "MYSQL_PWD",
     "acore-mysql",
     "mysql", "-h127.0.0.1", f"-u{user}", "--default-character-set=utf8mb4", db,
 ]
 with sql_path.open("rb") as f:
-    res = subprocess.run(cmd, stdin=f, capture_output=True)
+    res = subprocess.run(cmd, stdin=f, capture_output=True, env={**os.environ, "MYSQL_PWD": password})
 if res.returncode != 0:
     sys.exit(f"SQL 导入失败:\n{res.stderr.decode('utf-8', 'replace')}")
 print(f"SQL 导入成功: {sql_path.name} -> {db}")

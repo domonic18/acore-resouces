@@ -192,6 +192,7 @@ def test_run_mysql_file_feeds_stdin_without_ledger(
 
     def _fake_run(args: list[str], **kwargs: object) -> _Proc:
         captured["args"] = args
+        captured["env"] = kwargs["env"]
         stdin = kwargs["stdin"]
         assert hasattr(stdin, "read")
         captured["stdin"] = stdin.read()  # type: ignore[attr-defined]
@@ -204,11 +205,55 @@ def test_run_mysql_file_feeds_stdin_without_ledger(
     applier.run_mysql_file(sql)
 
     args = captured["args"]
-    assert args[:5] == ["docker", "exec", "-i", "-e", "MYSQL_PWD=secret"]
+    assert args[:5] == ["docker", "exec", "-i", "-e", "MYSQL_PWD"]
     assert "--default-character-set=utf8mb4" in args
     assert args[-3:] == ["-u", "acore_test", "acore_world"]
     assert b"SELECT 1;" in captured["stdin"]  # type: ignore[operator,arg-type]
     assert ledgers == []
+
+
+def test_mysql_password_travels_via_env_not_argv(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """密码只经环境透传（docker exec -e MYSQL_PWD 不带值），argv 里不出现明文。"""
+    monkeypatch.setattr(
+        applier, "load_db_credentials", lambda: ("acore_test", "s3cret", "acore_world")
+    )
+    monkeypatch.setenv("PATH", "/usr/bin:/bin")
+    captured: dict[str, object] = {}
+
+    class _Proc:
+        returncode = 0
+        stdout = ""
+        stderr = ""
+
+    def _fake_run(args: list[str], **kwargs: object) -> _Proc:
+        captured["args"] = args
+        captured["env"] = kwargs["env"]
+        return _Proc()
+
+    monkeypatch.setattr(applier.subprocess, "run", _fake_run)
+
+    applier.run_mysql("SELECT 1;")
+
+    args = captured["args"]
+    assert "s3cret" not in " ".join(args)  # type: ignore[arg-type]
+    env = captured["env"]
+    assert env["MYSQL_PWD"] == "s3cret"  # type: ignore[index]
+    assert env["PATH"] == "/usr/bin:/bin"  # type: ignore[index]
+    assert args[-4:] == ["-N", "-B", "-e", "SELECT 1;"]  # type: ignore[index]
+
+
+def test_load_db_credentials_error_omits_connection_string(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """连接串格式错误时的报错不回显原值（含密码）。"""
+    env = tmp_path / ".env"
+    env.write_text("AC_WORLD_DATABASE_INFO=broken;secret\n", encoding="utf-8")
+    monkeypatch.setattr(applier.settings, "acore_deploy_dir", tmp_path)
+    with pytest.raises(applier.DbApplyError) as exc_info:
+        applier.load_db_credentials()
+    assert "secret" not in str(exc_info.value)
 
 
 def test_run_mysql_file_raises_on_failure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
