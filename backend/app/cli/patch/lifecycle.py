@@ -14,6 +14,7 @@ from app.cli.patch._common import (
     app,
 )
 from app.cli.patch_views import console, print_release_result
+from app.patches.constants import PRODUCTION_PATCH_NUMBER
 from app.patches.exporter import create_patch_job
 from app.patches.mount_builder import (
     BuildOptions,
@@ -22,11 +23,7 @@ from app.patches.mount_builder import (
     ReleasePreflightError,
     build_mount_patches,
 )
-from app.patches.publisher import (
-    DEFAULT_START_NUMBER,
-    PatchPublisherError,
-    publish_patches,
-)
+from app.patches.publisher import PatchPublisherError, publish_patches
 
 
 @app.command("export", help="创建补丁任务（仅写任务元数据，构建时现场读取真相源）")
@@ -146,7 +143,7 @@ def build_patch(
 @app.command("publish", help="发布 MPQ 补丁到分发目录")
 def publish_patch(
     start_number: int = typer.Option(
-        DEFAULT_START_NUMBER, "--start-number", help="补丁编号（正式补丁统一 6 号，严禁 7/8/9）"
+        PRODUCTION_PATCH_NUMBER, "--start-number", help="补丁编号（正式补丁统一 6 号，严禁 7/8/9）"
     ),
     dry_run: bool = typer.Option(False, "--dry-run", help="仅预览，不执行发布"),
     batch: list[str] = typer.Option(

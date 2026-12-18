@@ -22,6 +22,7 @@ from typing import Any
 from app.core import paths
 from app.core.json_io import save_json
 from app.core.paths import wow_dbc_dir
+from app.dbc.constants import DBC_ARCHIVE_DIR
 from app.dbc.registry import REQUIRED_DBC_FILES, VEHICLE, VEHICLE_DBC_FAMILY
 from app.patches.build_log import log
 from app.patches.client_state import ClientState, get_client_state
@@ -72,7 +73,7 @@ class MpqBuildRequest:
 def _manifest_kind(rel: Path) -> str:
     """按归档内路径判定清单条目类型。"""
     parts = rel.parts
-    if parts[:1] == ("DBFilesClient",):
+    if parts[:1] == (DBC_ARCHIVE_DIR,):
         return "dbc"
     if parts[:2] == ("Interface", "icons"):
         return "icon"
@@ -147,7 +148,7 @@ def _merge_dbc_tables(
     Raises:
         MountPatchBuilderError: 任一表合并失败。
     """
-    dbc_staging = staging / "DBFilesClient"
+    dbc_staging = staging / DBC_ARCHIVE_DIR
     dbc_staging.mkdir(parents=True, exist_ok=True)
     retired = RetiredRows.load(auto=request.retired_auto)
     results: list[dict[str, Any]] = []

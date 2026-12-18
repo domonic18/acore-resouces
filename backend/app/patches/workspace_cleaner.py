@@ -28,6 +28,7 @@ import logging
 import shutil
 import time
 from collections.abc import Callable
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -315,7 +316,7 @@ def clean_workspace(
     """
     cutoff: float | None = None
     if older_than_days is not None:
-        cutoff = time.time() - older_than_days * 86400
+        cutoff = time.time() - older_than_days * timedelta(days=1).total_seconds()
 
     targets: list[dict[str, Any]] = []
     skipped: list[dict[str, Any]] = []

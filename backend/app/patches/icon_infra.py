@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from app.core.config import settings
+from app.dbc.constants import DBC_ARCHIVE_DIR
 from app.dbc.query import load_item_display_icons, load_spell_icon_names
 from app.patches.client_state import ClientState
 from app.patches.dbc_merge import merge_client_table
@@ -36,7 +37,7 @@ ICON_INFRA_DBC_FILES = ("SpellIcon.dbc", "ItemDisplayInfo.dbc")
 
 # 贴图在 MPQ 内的固定目录（客户端按 Interface\Icons\<名>.blp 解析）。
 MPQ_ICON_DIR = Path("Interface") / "icons"
-MPQ_DBC_DIR = Path("DBFilesClient")
+MPQ_DBC_DIR = Path(DBC_ARCHIVE_DIR)
 
 
 @dataclass
@@ -167,7 +168,11 @@ def stage_icon_infrastructure(
         src = dbc_dir / dbc_name
         if not src.exists():
             referenced.missing.append(
-                {"source": f"DBFilesClient/{dbc_name}", "ref_id": None, "reason": "源文件不存在"}
+                {
+                    "source": f"{DBC_ARCHIVE_DIR}/{dbc_name}",
+                    "ref_id": None,
+                    "reason": "源文件不存在",
+                }
             )
             continue
         # 图标基础设施表同样是整文件覆盖：必须并入客户端已有的行，否则

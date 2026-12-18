@@ -12,6 +12,7 @@ from app.core import paths
 from app.core.config import settings
 from app.core.json_io import save_json
 from app.core.path_display import project_rel
+from app.core.paths import wow_dbc_dir
 from app.patches import store, workspace_cleaner
 from app.patches.build_log import log
 from app.patches.context import JobContext, write_yaml
@@ -140,7 +141,7 @@ def update_job_records(
         manifest["summary"] = summary
         artifacts_out = manifest.get("artifacts") or {}
         artifacts_out["output"] = {
-            "dbc_dir": "data/wow-dbc/src/dbc",
+            "dbc_dir": project_rel(wow_dbc_dir()),
             "sql_files": relative_sql_files,
             "mpq": project_rel(artifacts.mpq_path),
             "validation_report": project_rel(artifacts.report_path),

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.patches.constants import SqlTable
 from app.patches.exporter.templates import LOOT_TABLE_BY_SOURCE
 from app.schemas.patch import SQLPlan, SQLPlanTable
 from app.schemas.resource import Mount, Resource
@@ -45,7 +46,7 @@ def _creature_model_info_table(resource: Resource) -> SQLPlanTable | None:
     if not (cmi and cmi.get("display_id")):
         return None
     return SQLPlanTable(
-        name="creature_model_info",
+        name=SqlTable.CREATURE_MODEL_INFO,
         operation="insert",
         records=[
             {
@@ -75,7 +76,7 @@ def _creature_template_table(
     if vehicle:
         ct_record["VehicleId"] = int(vehicle.vehicle_id)
     return SQLPlanTable(
-        name="creature_template",
+        name=SqlTable.CREATURE_TEMPLATE,
         operation="insert",
         records=[ct_record],
     )
@@ -98,7 +99,7 @@ def _item_template_table(resource: Resource) -> SQLPlanTable | None:
             continue
         it_record[key] = value
     return SQLPlanTable(
-        name="item_template",
+        name=SqlTable.ITEM_TEMPLATE,
         operation="insert",
         records=[it_record],
     )
@@ -115,7 +116,7 @@ def _creature_template_model_table(resource: Resource) -> SQLPlanTable | None:
     if not (ct_entry and cdi_id):
         return None
     return SQLPlanTable(
-        name="creature_template_model",
+        name=SqlTable.CREATURE_TEMPLATE_MODEL,
         operation="insert",
         records=[
             {
@@ -136,7 +137,7 @@ def _spellclick_table(resource: Resource, vehicle: VehicleConfig | None) -> SQLP
     if not (vehicle and ct_entry):
         return None
     return SQLPlanTable(
-        name="npc_spellclick_spells",
+        name=SqlTable.NPC_SPELLCLICK_SPELLS,
         operation="insert",
         records=[
             {
@@ -156,7 +157,7 @@ def _accessory_table(resource: Resource, vehicle: VehicleConfig | None) -> SQLPl
         return None
     npc_entry = int(ct_entry)
     return SQLPlanTable(
-        name="vehicle_template_accessory",
+        name=SqlTable.VEHICLE_TEMPLATE_ACCESSORY,
         operation="insert",
         records=[
             {

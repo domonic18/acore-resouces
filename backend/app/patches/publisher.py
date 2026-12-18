@@ -39,6 +39,7 @@ from typing import Any
 
 from app.core import paths
 from app.core.path_display import project_rel
+from app.patches.constants import MAX_LOADABLE_PATCH_NUMBER, PRODUCTION_PATCH_NUMBER
 from app.patches.errors import PatchPublisherError
 from app.patches.lineup import batch_mode, batch_obfuscation
 from app.patches.preservation import check_client_preservation
@@ -51,15 +52,6 @@ from app.patches.store import PatchStoreError, load_batch_manifest
 from app.patches.superseded import archive_superseded, rollback_publish, superseded_conflicts
 
 logger = logging.getLogger(__name__)
-
-# 正式补丁统一编号（2026-12-13 定案）：5 号是我们 1 年前自制的旧补丁（玩家
-# 客户端保留），6 号是唯一的正式槽位；7–9 虽在客户端加载名单内，但玩家残留的
-# 高号包会压住后续重发的 6 号（「重下补丁仍崩」即此因），严禁再发。
-DEFAULT_START_NUMBER = 6
-
-# Wow.exe 12340 的 MPQ 加载名单是硬编码白名单，patch-zhCN-10 起静默不加载
-# （2026-11-24 雷龙事故、2026-11-25 载具座位事故两次实锤）→ 编号硬上限 9。
-MAX_CLIENT_PATCH_NUMBER = 9
 
 # 随发布复制到 dist 的元数据文件（MPQ 查看器枚举/混淆等级依赖 manifest）
 METADATA_FILES = ("manifest.json", "readme.txt", "listfile.txt", "changelog.md")
@@ -106,7 +98,7 @@ def publish_batch(batch_dir: Path, dist_dir: Path, number: int) -> Path:
             shutil.copy2(source, target_dir / name)
 
     mpq_source = mpq_sources[0]
-    mpq_target = target_dir / f"patch-zhCN-{number}.mpq"
+    mpq_target = target_dir / f"{paths.PUBLISHED_PATCH_PREFIX}{number}.mpq"
     patch_sha256, patch_md5 = digest_file(mpq_source)
     shutil.move(str(mpq_source), str(mpq_target))
 
@@ -180,10 +172,10 @@ def _unobfuscated_refused(batch_dir: Path) -> PatchPublisherError:
 
 def _validate_number(start_number: int) -> None:
     """补丁编号必须落在客户端加载名单范围内。"""
-    if not 1 <= start_number <= MAX_CLIENT_PATCH_NUMBER:
+    if not 1 <= start_number <= MAX_LOADABLE_PATCH_NUMBER:
         raise ValueError(
             f"补丁编号 {start_number} 超出 3.3.5 客户端加载名单范围 "
-            f"1-{MAX_CLIENT_PATCH_NUMBER}（更大编号客户端静默不加载）。"
+            f"1-{MAX_LOADABLE_PATCH_NUMBER}（更大编号客户端静默不加载）。"
         )
 
 
@@ -260,7 +252,7 @@ def _log_dry_run(to_archive: list[str], batch_dir: Path, mpq_target: Path) -> No
 
 
 def publish_patches(
-    start_number: int = DEFAULT_START_NUMBER,
+    start_number: int = PRODUCTION_PATCH_NUMBER,
     dry_run: bool = False,
     batch_ids: list[str] | None = None,
     allow_missing_client_state: bool = False,
@@ -304,7 +296,8 @@ def publish_patches(
     if batch_obfuscation(batch_dir) != "basic" and not allow_unobfuscated:
         raise _unobfuscated_refused(batch_dir)
 
-    mpq_target = paths.dist_dir() / batch_dir.name / f"patch-zhCN-{start_number}.mpq"
+    published_name = f"{paths.PUBLISHED_PATCH_PREFIX}{start_number}.mpq"
+    mpq_target = paths.dist_dir() / batch_dir.name / published_name
     preview = [_preview_entry(batch_dir, mpq_target, start_number)]
     to_archive = [b.name for b in superseded_conflicts(paths.dist_dir(), start_number)]
     if dry_run:

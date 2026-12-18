@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from app.patches.constants import SqlTable
 from app.patches.db_applier import verify as verifier
 from app.schemas.resource import Mount
 
@@ -37,9 +38,7 @@ def test_check_mounts_db_reports_missing_rows(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setattr(
         verifier,
         "_query_ids",
-        lambda table, column, values: (
-            set(values) if table == verifier.TABLE_CREATURE_TEMPLATE else set()
-        ),
+        lambda table, column, values: set(values) if table == SqlTable.CREATURE_TEMPLATE else set(),
     )
     monkeypatch.setattr(verifier, "_query_creatures_with_model", lambda ids: set())
 

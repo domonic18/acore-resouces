@@ -9,9 +9,11 @@ from pathlib import Path
 from typing import Any
 
 from app.core.config import settings
+from app.dbc.constants import CUSTOM_ITEM_MIN_ENTRY
+from app.patches.constants import SqlTable
 from app.patches.db_applier.errors import DbApplyError
 from app.patches.db_applier.mysql import run_mysql, run_mysql_file
-from app.patches.sql_parsing import CUSTOM_ITEM_MIN_ENTRY, INSERT_RE, split_sql_values
+from app.patches.sql_parsing import INSERT_RE, split_sql_values
 from app.patches.store import is_job_id
 
 logger = logging.getLogger(__name__)
@@ -72,7 +74,7 @@ def _reused_official_items(path: Path) -> list[int]:
     """Add 文件里 INSERT 的官方物品 entry（低于自定义段 = 复用的官方物品）。"""
     entries: set[int] = set()
     for match in INSERT_RE.finditer(path.read_text(encoding="utf-8")):
-        if match.group("table") != "item_template":
+        if match.group("table") != SqlTable.ITEM_TEMPLATE:
             continue
         columns = [c.strip().strip("`") for c in match.group("columns").split(",")]
         if "entry" not in columns:

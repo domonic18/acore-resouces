@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from app.core.paths import wow_dbc_dir
+from app.patches.constants import SqlTable
 from app.patches.context import JobContext, sanitize_model_folder
 from app.patches.exporter import scan_zero_ref_warnings
 from app.schemas.resource import Mount, Resource
@@ -82,14 +83,14 @@ def _id_relationship_checks(
     visual_id = resource.dbc.spell.visual_id
     ct_entry = resource.db.creature_template.entry
 
-    it_record = find_sql_record(sql_plan, "item_template") or {}
+    it_record = find_sql_record(sql_plan, SqlTable.ITEM_TEMPLATE) or {}
     it_spellid_2 = it_record.get("spellid_2")
     # AzerothCore 的 creature_template 已无 modelid1 列，显示模型关联由
     # creature_template_model 表（CreatureID ↔ CreatureDisplayID）承担。
-    ctm_record = find_sql_record(sql_plan, "creature_template_model") or {}
+    ctm_record = find_sql_record(sql_plan, SqlTable.CREATURE_TEMPLATE_MODEL) or {}
     ctm_creature_id = ctm_record.get("CreatureID")
     ctm_display_id = ctm_record.get("CreatureDisplayID")
-    cmi_record = find_sql_record(sql_plan, "creature_model_info") or {}
+    cmi_record = find_sql_record(sql_plan, SqlTable.CREATURE_MODEL_INFO) or {}
     cmi_display_id_sql = cmi_record.get("DisplayID") or cmi_record.get("display_id")
 
     cdi_model_id = cdi_record.get("ModelID") if cdi_record else None

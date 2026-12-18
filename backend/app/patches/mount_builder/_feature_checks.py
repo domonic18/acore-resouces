@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.core.paths import wow_dbc_dir
+from app.patches.constants import SqlTable
 from app.schemas.resource import Mount
 from app.schemas.vehicle import (
     OFFICIAL_AUCTIONEER_NPCS,
@@ -40,7 +41,7 @@ def check_vehicle_consistency(
         return
     ct_entry = resource.db.creature_template.entry
 
-    ct_sql_record = find_sql_record(sql_plan, "creature_template") or {}
+    ct_sql_record = find_sql_record(sql_plan, SqlTable.CREATURE_TEMPLATE) or {}
     checks.append(
         ValidationResult(
             name="vehicle_id_matches_creature_template_sql",
@@ -144,7 +145,7 @@ def check_vehicle_consistency(
         )
     )
 
-    sc_record = find_sql_record(sql_plan, "npc_spellclick_spells") or {}
+    sc_record = find_sql_record(sql_plan, SqlTable.NPC_SPELLCLICK_SPELLS) or {}
     checks.append(
         ValidationResult(
             name="npc_spellclick_sql_present",

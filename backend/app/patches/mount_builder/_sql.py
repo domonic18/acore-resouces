@@ -20,22 +20,28 @@ from pathlib import Path
 from typing import Any, Literal
 
 from app.core.paths import sql_link_dir, sql_mounts_dir
+from app.dbc.constants import CUSTOM_ITEM_MIN_ENTRY
 from app.patches.build_log import log
+from app.patches.constants import SqlTable
 from app.patches.context import JobContext, ensure_sql_symlink, sanitize_model_folder
 from app.patches.errors import MountPatchBuilderError
-from app.patches.sql_parsing import CUSTOM_ITEM_MIN_ENTRY, INSERT_RE, split_sql_values
+from app.patches.sql_parsing import INSERT_RE, split_sql_values
 
 # SQL 生成文案：子目录名 / 文件名后缀 / 标题标签按资源类型区分。
 # mount 沿用历史「mounts/0001_x/0001_mount_add.sql」命名，不破坏幂等扫描。
 SQL_TYPE_LABELS: dict[str, str] = {"mount": "坐骑", "pet": "小宠物"}
 
-LOOT_TABLES = ("creature_loot_template", "gameobject_loot_template", "item_loot_template")
+LOOT_TABLES = (
+    SqlTable.CREATURE_LOOT_TEMPLATE,
+    SqlTable.GAMEOBJECT_LOOT_TEMPLATE,
+    SqlTable.ITEM_LOOT_TEMPLATE,
+)
 
 # 单列主键表 → DELETE 定位列；未登记的表不猜列（见 _primary_key_column）
 TABLE_PRIMARY_KEYS: dict[str, str] = {
-    "creature_model_info": "DisplayID",
-    "creature_template": "entry",
-    "item_template": "entry",
+    SqlTable.CREATURE_MODEL_INFO: "DisplayID",
+    SqlTable.CREATURE_TEMPLATE: "entry",
+    SqlTable.ITEM_TEMPLATE: "entry",
 }
 
 SqlOutput = Literal["job", "module"]
@@ -80,7 +86,7 @@ def is_custom_item(entry: Any) -> bool:
 def job_item_entry(ctx: JobContext) -> int | None:
     """从现场构建的 SQL 计划中提取该坐骑 item_template 的 entry。"""
     for table in ctx.sql_plan.tables:
-        if table.name == "item_template" and table.records:
+        if table.name == SqlTable.ITEM_TEMPLATE and table.records:
             return int(table.records[0].get("entry") or 0) or None
     return None
 
@@ -315,10 +321,10 @@ def generate_sql(
 
 # 复合主键表的 DELETE 定位列（loot 表另有按 Item 的整体删除，单列主键表走 _primary_key_column）。
 COMPOSITE_KEY_COLUMNS: dict[str, tuple[str, ...]] = {
-    "creature_template_model": ("CreatureID", "Idx"),
-    "npc_spellclick_spells": ("npc_entry", "spell_id"),
+    SqlTable.CREATURE_TEMPLATE_MODEL: ("CreatureID", "Idx"),
+    SqlTable.NPC_SPELLCLICK_SPELLS: ("npc_entry", "spell_id"),
     # AC 主键为 (entry, seat_id)
-    "vehicle_template_accessory": ("entry", "seat_id"),
+    SqlTable.VEHICLE_TEMPLATE_ACCESSORY: ("entry", "seat_id"),
 }
 
 

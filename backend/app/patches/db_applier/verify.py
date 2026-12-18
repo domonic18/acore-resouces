@@ -13,13 +13,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
+from app.patches.constants import SqlTable
 from app.patches.db_applier import DbApplyError, run_mysql
 from app.schemas.resource import Mount
-
-TABLE_CREATURE_TEMPLATE = "creature_template"
-TABLE_CREATURE_MODEL_INFO = "creature_model_info"
-TABLE_ITEM_TEMPLATE = "item_template"
-TABLE_CREATURE_TEMPLATE_MODEL = "creature_template_model"
 
 
 @dataclass(frozen=True)
@@ -148,9 +144,9 @@ def check_mounts_db(mounts: Sequence[Mount]) -> MountDbCheckReport:
             item_ids.add(item.entry)
 
     try:
-        found_entries = _query_ids(TABLE_CREATURE_TEMPLATE, "entry", entries)
-        found_display_ids = _query_ids(TABLE_CREATURE_MODEL_INFO, "DisplayID", display_ids)
-        found_item_ids = _query_ids(TABLE_ITEM_TEMPLATE, "entry", item_ids)
+        found_entries = _query_ids(SqlTable.CREATURE_TEMPLATE, "entry", entries)
+        found_display_ids = _query_ids(SqlTable.CREATURE_MODEL_INFO, "DisplayID", display_ids)
+        found_item_ids = _query_ids(SqlTable.ITEM_TEMPLATE, "entry", item_ids)
         with_model = _query_creatures_with_model(entries)
     except DbApplyError as exc:
         return MountDbCheckReport(results=[], skipped=True, skip_reason=str(exc))
@@ -165,7 +161,7 @@ def check_mounts_db(mounts: Sequence[Mount]) -> MountDbCheckReport:
         if template.entry:
             checks.append(
                 DbRowCheck(
-                    TABLE_CREATURE_TEMPLATE,
+                    SqlTable.CREATURE_TEMPLATE,
                     "entry",
                     template.entry,
                     template.entry in found_entries,
@@ -173,7 +169,7 @@ def check_mounts_db(mounts: Sequence[Mount]) -> MountDbCheckReport:
             )
             checks.append(
                 DbRowCheck(
-                    TABLE_CREATURE_TEMPLATE_MODEL,
+                    SqlTable.CREATURE_TEMPLATE_MODEL,
                     "CreatureID",
                     template.entry,
                     template.entry in with_model,
@@ -182,7 +178,7 @@ def check_mounts_db(mounts: Sequence[Mount]) -> MountDbCheckReport:
         if model_info.display_id:
             checks.append(
                 DbRowCheck(
-                    TABLE_CREATURE_MODEL_INFO,
+                    SqlTable.CREATURE_MODEL_INFO,
                     "DisplayID",
                     model_info.display_id,
                     model_info.display_id in found_display_ids,
@@ -191,7 +187,7 @@ def check_mounts_db(mounts: Sequence[Mount]) -> MountDbCheckReport:
         if item.entry:
             checks.append(
                 DbRowCheck(
-                    TABLE_ITEM_TEMPLATE,
+                    SqlTable.ITEM_TEMPLATE,
                     "entry",
                     item.entry,
                     item.entry in found_item_ids,

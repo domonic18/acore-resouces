@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 # 归档留存份数（按批次名倒序），超出部分由 patch clean 清理。
 SUPERSEDED_RETAIN = 2
 
-_DIST_PATCH_NUMBER_RE = re.compile(r"patch-zhCN-(\d+)\.mpq$")
+_DIST_PATCH_NUMBER_RE = re.compile(rf"{re.escape(paths.PUBLISHED_PATCH_PREFIX)}(\d+)\.mpq$")
 
 
 def dist_batch_number(batch_dir: Path) -> int | None:
@@ -25,7 +25,7 @@ def dist_batch_number(batch_dir: Path) -> int | None:
     「这个批次会不会压住新包」的真实答案。
     """
     numbers: list[int] = []
-    for mpq in batch_dir.glob("patch-zhCN-*.mpq"):
+    for mpq in batch_dir.glob(paths.PUBLISHED_PATCH_GLOB):
         m = _DIST_PATCH_NUMBER_RE.search(mpq.name)
         if m:
             numbers.append(int(m.group(1)))

@@ -1,17 +1,13 @@
 """SQL 文件共享解析常量与字面量助手。
 
 补丁 SQL 生成（mount_builder._sql）与调试任务 SQL 校验/回滚
-（db_applier）共用同一套 INSERT 解析与自定义物品边界。
+（db_applier）共用同一套 INSERT 解析；自定义物品边界见
+``app.dbc.constants.CUSTOM_ITEM_MIN_ENTRY``。
 """
 
 from __future__ import annotations
 
 import re
-
-# 自定义/官方物品边界：WotLK Item.dbc 官方最大 ID 56806，≥60000 全是我们加的
-# （9xxxx 自定义段与零售直提 ID 62461–258423）；复用的官方物品 44151/43951/
-# 44168/33977/44177/44842/45802 均在边界之下。
-CUSTOM_ITEM_MIN_ENTRY = 60000
 
 INSERT_RE = re.compile(
     r"^INSERT INTO `(?P<table>\w+)` \((?P<columns>[^)]*)\)\nVALUES \((?P<values>.*)\);$",
