@@ -53,8 +53,6 @@ export interface ResourceTypeMeta {
   hasRequiredFields: boolean;
   /** 详情页流程步进器 + 补丁预检面板 */
   hasPatchFlow: boolean;
-  /** 补丁导出 / 创建补丁任务（与后端 SUPPORTED_PATCH_RESOURCE_TYPES 对齐） */
-  supportsPatchExport: boolean;
   /** 资源列表补丁任务状态列（任务映射按资源 ID 索引，仅坐骑） */
   hasPatchJobs: boolean;
 }
@@ -87,7 +85,6 @@ export const RESOURCE_TYPE_REGISTRY: Record<ResourceType, ResourceTypeMeta> = {
     hasItem: true,
     hasRequiredFields: true,
     hasPatchFlow: true,
-    supportsPatchExport: true,
     hasPatchJobs: true,
   },
   pet: {
@@ -114,7 +111,6 @@ export const RESOURCE_TYPE_REGISTRY: Record<ResourceType, ResourceTypeMeta> = {
     hasItem: true,
     hasRequiredFields: false,
     hasPatchFlow: false,
-    supportsPatchExport: true,
     hasPatchJobs: false,
   },
   npc: {
@@ -141,7 +137,6 @@ export const RESOURCE_TYPE_REGISTRY: Record<ResourceType, ResourceTypeMeta> = {
     hasItem: false,
     hasRequiredFields: false,
     hasPatchFlow: false,
-    supportsPatchExport: false,
     hasPatchJobs: false,
   },
 };

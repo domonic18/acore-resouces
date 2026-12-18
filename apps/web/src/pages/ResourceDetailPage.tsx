@@ -30,7 +30,6 @@ import { MountPreviewPanel } from "@/features/resources/components/resource-deta
 import { useResourceFlow } from "@/features/resources/hooks/usePatchFlow";
 import { IconPickerDialog } from "@/features/resources/components/resource-detail/IconPickerDialog";
 import { DisplayInfoPickerDialog } from "@/features/resources/components/resource-detail/DisplayInfoPickerDialog";
-import { PatchExportButton } from "@/features/resources/components/PatchExportButton";
 import { cn, uniqueFiles } from "@/shared/utils";
 import {
   DETAIL_SECTION_LABELS,
@@ -378,9 +377,6 @@ export function ResourceDetailPage() {
           <h1 className="page-title">编辑资源</h1>
         </div>
         <div className="topbar-actions">
-          {meta.supportsPatchExport && canWrite && (
-            <PatchExportButton resource={resource} />
-          )}
           {canWrite && (
             <>
               <button className="btn btn-danger" disabled title="删除功能开发中">

@@ -36,7 +36,7 @@ export function VehicleSection({
       <SectionCard title="载具配置" compact={compact}>
         <div className="flex items-center justify-between gap-3">
           <p className="text-xs text-text-secondary">
-            已勾选多人骑乘标签但尚未配置载具。启用后导出补丁时将自动生成
+            已勾选多人骑乘标签但尚未配置载具。启用后 Agent 执行 patch export 时将自动生成
             Vehicle.dbc / npc_spellclick_spells / vehicle_template_accessory
             产物。
           </p>

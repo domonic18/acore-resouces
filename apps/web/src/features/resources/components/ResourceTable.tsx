@@ -77,10 +77,6 @@ interface ResourceTableProps {
   setSort: (key: SortKey) => void;
   isLoading: boolean;
   error: Error | null;
-  /** 勾选列（批量补丁导出）仅供编辑者；不传即整体隐藏，查看者无此交互 */
-  selectedIds?: number[];
-  onSelect?: (id: number, selected: boolean) => void;
-  onSelectAll?: (selected: boolean) => void;
   showFeatures?: boolean;
   /** 物品列（坐骑 .additem 速览）；坐骑页签开启 */
   showItemColumn?: boolean;
@@ -129,9 +125,6 @@ export function ResourceTable({
   setSort,
   isLoading,
   error,
-  selectedIds = [],
-  onSelect,
-  onSelectAll,
   showFeatures = false,
   showItemColumn = false,
   patchJobs,
@@ -141,8 +134,6 @@ export function ResourceTable({
   const location = useLocation();
   const canWrite = useCanWrite();
   const [expandedId, setExpandedId] = useState<number | null>(null);
-
-  const selectable = Boolean(onSelect && onSelectAll);
 
   const saveScrollAndNavigate = () => {
     sessionStorage.setItem("resourceListScrollY", String(window.scrollY));
@@ -306,36 +297,14 @@ export function ResourceTable({
     );
   }
 
-  const allSelected =
-    currentItems.length > 0 &&
-    currentItems.every((r) => selectedIds.includes(r.id));
-  const someSelected =
-    currentItems.some((r) => selectedIds.includes(r.id)) && !allSelected;
-
-  const handleSelectAll = () => {
-    onSelectAll?.(!allSelected);
-  };
-
-  // 空态与冲突展开行的合并单元格列数：可见数据列 + 勾选列 + 操作列
-  const colSpan = visibleDefs.length + (selectable ? 1 : 0) + 1;
+  // 空态与冲突展开行的合并单元格列数：可见数据列 + 操作列
+  const colSpan = visibleDefs.length + 1;
 
   return (
     <div className="overflow-x-auto">
       <table className="data-table w-full">
         <thead>
           <tr>
-            {selectable && (
-              <th style={{ width: 40 }}>
-                <input
-                  type="checkbox"
-                  checked={allSelected}
-                  ref={(el) => {
-                    if (el) el.indeterminate = someSelected;
-                  }}
-                  onChange={handleSelectAll}
-                />
-              </th>
-            )}
             {visibleDefs.map((def) => (
               <Fragment key={def.key}>{def.header}</Fragment>
             ))}
@@ -346,15 +315,6 @@ export function ResourceTable({
           {currentItems.map((resource) => (
             <Fragment key={`${resource.resource_type}-${resource.id}`}>
               <tr>
-                {selectable && (
-                  <td>
-                    <input
-                      type="checkbox"
-                      checked={selectedIds.includes(resource.id)}
-                      onChange={(e) => onSelect?.(resource.id, e.target.checked)}
-                    />
-                  </td>
-                )}
                 {visibleDefs.map((def) => (
                   <td key={def.key} className={def.cellClassName}>
                     {def.cell(resource)}

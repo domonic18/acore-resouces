@@ -12,7 +12,6 @@ import { ResourceListPage } from "@/pages/ResourceListPage";
 import { ResourceDetailPage } from "@/pages/ResourceDetailPage";
 import { PreviewPage } from "@/pages/PreviewPage";
 import { ResourceFolderPage } from "@/pages/ResourceFolderPage";
-import { ExportPage } from "@/pages/ExportPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 import { DbcPage } from "@/pages/DbcPage";
 import { MpqPage } from "@/pages/MpqPage";
@@ -82,14 +81,6 @@ export const router = createBrowserRouter([
         element: (
           <RequireAdmin>
             <PreviewPage />
-          </RequireAdmin>
-        ),
-      },
-      {
-        path: "export",
-        element: (
-          <RequireAdmin>
-            <ExportPage />
           </RequireAdmin>
         ),
       },

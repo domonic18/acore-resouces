@@ -1,69 +1,15 @@
 import { API_BASE, apiFetch, apiGetJson } from "@/shared/api";
 import { getAccessToken } from "@/shared/token";
 import type {
-  BatchCompareResult,
-  BuildStatus,
-  CleanResult,
   JobArtifactsOut,
   JobPlansOut,
   MountPatchPreview,
   Paginated,
-  PatchBatch,
-  PatchExportResponse,
   PatchJob,
-  PatchJobAudit,
-  PublishResult,
   ResourceFlowState,
   ResourceRelationshipReport,
   ValidationReportOut,
 } from "@/shared/types";
-
-export interface PatchExportRequest {
-  resource_type: string;
-  resource_ids: number[];
-}
-
-export function requestPatchExport(
-  resourceType: string,
-  resourceIds: number[],
-): Promise<PatchExportResponse> {
-  const body: PatchExportRequest = {
-    resource_type: resourceType,
-    resource_ids: resourceIds,
-  };
-  return apiFetch("/api/patches/export-request", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  }).then((res) => res.json() as Promise<PatchExportResponse>);
-}
-
-export function getPatchJobAbsoluteUrl(jobId: string): string {
-  return `${API_BASE}/api/patches/${jobId}`;
-}
-
-export interface PatchBuildRequest {
-  all_requested?: boolean;
-  job_ids?: string[];
-  dry_run?: boolean;
-  force?: boolean;
-  /** 混淆等级：basic 在打包后剥除档案内 (listfile)/(attributes) */
-  obfuscation?: "none" | "basic";
-}
-
-export function buildPatches(
-  body: PatchBuildRequest,
-): Promise<{ started: boolean }> {
-  return apiFetch("/api/patches/build", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  }).then((res) => res.json() as Promise<{ started: boolean }>);
-}
-
-export function getBuildStatus(): Promise<BuildStatus> {
-  return apiGetJson<BuildStatus>("/api/patches/build/status");
-}
 
 export function listPatchJobs(params: {
   status?: string;
@@ -75,78 +21,6 @@ export function listPatchJobs(params: {
   query.set("page", String(params.page ?? 1));
   query.set("page_size", String(params.page_size ?? 20));
   return apiGetJson<Paginated<PatchJob>>(`/api/patches?${query.toString()}`);
-}
-
-export function listPatchBatches(params: {
-  status?: string;
-}): Promise<{ total: number; items: PatchBatch[] }> {
-  const query = new URLSearchParams();
-  if (params.status) query.set("status", params.status);
-  const suffix = query.size > 0 ? `?${query.toString()}` : "";
-  return apiGetJson<{ total: number; items: PatchBatch[] }>(
-    `/api/patches/batches${suffix}`,
-  );
-}
-
-/** 任选两批次产物对比（基于审计报告；同批 400，缺审计报告 404） */
-export function compareBatches(
-  batchId: string,
-  againstBatchId: string,
-): Promise<BatchCompareResult> {
-  return apiGetJson<BatchCompareResult>(
-    `/api/patches/batches/${encodeURIComponent(batchId)}/compare?against=${encodeURIComponent(againstBatchId)}`,
-  );
-}
-
-/**
- * 归一化发布响应。
- *
- * 前后端版本可能错配（前端 dist 是 bind mount、后端进程需重启才生效），
- * 旧版后端不返回 preview 字段。缺字段补空数组，避免界面读到 undefined.length 崩掉。
- */
-function normalizePublishResult(
-  raw: Partial<PublishResult> | null,
-): PublishResult {
-  return {
-    published: raw?.published ?? [],
-    skipped: raw?.skipped ?? [],
-    archived: raw?.archived ?? [],
-    preview: raw?.preview ?? [],
-    next_number: raw?.next_number ?? 0,
-  };
-}
-
-export function publishPatches(body: {
-  start_number?: number;
-  dry_run?: boolean;
-  /** 指定要发布的批次（一次一个）；未发布批次多于一个时必填 */
-  batch_ids?: string[];
-}): Promise<PublishResult> {
-  return apiFetch("/api/patches/publish", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  })
-    .then((res) => res.json() as Promise<Partial<PublishResult>>)
-    .then(normalizePublishResult);
-}
-
-/** 删除一个批次下的全部补丁任务 */
-export function deletePatchBatch(batchId: string): Promise<{
-  deleted: string[];
-  batch: string;
-  total: number;
-}> {
-  return apiFetch(`/api/patches/batches/${batchId}`, {
-    method: "DELETE",
-  }).then(
-    (res) =>
-      res.json() as Promise<{
-        deleted: string[];
-        batch: string;
-        total: number;
-      }>,
-  );
 }
 
 /** 产物文件的预览/下载链接（仅管理员；后端限定可下载目录并拒绝凭据/数据库文件） */
@@ -194,44 +68,7 @@ export function obfuscateMpqArchive(
   );
 }
 
-export function getPatchJobAudit(jobId: string): Promise<PatchJobAudit> {
-  return apiGetJson<PatchJobAudit>(`/api/patches/${jobId}/audit`);
-}
-
-export function getPatchJobAuditUrl(jobId: string): string {
-  return `${API_BASE}/api/patches/${jobId}/audit`;
-}
-
-export function deletePatchJob(jobId: string): Promise<{
-  deleted: boolean;
-  job_id: string;
-}> {
-  return apiFetch(`/api/patches/${jobId}`, { method: "DELETE" }).then(
-    (res) => res.json() as Promise<{ deleted: boolean; job_id: string }>,
-  );
-}
-
-export interface WorkspaceCleanRequest {
-  execute?: boolean;
-  older_than_days?: number;
-  include_published?: boolean;
-  /** 包含任务记录；已发布上线（applied）的任务永不删除 */
-  include_jobs?: boolean;
-  /** 保留最新 N 个未发布批次（待部署/验证），0 不保留；缺省 1 */
-  keep_latest?: number;
-}
-
-export function cleanWorkspace(
-  body: WorkspaceCleanRequest,
-): Promise<CleanResult> {
-  return apiFetch("/api/patches/clean", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  }).then((res) => res.json() as Promise<CleanResult>);
-}
-
-/* ---------- 生产流程相关只读端点 ---------- */
+/* ---------- 生产流程只读端点 ---------- */
 
 /** 坐骑补丁预览（所见即所得）：将要写入的 DBC/SQL 记录与全部问题清单 */
 export function getPatchPreview(
@@ -241,21 +78,6 @@ export function getPatchPreview(
   return apiGetJson<MountPatchPreview>(
     `/api/patches/preview/${resourceType}/${resourceId}`,
   );
-}
-
-/** 批量补丁预览：与逐个调用等价，但 DBC 只加载一次（resource_type 默认坐骑，向后兼容） */
-export function previewPatchBatch(
-  resourceIds: number[],
-  resourceType = "mount",
-): Promise<MountPatchPreview[]> {
-  return apiFetch("/api/patches/preview/batch", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      resource_ids: resourceIds,
-      resource_type: resourceType,
-    }),
-  }).then((res) => res.json() as Promise<MountPatchPreview[]>);
 }
 
 /** 资源的跨数据源关联校验结果 */
