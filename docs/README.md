@@ -52,6 +52,7 @@ docs/
 | `.m2`/`.blp` 渲染与 3D 预览方案 | [`arch/04模型与贴图渲染架构.md`](./arch/04模型与贴图渲染架构.md) |
 | 使用 Blender + `m2conv` 编辑 `.m2` 模型（挂点/骨骼/顶点） | [`tools/m2conv/README.md`](../tools/m2conv/README.md) |
 | DBC 维护职责划分、补丁生成、两层发布与部署同步 | [`arch/05DBC维护与同步方案.md`](./arch/05DBC维护与同步方案.md) |
+| 坐骑调试构建与发布构建分层：YAML 状态门、产物归属、loot 删除语义（已实施，设计依据） | [`arch/06坐骑调试与发布分层方案.md`](./arch/06坐骑调试与发布分层方案.md) |
 | 坐骑/宠物/NPC 所需的 DBC 文件、字段与 SQL 实现清单 | [`references/06资源DBC与SQL实现参考.md`](./references/06资源DBC与SQL实现参考.md) |
 
 ## 流程文档与代码的对应关系
