@@ -1,6 +1,6 @@
 # DBC 维护职责迁移与同步方案
 
-> **状态**：方案已落地。`patch` 命令组（export / build / publish / distro-push / list / get / update / audit / delete / clean / db-apply / lineup / status）与 `dbc` 只读命令组（files / query / get / icon-id）均已实现（CLI 与 HTTP 端点双入口，Web 导出页 `/export` 提供全流程可视化）。分发站能力已并入本系统：发布落盘即上架，玩家经 `/api/dist/*` 下载；补丁分调试（`mode: staging`）/发布（`mode: production`）两类，只有 `patch build --release` 产出的发布批次可 `publish`（2026-12-18 起「转正」废止，见 §16.1），正式补丁基线自存于 `workspace/baseline/`（行保全与 DBC 合并不依赖挂载客户端卷，见 §十六）。落库走 `patch db-apply`（见 §6.2）。
+> **状态**：方案已落地。`patch` 命令组（export / build / publish / distro-push / list / get / update / audit / delete / clean / db-apply / lineup / status）与 `dbc` 只读命令组（files / query / get / icon-id）均已实现（补丁制作统一由 Agent 经 CLI 执行；HTTP 面只读，Web 端查看任务 / 批次 / 报告）。分发站能力已并入本系统：发布落盘即上架，玩家经 `/api/dist/*` 下载；补丁分调试（`mode: staging`）/发布（`mode: production`）两类，只有 `patch build --release` 产出的发布批次可 `publish`（2026-12-18 起「转正」废止，见 §16.1），正式补丁基线自存于 `workspace/baseline/`（行保全与 DBC 合并不依赖挂载客户端卷，见 §十六）。落库走 `patch db-apply`（见 §6.2）。
 
 ## 一、背景与问题
 
@@ -192,7 +192,7 @@ requested ──patch build──▶ generated ──人工应用 SQL/MPQ──�
 
 | 状态 | 触发时机 |
 |------|---------|
-| `requested` | `patch export` / Web 导出页创建任务后。 |
+| `requested` | `patch export` 创建任务后。 |
 | `generated` | `patch build` 成功生成该任务的 DBC/SQL 产物后。 |
 | `failed` | 构建过程出错（如 DBC 冲突、资源校验失败）后。 |
 | `applied` | `patch publish` 发布该任务所在批次后自动标记（重新构建会退回 `generated`）；也可手动 `patch update` / Web 任务列表。 |
@@ -234,11 +234,10 @@ DBC 同步到部署侧沿用 `acore-update-dbc.sh --local-path data/wow-dbc/src/
 | `backend/app/services/patch_exporter.py` | 创建补丁任务目录、写 `job.json` |
 | `backend/app/services/mount_patch_builder.py` | 现场读取真相源构建 `JobContext`，调用 `wow-dbc-tool` / `wow-mpq-cli` 构建 DBC/SQL/MPQ |
 | `backend/app/services/patch_publisher.py` | 发布 MPQ 到 `workspace/dist/{timestamp}/` |
-| `backend/app/services/build_runner.py` | HTTP 侧构建运行器：线程锁串行化 + 状态查询（`POST /api/patches/build` 的后台执行体） |
-| `backend/app/api/patches.py` | REST API：`POST /api/patches/export-request`、`GET /api/patches`、`POST /api/patches/build`、`GET /api/patches/build/status`、`POST /api/patches/publish`、`GET/PUT /api/patches/{job_id}` |
+| `backend/app/api/patches.py` | 只读 REST API：任务列表 / 详情 / 批次 / 预览 / 校验报告 / 计划 / 产物 / 审计（写操作无 HTTP 入口） |
 | `backend/app/cli/patch.py` | `patch export/build/publish/distro-push/list/get/update/audit/delete/clean/db-apply` CLI |
 | `backend/app/cli/dbc.py` | `dbc files/query/get/icon-id` 只读 CLI |
-| `backend/app/schemas/patch.py` | `PatchJob`、`PatchJobUpdateRequest` 等 Pydantic 模型 |
+| `backend/app/schemas/patch.py` | `PatchJob` 等 Pydantic 模型（任务读模型；写请求模型已随 HTTP 写入口移除） |
 | `backend/app/services/patch_distro_client.py` | 分发端推送 / 状态 / 下线 / 改号（见 §十六） |
 | `backend/app/services/patch_reports.py` | 批次校验报告（`validation-report.json`） |
 | `backend/app/services/changelog_writer.py` | 批次变更日志生成（AI 起草 + 模板回退，dry-run 跳过） |
@@ -280,7 +279,7 @@ DBC 同步到部署侧沿用 `acore-update-dbc.sh --local-path data/wow-dbc/src/
 | `enrich-mount-data` / `enrich-pet-data` | 缺失 Wowhead 官方字段 | 完成后可接 `patch export` |
 | `configure-mount-spell` | 需要调整 Spell.dbc 字段 | 完成后可接 `patch export` |
 | `build-mount-patch` | 已有补丁任务，需要生成最终产物 | 等价于 `patch build --jobs {job_id}` |
-| `export-mount-jobs` | Web 端批量勾选坐骑导出 | 等价于多次 `patch export` |
+| `export-mount-jobs` | 按筛选条件批量创建坐骑补丁任务 | 等价于多次 `patch export` |
 | `publish-patch` | 本地 publish + 分发端 distro-push 两层发布（含编号警示与下线/改号） | 覆盖 `patch publish` + `patch distro-push`，见 §十六 |
 
 ## 十二、补丁产物审计记录（已实现）
@@ -304,12 +303,12 @@ DBC 同步到部署侧沿用 `acore-update-dbc.sh --local-path data/wow-dbc/src/
   - `dbc`：每条 operation 的 `before → after` 与 `action_taken`（added / edited / skipped_existing）
   - `sql`：每任务的 `output_sql_file`、落盘状态与目标表记录
   - `mpq`：批次路径、混淆等级、文件计数、完整清单及与上一含 manifest 批次的文件级 `diff`（added / replaced / unchanged，无前批清单时为 `null`）
-- **任务级关联**：`job.json` 的 `artifacts.output` 增 `audit` 相对路径；构建结果（CLI 输出、`GET /api/patches/build/status`）增 `audit_path` / `manifest_path`。
+- **任务级关联**：`job.json` 的 `artifacts.output` 增 `audit` 相对路径；构建结果（CLI 输出）增 `audit_path` / `manifest_path`。
 
 ### 12.3 入口无关与查阅
 
-- 审计在 `build_mount_patches` 服务层统一生成——CLI `patch build`、HTTP `POST /api/patches/build`（`build_runner`）、AI Agent 调用均同源。
-- 查阅：CLI `patch audit {job_id|timestamp}`（`--json` 直出报告）；Web 导出页任务列表操作列「审计」按钮 → 三栏视图（DBC before→after / SQL 字段 / MPQ 清单，附下载报告 JSON）；HTTP `GET /api/patches/{job_id}/audit`。查阅侧 `job.json` 一律裸读（builder 裸写 JSON，不经 Pydantic）；审计功能上线前的任务返回明确 404 提示。
+- 审计在 `build_mount_patches` 服务层统一生成——CLI `patch build`（调试与 `--release`）与 AI Agent 调用均同源。
+- 查阅：CLI `patch audit {job_id|timestamp}`（`--json` 直出报告）；HTTP `GET /api/patches/{job_id}/audit` 只读接口保留（Web 端审计视图已随导出页于 2026-12-18 移除）。查阅侧 `job.json` 一律裸读（builder 裸写 JSON，不经 Pydantic）；审计功能上线前的任务返回明确 404 提示。
 
 ### 12.4 与现有校验报告的关系
 
@@ -323,10 +322,10 @@ DBC 同步到部署侧沿用 `acore-update-dbc.sh --local-path data/wow-dbc/src/
 
 | 层 | 实现 |
 |----|------|
-| 服务 | `patch_exporter.py` `delete_patch_job(job_id)`：job_id 命名模式校验（`^[a-z]+_\d{4}$`）防路径穿越；构建运行中抛 `BuildAlreadyRunningError`；rmtree 任务目录 |
-| API | `DELETE /api/patches/{job_id}`（非法 ID 400 / 不存在 404 / 构建运行中 409） |
+| 服务 | `patch_exporter.py` `delete_patch_job(job_id)`：job_id 命名模式校验（`^[a-z]+_\d{4}$`）防路径穿越；rmtree 任务目录 |
 | CLI | `patch delete {job_id} [--yes]`（默认二次确认） |
-| Web | 任务列表操作列删除按钮 + 确认弹窗（构建运行中禁用） |
+
+HTTP 与 Web 无删除入口（2026-12-18 起 `DELETE /api/patches/{job_id}` 随 Web 导出页移除）。
 
 边界：删除仅移除 `workspace/patch-jobs/{job_id}/`；真相源（YAML/DBC）与已生成 SQL/MPQ 产物保留；批次级审计记录不随任务删除。
 
@@ -335,14 +334,12 @@ DBC 同步到部署侧沿用 `acore-update-dbc.sh --local-path data/wow-dbc/src/
 - **服务** `backend/app/services/workspace_cleaner.py` `clean_workspace(execute, older_than_days, include_published, include_jobs, keep_latest)`：
   - 清理目标：`workspace/patch-jobs/{job_id}/`（含遗留 `plans/`，仅 `include_jobs=True`）、`workspace/mpq/{batch}/`、`workspace/reports/{batch}/`（仅 `YYYYMMDD_HHMMSS` 批次目录）、`workspace/dist-superseded/{batch}/`（超出留存数的归档批次，其报告同留存）
   - 预览与执行同形响应：`targets`（路径 + 体积 + 原因）/ `skipped`（已发布批次 / 非批次目录 / 未到期 / 受保护）/ `total_size_bytes` / `errors`（逐目录容错）
-  - 守卫：构建运行中抛 `WorkspaceCleanerError` 拒绝；只扫描四个白名单父目录，真相源与 `workspace/dist/` 永不在范围；**发布批次（manifest `mode: production`）永不清理**，`include_published=True` 也不行——它是 `patch publish` 的唯一来源；已发布批次（`patch_publisher.is_batch_published`）默认跳过，`include_published=True` 才包含；任务记录默认不在范围（`include_jobs=True` 才含），且**进行中（`requested`/`generated`）与发布阵容内的任务永不删除**（阵容由 `patch_lineup.derive_lineup()` 从 YAML 推导，`--release` 直接以这些任务目录为输入；`applied` 只代表导入过测试服，不再承担「已上线」语义），状态不可读的任务同样跳过
+  - 守卫：只扫描四个白名单父目录，真相源与 `workspace/dist/` 永不在范围；**发布批次（manifest `mode: production`）永不清理**，`include_published=True` 也不行——它是 `patch publish` 的唯一来源；已发布批次（`patch_publisher.is_batch_published`）默认跳过，`include_published=True` 才包含；任务记录默认不在范围（`include_jobs=True` 才含），且**进行中（`requested`/`generated`）与发布阵容内的任务永不删除**（阵容由 `patch_lineup.derive_lineup()` 从 YAML 推导，`--release` 直接以这些任务目录为输入；`applied` 只代表导入过测试服，不再承担「已上线」语义），状态不可读的任务同样跳过
   - `keep_latest`（默认 1）：`workspace/mpq/` 里最新的 N 个未发布调试批次（待部署/验证）连同其报告受保护，`0` 表示不保留；发布批次不占名额，由上一条独立保护
   - 归档留存：`dist-superseded/` 只保留最近 `SUPERSEDED_RETAIN = 2` 份（`patch_publisher.py` 常量），更早的归档批次及其报告为清理目标
   - `older_than_days` 按目录 mtime 过滤，对全部目标类别（含归档）一致生效
 - 入口：
-  - CLI `patch clean [--execute] [--older-than N] [--include-published] [--include-jobs] [--keep-latest N]`——**默认 dry-run 预览**，`--execute` 前再次确认（对应风险应对「全部先 dry-run」）
-  - API `POST /api/patches/clean`（body `{execute, older_than_days, include_published, include_jobs, keep_latest}`，默认仅预览；构建运行中 409）
-  - Web 导出页任务列表卡「清理工作区」按钮：打开即 dry-run 预览（三个选项与 API 同名），确认后执行
+  - CLI `patch clean [--execute] [--older-than N] [--include-published] [--include-jobs] [--keep-latest N]`——**默认 dry-run 预览**，`--execute` 前再次确认（对应风险应对「全部先 dry-run」）；无 HTTP 入口（2026-12-18 起 Web 导出页与写接口移除）
 
 ### 13.3 构建收尾自动修剪
 
@@ -378,9 +375,8 @@ DBC 同步到部署侧沿用 `acore-update-dbc.sh --local-path data/wow-dbc/src/
 
 **配置面**：
 
-- HTTP：`POST /api/patches/build` 请求体可选 `obfuscation: none | basic`（调试构建，默认 `none`；HTTP 不提供发布构建）。`encrypted` 等级未实现。
-- CLI：`patch build [--release] [--obfuscation none|basic]`——缺省按构建身份取值：**`--release` 为 `basic`（正式补丁默认混淆）**，调试构建 `none`（本地要抽查清单）。`build_mount_patches(obfuscation=None)` 按同一规则解析，非法等级直接报错。
-- publish 守卫（`patch_publisher`）：manifest `obfuscation != basic` 的 production 批次拒绝发布（2026-12-18 首个 `--release` 批次因 CLI 无混淆参数而未混淆），确需发未混淆包必须显式 `--allow-unobfuscated`（CLI 独有，HTTP 不暴露）。
+- CLI：`patch build [--release] [--obfuscation none|basic]`——缺省按构建身份取值：**`--release` 为 `basic`（正式补丁默认混淆）**，调试构建 `none`（本地要抽查清单）。`build_mount_patches(obfuscation=None)` 按同一规则解析，非法等级直接报错。构建无 HTTP 入口（2026-12-18 起）。
+- publish 守卫（`patch_publisher`）：manifest `obfuscation != basic` 的 production 批次拒绝发布（2026-12-18 首个 `--release` 批次因 CLI 无混淆参数而未混淆），确需发未混淆包必须显式 `--allow-unobfuscated`。
 - `build_mpq`（`mount_patch_builder.py`）按该参数在 `mpqcli create` 追加对应参数（见 14.1 等级表）。
 
 **产物标记**：
