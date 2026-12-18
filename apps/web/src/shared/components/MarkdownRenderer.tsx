@@ -54,6 +54,8 @@ export const markdownComponents = {
   ),
   hr: () => <hr className="my-4 border-border" />,
   table: (props: ComponentProps<"table">) => (
-    <table className="data-table mb-2.5 w-full text-sm" {...props} />
+    <div className="mb-2.5 overflow-x-auto overscroll-x-contain">
+      <table className="data-table w-full text-sm" {...props} />
+    </div>
   ),
 };

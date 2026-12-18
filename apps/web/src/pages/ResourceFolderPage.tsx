@@ -100,7 +100,7 @@ export function ResourceFolderPage() {
       return (
         <div className="flex h-full flex-col items-center justify-center text-text-tertiary">
           <FolderOpen className="mb-4 h-16 w-16" />
-          <p>在左侧选择一个文件以预览</p>
+          <p>选择一个文件以预览</p>
           <p className="mt-1 text-sm">支持 .blp/.png/.jpg/.webp/.gif 图片和 .m2 模型</p>
         </div>
       );
@@ -173,7 +173,7 @@ export function ResourceFolderPage() {
     <div className="content">
       <header className="topbar">
         <h1 className="page-title">资源目录</h1>
-        <div className="topbar-actions flex items-center gap-3">
+        <div className="topbar-actions">
           <select
             className="h-9 rounded-md border border-border bg-bg-surface px-3 text-sm text-text-primary"
             value={root}
@@ -199,11 +199,8 @@ export function ResourceFolderPage() {
         </div>
       </header>
 
-      <div
-        className="grid gap-5 lg:grid-cols-[320px_1fr]"
-        style={{ minHeight: "600px", height: "calc(100vh - 128px)" }}
-      >
-        <div className="viewer-panel flex flex-col overflow-hidden">
+      <div className="grid gap-4 lg:h-[calc(100vh-128px)] lg:min-h-[600px] lg:grid-cols-[320px_1fr] lg:gap-5">
+        <div className="viewer-panel flex max-h-[45vh] flex-col overflow-hidden lg:max-h-none">
           <div className="panel-header">{root === "sources" ? "资源文件夹" : "数据文件夹"}</div>
           <div className="panel-body overflow-y-auto p-2">
             {isLoading && <p className="text-text-secondary">加载中...</p>}
@@ -222,7 +219,9 @@ export function ResourceFolderPage() {
           </div>
         </div>
 
-        <div className="viewer-panel flex flex-col overflow-hidden">{renderPreview()}</div>
+        <div className="viewer-panel flex h-[55vh] flex-col overflow-hidden lg:h-auto">
+          {renderPreview()}
+        </div>
       </div>
     </div>
   );

@@ -41,7 +41,7 @@ export function MpqFileTree({ archive, selectedPath, onSelectFile }: MpqFileTree
   const absPath = archivesQuery.data?.items.find((item) => item.rel_path === archive)?.abs_path;
 
   return (
-    <div className="card">
+    <div className="card [--tree-indent:10px] lg:[--tree-indent:14px]">
       <div className="card-header">
         <div className="min-w-0">
           <div className="card-title">档案内容</div>
@@ -189,7 +189,7 @@ function TreeLevel({
           <button
             key={entry.path}
             type="button"
-            style={{ paddingLeft: `${depth * 14 + 8}px` }}
+            style={{ paddingLeft: `calc(${depth} * var(--tree-indent) + 8px)` }}
             onClick={() => onSelectFile(entry.path)}
             className={cn(
               "flex w-full items-center gap-2 rounded-md py-1.5 pr-2 text-left font-mono text-xs cursor-pointer",
@@ -235,7 +235,7 @@ function DirNode({
     <div>
       <button
         type="button"
-        style={{ paddingLeft: `${depth * 14 + 4}px` }}
+        style={{ paddingLeft: `calc(${depth} * var(--tree-indent) + 4px)` }}
         onClick={() => setExpanded((prev) => !prev)}
         className="flex w-full items-center gap-1.5 rounded-md py-1.5 pr-2 text-left font-mono text-xs text-text-primary hover:bg-bg-hover cursor-pointer"
       >

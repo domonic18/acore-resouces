@@ -160,56 +160,58 @@ export function DashboardPage() {
             </Link>
           </div>
           <div className="card-body p-0">
-            <table className="data-table w-full">
-              <thead>
-                <tr>
-                  <th>资源</th>
-                  <th>类型</th>
-                  <th>星级/稀有度</th>
-                  <th>状态</th>
-                  <th>更新时间</th>
-                </tr>
-              </thead>
-              <tbody>
-                {recent.map((resource) => (
-                  <tr key={`${resource.resource_type}-${resource.id}`}>
-                    <td>
-                      <Link
-                        to={`/resources/${resource.resource_type}/${resource.id}`}
-                        className="name-cell"
-                      >
-                        <ResourceThumb resource={resource} />
-                        <div>
-                          <div className="resource-name">
-                            {resource.name || resource.model_folder}
-                          </div>
-                          <div className="resource-meta">
-                            id: {String(resource.id).padStart(4, "0")} · {resource.model_folder}
-                          </div>
-                        </div>
-                      </Link>
-                    </td>
-                    <td>
-                      <ResourceTypeBadge resource={resource} />
-                    </td>
-                    <td>{resourceCategory(resource) || resourceTier(resource) || "—"}</td>
-                    <td>
-                      <ResourceStatusBadge resource={resource} verbose />
-                    </td>
-                    <td className="text-text-tertiary">
-                      {resource.updated_at ? new Date(resource.updated_at).toLocaleString() : "—"}
-                    </td>
-                  </tr>
-                ))}
-                {recent.length === 0 && (
+            <div className="overflow-x-auto overscroll-x-contain">
+              <table className="data-table w-full">
+                <thead>
                   <tr>
-                    <td colSpan={5} className="py-8 text-center text-text-secondary">
-                      暂无资源
-                    </td>
+                    <th>资源</th>
+                    <th>类型</th>
+                    <th>星级/稀有度</th>
+                    <th>状态</th>
+                    <th>更新时间</th>
                   </tr>
-                )}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {recent.map((resource) => (
+                    <tr key={`${resource.resource_type}-${resource.id}`}>
+                      <td>
+                        <Link
+                          to={`/resources/${resource.resource_type}/${resource.id}`}
+                          className="name-cell"
+                        >
+                          <ResourceThumb resource={resource} />
+                          <div>
+                            <div className="resource-name">
+                              {resource.name || resource.model_folder}
+                            </div>
+                            <div className="resource-meta">
+                              id: {String(resource.id).padStart(4, "0")} · {resource.model_folder}
+                            </div>
+                          </div>
+                        </Link>
+                      </td>
+                      <td>
+                        <ResourceTypeBadge resource={resource} />
+                      </td>
+                      <td>{resourceCategory(resource) || resourceTier(resource) || "—"}</td>
+                      <td>
+                        <ResourceStatusBadge resource={resource} verbose />
+                      </td>
+                      <td className="text-text-tertiary">
+                        {resource.updated_at ? new Date(resource.updated_at).toLocaleString() : "—"}
+                      </td>
+                    </tr>
+                  ))}
+                  {recent.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="py-8 text-center text-text-secondary">
+                        暂无资源
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
 

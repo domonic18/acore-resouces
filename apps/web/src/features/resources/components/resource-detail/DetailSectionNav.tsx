@@ -9,10 +9,10 @@ interface DetailSectionNavProps {
 export function DetailSectionNav({ sections }: DetailSectionNavProps) {
   return (
     <nav className="detail-nav">
-      <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-wider text-text-tertiary">
+      <p className="mb-2 hidden px-3 text-[10px] font-bold uppercase tracking-wider text-text-tertiary lg:block">
         页面导航
       </p>
-      <div className="space-y-0.5">
+      <div className="flex gap-1 overflow-x-auto overscroll-x-contain lg:block lg:space-y-0.5 lg:overflow-visible">
         {sections.map((sectionId) => (
           <button
             key={sectionId}

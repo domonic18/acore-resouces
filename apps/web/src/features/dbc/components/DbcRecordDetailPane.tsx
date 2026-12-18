@@ -115,7 +115,7 @@ export function DbcRecordDetailPane({ file, recordId }: DbcRecordDetailPaneProps
                     <div
                       key={field.name}
                       className={cn(
-                        "flex items-start justify-between gap-3 rounded px-2 py-1.5",
+                        "flex flex-col gap-1 rounded px-2 py-1.5 sm:flex-row sm:items-start sm:justify-between sm:gap-3",
                         "odd:bg-white/[0.02]",
                       )}
                     >
@@ -126,7 +126,7 @@ export function DbcRecordDetailPane({ file, recordId }: DbcRecordDetailPaneProps
                         </span>
                       </span>
                       <span
-                        className="min-w-0 break-all text-right font-mono text-xs text-text-secondary"
+                        className="min-w-0 break-all text-left font-mono text-xs text-text-secondary sm:text-right"
                         title={formatValue(field.value)}
                       >
                         {formatValue(field.value)}

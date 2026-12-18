@@ -1,93 +1,14 @@
 import { useEffect, useState } from "react";
-import { KeyRound, Loader2, Plug, Save, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { useCanWrite } from "@/features/auth/hooks/useAuth";
 import {
   useAiConfig,
   useTestAiConfig,
   useUpdateAiConfig,
 } from "@/features/settings/hooks/useAiConfig";
+import { PRESETS } from "@/features/settings/lib/aiPresets";
+import { AiConfigActions } from "@/features/settings/components/AiConfigActions";
 import type { AiConfigUpdateRequest } from "@/shared/types";
-
-type AiProtocol = "openai" | "anthropic";
-
-interface PresetVariant {
-  protocol: AiProtocol;
-  baseUrl: string;
-  model: string;
-}
-
-const PRESETS: { label: string; variants: PresetVariant[] }[] = [
-  {
-    label: "智谱 GLM",
-    variants: [
-      {
-        protocol: "anthropic",
-        baseUrl: "https://open.bigmodel.cn/api/anthropic",
-        model: "glm-5.3",
-      },
-      {
-        protocol: "openai",
-        baseUrl: "https://open.bigmodel.cn/api/paas/v4",
-        model: "glm-5.3",
-      },
-    ],
-  },
-  {
-    label: "Kimi",
-    variants: [
-      {
-        protocol: "anthropic",
-        baseUrl: "https://api.moonshot.cn/anthropic",
-        model: "kimi-k3",
-      },
-      {
-        protocol: "openai",
-        baseUrl: "https://api.moonshot.cn/v1",
-        model: "kimi-k3",
-      },
-    ],
-  },
-  {
-    label: "DeepSeek",
-    variants: [
-      {
-        protocol: "anthropic",
-        baseUrl: "https://api.deepseek.com/anthropic",
-        model: "deepseek-chat",
-      },
-      {
-        protocol: "openai",
-        baseUrl: "https://api.deepseek.com/v1",
-        model: "deepseek-chat",
-      },
-    ],
-  },
-  {
-    label: "MiniMax",
-    variants: [
-      {
-        protocol: "anthropic",
-        baseUrl: "https://api.minimaxi.com/anthropic",
-        model: "MiniMax-M3",
-      },
-      {
-        protocol: "openai",
-        baseUrl: "https://api.minimaxi.com/v1",
-        model: "MiniMax-M3",
-      },
-    ],
-  },
-  {
-    label: "Ollama",
-    variants: [
-      {
-        protocol: "openai",
-        baseUrl: "http://localhost:11434/v1",
-        model: "qwen3:8b",
-      },
-    ],
-  },
-];
 
 export function AiConfigCard() {
   const { data, isLoading, isError } = useAiConfig();
@@ -267,7 +188,7 @@ export function AiConfigCard() {
                   </label>
                 )}
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-medium text-text-secondary">
                     请求超时（秒）
@@ -312,56 +233,25 @@ export function AiConfigCard() {
               </label>
             </div>
 
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={handleSave}
-                title={canWrite ? undefined : "仅管理员可修改 AI 配置"}
-                disabled={
-                  !canWrite ||
-                  savePending ||
-                  !baseUrl.trim() ||
-                  !model.trim() ||
-                  timeoutSeconds < 10 ||
-                  timeoutSeconds > 600 ||
-                  maxTokens < 256 ||
-                  maxTokens > 32000
-                }
-              >
-                {savePending ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" /> 保存中...
-                  </>
-                ) : (
-                  <>
-                    <Save className="h-4 w-4" /> 保存配置
-                  </>
-                )}
-              </button>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={handleTest}
-                disabled={testPending || !configured}
-                title={configured ? "向端点发送最小请求验证连通性" : "请先保存配置"}
-              >
-                {testPending ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" /> 测试中...
-                  </>
-                ) : (
-                  <>
-                    <Plug className="h-3.5 w-3.5" /> 测试连接
-                  </>
-                )}
-              </button>
-              {data.api_key_masked && (
-                <span className="ml-auto flex items-center gap-1 font-mono text-[11px] text-text-tertiary">
-                  <KeyRound className="h-3 w-3" /> {data.api_key_masked}
-                </span>
-              )}
-            </div>
+            <AiConfigActions
+              canWrite={canWrite}
+              saveDisabled={
+                !canWrite ||
+                savePending ||
+                !baseUrl.trim() ||
+                !model.trim() ||
+                timeoutSeconds < 10 ||
+                timeoutSeconds > 600 ||
+                maxTokens < 256 ||
+                maxTokens > 32000
+              }
+              savePending={savePending}
+              testPending={testPending}
+              configured={configured}
+              apiKeyMasked={data.api_key_masked}
+              onSave={handleSave}
+              onTest={handleTest}
+            />
 
             {update.isError && (
               <div className="rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">

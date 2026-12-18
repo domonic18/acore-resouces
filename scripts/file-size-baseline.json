@@ -1,12 +1,8 @@
 {
   "files": {
-    "apps/web/src/features/dbc/components/DbcRecordsPanel.tsx": 344,
-    "apps/web/src/features/mpq/components/MpqDbcViewer.tsx": 344,
     "apps/web/src/features/resources/components/resource-detail/CreatureDisplayInfoSection.tsx": 331,
-    "apps/web/src/features/resources/components/resource-detail/RelationshipGraph.tsx": 309,
-    "apps/web/src/features/resources/components/resource-detail/VehicleSection.tsx": 320,
     "apps/web/src/features/resources/lib/resourceList.ts": 339,
-    "apps/web/src/features/settings/components/AiConfigCard.tsx": 417,
+    "apps/web/src/features/settings/components/AiConfigCard.tsx": 307,
     "backend/app/patches/mount_builder/_release.py": 364,
     "backend/app/patches/mount_builder/_sql.py": 363,
     "backend/app/patches/workspace_cleaner.py": 391,

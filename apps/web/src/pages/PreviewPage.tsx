@@ -128,7 +128,7 @@ export function PreviewPage() {
 
       <div className="viewer-container">
         {/* Left: File Tree */}
-        <div className="viewer-panel">
+        <div className="viewer-panel max-h-[40vh] lg:max-h-none">
           <div className="panel-header">文件树</div>
           <div className="panel-body">
             {assets ? (
@@ -165,7 +165,7 @@ export function PreviewPage() {
         </div>
 
         {/* Center: Tabbed Viewer */}
-        <div className="viewer-panel">
+        <div className="viewer-panel order-first h-[60vh] lg:order-none lg:h-auto">
           <div className="panel-header flex items-center gap-2">
             {canShowModel && (
               <button

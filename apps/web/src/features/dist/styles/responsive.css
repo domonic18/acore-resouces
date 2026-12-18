@@ -49,4 +49,20 @@
   .dist-wow .md-body {
     font-size: 0.95rem;
   }
+
+  .dist-wow .md-body code {
+    word-break: break-all;
+  }
+
+  .dist-wow .md5-chip {
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  .dist-wow .md5-chip code {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
