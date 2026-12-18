@@ -1,0 +1,139 @@
+/* ---------- 历史补丁折叠 ---------- */
+
+.dist-wow .history-block {
+  margin-top: 1.7rem;
+  background: linear-gradient(180deg, rgba(24, 18, 10, 0.85), rgba(14, 11, 6, 0.9));
+  border: 1px solid var(--gold-border);
+  border-radius: 10px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+}
+
+.dist-wow .history-block summary {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.9rem 1.25rem;
+  font-size: 0.95rem;
+  letter-spacing: 0.14em;
+  color: var(--gold-soft);
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  transition: color 0.15s ease;
+}
+
+.dist-wow .history-block summary::-webkit-details-marker {
+  display: none;
+}
+
+.dist-wow .history-block summary::before {
+  content: "▸";
+  color: var(--gold-dark);
+  font-size: 0.8rem;
+  transition: transform 0.2s ease;
+}
+
+.dist-wow .history-block[open] summary::before {
+  transform: rotate(90deg);
+}
+
+.dist-wow .history-block summary:hover {
+  color: var(--gold);
+}
+
+.dist-wow .hist-count {
+  font-size: 0.72rem;
+  color: #b8a27a;
+  background: rgba(200, 169, 81, 0.1);
+  border: 1px solid rgba(200, 169, 81, 0.3);
+  border-radius: 999px;
+  padding: 0.05rem 0.55rem;
+}
+
+.dist-wow .history-list {
+  border-top: 1px solid rgba(200, 169, 81, 0.2);
+}
+
+.dist-wow .history-row {
+  display: grid;
+  grid-template-columns: 3rem 1fr auto;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.62rem 1.25rem;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.3);
+  transition: background 0.12s ease;
+}
+
+.dist-wow .history-row:last-child {
+  border-bottom: none;
+}
+
+.dist-wow .history-row:hover {
+  background: rgba(255, 209, 0, 0.045);
+}
+
+.dist-wow .hist-number {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--gold-dark);
+  text-align: center;
+}
+
+.dist-wow .hist-name {
+  font-family: inherit;
+  font-size: 0.88rem;
+  color: #e4d6b4;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+  border-bottom: 1px dotted rgba(200, 169, 81, 0.45);
+  word-break: break-all;
+  transition: color 0.15s ease;
+}
+
+.dist-wow .hist-name:hover {
+  color: var(--gold);
+}
+
+.dist-wow .hist-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.22rem;
+}
+
+.dist-wow .hist-chip {
+  font-size: 0.7rem;
+  color: #b8a27a;
+  white-space: nowrap;
+}
+
+.dist-wow .hist-actions {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.dist-wow .hist-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  font-size: 0.95rem;
+  color: var(--gold-soft);
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid #6a5426;
+  border-radius: 5px;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, filter 0.15s ease;
+}
+
+.dist-wow .hist-btn:hover {
+  color: var(--gold);
+  border-color: var(--gold-dim);
+  filter: brightness(1.15);
+}

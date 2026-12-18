@@ -30,7 +30,7 @@ apps/web/src/
 │   │   └── lib/          # 业务常量与纯函数（camelCase 文件名）
 │   ├── dbc/              # DBC 查看器
 │   ├── mpq/              # MPQ 查看器
-│   ├── dist/             # 分发页（含 lib/constants.ts、dist-wow.css）
+│   ├── dist/             # 分发页（含 lib/constants.ts、styles/ 样式分片，入口 dist-wow.css 只做 @import）
 │   ├── files/            # 资源目录树与预览
 │   ├── accounts/         # 账号管理（页面逻辑与组件）
 │   ├── auth/             # 登录态（横切层，hooks/useAuth、AuthContext）

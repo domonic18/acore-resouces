@@ -6,7 +6,7 @@ import { ExternalLink } from "lucide-react";
 import { ADDED_STATUS_OPTIONS, DEBUG_STATUS_OPTIONS } from "@/shared/resourceStatus";
 import type { AddedStatus, DebugStatus, Resource } from "@/shared/types";
 import { SPECIAL_FEATURE_META } from "../../lib/specialFeatures";
-import { PET_TYPES, NPC_TYPES } from "../../constants";
+import { PET_TYPES, NPC_TYPES } from "../../lib/constants/resourceTypes";
 import type { FormState } from "../../hooks/useResourceForm";
 
 interface BasicInfoSectionProps {
