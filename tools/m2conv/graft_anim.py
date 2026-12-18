@@ -121,7 +121,7 @@ def retime(
 def half_cycle(
     times: list[int], values: list[bytes], donor_len: int
 ) -> tuple[list[int], list[bytes], int]:
-    """Closed first half of a donor loop: keys before the midpoint plus a closing key.
+    """Return the closed first half of a donor loop: keys before the midpoint plus a closing key.
 
     Returns (times, values, donor_len) unchanged when the loop is too short to halve.
     """
@@ -132,7 +132,7 @@ def half_cycle(
     return [t for t, _ in kept] + [mid], [v for _, v in kept] + [values[0]], mid
 
 
-def build_rotation_track(
+def build_rotation_track(  # noqa: PLR0913  # 逐轨道构建需要宿主/供体/序列表等参数显式传入
     ap: Appender,
     donor_raw: bytes,
     donor_bone: int,
@@ -168,11 +168,12 @@ def build_rotation_track(
 
 
 def sequence_len(raw: bytes, seq_idx: int) -> int:
+    """返回指定序列记录的时长（毫秒）。"""
     _, o = L.arr(raw, L.Header.ANIMATIONS)
     return L.u32(raw, o + L.STRIDE_ANIM * seq_idx + L.ANIM_LENGTH)
 
 
-def apply_bone_animation(
+def apply_bone_animation(  # noqa: PLR0913  # 公共入口参数由 spec 与调用方直接指定
     ap: Appender,
     donor_raw: bytes,
     bone_map: dict[int, int],

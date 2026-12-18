@@ -13,26 +13,53 @@ packages = ["m2conv"]
 package-dir = {m2conv = "."}
 package-data = {m2conv = ["py.typed"]}
 
-# 门禁镜像 backend 的机械规则族；D / ANN / PL / C90 等需要全量注释与拆分的族
-# 随 P8（repair-anim-stand 并入 + 补测试）一次到位
+# 门禁镜像 backend 的规则族（docs/arch/07 §7.1）
 [tool.ruff]
 line-length = 100
 target-version = "py311"
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "N", "B", "UP", "C4", "SIM", "PTH", "PERF", "RET", "RUF"]
-ignore = ["RUF001", "RUF002", "RUF003"] # 中文字符串标点
+select = [
+    "E", "F", "I", "N", "W", "UP", "B", "C4", "SIM", "RET", "RSE", "ARG", "PTH",
+    "FURB", "G", "RUF", "PL", "C90", "D", "ANN", "EM", "TRY", "PERF", "PIE", "T20",
+]
+ignore = [
+    "RUF001", "RUF002", "RUF003",  # 中文字符串标点，项目级放行
+    "COM812", "ISC001",            # 与 ruff format 冲突
+    "D415",                        # 中文句号「。」
+    "D107",                        # 构造参数记在类 docstring 中（Google 惯例）
+    "EM101", "EM102", "TRY003",    # 领域 *Error 类承载类别，消息允许 f-string
+    "ANN401",                      # 与 mypy 显式 Any 口径一致
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.isort]
+known-first-party = ["m2conv"]
 
 [tool.ruff.lint.per-file-ignores]
 "*.py" = [
     "N812", # `from . import layout as L`：二进制布局代码统一用 L.OFF_X / L.STRIDE_X 读偏移表
     "B905", # zip 按最短截断是有意语义：比较两个模型的 diff、权重数组长度可不同
 ]
+"tests/**" = ["D", "ANN", "PLR2004", "SLF001", "ARG", "PLC0415", "C90", "PLR09", "T201"] # 测试夹具按用例编排，手动脚本直接打印
+# 命令行入口的 print 即用户可见输出（stdlib argparse 工具，不引入 rich/typer）
+"cli.py" = ["T201"]
+"flyseq.py" = ["T201"]
+"graft.py" = ["T201"]
+"repair_anim_stand/runner.py" = ["T201"]
 
 [tool.mypy]
 python_version = "3.11"
 exclude = ["tests"]
-check_untyped_defs = true
+warn_return_any = true
+warn_unused_configs = true
 warn_unused_ignores = true
 warn_redundant_casts = true
 warn_unreachable = true
+disallow_untyped_defs = true
+disallow_any_generics = true

@@ -14,10 +14,12 @@ BATCH_FLAG_NO_TRAIL = 0x100
 
 
 def submesh_fields(rec: bytes) -> tuple[int, ...]:
+    """把子网格记录头部解包为 10 个 u16 字段。"""
     return struct.unpack_from("<10H", rec)
 
 
 def batch_fields(rec: bytes) -> tuple[int, ...]:
+    """把批次记录解包为 12 个 u16 字段。"""
     return struct.unpack_from("<12H", rec)
 
 
@@ -28,6 +30,8 @@ def trail_index(batches: list[bytes], batch_idx: int) -> int:
 
 @dataclass
 class SkinTables:
+    """SKIN 文件的原始表集合，按原顺序解析、追加并序列化回去。"""
+
     lookup: list[int]
     indices: list[int]
     aux: list[int]
@@ -39,6 +43,7 @@ class SkinTables:
 
     @classmethod
     def parse(cls, raw: bytes) -> SkinTables:
+        """从 SKIN 文件字节解析出各表原始数据，魔数不符时抛出 ValueError。"""
         if raw[:4] != SKIN_MAGIC:
             raise ValueError(f"not a skin file: {raw[:4]!r}")
         n_trail, o_trail = struct.unpack_from("<II", raw, 0x30)
@@ -68,9 +73,10 @@ class SkinTables:
         )
 
     def windows(self) -> list[tuple[int, int]]:
+        """返回每个子网格的骨骼组合窗口 (bone_combo_index, 窗口结束位置)。"""
         return [(f[7], f[7] + f[6]) for f in (submesh_fields(s) for s in self.submeshes)]
 
-    def add_group(
+    def add_group(  # noqa: PLR0913  # 一组固定六段数据，保持调用方关键字签名不变
         self,
         lookup: list[int],
         aux: list[int],
@@ -79,6 +85,7 @@ class SkinTables:
         batch: bytes,
         trail: bytes,
     ) -> None:
+        """向各表追加一组数据：lookup/aux/indices 与子网格、批次、可选 trail。"""
         self.lookup += lookup
         self.aux += aux
         self.indices += indices
@@ -88,6 +95,7 @@ class SkinTables:
             self.trail.append(trail)
 
     def serialize(self) -> bytes:
+        """按解析时的顺序把各表写回 SKIN 文件字节。"""
         out = bytearray(HEADER_SIZE)
         out[:4] = SKIN_MAGIC
 

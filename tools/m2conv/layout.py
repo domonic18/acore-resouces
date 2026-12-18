@@ -19,6 +19,8 @@ NONE = 0xFFFF
 
 # Header table fields: (count_offset, ofs_offset). All counts/offsets are u32 pairs.
 class Header:
+    """MD20 头部各表的 (count_offset, ofs_offset) 字段偏移；所有 count/offset 均为 u32 对。"""
+
     NAME = 0x08
     GLOBAL_FLAGS = 0x10
     GLOBAL_SEQUENCES = 0x14
@@ -116,26 +118,32 @@ STRIDE_TRACK = 20
 
 
 def u16(data: bytes | bytearray, off: int) -> int:
+    """读取 u16。"""
     return int(struct.unpack_from("<H", data, off)[0])
 
 
 def i16(data: bytes | bytearray, off: int) -> int:
+    """读取 i16。"""
     return int(struct.unpack_from("<h", data, off)[0])
 
 
 def u32(data: bytes | bytearray, off: int) -> int:
+    """读取 u32。"""
     return int(struct.unpack_from("<I", data, off)[0])
 
 
 def i32(data: bytes | bytearray, off: int) -> int:
+    """读取 i32。"""
     return int(struct.unpack_from("<i", data, off)[0])
 
 
 def f32(data: bytes | bytearray, off: int) -> float:
+    """读取 f32。"""
     return float(struct.unpack_from("<f", data, off)[0])
 
 
 def f32x3(data: bytes | bytearray, off: int) -> tuple[float, float, float]:
+    """读取 3 个 f32（三维向量）。"""
     x, y, z = struct.unpack_from("<3f", data, off)
     return float(x), float(y), float(z)
 

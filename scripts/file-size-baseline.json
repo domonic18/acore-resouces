@@ -12,7 +12,6 @@
     "backend/app/patches/workspace_cleaner.py": 391,
     "backend/app/preview/m2_reader.py": 405,
     "backend/app/resources/asset_closure.py": 458,
-    "backend/app/resources/validation.py": 454,
-    "tools/m2conv/graft.py": 511
+    "backend/app/resources/validation.py": 454
   }
 }
