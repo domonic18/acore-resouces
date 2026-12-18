@@ -70,7 +70,7 @@ Agent
   ├──► CLI 工具层（backend/app/cli/）       —— 主要入口
   │      │
   │      ▼
-  ├──► Python API 层（backend/app/services/）
+  ├──► Python 服务层（backend/app/{resources,patches,audit,…}/）
   │      │
   │      ▼
   └──► 数据层（YAML 文件 + SQLite 缓存 + DBC 子模块）
@@ -237,7 +237,7 @@ Agent 收到修改指令
    ↓
 调用 CLI resource validate 校验关联一致性 + 重复 ID
    ↓
-CLI / resource_store 自动同步 SQLite 与 registry.json
+CLI / resources/store 自动同步 SQLite 与 registry.json
    ↓
 （可选）在 Web 前端查看效果或 git diff 审查变更
 ```
@@ -356,7 +356,7 @@ for f in Path('data/resources/mounts').glob('*.yaml'):
 
 ### 6.2 批量修改字段并同步 SQLite
 
-直接修改 YAML 后，调用 CLI 触发 `resource_store.save_resource()` 重建 SQLite 缓存：
+直接修改 YAML 后，调用 CLI 触发 `resources/store.py` 的 `save_resource()` 重建 SQLite 缓存：
 
 ```bash
 uv run --project backend python -m app.cli resource validate --type mount

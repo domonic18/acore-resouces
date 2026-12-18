@@ -44,7 +44,7 @@ model: sonnet
 ```bash
 cd backend && uv run python -c "
 from app.resources.store import list_resources
-from app.services.patch_exporter import create_patch_job
+from app.patches.exporter import create_patch_job
 
 # —— 按用户条件逐项组装（未在命令行给出的条件不要加）——
 STAR  = '四星'        # --star

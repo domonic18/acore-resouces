@@ -82,13 +82,15 @@ def resolve_texture_files(
 - `core/`：横切基础 —— `config.py`、`json_io.py`、`errors.py`（`AppError` 基类）、`paths.py`（工作区/发布区路径与批次命名单一来源）、`path_display.py`。
 - `dbc/`（叶子）：`registry.py`（DBC 表注册表）、`reader.py`、`query.py`、`annotation.py`、`constants.py`（`CUSTOM_ITEM_MIN_ENTRY` 等，`Item.dbc` 自定义段下界唯一真相源）。
 - `preview/`：`.m2`/`.blp` 解析与模型/贴图预览（含 `texture_variations.py` 贴图替换槽映射）；不依赖任何业务域。
-- `resources/`：`store.py`（YAML 主存储）、`repository.py`（SQLite 查询缓存）、`update.py`、`validation.py`、`importer.py`、`import_check.py`、`mount_flow.py`、`changelog.py`、`asset_closure.py`。
+- `resources/`：`store.py`（YAML 主存储）、`repository.py`（SQLite 查询缓存）、`update.py`、`validation.py`、`importer.py`、`import_check.py`、`changelog.py`、`asset_closure.py`。
+- `patches/`：补丁域 —— `store.py`（任务/批次索引）、`errors.py`、`context.py`（`JobContext` 与 job 发现）、`plans.py`、`artifacts.py`、`batches.py`、`lineup.py`、`publisher.py`、`dist_site.py`、`workspace_cleaner.py`、`sql_parsing.py`、`build_log.py`、`audit_report.py`、`icon_infra.py`、`mpq_inspector.py`、`mpq_obfuscator.py`；子包 `exporter/`（DBC/SQL 计划与 job CRUD）、`mount_builder/`（坐骑补丁构建，包内 `_*.py` 只经 `__init__` 门面）、`db_applier/`、`dbc_merge/`、`client_state/`。
+- `audit/`：审计域（只读组合资源与补丁状态）—— `mount.py`、`mount_view.py`、`mount_flow.py`、`patch.py`、`compare.py`、`reports.py`。
 - `auth/`：`service.py`（自建账号）、`throttle.py`（登录限流）、`security.py`（JWT 中间件）。
 - `ai/`：`service.py`（LLM 配置）。
 - `wowhead/`：`wowhead.py`、`jobs.py`；`wago/`：`client.py`、`models.py`。
 - `api/`：薄路由；`get_db` / `get_current_user` / `require_admin` 一律经 `api/deps.py` 再导出，路由禁止直接 import `app.db`。
 - `cli/`：Typer 命令；`db/`、`models/`、`schemas/`：会话、ORM、Pydantic 模型。
-- `services/`：仍承载补丁构建（`mount_patch_builder/`）、导出/发布、审计与客户端状态等模块（P3b 迁出到 `patches/`、`audit/`）。
+- 分层依赖单向（`api > audit > patches > resources > 领域叶子 > 基础`），由 `uv run lint-imports` 守卫，全貌见根目录 `docs/arch/07` §1.2。
 
 ### 数据存储分层
 
@@ -184,7 +186,7 @@ uv add --group dev <package>
   `app/auth/throttle.py` 按用户名（casefold）计 10 次失败 / 300s 窗口，超限
   抛 `LoginThrottledError` → 429 + `Retry-After`；用户名不存在时用 `_DUMMY_HASH`
   做一次等价 bcrypt 校验，不泄露「账号是否存在」的时序信号。
-- **补丁分发**（`services/dist_site.py` + `api/dist.py`）：发布即上架——`publish`
+- **补丁分发**（`patches/dist_site.py` + `api/dist.py`）：发布即上架——`publish`
   把 MPQ 移入 `workspace/dist/{批次}/` 并写 manifest 补丁编号（正式补丁统一
   `patch-zhCN-6.mpq`，严禁 7/8/9；`publish` 只接受 `patch build --release` 产出的
   `mode: production` 批次，调试批次与无 mode 的历史批次一律拒绝；未发布的发布批次
@@ -207,7 +209,7 @@ uv add --group dev <package>
   正式补丁基线 = `workspace/baseline/` publish 滚动快照 + dist 现存批次，
   `client_state` 的 listing/表缓存按标签自动淘汰旧变体（不随发版累积），
   全链路见 `docs/arch/05DBC维护与同步方案.md` §16.2。
-- **调试/发布分层**（`mount_patch_builder`，`docs/arch/06`）：YAML 状态是唯一的门——
+- **调试/发布分层**（`patches/mount_builder`，`docs/arch/06`）：YAML 状态是唯一的门——
   调试构建（`patch build`）只产出 staging 批次，SQL 只落
   `workspace/patch-jobs/<job>/sql/`，经 `patch db-apply --job mount_NNNN --execute`
   直连测试库（`--revert` 回滚）；发布区（模块 `mounts/` SQL、wow-dbc 工作区、阵容）

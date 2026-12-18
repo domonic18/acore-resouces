@@ -306,7 +306,7 @@
 > 现状：坐骑的 DBC/SQL **不需要手工编辑**。真相源是
 > `data/resources/mounts/{id}.yaml`，管线从 YAML 生成全部 DBC 记录与 SQL。
 > 下面是「YAML 字段 → 产出目标」的映射表，字段定义见
-> `backend/app/services/patch_exporter.py`。
+> `backend/app/patches/exporter/`。
 
 #### YAML → 产出目标映射
 
