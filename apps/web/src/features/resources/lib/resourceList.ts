@@ -1,7 +1,7 @@
 import type { Resource } from "@/shared/types";
 import { z } from "zod";
 import { ADDED_STATUS_OPTIONS, DEBUG_STATUS_OPTIONS } from "@/shared/resourceStatus";
-import { resourceFeatures, resourceTier } from "@/shared/resourceTypes";
+import { compareTier, resourceFeatures, resourceTier } from "@/shared/resourceTypes";
 import { extractWowheadId } from "./idOrigin";
 import { getMissingRequiredFields } from "../requiredFields";
 import { SPECIAL_FEATURE_META } from "./specialFeatures";
@@ -129,36 +129,27 @@ export function getEndOfDay(date: Date): Date {
 
 export type DatePresetKey = "yesterday" | "today" | "last7days";
 
+function singleDayRange(offsetDays: number): { start: string; end: string } {
+  const date = new Date();
+  date.setDate(date.getDate() + offsetDays);
+  const value = formatDateInputValue(date);
+  return { start: value, end: value };
+}
+
 export const DATE_PRESETS: {
   value: DatePresetKey;
   label: string;
   getRange: () => { start: string; end: string };
 }[] = [
-  {
-    value: "yesterday",
-    label: "昨日",
-    getRange: () => {
-      const date = new Date();
-      date.setDate(date.getDate() - 1);
-      const value = formatDateInputValue(date);
-      return { start: value, end: value };
-    },
-  },
-  {
-    value: "today",
-    label: "今天",
-    getRange: () => {
-      const value = formatDateInputValue(new Date());
-      return { start: value, end: value };
-    },
-  },
+  { value: "yesterday", label: "昨日", getRange: () => singleDayRange(-1) },
+  { value: "today", label: "今天", getRange: () => singleDayRange(0) },
   {
     value: "last7days",
     label: "最近7天",
     getRange: () => {
-      const end = formatDateInputValue(new Date());
       const startDate = new Date();
       startDate.setDate(startDate.getDate() - 6);
+      const end = formatDateInputValue(new Date());
       return { start: formatDateInputValue(startDate), end };
     },
   },
@@ -189,7 +180,15 @@ export function matchesUpdatedAtFilter(
 }
 
 export function sortResources(items: Resource[], key: SortKey, order: SortOrder): Resource[] {
-  const sorted = [...items].sort((a, b) => {
+  const direction = order === "asc" ? 1 : -1;
+  return [...items].sort((a, b) => {
+    if (key === "tier") {
+      const tierA = resourceTier(a) ?? "";
+      const tierB = resourceTier(b) ?? "";
+      // 未设置星级始终排在最后，不随升降序翻转
+      if (!tierA || !tierB) return tierA === tierB ? 0 : tierA ? -1 : 1;
+      return compareTier(tierA, tierB) * direction;
+    }
     let comparison = 0;
     switch (key) {
       case "id":
@@ -201,9 +200,6 @@ export function sortResources(items: Resource[], key: SortKey, order: SortOrder)
       case "resource_type":
         comparison = a.resource_type.localeCompare(b.resource_type);
         break;
-      case "tier":
-        comparison = (resourceTier(a) ?? "").localeCompare(resourceTier(b) ?? "");
-        break;
       case "drop":
         comparison = formatDrop(a.drop).localeCompare(formatDrop(b.drop));
         break;
@@ -214,9 +210,8 @@ export function sortResources(items: Resource[], key: SortKey, order: SortOrder)
         comparison = new Date(a.updated_at || 0).getTime() - new Date(b.updated_at || 0).getTime();
         break;
     }
-    return comparison;
+    return comparison * direction;
   });
-  return order === "asc" ? sorted : sorted.reverse();
 }
 
 export function pageButtons(total: number, current: number): (number | "...")[] {

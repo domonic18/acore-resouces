@@ -14,7 +14,7 @@ export function ConflictDetailRow({ resource, colSpan, onClose }: ConflictDetail
   const issues = resource.duplicate_issues ?? [];
   return (
     <tr key={`${resource.resource_type}-${resource.id}-conflicts`}>
-      <td colSpan={colSpan}>
+      <td colSpan={colSpan} className="whitespace-normal">
         <div className="bg-danger/5 px-4 py-3">
           <div className="flex items-center justify-between">
             <h4 className="text-sm font-semibold text-danger">重复 ID 冲突详情</h4>

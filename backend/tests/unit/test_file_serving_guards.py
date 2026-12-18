@@ -45,6 +45,14 @@ class TestSpaFallback:
         assert response.status_code == 200
         assert "index" in response.text
 
+    def test_index_is_revalidated_and_hashed_assets_are_immutable(
+        self, static_app: TestClient
+    ) -> None:
+        assert static_app.get("/").headers["cache-control"] == "no-cache"
+        assert static_app.get("/resources/mount/1").headers["cache-control"] == "no-cache"
+        asset = static_app.get("/assets/app.js")
+        assert asset.headers["cache-control"] == "public, max-age=31536000, immutable"
+
     @pytest.mark.parametrize(
         "path",
         [

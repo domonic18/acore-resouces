@@ -60,6 +60,17 @@ def health() -> HealthOut:
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 
+def _static_cache_headers(relative: str) -> dict[str, str]:
+    """静态出口缓存策略：带哈希的 assets 长缓存，index.html 每次协商。
+
+    否则浏览器按 Last-Modified 启发式长缓存 index.html，发版后仍加载旧版
+    JS/CSS（手机端曾出现旧桌面布局缓存不更新的问题）。
+    """
+    if relative.startswith("assets/"):
+        return {"Cache-Control": "public, max-age=31536000, immutable"}
+    return {"Cache-Control": "no-cache"}
+
+
 def _register_spa_route(app: FastAPI, static_root: Path) -> None:
     """注册 SPA 回退路由：静态目录内的文件原样返回，其余回退 index.html。
 
@@ -75,8 +86,9 @@ def _register_spa_route(app: FastAPI, static_root: Path) -> None:
         """优先返回静态目录内的文件，否则回退到 index.html。"""
         target = (static_root / full_path).resolve()
         if target != static_root and target.is_relative_to(static_root) and target.is_file():
-            return FileResponse(target)
-        return FileResponse(static_root / "index.html")
+            relative = target.relative_to(static_root).as_posix()
+            return FileResponse(target, headers=_static_cache_headers(relative))
+        return FileResponse(static_root / "index.html", headers=_static_cache_headers("index.html"))
 
 
 if _STATIC_DIR.is_dir():

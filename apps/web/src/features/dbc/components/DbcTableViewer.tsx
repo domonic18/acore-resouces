@@ -39,7 +39,7 @@ export function DbcTableViewer({
     compareMode ? recordId === compareA || recordId === compareB : recordId === selectedRecordId;
 
   return (
-    <div className="overflow-x-auto">
+    <div className="table-scroll">
       <table className="data-table w-full">
         <thead>
           <tr>
