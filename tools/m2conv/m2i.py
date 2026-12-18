@@ -1,8 +1,7 @@
-"""m2i intermediate format (M2Mod) reader/writer, pinned to version 8.1.
+"""m2i 中间格式（M2Mod）读写器，固定支持 8.1 版。
 
-Byte layout verified against LunNova/blender-m2i-scripts fork (both import and
-export sides read/written identically). Only 8.x is supported: 4.x lacks the
-second UV set, which mount models require.
+字节布局已对照 LunNova/blender-m2i-scripts 分叉版验证（导入与导出两侧读写一致）。
+仅支持 8.x：4.x 缺少坐骑模型所需的第二套 UV。
 """
 
 from __future__ import annotations

@@ -1,8 +1,8 @@
-"""m2conv CLI — probe / to-m2i / apply / diff / selftest / flyseq / repair-anim-stand.
+"""m2conv CLI —— probe / to-m2i / apply / diff / selftest / flyseq / repair-anim-stand。
 
-Run (repo root or anywhere):
+运行（仓库根目录或任意位置）：
     PYTHONPATH=<repo>/tools python3 -m m2conv <command> ...
-Pure stdlib, no venv needed.
+纯标准库，无需 venv。
 """
 
 from __future__ import annotations
@@ -147,7 +147,7 @@ def cmd_diff(args: argparse.Namespace) -> int:
 def cmd_selftest(  # noqa: C901, PLR0912  # 往返校验逐段对比，保持单函数报告顺序
     args: argparse.Namespace,
 ) -> int:
-    """Roundtrip identity check: M2 -> m2i -> read back, compare logically."""
+    """往返恒等校验：M2 → m2i → 读回后按逻辑比较。"""
     f, warnings = m2_to_m2i(args.m2, args.out)
     g = read_m2i(args.out)
     problems = []
@@ -193,18 +193,18 @@ def cmd_selftest(  # noqa: C901, PLR0912  # 往返校验逐段对比，保持单
 
 
 def cmd_flyseq(args: argparse.Namespace) -> int:
-    """Repurpose unreachable host sequences as Fly* and re-graft the wing tracks around them."""
+    """把不可达的宿主序列改作 Fly*，并在其周围重新嫁接扇翅轨道。"""
     try:
         report = run_flyseq(FlySpec.load(args.spec))
-    except (FlyseqError, GraftAnimError) as e:
-        print(f"error: {e}", file=sys.stderr)
+    except (FlyseqError, GraftAnimError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
         return 1
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0
 
 
 def cmd_repair_anim_stand(args: argparse.Namespace) -> int:
-    """Scan/fix 0x130 group headers and missing stand animations (animID=0)."""
+    """扫描/修复 0x130 组头与缺失的站立动画（animID=0）。"""
     return repair_anim_stand(
         args.path,
         apply=args.apply,

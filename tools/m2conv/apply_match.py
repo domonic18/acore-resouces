@@ -22,9 +22,9 @@ VertexSignature = tuple[
 
 
 def _vertex_signature(v: Vertex | M2IVertex) -> VertexSignature:
-    """Roundtrip-stable vertex identity: quantized UVs + bone indices + weight presence.
+    """往返稳定的顶点身份：量化 UV + 骨骼索引 + 权重存在性。
 
-    Accepts both model.Vertex (uv1/uv2/bone_indices) and m2i.M2IVertex (tex/tex2/bones).
+    同时接受 model.Vertex（uv1/uv2/bone_indices）与 m2i.M2IVertex（tex/tex2/bones）。
     """
     if isinstance(v, Vertex):
         uv1, uv2, bones, weights = v.uv1, v.uv2, v.bone_indices, v.weights
@@ -99,7 +99,7 @@ def match_vertices(
     m2i_verts: Sequence[M2IVertex],
     submesh_index: int,
 ) -> dict[int, int]:
-    """Map each m2i vertex to one original local vertex index. Raises ApplyError."""
+    """把每个 m2i 顶点映射到唯一一个原局部顶点索引。失败抛 ApplyError。"""
     n = len(orig_verts)
     if len(m2i_verts) != n:
         raise ApplyError(

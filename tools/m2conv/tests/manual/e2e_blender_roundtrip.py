@@ -1,25 +1,23 @@
-"""Headless Blender roundtrip E2E for m2conv (manual — not wired into CI).
+"""m2conv 的无头 Blender 往返端到端脚本（手工运行 —— 未接入 CI）。
 
-Environment-dependent: needs the Blender.app binary and a checkout of the
-LunNova/blender-m2i-scripts fork. Run the full chain:
+依赖环境：需要 Blender.app 二进制以及 LunNova/blender-m2i-scripts 分叉仓库的检出。运行完整链路：
 
     # 1) M2 -> m2i
     PYTHONPATH=tools python3 -m m2conv.cli to-m2i <model.m2> /tmp/in.m2i
 
-    # 2) headless Blender roundtrip (optionally move attachments)
+    # 2) 无头 Blender 往返（可选移动挂点）
     blender --background --factory-startup \
         --python tools/m2conv/tests/manual/e2e_blender_roundtrip.py -- \
         /tmp/in.m2i /tmp/out.m2i [ATTACH_ID dx dy dz ...]
 
-    # 3) merge back and verify
+    # 3) 回并并校验
     PYTHONPATH=tools python3 -m m2conv.cli apply <model.m2> /tmp/out.m2i
     PYTHONPATH=tools python3 -m m2conv.cli diff <model.orig.m2> <model.m2>
 
-Attachment deltas are WoW-space: dx=forward(+x), dy=left(+y), dz=up(+z);
-the script translates them to Blender empty location axes.
+挂点增量是 WoW 空间：dx=前(+x)，dy=左(+y)，dz=上(+z)；
+脚本会将其换算为 Blender 空物体的位置轴。
 
-M2I_SCRIPTS_DIR env var points at the fork checkout (default /tmp/m2i-scripts).
-"""
+环境变量 M2I_SCRIPTS_DIR 指向分叉仓库检出目录（默认 /tmp/m2i-scripts）。"""
 
 import os
 import sys

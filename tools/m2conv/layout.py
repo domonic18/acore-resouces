@@ -1,6 +1,6 @@
-"""M2 v264 (WotLK 3.3.5a) binary layout constants and low-level readers.
+"""M2 v264（WotLK 3.3.5a）二进制布局常量与底层读取函数。
 
-All offsets/strides validated against the live mount corpus (612 files, 2026-12-10).
+全部偏移/步长均用实机坐骑语料（612 个文件，2026-12-10）验证过。
 """
 
 from __future__ import annotations
@@ -149,12 +149,12 @@ def f32x3(data: bytes | bytearray, off: int) -> tuple[float, float, float]:
 
 
 def arr(data: bytes | bytearray, off: int) -> tuple[int, int]:
-    """Read an M2Array field: (count, offset) u32 pair."""
+    """读取 M2Array 字段：(count, offset) 的 u32 对。"""
     return u32(data, off), u32(data, off + 4)
 
 
 def sequence_record(data: bytes | bytearray, base: int) -> tuple[int, int, int, float, int]:
-    """Decode one animation sequence record: (id, variation, length_ms, moving_speed, flags)."""
+    """解码一条动画序列记录：(id, variation, length_ms, moving_speed, flags)。"""
     return (
         u16(data, base + ANIM_ID),
         u16(data, base + ANIM_VARIATION),
@@ -165,11 +165,11 @@ def sequence_record(data: bytes | bytearray, base: int) -> tuple[int, int, int, 
 
 
 def is_external_sequence(flags: int) -> bool:
-    """Whether the client loads the sequence's track data from an external .anim file."""
+    """客户端是否从外部 .anim 文件加载该序列的轨道数据。"""
     return flags & SEQUENCE_EXTERNAL_ANIM_MASK == 0
 
 
 def read_nulstr(data: bytes | bytearray, off: int, count: int) -> str:
-    """Read a NUL-terminated string stored with explicit byte count."""
+    """读取一个带显式字节数的 NUL 结尾字符串。"""
     raw = data[off : off + count]
     return raw.split(b"\x00", 1)[0].decode("utf-8", "replace")

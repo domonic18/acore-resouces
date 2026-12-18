@@ -1,16 +1,12 @@
-"""m2i -> M2 v264 merge-back (apply).
+"""m2i → M2 v264 回并（apply）。
 
-Strategy: append-writer. Existing tables are never moved (embedded animation
-data keeps valid offsets); vertex/bone/attachment records are patched in
-place. Only a changed attachment id-set triggers a table rebuild at EOF with
-header 0xF0/0xF8 re-pointed.
+策略：只追加写。既有表永不移动（内嵌动画数据保持有效偏移）；顶点/骨骼/挂点记录
+就地修补。只有挂点 id 集合发生变化时才在文件尾重建表，并重指头部 0xF0/0xF8。
 
-v1 scope (by design):
-- patches: vertex pos/weights/bones, bone pivot/parent/flags/submesh/crc,
-  attachment bone/pos
-- does NOT patch: normals, UVs, tracks, materials, batches, skin file,
-  bounding volumes (stale bbox warning emitted)
-- refuses: bone count change, per-submesh vertex count change
+v1 范围（刻意限定）：
+- 修补：顶点位置/权重/骨骼、骨骼 pivot/parent/flags/submesh/crc、挂点 bone/pos
+- 不修补：法线、UV、轨道、材质、批次、skin 文件、包围盒（发出过期 bbox 警告）
+- 拒绝：骨骼数变化、单子网格顶点数变化
 """
 
 from __future__ import annotations
@@ -47,10 +43,10 @@ def _check_triangles(
     mapping: dict[int, int],
     m2i_mesh: M2IMesh,
 ) -> None:
-    """Mapped triangle multiset must equal the original local triangle multiset.
+    """映射后的三角形多重集必须等于原局部三角形多重集。
 
-    skin.indices hold GLOBAL skin-vertex indices; the local form subtracts
-    the submesh vertex_start (validated corpus-wide, 612 files).
+    skin.indices 存的是全局 skin 顶点索引；局部形式减去子网格 vertex_start
+    （全语料验证，612 个文件）。
     """
     orig: set[tuple[int, ...]] = set()
     for k in range(submesh.index_start, submesh.index_start + submesh.index_count, 3):
@@ -71,10 +67,10 @@ def _rig_changed(
     new_weights: tuple[int, ...],
     new_bones: tuple[int, ...],
 ) -> bool:
-    """True unless the change is pure weight-renormalization noise.
+    """除非改动是纯权重重归一化噪声，否则返回 True。
 
-    The fork exporter recomputes weights as int(w/sum*255) then tops up to
-    255, so an untouched vertex drifts by ±1 per component with equal sum.
+    分叉版导出器先按 int(w/sum*255) 重算权重再补齐到 255，因此未改动的顶点
+    各分量会漂移 ±1 且总和不变。
     """
     if tuple(orig_bones) != tuple(new_bones):
         return True
@@ -179,7 +175,7 @@ def _attachment_ofs(model: M2Model, record_index: int) -> int:
 def _rebuild_attachments(
     model: M2Model, attachments: list[M2IAttachment], report: ApplyReport
 ) -> None:
-    """Attachment id-set changed: append new records + lookup at EOF, re-point header."""
+    """挂点 id 集合变化：在文件尾追加新记录与查找表，并重指头部。"""
     raw = model.raw
     orig_by_id = {a.id: a for a in model.attachments}
     rec_ofs = (len(raw) + 3) & ~3
@@ -206,7 +202,7 @@ def _rebuild_attachments(
 
 
 def apply_m2i(m2_path: str | Path, m2i_path: str | Path) -> ApplyReport:
-    """Merge an (edited) m2i back into the original M2 file. Returns ApplyReport."""
+    """将（编辑过的）m2i 回并到原 M2 文件。返回 ApplyReport。"""
     model = read_m2(m2_path)
     m2i = read_m2i(m2i_path)
     report = ApplyReport()

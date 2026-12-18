@@ -1,24 +1,24 @@
-"""Repurpose unreachable host sequences as Fly* animations; re-graft the wing flap tracks.
+"""把不可达的宿主序列改作 Fly* 动画；重新嫁接扇翅轨道。
 
-The wing flap tracks are re-grafted around the repurposed sequences.
+扇翅轨道围绕被改作的序列重新嫁接。
 
-Usage: PYTHONPATH=tools python3 -m m2conv.flyseq spec.json
+用法：PYTHONPATH=tools python3 -m m2conv.flyseq spec.json
        PYTHONPATH=tools python3 -m m2conv.cli flyseq spec.json
-Spec keys:
+Spec 键：
   host_m2, donor_m2, [backup], [out_m2]
-  bone_map {donor_bone: host_bone}           grafted bones whose rotation tracks get rebuilt
-  default_anim                               donor id for embedded sequences not in anim_map
-  anim_map {host_id: donor_id}               donor id per host sequence id (repurposed ids included)
-  half_cycles [host_id, ...]                 closed first half of the donor loop (short host loops)
+  bone_map {donor_bone: host_bone}           需要重建旋转轨道的嫁接骨骼
+  default_anim                               不在 anim_map 中的内嵌序列所用供体 id
+  anim_map {host_id: donor_id}               每个宿主序列 id 对应的供体 id（含被改作的 id）
+  half_cycles [host_id, ...]                 使用供体循环闭合前半段（短宿主循环）
   repurpose [{idx, id, src, [len], [speed]}]
-      host sequence `idx` becomes anim `id`, body cloned from sequence `src`
-      ([len] overrides the cloned length, e.g. one-shot transitions; [speed] overrides moveSpeed -
-       the client scales playback by unitSpeed/moveSpeed, so Fly* must carry 0 like Blizzard's)
+      宿主序列 `idx` 变为动画 `id`，主体克隆自序列 `src`
+      （[len] 覆盖克隆长度，例如一次性过渡；[speed] 覆盖 moveSpeed ——
+       客户端按 unitSpeed/moveSpeed 缩放播放速度，因此 Fly* 必须像暴雪那样携带 0）
 
-In-place edits: sequence records, every per-sequence pair-table entry at the repurposed indices
-(bones / colors / texture weights / attachments / events / anything that scans as per-sequence),
-ANIM_LOOKUP (var==0 records, id % nLut, quadratic probing - reproduces Blizzard's table exactly).
-Appended: new rotation key blocks + pair tables for the grafted bones.
+就地编辑：序列记录、被改作索引处的每个按序列 pair 表项
+（骨骼 / 颜色 / 贴图权重 / 挂点 / 事件 / 任何看起来是 per-sequence 的扫描项）、
+ANIM_LOOKUP（var==0 记录，id % nLut，二次探测 —— 精确复现暴雪的表）。
+追加：嫁接骨骼的新旋转关键帧块 + pair 表。
 """
 
 from __future__ import annotations
@@ -56,11 +56,11 @@ RECORD_TABLES: tuple[tuple[int, int, str], ...] = (
 
 
 class FlyseqError(RuntimeError):
-    """Spec or host data the Fly* repurpose cannot handle."""
+    """Fly* 改作无法处理的 spec 或宿主数据。"""
 
 
 class Repurpose(TypedDict):
-    """One host sequence slot turned into another animation id."""
+    """一个宿主序列槽位改成另一个动画 id。"""
 
     idx: int
     id: int
@@ -110,7 +110,7 @@ class FlySpec:
 
 
 def valid_pairs(raw: bytes, ofs: int, nseq: int) -> bool:
-    """Whether (count, offset) pairs at `ofs` describe `nseq` in-range blocks."""
+    """判断 `ofs` 处的 (count, offset) 对是否描述 `nseq` 个范围内的块。"""
     if ofs + 8 * nseq > len(raw):
         return False
     for j in range(nseq):
@@ -121,9 +121,9 @@ def valid_pairs(raw: bytes, ofs: int, nseq: int) -> bool:
 
 
 def per_seq_track_offsets(raw: bytes, base: int, size: int, nseq: int) -> list[int]:
-    """Return offsets inside a record window where a per-sequence track header sits.
+    """返回记录窗口内每个按序列轨道头所在的偏移。
 
-    A 20B track header carrying per-sequence pair tables for both times and values is valid.
+    携带时间和值两份按序列 pair 表的 20B 轨道头即为合法。
     """
     out: list[int] = []
     for k in range(0, size - L.STRIDE_TRACK + 1, 4):
@@ -140,9 +140,9 @@ def per_seq_track_offsets(raw: bytes, base: int, size: int, nseq: int) -> list[i
 
 
 def repurpose_records(buf: bytearray, entries: list[Repurpose]) -> None:
-    """Rewrite the repurposed sequence records in place.
+    """就地改写被改作的序列记录。
 
-    Fields: id / variation / chain / length / moveSpeed.
+    字段：id / variation / chain / length / moveSpeed。
     """
     _, o = L.arr(bytes(buf), L.Header.ANIMATIONS)
     for e in entries:
@@ -233,9 +233,9 @@ def copy_pair_entries(buf: bytearray, entries: list[Repurpose]) -> dict[str, int
 
 
 def rebuild_lookup(buf: bytearray) -> dict[str, int]:
-    """Rewrite ANIM_LOOKUP the way the client probes it.
+    """按客户端探测方式改写 ANIM_LOOKUP。
 
-    Probing: id % nLut, quadratic probing, var==0 only.
+    探测：id % nLut，二次探测，仅 var==0。
     """
     raw = bytes(buf)
     n, o = L.arr(raw, L.Header.ANIMATIONS)
@@ -260,7 +260,7 @@ def rebuild_lookup(buf: bytearray) -> dict[str, int]:
 
 
 def run(spec: FlySpec) -> dict[str, object]:
-    """Apply the spec to the host M2 and return the JSON-serializable report."""
+    """把 spec 应用到宿主 M2 并返回可 JSON 序列化的报告。"""
     raw = spec.host_m2.read_bytes()
     donor_raw = spec.donor_m2.read_bytes()
     if spec.backup:
@@ -319,8 +319,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         report = run(FlySpec.load(args.spec))
-    except (FlyseqError, GraftAnimError) as e:
-        print(f"error: {e}", file=sys.stderr)
+    except (FlyseqError, GraftAnimError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
         return 1
     print(json.dumps(report, indent=2, ensure_ascii=False))
     return 0
