@@ -73,9 +73,19 @@ npm test             # vitest run（纯函数层测试，同目录 *.test.ts）
 ### 组件组织
 
 - 一个组件一个文件，函数组件，文件名 PascalCase；hook 文件 `useXxx.ts` 只放在 `hooks/`；
-  其余模块（lib、常量、types、api）一律 camelCase，不用 barrel 中转导出。
-- 业务组件放 `features/<业务>/`，跨业务的通用组件放 `components/`，
+  其余模块（lib、常量、types、api）一律 camelCase，不用 barrel 中转导出（唯一例外：
+  `src/lib/m2/{animation,parser}/index.ts` 门面，仅用于保持既有 `./animation` / `./parser`
+  导入路径稳定）。
+- 业务组件放 `features/<业务>/`：feature 固定 `components/` `hooks/` `lib/` 三目录，组件子目录
+  kebab-case（`resource-detail/`、`resource-table/` 等）；域常量放 `lib/constants.ts` 或
+  `lib/constants/` 目录；样式放 `styles/`，只做 `@import` 的入口 CSS（`dist-wow.css`）可留
+  feature 根；feature 根不放散落源码文件。跨业务的通用组件放 `components/`，
   与业务无关的通用原语放 `shared/components/ui/`。
+- 导入风格：跨目录/跨 feature 一律用 `@/` 别名；同目录兄弟文件与 `src/lib/m2` 内部可用相对路径。
+- 常量：跨 feature 共享 → `shared/constants.ts`；域内多文件消费 → 所属 feature `lib/constants.ts`；
+  单消费方留定义模块。标量常量与 frozen 配置对象/配置表 UPPER_SNAKE（`PAGE_SIZE`、`STALE_TIME`、
+  `PATCH_FLOW_STEPS`），zod schema / context / router / `queryKeys` 等模块级对象 camelCase。
+  （完整规则见 `docs/arch/07` §一/§二/§四。）
 - 组件超过 300 行考虑拆分。
 - **分层由 `eslint-plugin-boundaries` 强制**（规则在 `eslint.config.js`）：
   `app` 可引用任何层；`pages` / `features` / `components` 不得引用 `app`；

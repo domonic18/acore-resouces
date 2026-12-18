@@ -40,7 +40,7 @@ def get_mount_by_id(
 | 函数/方法 | snake_case | `load_resource`, `sync_to_sqlite` |
 | 常量 | UPPER_SNAKE_CASE | `DEFAULT_PAGE_SIZE` |
 | 私有方法 | 前导下划线 | `_validate_input` |
-| Pydantic 模型 | PascalCase | `MountResponse` |
+| Pydantic 模型 | PascalCase（缩写词首字母大写；请求 `*Request`、路由顶层响应 `*Out`） | `DbcPlan`、`LoginOut` |
 | 数据库模型 | PascalCase | `Mount`, `Pet`, `Npc` |
 | API 端点 | snake_case | `get_mount` |
 
@@ -87,8 +87,8 @@ def resolve_texture_files(
 - `audit/`：审计域（只读组合资源与补丁状态）—— 坐骑静态审计 `mount.py` + `issues.py` / `mount_dbc.py` / `mount_textures.py` / `mount_assets.py`、`mount_view.py`、`mount_flow.py`、`patch.py`（审计报告读取）、`compare.py`、`reports.py`（校验报告读取）。
 - `auth/`：`service.py`（自建账号）、`throttle.py`（登录限流）、`security.py`（JWT 中间件）。
 - `ai/`：`service.py`（LLM 配置）。
-- `wowhead/`：`wowhead/`（包：`browser.py` / `urls.py` / `extractors.py` / `mount.py` / `pet.py` / `npc.py`）、`jobs.py`；`wago/`：`client.py`、`models.py`。
-- `api/`：薄路由；`get_db` / `get_current_user` / `require_admin` 一律经 `api/deps.py` 再导出，路由禁止直接 import `app.db`。所有 JSON 路由必须声明 `response_model`（响应模型在 `app/schemas/` 按域分文件），禁止返回 `dict[str, Any]`。
+- `wowhead/`：单层包（`__init__.py` 门面导出 `search_*`；`browser.py` / `urls.py` / `extractors.py` / `mount.py` / `pet.py` / `npc.py` / `config.py` / `errors.py` / `jobs.py`）；`wago/`：`client.py`、`models.py`。
+- `api/`：薄路由（路由函数名不带 `_endpoint` 后缀）；`get_db` / `get_current_user` / `require_admin` 一律经 `api/deps.py` 再导出，路由禁止直接 import `app.db`。所有 JSON 路由必须声明 `response_model`（响应模型在 `app/schemas/` 按域分文件，命名见 `docs/arch/07` §五），禁止返回 `dict[str, Any]`。
 - `cli/`：Typer 命令（`patch/` 为子包：`lifecycle.py` export/build/publish、`release.py` lineup/status/db-apply、`jobs.py`、`workspace.py`；`openapi.py` 导出契约）；`db/`、`models/`、`schemas/`：会话、ORM、Pydantic 模型（按域分文件，`schemas/` 同时承载全部路由的 `response_model` 响应契约）。
 - 分层依赖单向（`api > audit > patches > resources > 领域叶子 > 基础`），由 `uv run lint-imports` 守卫，全貌见根目录 `docs/arch/07` §1.2。
 
