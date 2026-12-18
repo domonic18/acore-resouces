@@ -206,13 +206,22 @@ class DbcRecordAnnotation(BaseModel):
     resources: list[DbcRecordResource]
 
 
+class DbcRecordRow(BaseModel):
+    """分页记录行：随 DBC 表 schema 变化的扁平键值，外加编号信息。"""
+
+    model_config = ConfigDict(extra="allow", populate_by_name=True)
+
+    record_id: int = Field(alias="_record_id")
+    index: int = Field(alias="_index")
+
+
 class DbcRecordPage(BaseModel):
-    """分页记录行；行是随 DBC 表 schema 变化的扁平键值，不约束列。"""
+    """分页记录行 + 字段元数据。"""
 
     total: int
     page: int
     page_size: int
-    items: list[dict[str, Any]]
+    items: list[DbcRecordRow]
     fields: list[DbcFieldMeta]
 
 

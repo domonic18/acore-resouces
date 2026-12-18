@@ -12,7 +12,14 @@ const LIB_PURE_MESSAGE = "lib 是纯函数层：不碰 React / 路由 / Query，
 
 export default tseslint.config(
   {
-    ignores: ["dist", "scripts", "vite.config.ts", "tailwind.config.ts", "postcss.config.js"],
+    ignores: [
+      "dist",
+      "scripts",
+      "vite.config.ts",
+      "tailwind.config.ts",
+      "postcss.config.js",
+      "src/shared/api-schema.d.ts",
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

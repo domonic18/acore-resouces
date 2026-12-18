@@ -16,7 +16,6 @@
     "apps/web/src/pages/AccountsPage.tsx": 412,
     "apps/web/src/pages/DistPage.tsx": 408,
     "apps/web/src/pages/ResourceDetailPage.tsx": 454,
-    "apps/web/src/shared/types.ts": 579,
     "backend/app/patches/mount_builder/_release.py": 364,
     "backend/app/patches/mount_builder/_sql.py": 363,
     "backend/app/patches/workspace_cleaner.py": 391,

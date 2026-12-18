@@ -158,7 +158,7 @@ export function PreviewPage() {
                       : activeTab === "model" && selectedTexture
                         ? selectedTexture.relative_path
                         : activeTab === "model"
-                          ? modelPreview?.main_m2
+                          ? (modelPreview?.main_m2 ?? undefined)
                           : undefined
                   }
                   onSelect={handleFileSelect}

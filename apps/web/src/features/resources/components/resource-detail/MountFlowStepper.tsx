@@ -35,6 +35,7 @@ const STATUS_CLASS: Record<FlowStepStatus, string> = {
 export function MountFlowStepper({ flow }: MountFlowStepperProps) {
   const currentStep = getFlowStep(flow.current_step_id);
   const phaseLabel = currentStep ? FLOW_PHASE_LABELS[currentStep.phase] : "";
+  const steps = flow.steps ?? [];
 
   return (
     <div className="space-y-2">
@@ -48,7 +49,7 @@ export function MountFlowStepper({ flow }: MountFlowStepperProps) {
 
       <ol className="space-y-1">
         {PATCH_FLOW_STEPS.map((step) => {
-          const state = flow.steps.find((s) => s.step_id === step.id);
+          const state = steps.find((s) => s.step_id === step.id);
           const status: FlowStepStatus = state?.status ?? "pending";
           const Icon = STATUS_ICON[status];
           return (
