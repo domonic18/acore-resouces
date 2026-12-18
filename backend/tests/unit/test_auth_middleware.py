@@ -1,4 +1,4 @@
-"""AuthMiddleware 规则测试：放行清单、401/403、写操作豁免。"""
+"""AuthMiddleware 规则测试：放行清单、401/403、写操作豁免、令牌生命周期。"""
 
 from __future__ import annotations
 
@@ -6,8 +6,24 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app.core import security
 from app.core.config import settings
 from app.core.security import AuthMiddleware, create_token
+
+# 测试账号 id：1 = admin，2 = viewer
+ADMIN_ID = 1
+VIEWER_ID = 2
+
+
+@pytest.fixture(autouse=True)
+def accounts(monkeypatch: pytest.MonkeyPatch) -> dict[int, tuple[str, int]]:
+    """中间件每请求回查的账号状态 {account_id: (角色, token_version)}；缺 id = 账号已删。
+
+    单元测试不碰真实 SQLite，固定应答；用例可改字典模拟改角色/吊销/删号。
+    """
+    state = {ADMIN_ID: ("admin", 0), VIEWER_ID: ("viewer", 0)}
+    monkeypatch.setattr(security, "load_account_state", state.get)
+    return state
 
 
 @pytest.fixture
@@ -50,6 +66,14 @@ def client(secret: str) -> TestClient:
     def preview_icon(icon_name: str) -> dict[str, str]:
         return {"ok": icon_name}
 
+    @app.get("/api/preview/blp/{path:path}")
+    def preview_blp(path: str) -> dict[str, str]:
+        return {"ok": path}
+
+    @app.get("/api/files/artifact/{path:path}")
+    def artifact(path: str) -> dict[str, str]:
+        return {"ok": path}
+
     @app.post("/api/auth/login")
     def login() -> dict[str, str]:
         return {"ok": "login"}
@@ -73,8 +97,14 @@ def client(secret: str) -> TestClient:
     return TestClient(app, raise_server_exceptions=False)
 
 
-def _token(secret: str, role: str = "viewer", perms: frozenset[str] = frozenset()) -> str:
-    return create_token(1, "tester", role, perms)
+def _token(
+    secret: str,
+    role: str = "viewer",
+    perms: frozenset[str] = frozenset(),
+    token_version: int = 0,
+) -> str:
+    account_id = ADMIN_ID if role == "admin" else VIEWER_ID
+    return create_token(account_id, "tester", role, perms, token_version)
 
 
 def _auth(secret: str, role: str = "viewer", perms: frozenset[str] = frozenset()) -> dict[str, str]:
@@ -187,3 +217,98 @@ def test_header_token_takes_precedence_over_query(client: TestClient, secret: st
     headers = _auth(secret, "admin")
     resp = client.get("/api/demo?token=garbage", headers=headers)
     assert resp.status_code == 200
+
+
+# ---------- ?token= 兜底范围 ----------
+
+
+def test_query_token_ignored_outside_download_prefixes(client: TestClient, secret: str) -> None:
+    """普通接口不认 ?token=（避免令牌经日志/Referer 扩散），只认请求头。"""
+    token = _token(secret, "admin")
+    assert client.get("/api/demo", params={"token": token}).status_code == 401
+
+
+def test_query_token_accepted_on_preview_and_artifact_routes(
+    client: TestClient, secret: str
+) -> None:
+    """图片/下载路由（浏览器 <img>/<a> 带不了 Header）接受 ?token=。"""
+    token = _token(secret, perms=_perms("mount"))
+    assert client.get("/api/preview/blp/x.blp", params={"token": token}).status_code == 200
+    admin_token = _token(secret, "admin")
+    assert (
+        client.get(
+            "/api/files/artifact/workspace/a.json", params={"token": admin_token}
+        ).status_code
+        == 200
+    )
+
+
+# ---------- 令牌生命周期 ----------
+
+
+def test_expired_token_rejected(
+    client: TestClient, secret: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """exp 过期即 401，提示重新登录。"""
+    monkeypatch.setattr(settings, "auth_jwt_expire_hours", -1)
+    resp = client.get("/api/demo", headers=_auth(secret, "admin"))
+    assert resp.status_code == 401
+    assert "过期" in resp.json()["detail"]
+
+
+def test_token_without_expiry_claim_rejected(client: TestClient, secret: str) -> None:
+    """无 exp 的旧式令牌（曾有签名不过期的实现）一律拒绝。"""
+    import jwt
+
+    legacy = jwt.encode(
+        {"sub": str(ADMIN_ID), "username": "tester", "role": "admin"}, secret, algorithm="HS256"
+    )
+    resp = client.get("/api/demo", headers={"Authorization": f"Bearer {legacy}"})
+    assert resp.status_code == 401
+
+
+def test_token_version_mismatch_rejected(
+    client: TestClient, secret: str, accounts: dict[int, tuple[str, int]]
+) -> None:
+    """登出/改密/改权限后 token_version 递增，旧令牌立即 401。"""
+    headers = _auth(secret, "admin")
+    assert client.get("/api/demo", headers=headers).status_code == 200
+    accounts[ADMIN_ID] = ("admin", 1)
+    resp = client.get("/api/demo", headers=headers)
+    assert resp.status_code == 401
+    assert "失效" in resp.json()["detail"]
+    # 新版本令牌照常可用
+    fresh = {"Authorization": f"Bearer {_token(secret, 'admin', token_version=1)}"}
+    assert client.get("/api/demo", headers=fresh).status_code == 200
+
+
+def test_role_change_rejects_old_token(
+    client: TestClient, secret: str, accounts: dict[int, tuple[str, int]]
+) -> None:
+    """账号角色与令牌声明不一致即 401，不能用降权前的 admin 令牌继续写。"""
+    headers = _auth(secret, "admin")
+    accounts[ADMIN_ID] = ("viewer", 1)
+    assert client.post("/api/demo", headers=headers).status_code == 401
+
+
+def test_deleted_account_rejects_token(
+    client: TestClient, secret: str, accounts: dict[int, tuple[str, int]]
+) -> None:
+    """账号已删（回查无此 id）→ 401。"""
+    headers = _auth(secret, "admin")
+    accounts.pop(ADMIN_ID)
+    assert client.get("/api/demo", headers=headers).status_code == 401
+
+
+def test_account_db_unavailable_rejects_token(
+    client: TestClient, secret: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """账号库不可用时 fail-closed：无法核对状态就不放行。"""
+    monkeypatch.setattr(security, "load_account_state", lambda account_id: None)
+    assert client.get("/api/demo", headers=_auth(secret, "admin")).status_code == 401
+
+
+def test_logout_exempt_for_viewer(client: TestClient, secret: str) -> None:
+    """登出是本人自助操作，viewer 可 POST（最小 app 未定义路由，落到 404 即未被 403 拦）。"""
+    resp = client.post("/api/auth/logout", headers=_auth(secret))
+    assert resp.status_code == 404

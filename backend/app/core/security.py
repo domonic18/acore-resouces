@@ -8,21 +8,30 @@
 前缀——`/api/auth*` 自助恒通，`/api/dist*`、`/api/resources/<type>*`、`/api/preview*`
 （任一资源查看权限即可，图标/缩略图跨类型共用）按权限放行，其余一律 403。
 
-浏览器 `<a href>` 下载无法带 Authorization 头，下载/图片链接可用 ?token= 查询
-参数兜底（会进入访问日志，仅用于内网分发场景）。
+令牌生命周期：JWT 带 `exp/iat`（`AUTH_JWT_EXPIRE_HOURS`，缺省 8 小时）与
+`ver`（账号 token_version）。每个请求按 `sub` 回查账号：账号已删、角色或
+token_version 变化即 401——登出、改密、改角色、改权限对已签发令牌立即生效。
+
+浏览器 `<a href>` / `<img src>` 带不了 Authorization 头，只有 QUERY_TOKEN_PREFIXES
+里的下载/图片路由接受 `?token=` 兜底（会进访问日志）；其余路径只认请求头，
+避免令牌经日志、Referer 扩散到普通接口。
 """
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass, field
 from typing import Any
 
 import jwt
 from fastapi import Depends, HTTPException, Request
+from sqlalchemy.exc import SQLAlchemyError
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.responses import JSONResponse, Response
 
 from app.core.config import settings
+from app.db.session import SessionLocal
+from app.models.local_user import LocalUser
 
 TOKEN_HEADER = "Authorization"
 TOKEN_QUERY = "token"
@@ -30,11 +39,20 @@ TOKEN_QUERY = "token"
 # viewer 可配置的查看权限码（存 local_user.permissions JSON 数组）
 PERMISSION_CODES = ("dist", "mount", "pet", "npc")
 
+# 允许 ?token= 兜底鉴权的路由前缀（浏览器原生下载 / 图片链接）
+QUERY_TOKEN_PREFIXES = (
+    "/api/preview/",
+    "/api/dist/download/",
+    "/api/dist/debug/download",
+    "/api/files/artifact/",
+)
+
 # 非 GET 但允许普通用户调用的端点（无状态查询类、本人自助操作）
 WRITE_EXEMPTS: set[tuple[str, str]] = {
     ("POST", "/api/wowhead/search"),
     ("POST", "/api/settings/ai-config/test"),
     ("PUT", "/api/auth/me/password"),
+    ("POST", "/api/auth/logout"),
 }
 
 PUBLIC_ENDPOINTS: set[tuple[str, str]] = {
@@ -46,12 +64,13 @@ PUBLIC_ENDPOINTS: set[tuple[str, str]] = {
 
 @dataclass
 class AuthUser:
-    """已认证用户（从 JWT 解出）。"""
+    """已认证用户（从 JWT 解出，并已与账号库当前状态核对）。"""
 
     account_id: int
     username: str
     role: str  # 'admin' | 'viewer'
     permissions: frozenset[str] = field(default_factory=frozenset)
+    token_version: int = 0
 
     @property
     def is_admin(self) -> bool:
@@ -66,25 +85,42 @@ class AuthError(Exception):
     """鉴权失败（中间件捕获后转 HTTP 响应）。"""
 
 
-def create_token(account_id: int, username: str, role: str, permissions: frozenset[str]) -> str:
-    """签发 JWT；密钥缺失直接抛配置错误，绝不回退默认密钥。"""
+def create_token(
+    account_id: int,
+    username: str,
+    role: str,
+    permissions: frozenset[str],
+    token_version: int = 0,
+) -> str:
+    """签发 JWT（含 exp/iat/ver）；密钥缺失直接抛配置错误，绝不回退默认密钥。"""
     if not settings.auth_jwt_secret:
         raise AuthError("AUTH_JWT_SECRET 未配置：请在 backend/.env 中设置后再登录")
+    now = int(time.time())
     payload: dict[str, Any] = {
         "sub": str(account_id),
         "username": username,
         "role": role,
         "perms": sorted(permissions),
+        "ver": int(token_version),
+        "iat": now,
+        "exp": now + settings.auth_jwt_expire_hours * 3600,
     }
     return jwt.encode(payload, settings.auth_jwt_secret, algorithm="HS256")
 
 
 def decode_token(token: str) -> AuthUser:
-    """校验并解析 JWT，失败抛 AuthError。"""
+    """校验并解析 JWT（含过期校验），失败抛 AuthError。"""
     if not settings.auth_jwt_secret:
         raise AuthError("AUTH_JWT_SECRET 未配置")
     try:
-        payload = jwt.decode(token, settings.auth_jwt_secret, algorithms=["HS256"])
+        payload = jwt.decode(
+            token,
+            settings.auth_jwt_secret,
+            algorithms=["HS256"],
+            options={"require": ["exp"]},
+        )
+    except jwt.ExpiredSignatureError as exc:
+        raise AuthError("登录已过期，请重新登录") from exc
     except jwt.PyJWTError as exc:
         raise AuthError(f"令牌无效：{exc}") from exc
     try:
@@ -93,19 +129,36 @@ def decode_token(token: str) -> AuthUser:
             username=str(payload["username"]),
             role=str(payload["role"]),
             permissions=frozenset(str(c) for c in payload.get("perms", [])),
+            token_version=int(payload.get("ver", 0)),
         )
-    except (KeyError, ValueError) as exc:
+    except (KeyError, ValueError, TypeError) as exc:
         raise AuthError("令牌载荷不完整") from exc
 
 
+def load_account_state(account_id: int) -> tuple[str, int] | None:
+    """回查账号库当前 (角色, token_version)；账号不存在或库不可用返回 None。"""
+    try:
+        with SessionLocal() as db:
+            row = (
+                db.query(LocalUser.role, LocalUser.token_version)
+                .filter(LocalUser.id == account_id)
+                .first()
+            )
+    except SQLAlchemyError:
+        return None
+    return (str(row[0]), int(row[1])) if row else None
+
+
 def _bearer_from_request(request: Request) -> str | None:
-    """优先 Authorization: Bearer 头；浏览器 <a href> 下载回退 ?token= 查询参数。"""
+    """优先 Authorization: Bearer 头；仅下载/图片路由接受 ?token= 查询参数兜底。"""
     header = request.headers.get(TOKEN_HEADER)
     if header and header.lower().startswith("bearer "):
         token = header[7:].strip()
         if token:
             return token
-    return request.query_params.get(TOKEN_QUERY) or None
+    if request.url.path.startswith(QUERY_TOKEN_PREFIXES):
+        return request.query_params.get(TOKEN_QUERY) or None
+    return None
 
 
 def _viewer_permitted(user: AuthUser, path: str) -> bool:
@@ -139,6 +192,8 @@ class AuthMiddleware(BaseHTTPMiddleware):
             user = decode_token(token)
         except AuthError as exc:
             return JSONResponse({"detail": str(exc)}, status_code=401)
+        if load_account_state(user.account_id) != (user.role, user.token_version):
+            return JSONResponse({"detail": "登录已失效，请重新登录"}, status_code=401)
         request.state.user = user
         if not user.is_admin and not _viewer_permitted(user, request.url.path):
             return JSONResponse({"detail": "权限不足：当前账号无权访问该内容"}, status_code=403)
