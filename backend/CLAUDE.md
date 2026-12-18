@@ -18,14 +18,12 @@
 ### 类型提示（必需）
 
 - **始终**为函数参数和返回值使用类型提示。
-- 对复杂类型使用 `from typing import`。
-- 优先使用 `T | None` 语法（Python 3.11+）。
+- 优先使用 `T | None` 语法（Python 3.11+）；容器类型用内建泛型
+  （`list[str]`、`dict[str, int]`），只有 `Any`/`Callable` 等才从 `typing` 导入。
 - 对数据结构使用 Pydantic 模型。
 
 ```python
 # 良好示例
-from typing import Optional, List, Dict, Any
-
 def get_mount_by_id(
     mount_id: int,
     include_dbc: bool = True
