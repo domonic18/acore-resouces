@@ -111,15 +111,6 @@ def _protected_latest(keep_latest: int) -> set[str]:
     return {d.name for d in pending[-keep_latest:]}
 
 
-def _archived_report_guard() -> dict[str, bool]:
-    """归档批次的报告一律保留（供构建收尾的自动修剪用）。
-
-    归档相关的删除只由 ``patch clean`` 按留存数执行。构建收尾修剪若把
-    回滚保留批次的报告当「未发布批次」删掉，回滚点就失去校验依据。
-    """
-    return {d.name: True for d in paths.batch_dirs(paths.dist_superseded_dir())}
-
-
 def _job_status(job_dir: Path) -> PatchJobStatus | None:
     """读 job.json 的 status；文件缺失/损坏或没写状态返回 None（不可读）。"""
     data = store.read_job(job_dir)
@@ -378,7 +369,9 @@ def prune_build_batches(
     if keep_latest <= 0:
         return []
     protected = {current_batch} | _protected_latest(keep_latest)
-    guard = _archived_report_guard()
+    # 归档批次的报告一律保留：归档相关的删除只由 ``patch clean`` 按留存数执行，
+    # 构建收尾修剪若删掉回滚保留批次的报告，回滚点就失去校验依据
+    guard = {d.name: True for d in paths.batch_dirs(paths.dist_superseded_dir())}
     targets: list[dict[str, Any]] = []
     for parent, superseded in (
         (paths.reports_dir(), guard),

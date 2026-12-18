@@ -1,4 +1,4 @@
-"""补丁域常量：发布槽位编号与 SQL 表名。
+"""补丁域常量：发布槽位编号与 SQL 表定位信息。
 
 补丁文件命名（``patch-zhCN-N.mpq`` 的前缀 / glob）在 ``app.core.paths``；
 自定义物品边界 ``CUSTOM_ITEM_MIN_ENTRY`` 在 ``app.dbc.constants``。
@@ -30,3 +30,24 @@ class SqlTable(StrEnum):
     CREATURE_LOOT_TEMPLATE = "creature_loot_template"
     GAMEOBJECT_LOOT_TEMPLATE = "gameobject_loot_template"
     ITEM_LOOT_TEMPLATE = "item_loot_template"
+
+
+# loot 三表：自定义物品按 Item 整体删除，挂点变更不遗留旧行
+LOOT_TABLES: tuple[str, ...] = (
+    SqlTable.CREATURE_LOOT_TEMPLATE,
+    SqlTable.GAMEOBJECT_LOOT_TEMPLATE,
+    SqlTable.ITEM_LOOT_TEMPLATE,
+)
+
+# DELETE 定位列：单列主键表 → 主键列，复合主键表 → 键列组。未登记的表不猜列，
+# 生成 SQL 时直接报错（按 `ID` 猜列会漏删旧行，重放 INSERT 会撞主键）
+TABLE_PRIMARY_KEYS: dict[str, str] = {
+    SqlTable.CREATURE_MODEL_INFO: "DisplayID",
+    SqlTable.CREATURE_TEMPLATE: "entry",
+    SqlTable.ITEM_TEMPLATE: "entry",
+}
+COMPOSITE_KEY_COLUMNS: dict[str, tuple[str, ...]] = {
+    SqlTable.CREATURE_TEMPLATE_MODEL: ("CreatureID", "Idx"),
+    SqlTable.NPC_SPELLCLICK_SPELLS: ("npc_entry", "spell_id"),
+    SqlTable.VEHICLE_TEMPLATE_ACCESSORY: ("entry", "seat_id"),  # AC 主键为 (entry, seat_id)
+}

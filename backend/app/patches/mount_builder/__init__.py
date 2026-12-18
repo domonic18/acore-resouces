@@ -48,6 +48,7 @@ from app.core.paths import sql_link_dir, sql_mounts_dir, wow_dbc_dir
 from app.dbc.constants import CUSTOM_ITEM_MIN_ENTRY
 from app.dbc.reader import load_dbc_record_ids
 from app.dbc.registry import REQUIRED_DBC_FILES
+from app.patches.constants import LOOT_TABLES
 from app.patches.context import (
     JobContext,
     build_job_context,
@@ -81,7 +82,6 @@ from ._reports import (
     write_validation_report,
 )
 from ._sql import (
-    LOOT_TABLES,
     SqlFileResult,
     SqlGenResult,
     build_delete_where_clause,
