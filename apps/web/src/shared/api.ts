@@ -2,14 +2,11 @@ import type { ZodType } from "zod";
 import { clearAccessToken, getAccessToken } from "@/shared/token";
 
 export const API_BASE =
-  import.meta.env.VITE_API_BASE_URL ??
-  (import.meta.env.DEV ? "http://localhost:8000" : "");
+  import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.DEV ? "http://localhost:8000" : "");
 
 export async function apiFetch(path: string, init?: RequestInit) {
   const url =
-    path.startsWith("http://") || path.startsWith("https://")
-      ? path
-      : `${API_BASE}${path}`;
+    path.startsWith("http://") || path.startsWith("https://") ? path : `${API_BASE}${path}`;
   const token = getAccessToken();
   const response = await fetch(url, {
     // 先展开 init 再覆盖 headers：调用方传入的 headers（如 Content-Type）
@@ -56,19 +53,14 @@ function extractErrorMessage(text: string, status: number): string {
   return text.trim() || `HTTP ${status}`;
 }
 
-export async function apiGetJson<T>(
-  path: string,
-  schema?: ZodType,
-): Promise<T> {
+export async function apiGetJson<T>(path: string, schema?: ZodType): Promise<T> {
   const response = await apiFetch(path);
   const data: unknown = await response.json();
   if (schema) {
     const result = schema.safeParse(data);
     if (!result.success) {
       const issue = result.error.issues[0];
-      const where = issue
-        ? `${issue.path.join(".") || "$"}：${issue.message}`
-        : "结构不符";
+      const where = issue ? `${issue.path.join(".") || "$"}：${issue.message}` : "结构不符";
       throw new Error(`接口响应校验失败（${path}）：${where}`);
     }
   }

@@ -107,9 +107,7 @@ export function DbcRecordsPanel({
 
   const toggleColumn = (column: string) => {
     setVisibleColumns((prev) => {
-      const next = prev.includes(column)
-        ? prev.filter((c) => c !== column)
-        : [...prev, column];
+      const next = prev.includes(column) ? prev.filter((c) => c !== column) : [...prev, column];
       saveColumns(file as string, next);
       return next;
     });
@@ -131,9 +129,7 @@ export function DbcRecordsPanel({
                 >
                   {fileInfo.schema_registered ? "schema 已注册" : "schema 未注册"}
                 </span>
-                {data && (
-                  <span className="badge badge-blue">{data.total} 条记录</span>
-                )}
+                {data && <span className="badge badge-blue">{data.total} 条记录</span>}
               </>
             )}
           </div>
@@ -145,10 +141,7 @@ export function DbcRecordsPanel({
               >
                 {filesQuery.data.base_dir}/{file}
               </code>
-              <CopyButton
-                value={`${filesQuery.data.base_dir}/${file}`}
-                title="复制文件完整路径"
-              />
+              <CopyButton value={`${filesQuery.data.base_dir}/${file}`} title="复制文件完整路径" />
             </div>
           )}
           {fileInfo && (
@@ -161,9 +154,7 @@ export function DbcRecordsPanel({
                   <span>·</span>
                   <span>记录大小 {fileInfo.header.record_size} B</span>
                   <span>·</span>
-                  <span>
-                    字符串块 {formatBytes(fileInfo.header.string_block_size)}
-                  </span>
+                  <span>字符串块 {formatBytes(fileInfo.header.string_block_size)}</span>
                   <span>·</span>
                 </>
               )}
@@ -204,21 +195,13 @@ export function DbcRecordsPanel({
             ) : (
               <>
                 <span className="badge badge-blue">A</span>
-                <span className="font-mono">
-                  {compareA != null ? `#${compareA}` : "—"}
-                </span>
+                <span className="font-mono">{compareA != null ? `#${compareA}` : "—"}</span>
                 <span className="text-text-tertiary">vs</span>
                 <span className="badge badge-blue">B</span>
-                <span className="font-mono">
-                  {compareB != null ? `#${compareB}` : "—"}
-                </span>
+                <span className="font-mono">{compareB != null ? `#${compareB}` : "—"}</span>
                 <span className="flex items-center gap-2">
                   {compareA != null && compareB != null && (
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={onOpenCompare}
-                    >
+                    <button type="button" className="btn btn-sm" onClick={onOpenCompare}>
                       <Eye className="h-3.5 w-3.5" /> 查看对比
                     </button>
                   )}
@@ -292,9 +275,7 @@ export function DbcRecordsPanel({
         )}
 
         {isLoading ? (
-          <div className="py-12 text-center text-sm text-text-secondary">
-            加载中...
-          </div>
+          <div className="py-12 text-center text-sm text-text-secondary">加载中...</div>
         ) : !file ? (
           <div className="py-12 text-center text-sm text-text-secondary">
             从左侧选择 DBC 文件查看记录
@@ -317,8 +298,7 @@ export function DbcRecordsPanel({
         {data && data.total > 0 && (
           <div className="mt-3 flex items-center justify-between text-sm">
             <span className="text-text-tertiary">
-              共 {data.total} 条
-              {applied && `（${applied.field} ${applied.op} ${applied.value}）`}
+              共 {data.total} 条{applied && `（${applied.field} ${applied.op} ${applied.value}）`}
             </span>
             <div className="flex items-center gap-2">
               <button

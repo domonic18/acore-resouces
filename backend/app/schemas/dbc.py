@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 def _empty_to_none(value: Any) -> Any:
     """将空字符串或 0 归一化为 None，兼容旧 YAML/Excel 数据。"""
-    return None if value == "" or value == 0 else value
+    return None if value in ("", 0) else value
 
 
 class DBCRecord(BaseModel):
@@ -33,9 +33,7 @@ class DBCRecord(BaseModel):
         normalized: dict[str, Any] = {}
         for key, value in data.items():
             hint = hints.get(key)
-            if value == "":
-                normalized[key] = None
-            elif hint == (str | None) and value == 0:
+            if value == "" or (hint == (str | None) and value == 0):
                 normalized[key] = None
             else:
                 normalized[key] = value

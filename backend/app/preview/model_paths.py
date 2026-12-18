@@ -56,7 +56,7 @@ def build_file_index(directory: Path) -> dict[str, str]:
 
 
 def resolve_model_file(model_dir: Path, model_name: str) -> tuple[Path | None, Path]:
-    """定位模型目录内的 .m2 文件。
+    r"""定位模型目录内的 .m2 文件。
 
     Args:
         model_dir: 原始资源目录（sources/mounts/<model_folder>）。

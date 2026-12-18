@@ -12,8 +12,10 @@ v1 scope (by design):
   bounding volumes (stale bbox warning emitted)
 - refuses: bone count change, per-submesh vertex count change
 """
-from dataclasses import dataclass, field
+
 import struct
+from dataclasses import dataclass, field
+from pathlib import Path
 
 from . import layout as L
 from .m2i import read_m2i
@@ -62,7 +64,7 @@ def _match_vertices(orig_verts, m2i_verts, submesh_index):
             f"submesh {submesh_index}: vertex count changed "
             f"({n} -> {len(m2i_verts)}); topology edits are not supported in v1"
         )
-    by_pos = {}
+    by_pos: dict[tuple[float, float, float], list[int]] = {}
     for i, v in enumerate(orig_verts):
         by_pos.setdefault(tuple(v.pos), []).append(i)
     mapping = {}
@@ -83,7 +85,7 @@ def _match_vertices(orig_verts, m2i_verts, submesh_index):
         cands = [c for c in cands if _vertex_signature(orig_verts[c]) == sig]
         take(mi, cands)
     # pass B: unique signature among leftovers
-    sig_index = {}
+    sig_index: dict[tuple[object, ...], list[int]] = {}
     for i, v in enumerate(orig_verts):
         if i not in used:
             sig_index.setdefault(_vertex_signature(v), []).append(i)
@@ -98,8 +100,9 @@ def _match_vertices(orig_verts, m2i_verts, submesh_index):
         sig = _vertex_signature(mv)
         cands = [c for c in sig_index.get(sig, []) if c not in used]
         if cands:
-            best = min(cands, key=lambda c: sum(
-                (a - b) ** 2 for a, b in zip(orig_verts[c].pos, mv.pos)))
+            best = min(
+                cands, key=lambda c: sum((a - b) ** 2 for a, b in zip(orig_verts[c].pos, mv.pos))
+            )
             mapping[mi] = best
             used.add(best)
     if len(mapping) != n:
@@ -109,7 +112,7 @@ def _match_vertices(orig_verts, m2i_verts, submesh_index):
             f"exact/signature/nearest passes; model too heavily restructured"
         )
     # Blender dedupe must not silently overwrite differing rigs
-    by_orig = {}
+    by_orig: dict[int, list] = {}
     for mi, oi in mapping.items():
         by_orig.setdefault(oi, []).append(m2i_verts[mi])
     for oi, mvs in by_orig.items():
@@ -130,7 +133,7 @@ def _check_triangles(skin, submesh, submesh_index, mapping, m2i_mesh):
     """
     orig = set()
     for k in range(submesh.index_start, submesh.index_start + submesh.index_count, 3):
-        orig.add(tuple(sorted(i - submesh.vertex_start for i in skin.indices[k:k + 3])))
+        orig.add(tuple(sorted(i - submesh.vertex_start for i in skin.indices[k : k + 3])))
     mapped = set()
     for tri in m2i_mesh.triangles:
         mapped.add(tuple(sorted(mapping[t] for t in tri)))
@@ -240,7 +243,6 @@ def _attachment_ofs(model, record_index):
 def _rebuild_attachments(model, attachments, report):
     """Attachment id-set changed: append new records + lookup at EOF, re-point header."""
     raw = model.raw
-    _, old_ofs = L.arr(raw, L.Header.ATTACHMENTS)
     orig_by_id = {a.id: a for a in model.attachments}
     rec_ofs = (len(raw) + 3) & ~3
     rec_bytes = bytearray()
@@ -291,9 +293,7 @@ def apply_m2i(m2_path, m2i_path):
             f"collision volumes are now stale"
         )
     if report.rebuilt_attachments:
-        report.warnings.append(
-            "attachment table rebuilt at EOF; old table bytes remain unused"
-        )
-    with open(m2_path, "wb") as fh:
+        report.warnings.append("attachment table rebuilt at EOF; old table bytes remain unused")
+    with Path(m2_path).open("wb") as fh:
         fh.write(model.raw)
     return report

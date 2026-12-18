@@ -29,6 +29,8 @@ DEFAULT_TABLES = (
     "SpellIcon.dbc",
     "ItemDisplayInfo.dbc",
 )
+# 报告里只列这么多客户端补回的行 ID，超出用 … 提示
+RESTORED_IDS_PREVIEW_LIMIT = 10
 
 
 @app.command("report", help="查看客户端当前生效的表与我们的差异")
@@ -68,7 +70,7 @@ def report(
                 "form": copy.form,
                 "rows": len(dbc_ids(path.read_bytes())),
             }
-            for copy, path in zip(copies, client_paths)
+            for copy, path in zip(copies, client_paths, strict=True)
         ]
         merged = merge_table(
             table,
@@ -121,8 +123,8 @@ def report(
         if entry["restored_count"]:
             console.print(
                 f"[yellow]{entry['table']}[/yellow] 客户端有我们没有的行："
-                f"{entry['restored_ids'][:10]}"
-                f"{' …' if int(entry['restored_count']) > 10 else ''}"
+                f"{entry['restored_ids'][:RESTORED_IDS_PREVIEW_LIMIT]}"
+                f"{' …' if int(entry['restored_count']) > RESTORED_IDS_PREVIEW_LIMIT else ''}"
             )
         copies = entry["client_copies"]
         if len(copies) > 1:

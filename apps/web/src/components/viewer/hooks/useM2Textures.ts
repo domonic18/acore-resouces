@@ -60,10 +60,7 @@ function resolveVariationPath(
   const normalizedTarget = target.replace(/\//g, "\\");
   const containsMatch = blpFiles.find((path) => {
     const normalizedPath = path.toLowerCase().replace(/\\/g, "/");
-    return (
-      normalizedPath.includes(target) ||
-      path.toLowerCase().includes(normalizedTarget)
-    );
+    return normalizedPath.includes(target) || path.toLowerCase().includes(normalizedTarget);
   });
   return containsMatch ?? null;
 }
@@ -114,10 +111,7 @@ export function useM2Textures(
         })
         .filter(function ({ texture, index }) {
           return (
-            (texture.type === 11 ||
-              texture.type === 12 ||
-              texture.type === 13) &&
-            !urls[index]
+            (texture.type === 11 || texture.type === 12 || texture.type === 13) && !urls[index]
           );
         })
         .map(function ({ index }) {
@@ -149,12 +143,6 @@ export function useM2Textures(
 
       return urls;
     },
-    [
-      parsed,
-      preview.blp_files,
-      preview.model_folder,
-      selectedTexture,
-      selectedVariations,
-    ],
+    [parsed, preview.blp_files, preview.model_folder, selectedTexture, selectedVariations],
   );
 }

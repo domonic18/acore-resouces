@@ -19,10 +19,7 @@ import {
   parseDataOrigin,
 } from "../lib/resource-list";
 import type { Resource } from "@/shared/types";
-import {
-  resourceCategory,
-  resourceTier,
-} from "@/shared/resource-types";
+import { resourceCategory, resourceTier } from "@/shared/resource-types";
 import type { SortKey, ResourceTagValue } from "../lib/resource-list";
 import { useDebouncedValue } from "./useItemDisplayInfo";
 
@@ -44,9 +41,7 @@ export function useResourceListFilters(allItems: Resource[] | undefined) {
   const [searchParams, setSearchParams] = useSearchParams();
   const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10));
 
-  const [searchInput, setSearchInput] = useState(
-    searchParams.get("search") || "",
-  );
+  const [searchInput, setSearchInput] = useState(searchParams.get("search") || "");
 
   const sortKey = parseSortKey(searchParams.get("sort"));
   const sortOrder = parseSortOrder(searchParams.get("order"));
@@ -97,9 +92,7 @@ export function useResourceListFilters(allItems: Resource[] | undefined) {
     const updatedStart = searchParams.get("updated_start");
     const updatedEnd = searchParams.get("updated_end");
     if (updatedStart || updatedEnd) {
-      items = items.filter((r) =>
-        matchesUpdatedAtFilter(r, updatedStart, updatedEnd),
-      );
+      items = items.filter((r) => matchesUpdatedAtFilter(r, updatedStart, updatedEnd));
     }
 
     return items;

@@ -19,8 +19,7 @@ export function DisplayInfoPickerDialog({
   onClose,
 }: DisplayInfoPickerDialogProps) {
   const [search, setSearch] = useState("");
-  const { data, isLoading, isError, error, refetch, isFetching } =
-    useItemDisplayInfoSearch(search);
+  const { data, isLoading, isError, error, refetch, isFetching } = useItemDisplayInfoSearch(search);
 
   const items: ItemDisplayInfoEntry[] = data?.items ?? [];
   const total = data?.total ?? 0;
@@ -46,9 +45,7 @@ export function DisplayInfoPickerDialog({
       size="md"
       footer={
         <div className="flex items-center justify-between">
-          <p className="text-xs text-text-tertiary">
-            当前选中：{selectedId ?? "未设置"}
-          </p>
+          <p className="text-xs text-text-tertiary">当前选中：{selectedId ?? "未设置"}</p>
           <button
             type="button"
             className="btn btn-ghost btn-sm text-xs"
@@ -113,9 +110,7 @@ export function DisplayInfoPickerDialog({
                 onClick={() => onSelect(entry.id)}
                 className={cn(
                   "flex flex-col items-center gap-1 rounded-md border p-2 transition-colors hover:border-primary hover:bg-bg-hover",
-                  isSelected
-                    ? "border-primary bg-primary/10 ring-1 ring-primary"
-                    : "border-border",
+                  isSelected ? "border-primary bg-primary/10 ring-1 ring-primary" : "border-border",
                 )}
                 title={`${entry.id} ${entry.icon_name ?? ""}`}
               >
@@ -126,8 +121,7 @@ export function DisplayInfoPickerDialog({
                     className="h-10 w-10 object-contain"
                     loading="lazy"
                     onError={(e) => {
-                      (e.currentTarget as HTMLImageElement).style.display =
-                        "none";
+                      (e.currentTarget as HTMLImageElement).style.display = "none";
                     }}
                   />
                 )}

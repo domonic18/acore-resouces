@@ -76,11 +76,7 @@ export function ModelViewerToolbar({
       <button className="btn btn-sm btn-ghost" title="缩小" onClick={onZoomOut}>
         <ZoomOut className="h-4 w-4" />
       </button>
-      <button
-        className="btn btn-sm btn-ghost"
-        title="重置视角"
-        onClick={onReset}
-      >
+      <button className="btn btn-sm btn-ghost" title="重置视角" onClick={onReset}>
         <RefreshCw className="h-4 w-4" />
       </button>
       <button
@@ -90,11 +86,7 @@ export function ModelViewerToolbar({
       >
         <Hexagon className="h-4 w-4" />
       </button>
-      <button
-        className="btn btn-sm btn-ghost"
-        title="全屏"
-        onClick={onFullscreen}
-      >
+      <button className="btn btn-sm btn-ghost" title="全屏" onClick={onFullscreen}>
         <Maximize className="h-4 w-4" />
       </button>
       <div className="flex items-center gap-1 border-l border-border pl-2">
@@ -102,9 +94,7 @@ export function ModelViewerToolbar({
         <select
           className="h-8 rounded-md border border-border bg-bg-input px-2 text-sm text-text-primary outline-none focus:border-border-focus"
           value={cameraPreset ?? ""}
-          onChange={(e) =>
-            setCameraPreset((e.target.value as CameraPreset) || null)
-          }
+          onChange={(e) => setCameraPreset((e.target.value as CameraPreset) || null)}
           title="视角预设"
         >
           <option value="">视角预设</option>
@@ -128,9 +118,7 @@ export function ModelViewerToolbar({
             ).map(([state, label]) => (
               <button
                 key={state}
-                className={`btn btn-sm ${
-                  animationState === state ? "btn-primary" : "btn-ghost"
-                }`}
+                className={`btn btn-sm ${animationState === state ? "btn-primary" : "btn-ghost"}`}
                 title={label}
                 onClick={() => setAnimationState(state)}
               >
@@ -144,11 +132,7 @@ export function ModelViewerToolbar({
               title={isPlaying ? "暂停" : "播放"}
               onClick={() => setIsPlaying(!isPlaying)}
             >
-              {isPlaying ? (
-                <Pause className="h-4 w-4" />
-              ) : (
-                <Play className="h-4 w-4" />
-              )}
+              {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
             </button>
             <select
               className="h-8 rounded-md border border-border bg-bg-input px-2 text-sm text-text-primary outline-none focus:border-border-focus"

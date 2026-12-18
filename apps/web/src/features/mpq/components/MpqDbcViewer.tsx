@@ -1,15 +1,9 @@
 import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
 import { cn } from "@/shared/utils";
-import {
-  useMpqDbcRecord,
-  useMpqDbcRecords,
-} from "@/features/mpq/hooks/useMpqViewer";
+import { useMpqDbcRecord, useMpqDbcRecords } from "@/features/mpq/hooks/useMpqViewer";
 import { DbcColumnConfig } from "@/features/dbc/components/DbcColumnConfig";
-import {
-  loadColumns,
-  saveColumns,
-} from "@/features/dbc/lib/columns";
+import { loadColumns, saveColumns } from "@/features/dbc/lib/columns";
 import type { DbcRecordRow } from "@/shared/types";
 
 const PAGE_SIZE = 20;
@@ -81,9 +75,7 @@ export function MpqDbcViewer({ archive, path }: MpqDbcViewerProps) {
 
   const toggleColumn = (column: string) => {
     setVisibleColumns((prev) => {
-      const next = prev.includes(column)
-        ? prev.filter((c) => c !== column)
-        : [...prev, column];
+      const next = prev.includes(column) ? prev.filter((c) => c !== column) : [...prev, column];
       saveColumns(path, next, storageKey);
       return next;
     });
@@ -155,9 +147,7 @@ export function MpqDbcViewer({ archive, path }: MpqDbcViewerProps) {
           )}
 
           {isLoading ? (
-            <div className="py-8 text-center text-sm text-text-secondary">
-              加载中...
-            </div>
+            <div className="py-8 text-center text-sm text-text-secondary">加载中...</div>
           ) : (
             <div className="overflow-x-auto">
               <table className="data-table w-full">
@@ -255,13 +245,7 @@ export function MpqDbcViewer({ archive, path }: MpqDbcViewerProps) {
         </div>
       </div>
 
-      {recordId !== null && (
-        <RecordDetailCard
-          archive={archive}
-          path={path}
-          recordId={recordId}
-        />
-      )}
+      {recordId !== null && <RecordDetailCard archive={archive} path={path} recordId={recordId} />}
     </div>
   );
 }
@@ -285,7 +269,7 @@ function RecordDetailCard({
       field.name.toLowerCase().includes(keyword) ||
       formatValue(field.value).toLowerCase().includes(keyword),
   );
-  const groups: typeof fields[] = [];
+  const groups: (typeof fields)[] = [];
   for (let i = 0; i < fields.length; i += GROUP_SIZE) {
     groups.push(fields.slice(i, i + GROUP_SIZE));
   }
@@ -316,16 +300,8 @@ function RecordDetailCard({
           />
         </div>
 
-        {isLoading && (
-          <div className="py-8 text-center text-sm text-text-secondary">
-            加载中...
-          </div>
-        )}
-        {isError && (
-          <div className="py-8 text-center text-sm text-danger">
-            记录详情加载失败
-          </div>
-        )}
+        {isLoading && <div className="py-8 text-center text-sm text-text-secondary">加载中...</div>}
+        {isError && <div className="py-8 text-center text-sm text-danger">记录详情加载失败</div>}
 
         {data && (
           <div className="mt-3 max-h-[480px] space-y-2 overflow-y-auto">
@@ -358,9 +334,7 @@ function RecordDetailCard({
               </details>
             ))}
             {fields.length === 0 && (
-              <div className="py-6 text-center text-xs text-text-tertiary">
-                无匹配字段
-              </div>
+              <div className="py-6 text-center text-xs text-text-tertiary">无匹配字段</div>
             )}
           </div>
         )}

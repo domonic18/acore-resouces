@@ -9,12 +9,12 @@
  * The conversion is a -90 degree rotation around X:
  *   (x, y, z) -> (x, z, -y)
  */
-export function convertM2Position(pos: Float32Array): [number, number, number] {
-  return [pos[0], pos[2], -pos[1]];
+import { typedAt } from "./access";
+
+export function convertM2Position(pos: ArrayLike<number>): [number, number, number] {
+  return [typedAt(pos, 0), typedAt(pos, 2), -typedAt(pos, 1)];
 }
 
-export function convertM2Normal(
-  normal: Float32Array,
-): [number, number, number] {
-  return [normal[0], normal[2], -normal[1]];
+export function convertM2Normal(normal: ArrayLike<number>): [number, number, number] {
+  return [typedAt(normal, 0), typedAt(normal, 2), -typedAt(normal, 1)];
 }

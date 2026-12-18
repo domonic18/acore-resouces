@@ -11,9 +11,7 @@ import type { Resource, ResourceAssets, AssetFile } from "@/shared/types";
 interface CreatureModelDataSectionProps {
   resource: Resource;
   creatureModelDataDbc: Record<string, unknown>;
-  setCreatureModelDataDbc: React.Dispatch<
-    React.SetStateAction<Record<string, unknown>>
-  >;
+  setCreatureModelDataDbc: React.Dispatch<React.SetStateAction<Record<string, unknown>>>;
   assets: ResourceAssets | undefined;
   compact?: boolean;
 }
@@ -30,8 +28,7 @@ const FIELDS: FieldDef[] = [
   {
     key: "id",
     label: "ID",
-    description:
-      "模型数据记录 ID（自定义段 104000+N），显示信息的 ModelID 默认自动跟随此值",
+    description: "模型数据记录 ID（自定义段 104000+N），显示信息的 ModelID 默认自动跟随此值",
     type: "int",
   },
   {
@@ -43,8 +40,7 @@ const FIELDS: FieldDef[] = [
   {
     key: "model_name",
     label: "ModelName",
-    description:
-      "M2 模型文件路径，格式 creature\\模型文件夹\\文件名.m2，客户端按此路径加载模型",
+    description: "M2 模型文件路径，格式 creature\\模型文件夹\\文件名.m2，客户端按此路径加载模型",
     type: "model",
   },
   {
@@ -77,10 +73,7 @@ const FIELDS: FieldDef[] = [
   },
 ];
 
-function assetPathToModelName(
-  relativePath: string,
-  modelFolder: string,
-): string {
+function assetPathToModelName(relativePath: string, modelFolder: string): string {
   const prefix = `sources/mounts/${modelFolder}/`;
   let normalized = relativePath;
   if (normalized.toLowerCase().startsWith(prefix.toLowerCase())) {
@@ -90,10 +83,7 @@ function assetPathToModelName(
   return `creature\\${normalized}`;
 }
 
-function useM2Candidates(
-  assets: ResourceAssets | undefined,
-  modelFolder: string,
-) {
+function useM2Candidates(assets: ResourceAssets | undefined, modelFolder: string) {
   return useMemo(() => {
     if (!assets) return [];
     return assets.m2_files.map((file) => ({
@@ -120,9 +110,7 @@ function ModelNameInput({
 
   const currentCandidate = useMemo(() => {
     const target = current.toLowerCase().replace(/\\/g, "/");
-    return candidates.find(
-      (c) => c.modelName.toLowerCase().replace(/\\/g, "/") === target,
-    );
+    return candidates.find((c) => c.modelName.toLowerCase().replace(/\\/g, "/") === target);
   }, [current, candidates]);
 
   return (
@@ -135,25 +123,19 @@ function ModelNameInput({
         aria-invalid={invalid || undefined}
         value={currentCandidate?.relative_path || current}
         onChange={(e) => {
-          const selected = candidates.find(
-            (c) => c.relative_path === e.target.value,
-          );
+          const selected = candidates.find((c) => c.relative_path === e.target.value);
           onChange(selected?.modelName || e.target.value || "");
         }}
       >
         <option value="">未设置</option>
-        {current && !currentCandidate && (
-          <option value={current}>{current}（自定义）</option>
-        )}
+        {current && !currentCandidate && <option value={current}>{current}（自定义）</option>}
         {candidates.map((file) => (
           <option key={file.relative_path} value={file.relative_path}>
             {file.name} → {file.modelName}
           </option>
         ))}
       </select>
-      {current && (
-        <p className="text-[11px] text-text-tertiary">当前值：{current}</p>
-      )}
+      {current && <p className="text-[11px] text-text-tertiary">当前值：{current}</p>}
     </div>
   );
 }
@@ -221,10 +203,7 @@ export function CreatureModelDataSection({
         {FIELDS.map((field) => {
           const reference = getReference(`dbc.creature_model_data.${field.key}`);
           const refValue = reference?.value ?? null;
-          const canApply =
-            field.type === "int" ||
-            field.type === "float" ||
-            field.type === "model";
+          const canApply = field.type === "int" || field.type === "float" || field.type === "model";
           const invalid =
             (field.key === "id" || field.key === "model_name") &&
             isRequiredEmpty(getValue(field.key));
@@ -247,10 +226,7 @@ export function CreatureModelDataSection({
                             return;
                           }
                           const numeric = Number(refValue);
-                          setValue(
-                            field.key,
-                            Number.isNaN(numeric) ? refValue : numeric,
-                          );
+                          setValue(field.key, Number.isNaN(numeric) ? refValue : numeric);
                         }
                       : undefined
                   }

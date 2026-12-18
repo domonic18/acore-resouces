@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
+from http import HTTPStatus
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
@@ -85,7 +86,7 @@ class WagoToolsClient:
         with self._client() as client:
             try:
                 response = client.get(f"/api/builds/{target_product}/latest")
-                if response.status_code == 404:
+                if response.status_code == HTTPStatus.NOT_FOUND:
                     logger.warning("wago.tools 未找到产品 %s 的最新版本", target_product)
                     return None
                 response.raise_for_status()
@@ -180,7 +181,7 @@ class WagoToolsClient:
         with self._client(timeout=120.0) as client:
             try:
                 with client.stream("GET", f"/api/casc/{fdid}", params=params) as response:
-                    if response.status_code == 404:
+                    if response.status_code == HTTPStatus.NOT_FOUND:
                         logger.warning("wago.tools 未找到 fdid=%s", fdid)
                         return None
                     response.raise_for_status()

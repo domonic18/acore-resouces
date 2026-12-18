@@ -31,7 +31,11 @@ def test_flavor_finds_cjk_quote() -> None:
 
 
 def test_flavor_finds_english_quote() -> None:
-    body = 'Use: Teaches you how to summon this companion.\n"A tiny ball of fiery rage."\nRequires level 1'
+    body = (
+        "Use: Teaches you how to summon this companion.\n"
+        '"A tiny ball of fiery rage."\n'
+        "Requires level 1"
+    )
     assert _extract_flavor_text_en(body) == "A tiny ball of fiery rage."
 
 

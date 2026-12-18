@@ -32,13 +32,10 @@ export function BitmaskDropdown({
   // -1 与满掩码在服务端按位与校验下等价（均表示“全部”），统一按“全选”展示；
   // 勾选满时保存为 -1（AzerothCore wiki 推荐写法）
   const allMask = options.reduce((acc, opt) => acc | opt.value, 0);
-  const isAll =
-    value === -1 || (value !== null && (value & allMask) === allMask);
+  const isAll = value === -1 || (value !== null && (value & allMask) === allMask);
   const displayMask = isAll ? allMask : (value ?? 0);
 
-  const selectedCount = options.filter(
-    (opt) => (displayMask & opt.value) === opt.value,
-  ).length;
+  const selectedCount = options.filter((opt) => (displayMask & opt.value) === opt.value).length;
   const summaryText = isAll
     ? "全部已选"
     : selectedCount > 0
@@ -94,10 +91,7 @@ export function BitmaskDropdown({
       >
         <span className="truncate">{summaryText}</span>
         <ChevronDown
-          className={cn(
-            "h-3 w-3 shrink-0 transition-transform",
-            open && "rotate-180",
-          )}
+          className={cn("h-3 w-3 shrink-0 transition-transform", open && "rotate-180")}
         />
       </button>
       {open && (
@@ -107,9 +101,7 @@ export function BitmaskDropdown({
             openUp ? "bottom-full mb-1" : "mt-1",
           )}
         >
-          <div className="mb-1 px-2 text-[10px] text-text-tertiary">
-            当前掩码：{value ?? "—"}
-          </div>
+          <div className="mb-1 px-2 text-[10px] text-text-tertiary">当前掩码：{value ?? "—"}</div>
           <label className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-xs font-semibold text-text-primary hover:bg-bg-hover">
             <input type="checkbox" checked={isAll} onChange={toggleAll} />
             <span>全部（存为 -1）</span>

@@ -8,12 +8,7 @@ interface NumberInputProps {
   invalid?: boolean;
 }
 
-export function NumberInput({
-  value,
-  onChange,
-  compact,
-  invalid,
-}: NumberInputProps) {
+export function NumberInput({ value, onChange, compact, invalid }: NumberInputProps) {
   const [raw, setRaw] = useState<string | null>(null);
   const typeInvalid = raw !== null;
 
@@ -31,9 +26,7 @@ export function NumberInput({
           (invalid || typeInvalid) && "form-input-invalid",
         )}
         aria-invalid={invalid || typeInvalid || undefined}
-        value={
-          raw ?? (value === null || value === undefined ? "" : String(value))
-        }
+        value={raw ?? (value === null || value === undefined ? "" : String(value))}
         onChange={(e) => {
           const text = e.target.value;
           const parsed = Number(text);
@@ -50,11 +43,7 @@ export function NumberInput({
         }}
         onWheel={(e) => e.currentTarget.blur()}
       />
-      {typeInvalid && (
-        <p className="form-hint text-danger">
-          请输入有效数字，当前内容将按空值处理
-        </p>
-      )}
+      {typeInvalid && <p className="form-hint text-danger">请输入有效数字，当前内容将按空值处理</p>}
     </div>
   );
 }

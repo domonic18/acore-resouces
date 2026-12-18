@@ -38,6 +38,13 @@ from app.services.sql_parsing import CUSTOM_ITEM_MIN_ENTRY, INSERT_RE, split_sql
 
 logger = logging.getLogger(__name__)
 
+# AC_WORLD_DATABASE_INFO 形如 host;port;user;password;database
+CONN_INFO_MIN_PARTS = 5
+# updates 表导出的 name \t hash 两列
+UPDATES_TABLE_COLUMNS = 2
+# 带引号的 .env 值至少要有一对引号
+QUOTED_VALUE_MIN_LENGTH = 2
+
 STATUS_APPLIED = "applied"
 STATUS_CHANGED = "changed"
 STATUS_PENDING = "pending"
@@ -147,7 +154,11 @@ def _read_env_value(env_path: Path, key: str) -> str:
         if name.strip() != key:
             continue
         value = value.strip()
-        if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+        if (
+            len(value) >= QUOTED_VALUE_MIN_LENGTH
+            and value[0] == value[-1]
+            and value[0] in ("'", '"')
+        ):
             value = value[1:-1]
         return value
     raise DbApplyError(f"{env_path} 中缺少 {key}")
@@ -162,7 +173,7 @@ def load_db_credentials() -> tuple[str, str, str]:
     env_path = settings.acore_deploy_dir / ".env"
     conn = _read_env_value(env_path, "AC_WORLD_DATABASE_INFO")
     parts = conn.split(";")
-    if len(parts) < 5:
+    if len(parts) < CONN_INFO_MIN_PARTS:
         # 错误文案不带原值：连接串含密码
         raise DbApplyError(
             "AC_WORLD_DATABASE_INFO 格式不正确（应为 host;port;user;password;database）"
@@ -231,7 +242,7 @@ def fetch_applied_updates() -> dict[str, str]:
     applied: dict[str, str] = {}
     for line in output.splitlines():
         parts = line.split("\t")
-        if len(parts) >= 2 and parts[0]:
+        if len(parts) >= UPDATES_TABLE_COLUMNS and parts[0]:
             applied[parts[0]] = parts[1]
     return applied
 
@@ -296,17 +307,15 @@ def classify_files(files: list[Path], applied: dict[str, str]) -> list[SqlFileSt
     Returns:
         每个文件的状态。
     """
-    states: list[SqlFileState] = []
-    for path in files:
-        states.append(
-            SqlFileState(
-                path=path,
-                name=path.name,
-                content_hash=file_hash(path),
-                applied_hash=applied.get(path.name),
-            )
+    return [
+        SqlFileState(
+            path=path,
+            name=path.name,
+            content_hash=file_hash(path),
+            applied_hash=applied.get(path.name),
         )
-    return states
+        for path in files
+    ]
 
 
 def apply_sql_files(
@@ -345,7 +354,7 @@ def apply_sql_files(
         try:
             import_sql_file(state.path)
         except DbApplyError as exc:
-            logger.error("导入 %s 失败：%s", state.name, exc)
+            logger.exception("导入 %s 失败", state.name)
             report.failed.append((state, str(exc)))
             continue
         record_applied(state.name, state.content_hash)
@@ -375,6 +384,7 @@ class JobApplyReport:
     failed: list[tuple[Path, str]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
+        """机读形式（CLI --json 输出）。"""
         return {
             "job_id": self.job_id,
             "action": "revert" if self.revert else "import",
@@ -437,7 +447,7 @@ def collect_job_sql_files(job_id: str) -> list[Path]:
 
 
 def _reused_official_items(path: Path) -> list[int]:
-    """add 文件里 INSERT 的官方物品 entry（低于自定义段 = 复用的官方物品）。"""
+    """Add 文件里 INSERT 的官方物品 entry（低于自定义段 = 复用的官方物品）。"""
     entries: set[int] = set()
     for match in INSERT_RE.finditer(path.read_text(encoding="utf-8")):
         if match.group("table") != "item_template":
@@ -495,7 +505,7 @@ def apply_job_sql(job_id: str, *, revert: bool = False, dry_run: bool = True) ->
             elif not revert:
                 run_mysql_file(path)
         except DbApplyError as exc:
-            logger.error("%s %s 失败：%s", "回滚" if revert else "导入", path.name, exc)
+            logger.exception("%s %s 失败", "回滚" if revert else "导入", path.name)
             report.failed.append((path, str(exc)))
             continue
         report.applied.append(path)

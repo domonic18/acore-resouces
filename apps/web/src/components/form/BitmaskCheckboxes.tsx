@@ -4,11 +4,7 @@ interface BitmaskCheckboxesProps {
   onChange: (value: number | null) => void;
 }
 
-export function BitmaskCheckboxes({
-  options,
-  value,
-  onChange,
-}: BitmaskCheckboxesProps) {
+export function BitmaskCheckboxes({ options, value, onChange }: BitmaskCheckboxesProps) {
   const mask = value ?? 0;
   return (
     <div className="space-y-2">
@@ -22,9 +18,7 @@ export function BitmaskCheckboxes({
               type="checkbox"
               checked={(mask & opt.value) === opt.value}
               onChange={(e) => {
-                const next = e.target.checked
-                  ? mask | opt.value
-                  : mask & ~opt.value;
+                const next = e.target.checked ? mask | opt.value : mask & ~opt.value;
                 onChange(next === 0 ? null : next);
               }}
             />

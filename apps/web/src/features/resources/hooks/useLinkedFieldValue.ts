@@ -12,10 +12,6 @@ export function useLinkedFieldValue(
 ) {
   useEffect(() => {
     if (!locked || sourceValue === null) return;
-    setValue((prev) =>
-      prev[field] === sourceValue
-        ? prev
-        : { ...prev, [field]: sourceValue },
-    );
+    setValue((prev) => (prev[field] === sourceValue ? prev : { ...prev, [field]: sourceValue }));
   }, [locked, sourceValue, field, setValue]);
 }

@@ -1,22 +1,13 @@
 import type { Resource } from "@/shared/types";
 import { z } from "zod";
-import {
-  ADDED_STATUS_OPTIONS,
-  DEBUG_STATUS_OPTIONS,
-} from "@/shared/resource-status";
+import { ADDED_STATUS_OPTIONS, DEBUG_STATUS_OPTIONS } from "@/shared/resource-status";
 import { resourceFeatures, resourceTier } from "@/shared/resource-types";
 import { extractWowheadId } from "./id-origin";
 import { getMissingRequiredFields } from "../requiredFields";
 import { SPECIAL_FEATURE_META } from "./special-features";
 
 export type StatusTagValue =
-  | "passed"
-  | "pending"
-  | "failed"
-  | "official"
-  | "testing"
-  | "not_added"
-  | "conflict";
+  "passed" | "pending" | "failed" | "official" | "testing" | "not_added" | "conflict";
 
 export const statusTagValueSchema = z.enum([
   "passed",
@@ -56,13 +47,7 @@ export function getResourceTagLabel(tag: ResourceTagValue): string {
 }
 
 export type SortKey =
-  | "id"
-  | "resource"
-  | "resource_type"
-  | "tier"
-  | "drop"
-  | "created_at"
-  | "updated_at";
+  "id" | "resource" | "resource_type" | "tier" | "drop" | "created_at" | "updated_at";
 export type SortOrder = "asc" | "desc";
 
 export const sortKeySchema = z.enum([
@@ -95,9 +80,7 @@ export function parseStatusTagList(value: string | null): StatusTagValue[] {
   return value
     .split(",")
     .map((v) => v.trim())
-    .filter((v): v is StatusTagValue =>
-      statusTagValueSchema.safeParse(v).success,
-    );
+    .filter((v): v is StatusTagValue => statusTagValueSchema.safeParse(v).success);
 }
 
 export function parseResourceTagList(value: string | null): ResourceTagValue[] {
@@ -105,9 +88,7 @@ export function parseResourceTagList(value: string | null): ResourceTagValue[] {
   return value
     .split(",")
     .map((v) => v.trim())
-    .filter((v): v is ResourceTagValue =>
-      resourceTagValueSchema.safeParse(v).success,
-    );
+    .filter((v): v is ResourceTagValue => resourceTagValueSchema.safeParse(v).success);
 }
 
 export function formatDrop(drop: Resource["drop"]): string {
@@ -116,7 +97,6 @@ export function formatDrop(drop: Resource["drop"]): string {
   if (drop.boss) parts.push(drop.boss);
   return parts.length > 0 ? parts.join(" · ") : "—";
 }
-
 
 export function formatDateInputValue(date: Date): string {
   const year = date.getFullYear();
@@ -129,39 +109,22 @@ export function parseDateInputValue(value: string): Date | null {
   const match = value.match(/^\d{4}-\d{2}-\d{2}$/);
   if (!match) return null;
   const [year, month, day] = value.split("-").map(Number);
+  if (year === undefined || month === undefined || day === undefined) {
+    return null;
+  }
   const date = new Date(year, month - 1, day);
-  if (
-    date.getFullYear() !== year ||
-    date.getMonth() !== month - 1 ||
-    date.getDate() !== day
-  ) {
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
     return null;
   }
   return date;
 }
 
 export function getStartOfDay(date: Date): Date {
-  return new Date(
-    date.getFullYear(),
-    date.getMonth(),
-    date.getDate(),
-    0,
-    0,
-    0,
-    0,
-  );
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0, 0);
 }
 
 export function getEndOfDay(date: Date): Date {
-  return new Date(
-    date.getFullYear(),
-    date.getMonth(),
-    date.getDate(),
-    23,
-    59,
-    59,
-    999,
-  );
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59, 59, 999);
 }
 
 export type DatePresetKey = "yesterday" | "today" | "last7days";
@@ -225,11 +188,7 @@ export function matchesUpdatedAtFilter(
   return true;
 }
 
-export function sortResources(
-  items: Resource[],
-  key: SortKey,
-  order: SortOrder,
-): Resource[] {
+export function sortResources(items: Resource[], key: SortKey, order: SortOrder): Resource[] {
   const sorted = [...items].sort((a, b) => {
     let comparison = 0;
     switch (key) {
@@ -237,30 +196,22 @@ export function sortResources(
         comparison = a.id - b.id;
         break;
       case "resource":
-        comparison = (a.name || a.model_folder).localeCompare(
-          b.name || b.model_folder,
-        );
+        comparison = (a.name || a.model_folder).localeCompare(b.name || b.model_folder);
         break;
       case "resource_type":
         comparison = a.resource_type.localeCompare(b.resource_type);
         break;
       case "tier":
-        comparison = (resourceTier(a) ?? "").localeCompare(
-          resourceTier(b) ?? "",
-        );
+        comparison = (resourceTier(a) ?? "").localeCompare(resourceTier(b) ?? "");
         break;
       case "drop":
         comparison = formatDrop(a.drop).localeCompare(formatDrop(b.drop));
         break;
       case "created_at":
-        comparison =
-          new Date(a.created_at || 0).getTime() -
-          new Date(b.created_at || 0).getTime();
+        comparison = new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime();
         break;
       case "updated_at":
-        comparison =
-          new Date(a.updated_at || 0).getTime() -
-          new Date(b.updated_at || 0).getTime();
+        comparison = new Date(a.updated_at || 0).getTime() - new Date(b.updated_at || 0).getTime();
         break;
     }
     return comparison;
@@ -268,24 +219,17 @@ export function sortResources(
   return order === "asc" ? sorted : sorted.reverse();
 }
 
-export function pageButtons(
-  total: number,
-  current: number,
-): (number | "...")[] {
+export function pageButtons(total: number, current: number): (number | "...")[] {
   if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
   if (current <= 3) return [1, 2, 3, 4, "...", total];
-  if (current >= total - 2)
-    return [1, "...", total - 3, total - 2, total - 1, total];
+  if (current >= total - 2) return [1, "...", total - 3, total - 2, total - 1, total];
   return [1, "...", current - 1, current, current + 1, "...", total];
 }
 
 export function computeResourceTags(resource: Resource): ResourceTagValue[] {
   const tags: ResourceTagValue[] = [];
   for (const tag of resource.tags ?? []) {
-    if (
-      (tag === "unofficial" || tag === "no_official_data") &&
-      !tags.includes("unofficial")
-    ) {
+    if ((tag === "unofficial" || tag === "no_official_data") && !tags.includes("unofficial")) {
       tags.push("unofficial");
     }
   }
@@ -322,22 +266,17 @@ export function matchesStatusFilter(
   return true;
 }
 
-export function matchesTagFilter(
-  resource: Resource,
-  selectedTags: ResourceTagValue[],
-): boolean {
+export function matchesTagFilter(resource: Resource, selectedTags: ResourceTagValue[]): boolean {
   if (selectedTags.length === 0) return true;
   const tags = computeResourceTags(resource);
   return selectedTags.some((t) => tags.includes(t));
 }
 
-export const SPECIAL_FEATURE_OPTIONS: { value: string; label: string }[] =
-  SPECIAL_FEATURE_META.map((meta) => ({ value: meta.value, label: meta.value }));
+export const SPECIAL_FEATURE_OPTIONS: { value: string; label: string }[] = SPECIAL_FEATURE_META.map(
+  (meta) => ({ value: meta.value, label: meta.value }),
+);
 
-export function matchesFeatureFilter(
-  resource: Resource,
-  selectedFeatures: string[],
-): boolean {
+export function matchesFeatureFilter(resource: Resource, selectedFeatures: string[]): boolean {
   if (selectedFeatures.length === 0) return true;
   const features = resourceFeatures(resource);
   return selectedFeatures.some((f) => features.includes(f));
@@ -360,18 +299,11 @@ export function parseDataOrigin(value: string | null): DataOriginValue | null {
 export function hasOfficialItemData(resource: Resource): boolean {
   const itemId = Number(resource.dbc.item?.id);
   if (!itemId || Number.isNaN(itemId)) return false;
-  return (
-    extractWowheadId(resource.official_db?.item_wowhead_url, "item") === itemId
-  );
+  return extractWowheadId(resource.official_db?.item_wowhead_url, "item") === itemId;
 }
 
-export function matchesOriginFilter(
-  resource: Resource,
-  origin: DataOriginValue,
-): boolean {
-  return origin === "official"
-    ? hasOfficialItemData(resource)
-    : !hasOfficialItemData(resource);
+export function matchesOriginFilter(resource: Resource, origin: DataOriginValue): boolean {
+  return origin === "official" ? hasOfficialItemData(resource) : !hasOfficialItemData(resource);
 }
 
 /** 必填字段（导出无默认值，空值会导致 SQL 记录跳过或列丢弃）是否存在空缺 */
@@ -391,24 +323,17 @@ function collectSearchableIds(resource: Resource): string[] {
     resource.db.creature_template?.entry,
     resource.db.item_template?.entry,
   ];
-  return values
-    .filter((v) => v !== null && v !== undefined && v !== "")
-    .map((v) => String(v));
+  return values.filter((v) => v !== null && v !== undefined && v !== "").map((v) => String(v));
 }
 
 /** 搜索匹配：名称、模型文件夹、资源 ID、各类 DBC/DB ID、M2 模型文件路径 */
-export function matchesResourceSearch(
-  resource: Resource,
-  search: string,
-): boolean {
+export function matchesResourceSearch(resource: Resource, search: string): boolean {
   if (resource.model_folder.toLowerCase().includes(search)) return true;
   if ((resource.name ?? "").toLowerCase().includes(search)) return true;
-  if ((resource.official_db.name ?? "").toLowerCase().includes(search))
-    return true;
+  if ((resource.official_db.name ?? "").toLowerCase().includes(search)) return true;
   if ((resource.notes ?? "").toLowerCase().includes(search)) return true;
   if (String(resource.id).includes(search)) return true;
   const modelName = resource.dbc.creature_model_data?.model_name;
-  if (typeof modelName === "string" && modelName.toLowerCase().includes(search))
-    return true;
+  if (typeof modelName === "string" && modelName.toLowerCase().includes(search)) return true;
   return collectSearchableIds(resource).some((v) => v.includes(search));
 }

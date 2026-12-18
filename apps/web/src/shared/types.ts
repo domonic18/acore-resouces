@@ -50,8 +50,7 @@ export type DebugStatus = "pending" | "passed" | "failed";
 export type AddedStatus = "not_added" | "testing" | "official";
 
 /** 资源阶段（展示态）：候选 / 测试中 / 已上线 / 已下架 / 已淘汰；发布资格只看 in_lineup */
-export type ResourceStage =
-  "candidate" | "testing" | "shipped" | "retired" | "eliminated";
+export type ResourceStage = "candidate" | "testing" | "shipped" | "retired" | "eliminated";
 
 /** 批次身份：staging = 调试构建；production = 发布构建（唯一可 publish 的来源） */
 export type BatchMode = "staging" | "production";
@@ -463,10 +462,7 @@ export interface DbcAnnotation {
   resources: DbcSourceResource[];
 }
 
-export type DbcRecordRow = { _record_id: number; _index: number } & Record<
-  string,
-  unknown
->;
+export type DbcRecordRow = { _record_id: number; _index: number } & Record<string, unknown>;
 
 export interface DbcRecordsPage {
   total: number;

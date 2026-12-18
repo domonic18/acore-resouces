@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -15,9 +16,16 @@ from app.schemas.patch import ValidationReportOut
 from app.services import patch_paths, patch_store
 from app.services.path_display import project_abs
 
-# 「任务 ID → 批次号」索引缓存（按 reports 目录路径与 mtime 失效）
-_batch_index_cache: dict[str, str] | None = None
-_batch_index_stamp: tuple[str, float] | None = None
+
+@dataclass
+class _BatchIndexCache:
+    """「任务 ID → 批次号」索引的进程级缓存，按 reports 目录路径与 mtime 失效。"""
+
+    stamp: tuple[str, float] | None = None
+    index: dict[str, str] | None = None
+
+
+_batch_index = _BatchIndexCache()
 
 
 def load_validation_report_by_batch(batch: str) -> ValidationReportOut:
@@ -58,14 +66,13 @@ def find_batch_for_job(job_id: str) -> str | None:
 
 def _job_batch_index() -> dict[str, str]:
     """构建「任务 ID → 批次号」索引（按 reports 目录路径与 mtime 缓存）。"""
-    global _batch_index_cache, _batch_index_stamp
     reports_dir = patch_paths.reports_dir()
     if not reports_dir.exists():
         return {}
 
     stamp = (str(reports_dir), reports_dir.stat().st_mtime)
-    if _batch_index_cache is not None and _batch_index_stamp == stamp:
-        return _batch_index_cache
+    if _batch_index.index is not None and _batch_index.stamp == stamp:
+        return _batch_index.index
 
     index: dict[str, str] = {}
     for batch_dir in sorted(reports_dir.iterdir()):
@@ -84,8 +91,8 @@ def _job_batch_index() -> dict[str, str]:
                 # 按目录名升序遍历，后者更新——保留最新批次
                 index[str(job_id)] = batch_dir.name
 
-    _batch_index_cache = index
-    _batch_index_stamp = stamp
+    _batch_index.index = index
+    _batch_index.stamp = stamp
     return index
 
 

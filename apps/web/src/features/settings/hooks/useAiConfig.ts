@@ -1,9 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  getAiConfig,
-  testAiConfig,
-  updateAiConfig,
-} from "@/shared/settings";
+import { getAiConfig, testAiConfig, updateAiConfig } from "@/shared/settings";
 import type { AiConfigUpdateRequest } from "@/shared/types";
 
 export function useAiConfig() {

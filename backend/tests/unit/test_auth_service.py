@@ -96,7 +96,7 @@ def test_login_success_updates_last_login(db: Session, configured: None) -> None
 
 def test_login_case_insensitive_username(db: Session, configured: None) -> None:
     auth_service.create_user(db, "Trader", "password-123", "viewer")
-    token, user = auth_service.login(db, "trader", "password-123")
+    _, user = auth_service.login(db, "trader", "password-123")
     assert user.username == "Trader"
 
 

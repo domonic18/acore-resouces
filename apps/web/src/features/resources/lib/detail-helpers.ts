@@ -20,8 +20,6 @@ export function getTabData(
   key: string,
 ): string {
   const value =
-    (data.dbc as Record<string, unknown>)[key] ??
-    (data.db as Record<string, unknown>)[key] ??
-    {};
+    (data.dbc as Record<string, unknown>)[key] ?? (data.db as Record<string, unknown>)[key] ?? {};
   return JSON.stringify(value, null, 2);
 }

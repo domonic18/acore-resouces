@@ -63,7 +63,7 @@ def is_batch_name(name: str) -> bool:
 
 
 def batch_dirs(parent: Path, *, reverse: bool = False) -> list[Path]:
-    """parent 下符合批次命名的子目录，按名字（= 构建时间戳）升序。"""
+    """Parent 下符合批次命名的子目录，按名字（= 构建时间戳）升序。"""
     if not parent.is_dir():
         return []
     found = [d for d in parent.iterdir() if d.is_dir() and is_batch_name(d.name)]

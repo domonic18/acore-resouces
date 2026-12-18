@@ -13,6 +13,7 @@ from typing import Any
 from app.core.config import settings
 from app.services import changelog_writer
 from app.services.patch_audit import write_audit_report
+from app.services.patch_context import JobContext
 from app.services.patch_errors import DBCConflictError, MountPatchBuilderError
 
 from ._context import find_jobs
@@ -106,38 +107,21 @@ def _build_mount_patches_impl(
     force: bool,
     obfuscation: str = "none",
 ) -> dict[str, Any]:
+    """调试构建流水线（staging 批次）。"""
     phase("load")
     contexts, rebuild_jobs = find_jobs(settings.patch_jobs_dir, all_requested, job_ids)
-
-    log(f"将处理 {len(contexts)} 个资源：")
-    for ctx in contexts:
-        marker = "（重建：覆盖已有 DBC 记录）" if ctx.job_id in rebuild_jobs else ""
-        name = ctx.resource.official_db.name or ctx.resource.model_folder
-        log(f"  - {ctx.job_id}  {name}{marker}")
-    log()
+    _log_plan(contexts, rebuild_jobs)
 
     grouped_ops = collect_dbc_operations(contexts)
-
     phase("validate")
     log("检查 DBC ID 冲突...")
-    conflicts = check_conflicts(grouped_ops, rebuild_jobs)
+    conflicts = check_conflicts(grouped_ops)
     if conflicts:
-        log("发现 ID 冲突：")
-        for job_id, items in conflicts.items():
-            details = ", ".join(f"{dbc}#{rid}" for dbc, rid in items)
-            log(f"  {job_id}: {details}")
-        raise DBCConflictError(
-            "存在 DBC ID 冲突，停止构建。",
-            job_ids=sorted(conflicts.keys()),
-        )
+        _log_conflicts(conflicts)
+        raise DBCConflictError("存在 DBC ID 冲突，停止构建。", job_ids=sorted(conflicts))
     log("无冲突。\n")
 
-    if dry_run:
-        dump_plans(contexts)
-        log(f"审查计划已写入各任务目录 plans/ 子目录（共 {len(contexts)} 个任务）。")
-        log("本次是试运行：没有修改任何源文件。确认无误后再执行正式构建。\n")
-    else:
-        clear_plans(contexts)
+    _dump_or_clear_plans(contexts, dry_run)
 
     phase("apply_dbc")
     log("应用 DBC 操作（直接编辑源 DBC）...")
@@ -145,28 +129,7 @@ def _build_mount_patches_impl(
 
     phase("gen_sql")
     log("生成资源 SQL（调试构建：写入任务目录 sql/，不碰模块）...")
-    sql_files: list[Path] = []
-    sql_entries: list[dict[str, Any]] = []
-    progress(0, len(contexts), None)
-    for index, ctx in enumerate(contexts, start=1):
-        progress(index, len(contexts), ctx.job_id)
-        sql_result = generate_sql(ctx, output="job", dry_run=dry_run, force=force)
-        resource_name = ctx.resource.official_db.name or ctx.resource.model_folder
-        for f in sql_result.files:
-            log(f"  {resource_name}：{f}")
-            sql_files.append(f)
-        wrote_any = any(r.status == "written" for r in sql_result.results)
-        sql_entries.append(
-            {
-                "job_id": ctx.job_id,
-                "output_sql_file": ctx.sql_plan.output_sql_file,
-                "status": "written" if wrote_any else "already_exists",
-                "tables": ctx.sql_plan.model_dump()["tables"],
-            }
-        )
-    if not sql_files:
-        log("  无新增 SQL（所有资源均已存在 SQL 文件）。")
-    log()
+    sql_files, sql_entries = _generate_job_sql(contexts, dry_run)
 
     phase("build_mpq")
     log("构建 MPQ...")
@@ -185,13 +148,7 @@ def _build_mount_patches_impl(
     if dry_run:
         log("干跑：跳过变更日志生成。\n")
     else:
-        phase("changelog")
-        log("生成变更日志（changelog.md）...")
-        changelog_ctx = changelog_writer.build_context(
-            contexts, sql_files, mpq_manifest, report_path
-        )
-        changelog_source = changelog_writer.write_changelog(mpq_path.parent, changelog_ctx)
-        log(f"  {changelog_path}（{'AI 起草' if changelog_source == 'ai' else '模板生成'}）\n")
+        _write_changelog(contexts, sql_files, mpq_manifest, report_path, mpq_path.parent)
 
     phase("audit")
     log("生成审计报告...")
@@ -224,3 +181,81 @@ def _build_mount_patches_impl(
         "obfuscation": obfuscation,
         "dry_run": dry_run,
     }
+
+
+def _dump_or_clear_plans(contexts: list[JobContext], dry_run: bool) -> None:
+    """试运行把审查计划落盘到各任务目录 plans/；正式构建清掉上次的计划。"""
+    if not dry_run:
+        clear_plans(contexts)
+        return
+    dump_plans(contexts)
+    log(f"审查计划已写入各任务目录 plans/ 子目录（共 {len(contexts)} 个任务）。")
+    log("本次是试运行：没有修改任何源文件。确认无误后再执行正式构建。\n")
+
+
+def _log_plan(contexts: list[JobContext], rebuild_jobs: set[str]) -> None:
+    """列出本轮要构建的任务与名称。"""
+    log(f"将处理 {len(contexts)} 个资源：")
+    for ctx in contexts:
+        marker = "（重建：覆盖已有 DBC 记录）" if ctx.job_id in rebuild_jobs else ""
+        name = ctx.resource.official_db.name or ctx.resource.model_folder
+        log(f"  - {ctx.job_id}  {name}{marker}")
+    log()
+
+
+def _log_conflicts(conflicts: dict[str, list[tuple[str, int]]]) -> None:
+    """按任务列出 DBC ID 冲突明细。"""
+    log("发现 ID 冲突：")
+    for job_id, items in conflicts.items():
+        details = ", ".join(f"{dbc}#{rid}" for dbc, rid in items)
+        log(f"  {job_id}: {details}")
+
+
+def _generate_job_sql(
+    contexts: list[JobContext],
+    dry_run: bool,
+) -> tuple[list[Path], list[dict[str, Any]]]:
+    """逐任务生成调试 SQL（写入任务目录 sql/）。
+
+    Returns:
+        (文件路径列表, 审计条目)。
+    """
+    sql_files: list[Path] = []
+    sql_entries: list[dict[str, Any]] = []
+    progress(0, len(contexts), None)
+    for index, ctx in enumerate(contexts, start=1):
+        progress(index, len(contexts), ctx.job_id)
+        sql_result = generate_sql(ctx, output="job", dry_run=dry_run)
+        resource_name = ctx.resource.official_db.name or ctx.resource.model_folder
+        for f in sql_result.files:
+            log(f"  {resource_name}：{f}")
+            sql_files.append(f)
+        wrote_any = any(r.status == "written" for r in sql_result.results)
+        sql_entries.append(
+            {
+                "job_id": ctx.job_id,
+                "output_sql_file": ctx.sql_plan.output_sql_file,
+                "status": "written" if wrote_any else "already_exists",
+                "tables": ctx.sql_plan.model_dump()["tables"],
+            }
+        )
+    if not sql_files:
+        log("  无新增 SQL（所有资源均已存在 SQL 文件）。")
+    log()
+    return sql_files, sql_entries
+
+
+def _write_changelog(
+    contexts: list[JobContext],
+    sql_files: list[Path],
+    mpq_manifest: dict[str, Any],
+    report_path: Path,
+    batch_dir: Path,
+) -> None:
+    """生成批次变更日志（AI 起草，失败回退模板）。"""
+    phase("changelog")
+    log("生成变更日志（changelog.md）...")
+    changelog_ctx = changelog_writer.build_context(contexts, sql_files, mpq_manifest, report_path)
+    changelog_source = changelog_writer.write_changelog(batch_dir, changelog_ctx)
+    changelog_path = batch_dir / "changelog.md"
+    log(f"  {changelog_path}（{'AI 起草' if changelog_source == 'ai' else '模板生成'}）\n")

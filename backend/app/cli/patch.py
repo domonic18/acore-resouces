@@ -135,7 +135,8 @@ def build_patch(
     force: bool = typer.Option(
         False,
         "--force",
-        help="已存在的 DBC 记录按计划强制重写（改已构建过的坐骑必须带）；SQL 不受影响，内容不变则不写",
+        help="已存在的 DBC 记录按计划强制重写（改已构建过的坐骑必须带）；"
+        "SQL 不受影响，内容不变则不写",
     ),
     release: bool = typer.Option(
         False,
@@ -151,7 +152,8 @@ def build_patch(
     obfuscation: str | None = typer.Option(
         None,
         "--obfuscation",
-        help="MPQ 混淆等级 none|basic；缺省：--release 为 basic（正式补丁默认混淆），调试构建为 none",
+        help="MPQ 混淆等级 none|basic；缺省：--release 为 basic（正式补丁默认混淆），"
+        "调试构建为 none",
     ),
     json_output: bool = typer.Option(
         False, "--json", help="以 JSON 输出结果或错误体（构建进度转 stderr）"
@@ -366,7 +368,8 @@ def audit_patch(
         else:
             report = load_audit_by_job(key)
             console.print(
-                f"[bold]任务审计 · {escape(key)} {escape(str(report.get('resource_name') or ''))}[/bold]\n"
+                f"[bold]任务审计 · {escape(key)} "
+                f"{escape(str(report.get('resource_name') or ''))}[/bold]\n"
             )
     except FileNotFoundError as e:
         console.print(f"[red]{e}[/red]")
@@ -525,7 +528,8 @@ def db_apply(
     job: str | None = typer.Option(
         None,
         "--job",
-        help="调试任务 ID（如 mount_0001）：直连导入该任务 sql/ 目录（不登记 updates），与 --id 互斥",
+        help="调试任务 ID（如 mount_0001）：直连导入该任务 sql/ 目录（不登记 updates），"
+        "与 --id 互斥",
     ),
     revert: bool = typer.Option(
         False, "--revert", help="配合 --job：回滚该任务 SQL（只跑各文件 DELETE、文件倒序）"

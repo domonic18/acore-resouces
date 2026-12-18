@@ -20,8 +20,8 @@ export function ResourcePagination({
   return (
     <div className="pagination">
       <div>
-        显示 {total > 0 ? (page - 1) * pageSize + 1 : 0}-
-        {Math.min(page * pageSize, total)} 条，共 {total} 条
+        显示 {total > 0 ? (page - 1) * pageSize + 1 : 0}-{Math.min(page * pageSize, total)} 条，共{" "}
+        {total} 条
       </div>
       <div className="page-nav">
         <button
@@ -33,10 +33,7 @@ export function ResourcePagination({
         </button>
         {pageButtons(totalPages, page).map((p, i) =>
           p === "..." ? (
-            <span
-              key={`ellipsis-${i}`}
-              className="flex h-8 items-center px-1 text-text-tertiary"
-            >
+            <span key={`ellipsis-${i}`} className="flex h-8 items-center px-1 text-text-tertiary">
               …
             </span>
           ) : (

@@ -8,14 +8,7 @@
  * 靠 docAnchor 与文档对齐。
  */
 
-export type FeatureTone =
-  | "blue"
-  | "purple"
-  | "green"
-  | "orange"
-  | "cyan"
-  | "teal"
-  | "gray";
+export type FeatureTone = "blue" | "purple" | "green" | "orange" | "cyan" | "teal" | "gray";
 
 export interface SpecialFeatureMeta {
   /** 与后端词表一致的取值 */
@@ -120,8 +113,9 @@ export function getFeatureMeta(value: string): SpecialFeatureMeta | undefined {
 }
 
 /** 供筛选器与表单使用的选项列表（下拉里用完整名称，徽标用短标签） */
-export const SPECIAL_FEATURE_OPTIONS: { value: string; label: string }[] =
-  SPECIAL_FEATURE_META.map((meta) => ({ value: meta.value, label: meta.value }));
+export const SPECIAL_FEATURE_OPTIONS: { value: string; label: string }[] = SPECIAL_FEATURE_META.map(
+  (meta) => ({ value: meta.value, label: meta.value }),
+);
 
 /** 需要同时配置 vehicle 块的特性取值 */
 export const VEHICLE_REQUIRED_FEATURES = SPECIAL_FEATURE_META.filter(

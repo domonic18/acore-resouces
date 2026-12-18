@@ -15,8 +15,6 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from wow_dbc_tool import DBCFile
-
 from app.core.config import settings
 from app.schemas.resource import Resource
 from app.services.client_state import ClientState, dbc_ids, get_client_state
@@ -25,6 +23,7 @@ from app.services.dbc_reader import load_dbc_record_ids
 from app.services.dbc_registry import PRUNE_MIN_IDS
 from app.services.patch_errors import MountPatchBuilderError
 from app.services.patch_exporter import build_dbc_plan
+from wow_dbc_tool import DBCFile
 
 from ._context import sanitize_model_folder
 from ._paths import wow_dbc_dir as default_wow_dbc_dir
@@ -227,7 +226,7 @@ def plan_module_cleanup(
     *,
     backups_root: Path | None = None,
 ) -> ModuleCleanupPlan:
-    """模块 mounts/ 目录集合 == 阵容目录集合。
+    r"""模块 mounts/ 目录集合 == 阵容目录集合。
 
     目录名 ``^(\\d{4})_``：id 0（调试分流等非资源目录）保留；无对应 YAML → 删；
     非阵容 → 删；阵容但 slug 与当前 model_folder 不一致 → 删（旧目录里的同名

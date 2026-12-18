@@ -7,11 +7,12 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import re
 import time
-from typing import TypedDict, cast
+from typing import Any, TypedDict, cast
 from urllib.parse import quote, unquote
 
 from playwright.sync_api import Locator, Page, sync_playwright
@@ -299,7 +300,7 @@ def _safe_inner_text(locator: Locator) -> str | None:
         if locator.count() == 0:
             return None
         return locator.first.inner_text().strip()
-    except Exception:  # noqa: BLE001
+    except Exception:
         return None
 
 
@@ -309,7 +310,7 @@ def _safe_href(locator: Locator) -> str | None:
         if locator.count() == 0:
             return None
         return locator.first.get_attribute("href")
-    except Exception:  # noqa: BLE001
+    except Exception:
         return None
 
 
@@ -394,7 +395,7 @@ def _goto_with_retry(page: Page, url: str, retries: int = 2) -> None:
             last_error = RuntimeError(f"Wowhead CDN 限流页: {url}")
             logger.warning("命中 Wowhead CDN 限流页，第 %d 次重试: %s", attempt + 1, url)
             time.sleep(10 * (attempt + 1))
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             last_error = exc
             logger.warning("页面加载失败，第 %d 次重试: %s", attempt + 1, exc)
             time.sleep(2)
@@ -404,7 +405,6 @@ def _goto_with_retry(page: Page, url: str, retries: int = 2) -> None:
 def _parse_spell_page(
     page: Page,
     query: str,
-    expansion: str,
     locale: str,
 ) -> dict[str, object]:
     """解析法术详情页，提取字段。"""
@@ -472,7 +472,7 @@ def _fetch_item_page(
     try:
         _goto_with_retry(page, url)
         result.update(_parse_item_page(page, locale))
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.warning("获取物品页面失败: %s", exc)
 
     return result
@@ -512,11 +512,11 @@ def _close_browser_page(page: Page) -> None:
     try:
         page._browser.close()  # type: ignore[attr-defined]
         page._playwright.stop()  # type: ignore[attr-defined]
-    except Exception:  # noqa: BLE001
+    except Exception:
         pass
 
 
-def _search_mount_single(query: str, expansion: str, locale: str) -> dict:
+def _search_mount_single(query: str, expansion: str, locale: str) -> dict[str, Any]:
     """单次查询：指定版本与语言。"""
     result: dict[str, object] = {
         "query": query,
@@ -561,7 +561,7 @@ def _search_mount_single(query: str, expansion: str, locale: str) -> dict:
             _goto_with_retry(page, mount_href)
             result["url"] = page.url
 
-            parsed = _parse_spell_page(page, query, expansion, locale)
+            parsed = _parse_spell_page(page, query, locale)
             result.update(parsed)
             result["item_id"] = item_id
             result["spell_wowhead_url"] = _spell_wowhead_url(
@@ -587,14 +587,14 @@ def _search_mount_single(query: str, expansion: str, locale: str) -> dict:
 
         finally:
             _close_browser_page(page)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.exception("查询 Wowhead 时发生错误")
         result["error"] = f"查询异常: {exc}"
 
     return result
 
 
-def _search_mount_by_id(spell_id: int, expansion: str, locale: str) -> dict:
+def _search_mount_by_id(spell_id: int, expansion: str, locale: str) -> dict[str, Any]:
     """根据 spell_id 直接获取法术页面数据。"""
     result: dict[str, object] = {
         "query": f"spell_id:{spell_id}",
@@ -622,7 +622,7 @@ def _search_mount_by_id(spell_id: int, expansion: str, locale: str) -> dict:
         try:
             _goto_with_retry(page, url)
             result["url"] = page.url
-            parsed = _parse_spell_page(page, "", expansion, locale)
+            parsed = _parse_spell_page(page, "", locale)
             result.update(parsed)
             result["spell_wowhead_url"] = _spell_wowhead_url(
                 cast(int | None, result.get("spell_id")),
@@ -639,14 +639,14 @@ def _search_mount_by_id(spell_id: int, expansion: str, locale: str) -> dict:
 
         finally:
             _close_browser_page(page)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.exception("查询 Wowhead 时发生错误")
         result["error"] = f"查询异常: {exc}"
 
     return result
 
 
-def search_mount(query: str) -> dict:
+def search_mount(query: str) -> dict[str, Any]:
     """查询 Wowhead 获取坐骑数据，自动回退版本与语言。
 
     回退顺序：
@@ -848,7 +848,7 @@ def _parse_pet_npc_page(
     return {"icon_name": icon_name}
 
 
-def _search_pet_single(query: str, expansion: str, locale: str) -> dict:
+def _search_pet_single(query: str, expansion: str, locale: str) -> dict[str, Any]:
     """单次查询：指定版本与语言。"""
     result: dict[str, object] = {
         "query": query,
@@ -916,7 +916,7 @@ def _search_pet_single(query: str, expansion: str, locale: str) -> dict:
 
         finally:
             _close_browser_page(page)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.exception("查询 Wowhead 宠物时发生错误")
         result["error"] = f"查询异常: {exc}"
 
@@ -949,14 +949,14 @@ def _fetch_pet_item_cn(item_id: int) -> dict[str, object]:
             result["source"] = _extract_source(page.inner_text("body")) or result.get("source")
         finally:
             _close_browser_page(page)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.warning("获取宠物中文物品页失败: %s", exc)
         result["error"] = f"查询异常: {exc}"
 
     return result
 
 
-def search_pet(query: str) -> dict:
+def search_pet(query: str) -> dict[str, Any]:
     """查询 Wowhead 获取宠物数据，自动回退版本与语言。
 
     回退顺序：
@@ -1050,7 +1050,7 @@ def _parse_npc_page(page: Page, query: str, expansion: str, locale: str) -> dict
     }
 
 
-def _search_npc_single(query: str, expansion: str, locale: str) -> dict:
+def _search_npc_single(query: str, expansion: str, locale: str) -> dict[str, Any]:
     """单次 NPC 查询：指定版本与语言。"""
     result: dict[str, object] = {
         "query": query,
@@ -1076,10 +1076,8 @@ def _search_npc_single(query: str, expansion: str, locale: str) -> dict:
             _goto_with_retry(page, search_url)
 
             # 大结果集的 listview 渲染可能超出固定等待，显式等锚点出现
-            try:
+            with contextlib.suppress(Exception):
                 page.wait_for_selector("a[href*='/npc=']", timeout=10000)
-            except Exception:  # noqa: BLE001
-                pass
 
             npc_href = _find_pet_npc_link(page, query, npc_prefixes)
             if not npc_href:
@@ -1102,7 +1100,7 @@ def _search_npc_single(query: str, expansion: str, locale: str) -> dict:
 
         finally:
             _close_browser_page(page)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.exception("查询 Wowhead NPC 时发生错误")
         result["error"] = f"查询异常: {exc}"
 
@@ -1130,14 +1128,14 @@ def _fetch_npc_cn(npc_id: int) -> dict[str, object]:
             result["npc_wowhead_url"] = _npc_wowhead_url(npc_id, "retail", "zh")
         finally:
             _close_browser_page(page)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.warning("获取 NPC 中文页面失败: %s", exc)
         result["error"] = f"查询异常: {exc}"
 
     return result
 
 
-def search_npc(query: str) -> dict:
+def search_npc(query: str) -> dict[str, Any]:
     """查询 Wowhead 获取 NPC 官方数据，自动回退版本与语言。
 
     回退顺序：

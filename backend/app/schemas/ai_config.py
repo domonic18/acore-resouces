@@ -29,6 +29,8 @@ class AiConfigUpdate(BaseModel):
 
 
 class AiConfigResponse(BaseModel):
+    """AI 配置的对外视图；密钥只给打码后的形式。"""
+
     configured: bool = Field(description="base_url 与 model 是否均已填写")
     base_url: str
     model: str
@@ -43,6 +45,8 @@ class AiConfigResponse(BaseModel):
 
 
 class AiConfigTestResponse(BaseModel):
+    """连通性测试结果。"""
+
     ok: bool
     error: str | None = None
     tested_at: datetime

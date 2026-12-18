@@ -12,7 +12,7 @@ router = APIRouter(prefix="/api/mpq", tags=["mpq"])
 
 
 @router.get("/archives")
-def list_mpq_archives_endpoint() -> dict:
+def list_mpq_archives_endpoint() -> dict[str, Any]:
     """列出 workspace/mpq 与 workspace/dist 下全部 MPQ 档案（含混淆等级）。"""
     return mpq_inspector.list_archives()
 
@@ -52,7 +52,7 @@ def list_mpq_files_endpoint(
     archive: str = Query(..., max_length=300, description="档案工作区相对路径"),
     prefix: str = Query("", max_length=500, description="档案内目录前缀"),
     search: str | None = Query(None, max_length=200, description="路径搜索词"),
-) -> dict:
+) -> dict[str, Any]:
     """列出档案内容：prefix 一级子项（懒加载层级树）或 search 扁平匹配。"""
     try:
         return mpq_inspector.list_files(archive, prefix=prefix, search=search)
@@ -67,7 +67,7 @@ def list_mpq_files_endpoint(
 @router.get("/changelog")
 def read_mpq_changelog_endpoint(
     archive: str = Query(..., max_length=300, description="档案工作区相对路径"),
-) -> dict:
+) -> dict[str, Any]:
     """读取批次变更日志（changelog.md，AI 起草或模板回退生成）。"""
     try:
         return mpq_inspector.read_changelog(archive)
@@ -81,7 +81,7 @@ def read_mpq_changelog_endpoint(
 def read_mpq_file_endpoint(
     archive: str = Query(..., max_length=300, description="档案工作区相对路径"),
     path: str = Query(..., max_length=500, description="档案内文件路径"),
-) -> dict:
+) -> dict[str, Any]:
     """提取单个文件并按扩展名分发内容预览（text/blp/dbc/binary）。"""
     try:
         result = mpq_inspector.read_file_preview(archive, path)
@@ -112,7 +112,7 @@ def query_mpq_dbc_records_endpoint(
     field: str | None = Query(None, max_length=100, description="过滤字段名"),
     op: str = Query("eq", description="过滤操作符：eq/contains/gt/lt"),
     value: str | None = Query(None, max_length=200, description="过滤值"),
-) -> dict:
+) -> dict[str, Any]:
     """分页查询档案内 DBC 文件的记录（复用 dbc_reader，无来源标注）。"""
     try:
         target = mpq_inspector.extract_file(archive, path)
@@ -146,7 +146,7 @@ def get_mpq_dbc_record_endpoint(
     archive: str = Query(..., max_length=300, description="档案工作区相对路径"),
     path: str = Query(..., max_length=500, description="档案内 DBC 文件路径"),
     record_id: int = Query(..., description="记录 ID（或行号）"),
-) -> dict:
+) -> dict[str, Any]:
     """查询单条 DBC 记录全字段详情（复用 dbc_reader，无来源标注）。"""
     try:
         target = mpq_inspector.extract_file(archive, path)

@@ -1,4 +1,4 @@
-"""客户端档案链状态：解析客户端当前实际生效的内容。
+r"""客户端档案链状态：解析客户端当前实际生效的内容。
 
 背景
 ----
@@ -28,6 +28,7 @@ MPQ 里的 DBC 是**整文件覆盖**：编号大的补丁里出现同名文件�
 from __future__ import annotations
 
 import contextlib
+import functools
 import hashlib
 import json
 import logging
@@ -41,6 +42,7 @@ from typing import Any
 
 from app.core.config import settings
 from app.services import patch_paths, patch_store
+from app.services.dbc_reader import WDBC_HEADER_SIZE
 
 logger = logging.getLogger(__name__)
 
@@ -124,7 +126,7 @@ def normalize_path(path: str) -> str:
 def mpq_listing(archive_path: Path) -> dict[str, str]:
     """列举 MPQ 档案内容：归一化路径 → 原始路径。"""
     try:
-        proc = subprocess.run(  # noqa: S603 - 固定二进制路径 + 参数化列表
+        proc = subprocess.run(
             [str(patch_paths.mpqcli_path()), "list", str(archive_path)],
             capture_output=True,
             text=True,
@@ -148,7 +150,7 @@ def mpq_listing(archive_path: Path) -> dict[str, str]:
 def mpq_read(archive_path: Path, inner_path: str) -> bytes:
     """读取 MPQ 档案内文件的原始字节。"""
     try:
-        proc = subprocess.run(  # noqa: S603 - 固定二进制路径 + 参数化列表
+        proc = subprocess.run(
             [str(patch_paths.mpqcli_path()), "read", inner_path, str(archive_path)],
             capture_output=True,
             timeout=MPQCLI_TIMEOUT,
@@ -531,7 +533,7 @@ class ClientState:
 
 def dbc_shape(data: bytes) -> tuple[int, int, int] | None:
     """读取 WDBC 头：(记录数, 字段数, 记录长度)；非 WDBC 返回 None。"""
-    if len(data) < 20 or data[:4] != b"WDBC":
+    if len(data) < WDBC_HEADER_SIZE or data[:4] != b"WDBC":
         return None
     record_count, field_count, record_size, _ = struct.unpack_from("<4I", data, 4)
     return record_count, field_count, record_size
@@ -539,12 +541,12 @@ def dbc_shape(data: bytes) -> tuple[int, int, int] | None:
 
 def dbc_ids(data: bytes) -> set[int]:
     """读取 WDBC 全部记录的 ID 列（第 0 字段）。"""
-    if len(data) < 20 or data[:4] != b"WDBC":
+    if len(data) < WDBC_HEADER_SIZE or data[:4] != b"WDBC":
         return set()
     record_count, _field_count, record_size, _ = struct.unpack_from("<4I", data, 4)
     ids: set[int] = set()
     for index in range(record_count):
-        offset = 20 + index * record_size
+        offset = WDBC_HEADER_SIZE + index * record_size
         if offset + 4 > len(data):
             break
         ids.add(struct.unpack_from("<I", data, offset)[0])
@@ -556,12 +558,12 @@ def dbc_row_digests(data: bytes) -> dict[int, bytes]:
 
     只留摘要不留整行：Spell.dbc 有 5 万行、每行 936 字节，整行留着太占内存。
     """
-    if len(data) < 20 or data[:4] != b"WDBC":
+    if len(data) < WDBC_HEADER_SIZE or data[:4] != b"WDBC":
         return {}
     record_count, _field_count, record_size, _ = struct.unpack_from("<4I", data, 4)
     digests: dict[int, bytes] = {}
     for index in range(record_count):
-        offset = 20 + index * record_size
+        offset = WDBC_HEADER_SIZE + index * record_size
         if offset + record_size > len(data):
             break
         rid = struct.unpack_from("<I", data, offset)[0]
@@ -569,18 +571,12 @@ def dbc_row_digests(data: bytes) -> dict[int, bytes]:
     return digests
 
 
-_state: ClientState | None = None
-
-
+@functools.lru_cache(maxsize=1)
 def get_client_state() -> ClientState:
     """进程级客户端状态（单例）。"""
-    global _state
-    if _state is None:
-        _state = ClientState(full_baseline_mpq=settings.patch5_baseline_mpq)
-    return _state
+    return ClientState(full_baseline_mpq=settings.patch5_baseline_mpq)
 
 
 def reset_client_state() -> None:
     """重置单例（配置变更或测试用）。"""
-    global _state
-    _state = None
+    get_client_state.cache_clear()

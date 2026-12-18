@@ -25,8 +25,7 @@
   --shadow: 0 4px 24px rgba(0, 0, 0, 0.55);
   /* 标题/按钮衬线字体（与 dist-wow 一致） */
   --font-display:
-    "Palatino Linotype", "Book Antiqua", Palatino, Georgia, "Songti SC",
-    "STSong", "SimSun", serif;
+    "Palatino Linotype", "Book Antiqua", Palatino, Georgia, "Songti SC", "STSong", "SimSun", serif;
   /* 石面颗粒噪点（feTurbulence 灰噪，低透明度叠加） */
   --noise: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter><rect width="200" height="200" filter="url(%23n)" opacity="0.05"/></svg>');
   --gold-btn-text: #3a2708;
@@ -54,8 +53,7 @@ body {
     sans-serif;
   background-color: var(--bg);
   background-image:
-    var(--noise),
-    radial-gradient(ellipse 120% 60% at 50% -10%, #221a10 0%, transparent 60%),
+    var(--noise), radial-gradient(ellipse 120% 60% at 50% -10%, #221a10 0%, transparent 60%),
     radial-gradient(ellipse 90% 50% at 50% 115%, #191207 0%, transparent 65%),
     linear-gradient(180deg, #120d07 0%, var(--bg) 100%);
   background-attachment: fixed;

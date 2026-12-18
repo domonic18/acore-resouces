@@ -28,6 +28,8 @@ class CheckIssue:
 
 @dataclass
 class ImportCheckReport:
+    """导入预检报告：问题清单与目录内发现的贴图名。"""
+
     m2_path: Path
     model_name: str
     issues: list[CheckIssue] = field(default_factory=list)
@@ -36,6 +38,7 @@ class ImportCheckReport:
 
     @property
     def has_errors(self) -> bool:
+        """是否存在 error 级问题（存在即不生成草稿）。"""
         return any(issue.level == LEVEL_ERROR for issue in self.issues)
 
     def summary(self) -> str:
@@ -109,7 +112,7 @@ def _check_extension_case(model_dir: Path, report: ImportCheckReport) -> None:
 
 
 def run_prechecks(model_dir: Path, m2_path: Path, model_name: str) -> ImportCheckReport:
-    """对选定的主模型执行全部预检。
+    r"""对选定的主模型执行全部预检。
 
     Args:
         model_dir: 模型目录（sources/{type}s/{model_folder}）。
@@ -135,7 +138,8 @@ def run_prechecks(model_dir: Path, m2_path: Path, model_name: str) -> ImportChec
             report.issues.append(
                 CheckIssue(
                     LEVEL_WARNING,
-                    f"M2 版本 {metadata.version} 未经验证，仅完成基础解析（{metadata.partial_reason}）",
+                    f"M2 版本 {metadata.version} 未经验证，"
+                    f"仅完成基础解析（{metadata.partial_reason}）",
                 )
             )
 

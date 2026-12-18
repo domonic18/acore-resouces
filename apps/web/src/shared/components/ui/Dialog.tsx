@@ -69,9 +69,7 @@ export function Dialog({
         <header className="flex items-start justify-between gap-4 border-b border-border px-4 py-3">
           <div className="min-w-0">
             <h2 className="text-sm font-semibold text-text-primary">{title}</h2>
-            {subtitle && (
-              <div className="mt-0.5 text-xs text-text-tertiary">{subtitle}</div>
-            )}
+            {subtitle && <div className="mt-0.5 text-xs text-text-tertiary">{subtitle}</div>}
           </div>
           <button
             type="button"
@@ -83,9 +81,7 @@ export function Dialog({
           </button>
         </header>
         <div className="flex-1 overflow-auto p-4">{children}</div>
-        {footer && (
-          <footer className="border-t border-border px-4 py-3">{footer}</footer>
-        )}
+        {footer && <footer className="border-t border-border px-4 py-3">{footer}</footer>}
       </div>
     </div>
   );

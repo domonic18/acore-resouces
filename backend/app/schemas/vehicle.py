@@ -13,6 +13,9 @@ OFFICIAL_MULTI_SEAT_VEHICLE_IDS = (312, 315)
 
 DEFAULT_SPELLCLICK_SPELL_ID = 46598
 
+# Vehicle.dbc 只有 SeatID_1..8 八列
+MAX_VEHICLE_SEATS = 8
+
 # 官方挂件 NPC（docs/workflows/07 §3.1 / 08 §1 实测，本地 acore_world 核对）。
 # 杂货商卖弹药/食物，材料/修理商含 REPAIR；拍卖师 faction 决定连接的拍卖行。
 OFFICIAL_VENDOR_NPCS = frozenset({32638, 32642})  # Hakmud of Argus（联盟）/ Mojodishu（部落）
@@ -70,8 +73,8 @@ class VehicleConfig(BaseModel):
             return self
         if not self.seat_ids:
             raise ValueError("自建 Vehicle.dbc 记录必须提供 seat_ids（乘客座位 ID 列表）")
-        if len(self.seat_ids) > 8:
-            raise ValueError("seat_ids 最多 8 个（Vehicle.dbc SeatID_1..8）")
+        if len(self.seat_ids) > MAX_VEHICLE_SEATS:
+            raise ValueError(f"seat_ids 最多 {MAX_VEHICLE_SEATS} 个（Vehicle.dbc SeatID_1..8）")
         return self
 
     @property

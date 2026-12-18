@@ -42,11 +42,7 @@ export function LinkedIdField({
         <button
           type="button"
           onClick={onToggleLock}
-          title={
-            locked
-              ? "已自动跟随关联字段，点击解锁手动编辑"
-              : "点击恢复自动跟随关联字段"
-          }
+          title={locked ? "已自动跟随关联字段，点击解锁手动编辑" : "点击恢复自动跟随关联字段"}
           className={cn(
             "flex h-7 w-7 shrink-0 items-center justify-center rounded-md border transition-colors",
             locked
@@ -54,11 +50,7 @@ export function LinkedIdField({
               : "border-warning/40 bg-warning/10 text-warning",
           )}
         >
-          {locked ? (
-            <Lock className="h-3.5 w-3.5" />
-          ) : (
-            <LockOpen className="h-3.5 w-3.5" />
-          )}
+          {locked ? <Lock className="h-3.5 w-3.5" /> : <LockOpen className="h-3.5 w-3.5" />}
         </button>
       </div>
       <button

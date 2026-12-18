@@ -7,11 +7,21 @@
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Callable
+from dataclasses import dataclass
 
-_active_log: Callable[[str], None] | None = None
-_active_progress: Callable[[int, int, str | None], None] | None = None
-_active_phase: Callable[[str], None] | None = None
+
+@dataclass
+class _Callbacks:
+    """进程级回调槽位：构建入口注册、结束清空，避免持有外部引用。"""
+
+    log: Callable[[str], None] | None = None
+    progress: Callable[[int, int, str | None], None] | None = None
+    phase: Callable[[str], None] | None = None
+
+
+_callbacks = _Callbacks()
 
 
 def set_callbacks(
@@ -20,29 +30,31 @@ def set_callbacks(
     phase: Callable[[str], None] | None,
 ) -> None:
     """注册本次构建的日志 / 进度 / 阶段回调（仅构建入口调用）。"""
-    global _active_log, _active_progress, _active_phase
-    _active_log, _active_progress, _active_phase = log, progress, phase
+    _callbacks.log, _callbacks.progress, _callbacks.phase = log, progress, phase
 
 
 def reset_callbacks() -> None:
     """构建结束后清空回调，避免持有外部引用。"""
-    global _active_log, _active_progress, _active_phase
-    _active_log = None
-    _active_progress = None
-    _active_phase = None
+    _callbacks.log = None
+    _callbacks.progress = None
+    _callbacks.phase = None
 
 
 def log(msg: str = "") -> None:
-    """构建进度输出：CLI 保持 print 行为，同时转发给回调（如 web 构建日志）。"""
-    print(msg)
-    if _active_log is not None:
-        _active_log(msg)
+    """构建进度输出：CLI 保持 stdout 流行为，同时转发给回调（如 web 构建日志）。
+
+    进度是面向 CLI 的输出流而非调试信息（``--json`` 时调用方用 redirect_stdout
+    把它转到 stderr），因此直接写 stdout 而不走 logging。
+    """
+    sys.stdout.write(f"{msg}\n")
+    if _callbacks.log is not None:
+        _callbacks.log(msg)
 
 
 def progress(current: int, total: int, job_id: str | None = None) -> None:
     """上报构建进度（当前序号 / 总数 / 当前任务 ID）。"""
-    if _active_progress is not None:
-        _active_progress(current, total, job_id)
+    if _callbacks.progress is not None:
+        _callbacks.progress(current, total, job_id)
 
 
 def phase(name: str) -> None:
@@ -51,5 +63,5 @@ def phase(name: str) -> None:
     与 progress 回调分开：progress 描述「第几个任务」，phase 描述
     「整体处于哪个阶段」（读计划 → 应用 DBC → 生成 SQL → 打包 MPQ …）。
     """
-    if _active_phase is not None:
-        _active_phase(name)
+    if _callbacks.phase is not None:
+        _callbacks.phase(name)

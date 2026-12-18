@@ -9,6 +9,7 @@ from __future__ import annotations
 import threading
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from http import HTTPStatus
 from typing import Any, Literal, cast
 
 import httpx
@@ -28,6 +29,8 @@ ANTHROPIC_VERSION = "2023-06-01"
 
 DEFAULT_TIMEOUT_SECONDS = 180
 DEFAULT_MAX_TOKENS = 4000
+# 不长于此的密钥整段打码，不留首尾
+SHORT_KEY_MAX_LENGTH = 8
 
 
 class AiConfigError(Exception):
@@ -79,12 +82,14 @@ def _ensure_table(db: Session) -> None:
 
 
 def mask_key(key: str) -> str:
-    if len(key) <= 8:
+    """密钥打码：短密钥整体遮蔽，长密钥只留首尾 4 位。"""
+    if len(key) <= SHORT_KEY_MAX_LENGTH:
         return "****"
     return f"{key[:4]}...{key[-4:]}"
 
 
 def decrypt_key(row: AiConfig) -> str | None:
+    """解密存储的密钥；未配置或密文失效返回 None。"""
     if not row.api_key_encrypted:
         return None
     try:
@@ -94,6 +99,7 @@ def decrypt_key(row: AiConfig) -> str | None:
 
 
 def get_row(db: Session) -> AiConfig | None:
+    """读取单行配置（id=1）；表不存在时先建表。"""
     _ensure_table(db)
     return db.get(AiConfig, 1)
 
@@ -185,7 +191,7 @@ def _chat_openai(
     resp = httpx.post(
         f"{cfg.base_url}/chat/completions", json=payload, headers=headers, timeout=timeout
     )
-    if resp.status_code != 200:
+    if resp.status_code != HTTPStatus.OK:
         raise AiConfigError(f"HTTP {resp.status_code}: {resp.text[:200]}")
     data = resp.json()
     try:
@@ -219,7 +225,7 @@ def _chat_anthropic(
         headers["x-api-key"] = cfg.api_key
         headers["Authorization"] = f"Bearer {cfg.api_key}"
     resp = httpx.post(f"{cfg.base_url}/v1/messages", json=payload, headers=headers, timeout=timeout)
-    if resp.status_code != 200:
+    if resp.status_code != HTTPStatus.OK:
         raise AiConfigError(f"HTTP {resp.status_code}: {resp.text[:200]}")
     data = resp.json()
     try:
@@ -259,6 +265,7 @@ def test_connection(db: Session) -> tuple[bool, str | None]:
 
 
 def to_response(row: AiConfig | None) -> AiConfigResponse:
+    """ORM 行 → 对外响应（密钥只给打码形式）。"""
     if row is None:
         return AiConfigResponse(configured=False, base_url="", model="", enabled=False)
     key = decrypt_key(row)

@@ -16,8 +16,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from wow_dbc_tool import DBCFile
-
 from app.core.config import settings
 from app.schemas.patch import BatchMode
 from app.schemas.resource import (
@@ -29,6 +27,7 @@ from app.schemas.resource import (
 from app.services import patch_db_applier, patch_paths, patch_store, resource_store
 from app.services.dbc_reader import load_dbc_record_ids
 from app.services.patch_exporter import build_dbc_plan
+from wow_dbc_tool import DBCFile
 
 # 当前发布范围（docs/arch/06「不在范围」：宠物/NPC 发布流程现状不变）
 RELEASE_RESOURCE_TYPES: tuple[str, ...] = ("mount",)
@@ -52,11 +51,15 @@ def lineup_job_id(resource: Resource) -> str:
 def _exclusion_reason(resource: Resource) -> str:
     if resource.debug_status is DebugStatus.PASSED:
         return "调试通过但未添加（added_status=not_added）"
-    return f"{DEBUG_STATUS_LABELS[resource.debug_status]} / {ADDED_STATUS_LABELS[resource.added_status]}"
+    debug_label = DEBUG_STATUS_LABELS[resource.debug_status]
+    added_label = ADDED_STATUS_LABELS[resource.added_status]
+    return f"{debug_label} / {added_label}"
 
 
 @dataclass(frozen=True)
 class LineupExclusion:
+    """一只不在阵容的资源及其原因。"""
+
     job_id: str
     resource_id: int
     name: str
@@ -66,11 +69,14 @@ class LineupExclusion:
 
 @dataclass(frozen=True)
 class LineupSnapshot:
+    """发布阵容快照：在阵容的资源与不在阵容的清单。"""
+
     resources: tuple[Resource, ...]
     excluded: tuple[LineupExclusion, ...]
 
     @property
     def job_ids(self) -> frozenset[str]:
+        """阵容内全部任务 ID。"""
         return frozenset(lineup_job_id(r) for r in self.resources)
 
 

@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useThree } from "@react-three/fiber";
-import { OrbitControls as OrbitControlsImpl } from "three-stdlib";
+import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { centerCameraOnModel, computeModelBox } from "@/lib/m2/camera";
 import { CAMERA_PRESET_DISTANCE_MULTIPLIER } from "./constants";
 import { getPresetPosition, type CameraPreset } from "./types";

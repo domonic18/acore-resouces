@@ -17,10 +17,7 @@ export function useMpqArchives() {
   });
 }
 
-export function useMpqFiles(
-  archive: string | null,
-  params: { prefix?: string; search?: string },
-) {
+export function useMpqFiles(archive: string | null, params: { prefix?: string; search?: string }) {
   return useQuery({
     queryKey: ["mpq", "files", archive, params],
     queryFn: () => fetchMpqFiles(archive as string, params),
@@ -47,8 +44,7 @@ export function useMpqDbcRecords(
 ) {
   return useQuery({
     queryKey: ["mpq", "dbc-records", archive, path, params],
-    queryFn: () =>
-      fetchMpqDbcRecords(archive as string, path as string, params),
+    queryFn: () => fetchMpqDbcRecords(archive as string, path as string, params),
     enabled: !!archive && !!path,
     placeholderData: keepPreviousData,
     retry: false,
@@ -63,8 +59,7 @@ export function useMpqDbcRecord(
 ) {
   return useQuery({
     queryKey: ["mpq", "dbc-record", archive, path, recordId],
-    queryFn: () =>
-      fetchMpqDbcRecord(archive as string, path as string, recordId as number),
+    queryFn: () => fetchMpqDbcRecord(archive as string, path as string, recordId as number),
     enabled: !!archive && !!path && recordId !== null,
     retry: false,
     staleTime: 60 * 1000,

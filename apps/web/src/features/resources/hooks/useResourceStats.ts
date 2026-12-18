@@ -31,8 +31,7 @@ export function useResourceStats() {
     ],
   });
 
-  const [mountRes, petRes, npcRes, mountPending, petPending, npcPending] =
-    results;
+  const [mountRes, petRes, npcRes, mountPending, petPending, npcPending] = results;
   return {
     isLoading: results.some((r) => r.isLoading),
     data: {

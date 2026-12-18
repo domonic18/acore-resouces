@@ -54,6 +54,7 @@ def file_timestamps(path: Path) -> tuple[datetime | None, datetime | None]:
 
 
 def load_yaml(path: Path) -> dict[str, Any]:
+    """读取 YAML；空文件按空对象处理。"""
     with path.open("r", encoding="utf-8") as f:
         return cast(dict[str, Any], yaml.safe_load(f) or {})
 

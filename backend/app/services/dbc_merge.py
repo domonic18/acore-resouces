@@ -35,9 +35,6 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from wow_dbc_tool import DBCFile
-from wow_dbc_tool.core.exceptions import DBCError
-from wow_dbc_tool.schema.registry import SchemaRegistry
 
 from app.core.config import settings
 from app.services.client_state import (
@@ -49,6 +46,9 @@ from app.services.client_state import (
     mpq_listing,
     mpq_read,
 )
+from wow_dbc_tool import DBCFile
+from wow_dbc_tool.core.exceptions import DBCError
+from wow_dbc_tool.schema.registry import SchemaRegistry
 
 logger = logging.getLogger(__name__)
 
@@ -283,7 +283,7 @@ def merge_table(
     # 被盖住的旧副本可能是更老的表结构（字段数不同），并进来会写坏表；
     # 跳过即可——它们本来就轮不到生效。
     mergeable: list[tuple[Path, _Rows]] = []
-    for path, rows in zip(copies, theirs):
+    for path, rows in zip(copies, theirs, strict=True):
         if rows.shape != ours.shape:
             logger.warning(
                 "跳过字段布局不同的客户端副本：%s（%s，客户端 %s）",
@@ -432,7 +432,7 @@ def merge_client_table(
     paths = [state.extract_table(copy, name=table) for copy in copies]
     details = [
         {"archive": copy.archive.label, "form": copy.form, "rows": len(dbc_ids(path.read_bytes()))}
-        for copy, path in zip(copies, paths)
+        for copy, path in zip(copies, paths, strict=True)
     ]
     return merge_table(
         table,

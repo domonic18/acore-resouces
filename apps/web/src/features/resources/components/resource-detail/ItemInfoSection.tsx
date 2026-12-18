@@ -123,11 +123,7 @@ export function ItemInfoSection({
               label={
                 <>
                   DBC ID{" "}
-                  <IdOriginBadge
-                    value={itemDbc.id}
-                    type="item"
-                    wowheadUrl={itemWowheadUrl}
-                  />
+                  <IdOriginBadge value={itemDbc.id} type="item" wowheadUrl={itemWowheadUrl} />
                 </>
               }
               compact={compact}
@@ -147,17 +143,11 @@ export function ItemInfoSection({
               label={
                 <>
                   DB entry{" "}
-                  <IdOriginBadge
-                    value={itemDb.entry}
-                    type="item"
-                    wowheadUrl={itemWowheadUrl}
-                  />
+                  <IdOriginBadge value={itemDb.entry} type="item" wowheadUrl={itemWowheadUrl} />
                 </>
               }
               compact={compact}
-              hint={
-                <FieldHint description="数据库侧引用的物品 entry，一般与 DBC ID 保持一致" />
-              }
+              hint={<FieldHint description="数据库侧引用的物品 entry，一般与 DBC ID 保持一致" />}
               error={dbEntryInvalid ? REQUIRED_FIELD_HINT : undefined}
             >
               <NumberInput
@@ -217,9 +207,7 @@ export function ItemInfoSection({
                 <div className="min-w-0 flex-1">
                   <NumberInput
                     value={itemDbc.display_id}
-                    onChange={(v) =>
-                      setItemDbc((prev) => ({ ...prev, display_id: v }))
-                    }
+                    onChange={(v) => setItemDbc((prev) => ({ ...prev, display_id: v }))}
                     compact={compact}
                   />
                 </div>
@@ -242,19 +230,11 @@ export function ItemInfoSection({
               }
             >
               <LinkedIdField
-                value={
-                  displayIdLocked
-                    ? liveDisplayId
-                    : itemDb.displayid
-                }
+                value={displayIdLocked ? liveDisplayId : itemDb.displayid}
                 linkedLabel="显示 ID → dbc.item.display_id"
                 locked={displayIdLocked}
-                onToggleLock={() =>
-                  setDisplayIdLocked((prev) => !prev)
-                }
-                onChange={(v) =>
-                  setItemDb((prev) => ({ ...prev, displayid: v }))
-                }
+                onToggleLock={() => setDisplayIdLocked((prev) => !prev)}
+                onChange={(v) => setItemDb((prev) => ({ ...prev, displayid: v }))}
                 compact={compact}
               />
             </FormGroup>
@@ -279,9 +259,7 @@ export function ItemInfoSection({
 
         <div className="grid gap-3 lg:grid-cols-2">
           <div className="rounded-md border border-border bg-bg-surface/50 p-3">
-            <h4 className="mb-2 text-xs font-semibold text-text-secondary">
-              Item DBC
-            </h4>
+            <h4 className="mb-2 text-xs font-semibold text-text-secondary">Item DBC</h4>
             <div className="grid gap-2 sm:grid-cols-2">
               <FormGroup
                 label="Class"
@@ -290,18 +268,14 @@ export function ItemInfoSection({
                   <FieldHint
                     description="物品大类，坐骑固定为 15（杂项 Miscellaneous）"
                     reference={getReference("dbc.item.class")}
-                    onApply={() =>
-                      setItemDbc((prev) => ({ ...prev, class: 15 }))
-                    }
+                    onApply={() => setItemDbc((prev) => ({ ...prev, class: 15 }))}
                   />
                 }
               >
                 <OptionSelect
                   options={ITEM_CLASS_OPTIONS}
                   value={itemDbc.class}
-                  onChange={(v) =>
-                    setItemDbc((prev) => ({ ...prev, class: v }))
-                  }
+                  onChange={(v) => setItemDbc((prev) => ({ ...prev, class: v }))}
                   compact={compact}
                 />
               </FormGroup>
@@ -312,21 +286,14 @@ export function ItemInfoSection({
                   <FieldHint
                     description="物品子类，坐骑为 5（Mount），需与 Class 联动选择"
                     reference={getReference("dbc.item.subclass")}
-                    onApply={() =>
-                      setItemDbc((prev) => ({ ...prev, subclass: 5 }))
-                    }
+                    onApply={() => setItemDbc((prev) => ({ ...prev, subclass: 5 }))}
                   />
                 }
               >
                 <OptionSelect
-                  options={
-                    ITEM_SUBCLASS_OPTIONS[normalizeInt(itemDbc.class) ?? -1] ??
-                    []
-                  }
+                  options={ITEM_SUBCLASS_OPTIONS[normalizeInt(itemDbc.class) ?? -1] ?? []}
                   value={itemDbc.subclass}
-                  onChange={(v) =>
-                    setItemDbc((prev) => ({ ...prev, subclass: v }))
-                  }
+                  onChange={(v) => setItemDbc((prev) => ({ ...prev, subclass: v }))}
                   compact={compact}
                 />
               </FormGroup>
@@ -337,18 +304,14 @@ export function ItemInfoSection({
                   <FieldHint
                     description="物品材质分类标记，坐骑默认 4，无需修改"
                     reference={getReference("dbc.item.material")}
-                    onApply={() =>
-                      setItemDbc((prev) => ({ ...prev, material: 4 }))
-                    }
+                    onApply={() => setItemDbc((prev) => ({ ...prev, material: 4 }))}
                   />
                 }
               >
                 <OptionSelect
                   options={MATERIAL_OPTIONS}
                   value={itemDbc.material}
-                  onChange={(v) =>
-                    setItemDbc((prev) => ({ ...prev, material: v }))
-                  }
+                  onChange={(v) => setItemDbc((prev) => ({ ...prev, material: v }))}
                   compact={compact}
                 />
               </FormGroup>
@@ -359,18 +322,14 @@ export function ItemInfoSection({
                   <FieldHint
                     description="装备槽位类型，坐骑非装备物品固定为 0（Non-equippable）"
                     reference={getReference("dbc.item.inventory_type")}
-                    onApply={() =>
-                      setItemDbc((prev) => ({ ...prev, inventory_type: 0 }))
-                    }
+                    onApply={() => setItemDbc((prev) => ({ ...prev, inventory_type: 0 }))}
                   />
                 }
               >
                 <OptionSelect
                   options={INVENTORY_TYPE_OPTIONS}
                   value={itemDbc.inventory_type}
-                  onChange={(v) =>
-                    setItemDbc((prev) => ({ ...prev, inventory_type: v }))
-                  }
+                  onChange={(v) => setItemDbc((prev) => ({ ...prev, inventory_type: v }))}
                   compact={compact}
                 />
               </FormGroup>
@@ -385,9 +344,7 @@ export function ItemInfoSection({
               <FormGroup
                 label="name"
                 compact={compact}
-                hint={
-                  <FieldHint description="数据库侧物品名称，建议与官方译名一致" />
-                }
+                hint={<FieldHint description="数据库侧物品名称，建议与官方译名一致" />}
                 error={nameInvalid ? REQUIRED_FIELD_HINT : undefined}
               >
                 <input
@@ -398,9 +355,7 @@ export function ItemInfoSection({
                   )}
                   aria-invalid={nameInvalid || undefined}
                   value={String(itemDb.name ?? "")}
-                  onChange={(e) =>
-                    setItemDb((prev) => ({ ...prev, name: e.target.value }))
-                  }
+                  onChange={(e) => setItemDb((prev) => ({ ...prev, name: e.target.value }))}
                 />
               </FormGroup>
               <FormGroup
@@ -413,9 +368,7 @@ export function ItemInfoSection({
                 <OptionSelect
                   options={QUALITY_OPTIONS}
                   value={itemDb.Quality}
-                  onChange={(v) =>
-                    setItemDb((prev) => ({ ...prev, Quality: v }))
-                  }
+                  onChange={(v) => setItemDb((prev) => ({ ...prev, Quality: v }))}
                   compact={compact}
                 />
               </FormGroup>
@@ -429,9 +382,7 @@ export function ItemInfoSection({
                 <OptionSelect
                   options={BONDING_OPTIONS}
                   value={itemDb.bonding}
-                  onChange={(v) =>
-                    setItemDb((prev) => ({ ...prev, bonding: v }))
-                  }
+                  onChange={(v) => setItemDb((prev) => ({ ...prev, bonding: v }))}
                   compact={compact}
                 />
               </FormGroup>
@@ -457,9 +408,7 @@ export function ItemInfoSection({
                   locked={spellIdLocked}
                   onToggleLock={() => setSpellIdLocked((prev) => !prev)}
                   onNavigate={onNavigateToLinkedSection}
-                  onChange={(v) =>
-                    setItemDb((prev) => ({ ...prev, spellid_2: v }))
-                  }
+                  onChange={(v) => setItemDb((prev) => ({ ...prev, spellid_2: v }))}
                   compact={compact}
                 />
               </FormGroup>
@@ -468,52 +417,38 @@ export function ItemInfoSection({
         </div>
 
         <div className="rounded-md border border-border bg-bg-surface/50 p-3">
-          <h4 className="mb-2 text-xs font-semibold text-text-secondary">
-            等级 / 堆叠 / 价格
-          </h4>
+          <h4 className="mb-2 text-xs font-semibold text-text-secondary">等级 / 堆叠 / 价格</h4>
           <div className="grid gap-2 sm:grid-cols-3">
             <FormGroup
               label="ItemLevel"
               compact={compact}
-              hint={
-                <FieldHint description="物品等级，影响物品颜色框与参考属性，坐骑默认 40" />
-              }
+              hint={<FieldHint description="物品等级，影响物品颜色框与参考属性，坐骑默认 40" />}
             >
               <NumberInput
                 value={itemDb.ItemLevel}
-                onChange={(v) =>
-                  setItemDb((prev) => ({ ...prev, ItemLevel: v }))
-                }
+                onChange={(v) => setItemDb((prev) => ({ ...prev, ItemLevel: v }))}
                 compact={compact}
               />
             </FormGroup>
             <FormGroup
               label="stackable"
               compact={compact}
-              hint={
-                <FieldHint description="最大堆叠数量，1 为不可堆叠" />
-              }
+              hint={<FieldHint description="最大堆叠数量，1 为不可堆叠" />}
             >
               <NumberInput
                 value={itemDb.stackable}
-                onChange={(v) =>
-                  setItemDb((prev) => ({ ...prev, stackable: v }))
-                }
+                onChange={(v) => setItemDb((prev) => ({ ...prev, stackable: v }))}
                 compact={compact}
               />
             </FormGroup>
             <FormGroup
               label="BuyCount"
               compact={compact}
-              hint={
-                <FieldHint description="商人出售时一次购买的个数，默认 1" />
-              }
+              hint={<FieldHint description="商人出售时一次购买的个数，默认 1" />}
             >
               <NumberInput
                 value={itemDb.BuyCount}
-                onChange={(v) =>
-                  setItemDb((prev) => ({ ...prev, BuyCount: v }))
-                }
+                onChange={(v) => setItemDb((prev) => ({ ...prev, BuyCount: v }))}
                 compact={compact}
               />
             </FormGroup>
@@ -526,9 +461,7 @@ export function ItemInfoSection({
             >
               <NumberInput
                 value={itemDb.BuyPrice}
-                onChange={(v) =>
-                  setItemDb((prev) => ({ ...prev, BuyPrice: v }))
-                }
+                onChange={(v) => setItemDb((prev) => ({ ...prev, BuyPrice: v }))}
                 compact={compact}
               />
             </FormGroup>
@@ -541,9 +474,7 @@ export function ItemInfoSection({
             >
               <NumberInput
                 value={itemDb.SellPrice}
-                onChange={(v) =>
-                  setItemDb((prev) => ({ ...prev, SellPrice: v }))
-                }
+                onChange={(v) => setItemDb((prev) => ({ ...prev, SellPrice: v }))}
                 compact={compact}
               />
             </FormGroup>
@@ -559,31 +490,23 @@ export function ItemInfoSection({
               type="text"
               className={cn(compact ? "form-input-compact" : "form-input")}
               value={String(itemDb.description ?? "")}
-              onChange={(e) =>
-                setItemDb((prev) => ({ ...prev, description: e.target.value }))
-              }
+              onChange={(e) => setItemDb((prev) => ({ ...prev, description: e.target.value }))}
             />
           </FormGroup>
         </div>
 
         <div className="rounded-md border border-border bg-bg-surface/50 p-3">
-          <h4 className="mb-2 text-xs font-semibold text-text-secondary">
-            骑术学习需求
-          </h4>
+          <h4 className="mb-2 text-xs font-semibold text-text-secondary">骑术学习需求</h4>
           <div className="grid gap-2 sm:grid-cols-3">
             <FormGroup
               label="RequiredSkill"
               compact={compact}
-              hint={
-                <FieldHint description="使用物品所需技能，坐骑固定 762（骑术），0 为无要求" />
-              }
+              hint={<FieldHint description="使用物品所需技能，坐骑固定 762（骑术），0 为无要求" />}
             >
               <OptionSelect
                 options={REQUIRED_SKILL_OPTIONS}
                 value={itemDb.RequiredSkill}
-                onChange={(v) =>
-                  setItemDb((prev) => ({ ...prev, RequiredSkill: v }))
-                }
+                onChange={(v) => setItemDb((prev) => ({ ...prev, RequiredSkill: v }))}
                 compact={compact}
               />
             </FormGroup>
@@ -597,9 +520,7 @@ export function ItemInfoSection({
               <OptionSelect
                 options={RIDING_SKILL_RANK_OPTIONS}
                 value={itemDb.RequiredSkillRank}
-                onChange={(v) =>
-                  setItemDb((prev) => ({ ...prev, RequiredSkillRank: v }))
-                }
+                onChange={(v) => setItemDb((prev) => ({ ...prev, RequiredSkillRank: v }))}
                 compact={compact}
               />
             </FormGroup>
@@ -612,9 +533,7 @@ export function ItemInfoSection({
             >
               <NumberInput
                 value={itemDb.RequiredLevel}
-                onChange={(v) =>
-                  setItemDb((prev) => ({ ...prev, RequiredLevel: v }))
-                }
+                onChange={(v) => setItemDb((prev) => ({ ...prev, RequiredLevel: v }))}
                 compact={compact}
               />
             </FormGroup>
@@ -625,31 +544,23 @@ export function ItemInfoSection({
           <FormGroup
             label="AllowableClass"
             compact={compact}
-            hint={
-              <FieldHint description="可使用职业位掩码，-1 表示不限制（全职业）" />
-            }
+            hint={<FieldHint description="可使用职业位掩码，-1 表示不限制（全职业）" />}
           >
             <BitmaskDropdown
               options={CLASS_FLAGS}
               value={normalizeInt(itemDb.AllowableClass)}
-              onChange={(v) =>
-                setItemDb((prev) => ({ ...prev, AllowableClass: v }))
-              }
+              onChange={(v) => setItemDb((prev) => ({ ...prev, AllowableClass: v }))}
             />
           </FormGroup>
           <FormGroup
             label="AllowableRace"
             compact={compact}
-            hint={
-              <FieldHint description="可使用种族位掩码，2047 表示全部种族可用" />
-            }
+            hint={<FieldHint description="可使用种族位掩码，2047 表示全部种族可用" />}
           >
             <BitmaskDropdown
               options={RACE_FLAGS}
               value={normalizeInt(itemDb.AllowableRace)}
-              onChange={(v) =>
-                setItemDb((prev) => ({ ...prev, AllowableRace: v }))
-              }
+              onChange={(v) => setItemDb((prev) => ({ ...prev, AllowableRace: v }))}
             />
           </FormGroup>
         </div>

@@ -9,11 +9,11 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from wow_dbc_tool import FieldDef, SchemaRegistry
 
 from app.core.config import settings
 from app.main import app
 from app.services import mpq_inspector, mpq_obfuscator, patch_paths
+from wow_dbc_tool import FieldDef, SchemaRegistry
 
 # 真实 mpqcli 二进制按真实 project_root 定位：本文件的 env fixture 只重定向 workspace_dir
 MPQCLI = patch_paths.mpqcli_path()

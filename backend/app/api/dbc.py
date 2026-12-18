@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from fastapi import APIRouter, HTTPException, Query
 
 from app.schemas.dbc import (
@@ -42,7 +44,7 @@ def get_item_display_info_endpoint(record_id: int) -> ItemDisplayInfoEntry:
 
 
 @router.get("/files")
-def list_dbc_files_endpoint() -> dict:
+def list_dbc_files_endpoint() -> dict[str, Any]:
     """列出全部 DBC 文件（名称、大小、记录数、schema 注册状态、文件头信息）。"""
     try:
         return dbc_reader.list_dbc_files()
@@ -83,7 +85,7 @@ def lookup_spell_icon_endpoint(
 def next_free_id_endpoint(
     file: str,
     start: int = Query(90000, ge=1, description="起始 ID（含）"),
-) -> dict:
+) -> dict[str, Any]:
     """探测指定 DBC 文件从 start 起的第一个空闲 ID。
 
     除 DBC 已占用 ID 外，还合并所有坐骑 YAML 已声明的自建 vehicle_id，
@@ -109,7 +111,7 @@ def query_dbc_records_endpoint(
     field: str | None = Query(None, max_length=100, description="过滤字段名"),
     op: str = Query("eq", description="过滤操作符：eq/contains/gt/lt"),
     value: str | None = Query(None, max_length=200, description="过滤值"),
-) -> dict:
+) -> dict[str, Any]:
     """分页查询指定 DBC 文件的记录（可选单字段过滤），附字段元数据与来源资源标注。"""
     try:
         result = dbc_reader.query_records(
@@ -128,7 +130,7 @@ def query_dbc_records_endpoint(
 
 
 @router.get("/{file}/records/{record_id}")
-def get_dbc_record_endpoint(file: str, record_id: int) -> dict:
+def get_dbc_record_endpoint(file: str, record_id: int) -> dict[str, Any]:
     """查询单条 DBC 记录的全字段详情（名称/类型/值 + 来源资源标注）。"""
     try:
         result = dbc_reader.get_record(file, record_id)

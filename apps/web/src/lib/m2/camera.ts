@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { ParsedM2 } from "./types";
+import { convertM2Position } from "./coordinates";
 
 export function computeModelBox(parsed: ParsedM2): {
   box: THREE.Box3;
@@ -12,11 +13,7 @@ export function computeModelBox(parsed: ParsedM2): {
 
   if (skin.submeshes.length > 0) {
     skin.submeshes.forEach((submesh) => {
-      const center = new THREE.Vector3(
-        submesh.centerMass[0],
-        submesh.centerMass[2],
-        -submesh.centerMass[1],
-      );
+      const center = new THREE.Vector3(...convertM2Position(submesh.centerMass));
       box.expandByPoint(center);
       box.expandByPoint(
         new THREE.Vector3(
@@ -42,10 +39,7 @@ export function computeModelBox(parsed: ParsedM2): {
   return { box, size, center, maxDim };
 }
 
-export function centerCameraOnModel(
-  camera: THREE.Camera,
-  parsed: ParsedM2,
-): void {
+export function centerCameraOnModel(camera: THREE.Camera, parsed: ParsedM2): void {
   const { center, maxDim } = computeModelBox(parsed);
   camera.position.set(center.x + maxDim, center.y + maxDim, center.z + maxDim);
   camera.lookAt(center);

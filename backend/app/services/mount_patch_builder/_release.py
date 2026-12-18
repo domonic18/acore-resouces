@@ -44,6 +44,7 @@ from ._mpq import build_mpq
 from ._paths import sql_mounts_dir
 from ._prune import (
     PRUNE_MIN_IDS,
+    PrunePlan,
     apply_module_cleanup,
     apply_prune,
     compute_prune_plan,
@@ -89,7 +90,7 @@ def _collect_and_check(
     contexts: list[JobContext],
 ) -> dict[str, list[tuple[JobContext, dict[str, Any]]]]:
     grouped = collect_dbc_operations(contexts)
-    conflicts = check_conflicts(grouped, set())
+    conflicts = check_conflicts(grouped)
     if conflicts:
         details = "; ".join(
             f"{job_id}: " + ", ".join(f"{dbc}#{rid}" for dbc, rid in items)
@@ -213,6 +214,32 @@ def _plan_only(
     }
 
 
+def _write_lineup_dbc(
+    lineup: list[Resource],
+    non_lineup: list[Resource],
+    grouped_ops: dict[str, list[tuple[JobContext, dict[str, Any]]]],
+) -> tuple[list[dict[str, Any]], PrunePlan, dict[str, int]]:
+    """写入阵容 DBC 行（已有记录按计划重写）并修剪非阵容行。
+
+    Returns:
+        (DBC 审计记录, 修剪计划, {表名: 实际删除行数})。
+    """
+    phase("apply_dbc")
+    log("写入阵容 DBC 行（已有记录按计划重写）...")
+    dbc_audit = apply_dbc_operations(grouped_ops, force=True)
+
+    phase("prune")
+    log("修剪非阵容 DBC 行...")
+    prune_plan = compute_prune_plan(
+        lineup, non_lineup, publisher=publisher_table_ids(PRUNE_MIN_IDS)
+    )
+    pruned = apply_prune(prune_plan)
+    for name, count in pruned.items():
+        log(f"  {name}: 删除 {count} 行")
+    log()
+    return dbc_audit, prune_plan, pruned
+
+
 def _run_release(
     snapshot: LineupSnapshot,
     non_lineup: list[Resource],
@@ -228,19 +255,7 @@ def _run_release(
     grouped_ops = _collect_and_check(contexts)
     log("无 ID 冲突。\n")
 
-    phase("apply_dbc")
-    log("写入阵容 DBC 行（已有记录按计划重写）...")
-    dbc_audit = apply_dbc_operations(grouped_ops, force=True)
-
-    phase("prune")
-    log("修剪非阵容 DBC 行...")
-    prune_plan = compute_prune_plan(
-        lineup, non_lineup, publisher=publisher_table_ids(PRUNE_MIN_IDS)
-    )
-    pruned = apply_prune(prune_plan)
-    for name, count in pruned.items():
-        log(f"  {name}: 删除 {count} 行")
-    log()
+    dbc_audit, prune_plan, pruned = _write_lineup_dbc(lineup, non_lineup, grouped_ops)
 
     phase("module_cleanup")
     log("模块 mounts/ 目录分流（目录集合 == 阵容）...")

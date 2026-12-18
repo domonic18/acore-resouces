@@ -2,11 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { Trash2 } from "lucide-react";
 import { useAuth } from "@/features/auth/useAuth";
-import {
-  useDistBatchDelete,
-  useDistChangelog,
-  useDistTree,
-} from "@/features/dist/hooks/useDist";
+import { useDistBatchDelete, useDistChangelog, useDistTree } from "@/features/dist/hooks/useDist";
 import { downloadDistFile } from "@/shared/dist";
 import { markdownComponents } from "@/shared/markdown";
 import { Dialog } from "@/shared/components/ui/Dialog";
@@ -32,8 +28,7 @@ function collectBatches(root: DistTreeNode | undefined): BatchEntry[] {
     )
     .map((node) => ({
       meta: node.meta,
-      mpqPath:
-        node.children.find((child) => child.name.endsWith(".mpq"))?.path ?? null,
+      mpqPath: node.children.find((child) => child.name.endsWith(".mpq"))?.path ?? null,
     }))
     .sort((a, b) => (b.meta.patch_number ?? 0) - (a.meta.patch_number ?? 0));
 }
@@ -41,9 +36,7 @@ function collectBatches(root: DistTreeNode | undefined): BatchEntry[] {
 /** 批次目录名 20261123_043339 → 2026-11-23 04:33:39 */
 function formatBatchStamp(batch: string): string {
   const m = /^(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})$/.exec(batch);
-  return m
-    ? `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}:${m[6]}`
-    : "";
+  return m ? `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}:${m[6]}` : "";
 }
 
 function batchStamp(meta: DistBatchMeta): string {
@@ -82,12 +75,8 @@ function MetaChips({ meta }: { meta: DistBatchMeta }) {
       {meta.size_bytes != null && (
         <span className="meta-chip">📦 {formatBytes(meta.size_bytes)}</span>
       )}
-      {meta.file_count != null && (
-        <span className="meta-chip">{meta.file_count} 个文件</span>
-      )}
-      {meta.mount_count != null && (
-        <span className="meta-chip">🐎 {meta.mount_count} 只坐骑</span>
-      )}
+      {meta.file_count != null && <span className="meta-chip">{meta.file_count} 个文件</span>}
+      {meta.mount_count != null && <span className="meta-chip">🐎 {meta.mount_count} 只坐骑</span>}
     </div>
   );
 }
@@ -150,11 +139,7 @@ function PatchCard({
           </button>
         )}
         {meta.has_changelog && (
-          <button
-            type="button"
-            className="btn-ghost-gold"
-            onClick={() => onChangelog(meta.batch)}
-          >
+          <button type="button" className="btn-ghost-gold" onClick={() => onChangelog(meta.batch)}>
             📜 更新公告
           </button>
         )}
@@ -181,13 +166,7 @@ interface HistoryRowProps {
   onOffline: (batch: string) => void;
 }
 
-function HistoryRow({
-  entry,
-  isAdmin,
-  onDownload,
-  onChangelog,
-  onOffline,
-}: HistoryRowProps) {
+function HistoryRow({ entry, isAdmin, onDownload, onChangelog, onOffline }: HistoryRowProps) {
   const meta = entry.meta;
   const downloadable = entry.mpqPath !== null;
   return (
@@ -249,13 +228,7 @@ function HistoryRow({
   );
 }
 
-function ChangelogDialog({
-  batch,
-  onClose,
-}: {
-  batch: string;
-  onClose: () => void;
-}) {
+function ChangelogDialog({ batch, onClose }: { batch: string; onClose: () => void }) {
   const { data, isLoading, isError, error } = useDistChangelog(batch);
 
   useEffect(() => {
@@ -274,12 +247,7 @@ function ChangelogDialog({
         aria-modal="true"
         onClick={(event) => event.stopPropagation()}
       >
-        <button
-          type="button"
-          className="dialog-close"
-          onClick={onClose}
-          aria-label="关闭"
-        >
+        <button type="button" className="dialog-close" onClick={onClose} aria-label="关闭">
           ✕
         </button>
         <div className="dialog-title">更新公告 · 补丁批次 {batch}</div>
@@ -298,9 +266,7 @@ function ChangelogDialog({
           )}
           {data && (
             <article>
-              <ReactMarkdown components={markdownComponents}>
-                {data.changelog}
-              </ReactMarkdown>
+              <ReactMarkdown components={markdownComponents}>{data.changelog}</ReactMarkdown>
             </article>
           )}
         </div>
@@ -309,13 +275,7 @@ function ChangelogDialog({
   );
 }
 
-function OfflineDialog({
-  batch,
-  onClose,
-}: {
-  batch: string;
-  onClose: () => void;
-}) {
+function OfflineDialog({ batch, onClose }: { batch: string; onClose: () => void }) {
   const mutation = useDistBatchDelete();
   return (
     <Dialog
@@ -392,16 +352,12 @@ export function DistPage() {
           下载最新的补丁文件放入游戏客户端 <b>Data</b> 目录；「更新公告」查看本批次的更新内容。
         </p>
 
-        {treeQuery.isLoading && (
-          <p className="loading">正在召唤补丁列表...</p>
-        )}
+        {treeQuery.isLoading && <p className="loading">正在召唤补丁列表...</p>}
 
         {treeQuery.isError && (
           <p className="error-box">
             补丁列表加载失败：
-            {treeQuery.error instanceof Error
-              ? treeQuery.error.message
-              : "未知错误"}
+            {treeQuery.error instanceof Error ? treeQuery.error.message : "未知错误"}
           </p>
         )}
 
@@ -444,14 +400,9 @@ export function DistPage() {
       </div>
 
       {changelogBatch && (
-        <ChangelogDialog
-          batch={changelogBatch}
-          onClose={() => setChangelogBatch(null)}
-        />
+        <ChangelogDialog batch={changelogBatch} onClose={() => setChangelogBatch(null)} />
       )}
-      {offlineBatch && (
-        <OfflineDialog batch={offlineBatch} onClose={() => setOfflineBatch(null)} />
-      )}
+      {offlineBatch && <OfflineDialog batch={offlineBatch} onClose={() => setOfflineBatch(null)} />}
     </div>
   );
 }

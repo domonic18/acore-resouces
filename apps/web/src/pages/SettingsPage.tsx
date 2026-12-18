@@ -57,31 +57,20 @@ export function SettingsPage() {
         </div>
       )}
 
-      {isLoading && (
-        <div className="py-12 text-center text-sm text-text-tertiary">
-          加载中...
-        </div>
-      )}
+      {isLoading && <div className="py-12 text-center text-sm text-text-tertiary">加载中...</div>}
 
       {data && (
         <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             {overview.map((item) => (
-              <div
-                key={item.label}
-                className="card border-border bg-bg-elevated p-5"
-              >
+              <div key={item.label} className="card border-border bg-bg-elevated p-5">
                 <div
                   className={`mb-3.5 flex h-10 w-10 items-center justify-center rounded-md text-lg ${item.colorClass}`}
                 >
                   {item.icon}
                 </div>
-                <div className="text-[28px] font-extrabold tracking-tight">
-                  {item.value ?? 0}
-                </div>
-                <div className="text-xs font-medium text-text-secondary">
-                  {item.label}
-                </div>
+                <div className="text-[28px] font-extrabold tracking-tight">{item.value ?? 0}</div>
+                <div className="text-xs font-medium text-text-secondary">{item.label}</div>
               </div>
             ))}
           </div>
@@ -133,9 +122,7 @@ export function SettingsPage() {
                     className="flex items-center justify-between rounded-md border border-border px-3 py-2.5 text-sm"
                   >
                     <span>{item.label}</span>
-                    <span
-                      className={`badge ${item.ok ? "badge-success" : "badge-danger"}`}
-                    >
+                    <span className={`badge ${item.ok ? "badge-success" : "badge-danger"}`}>
                       {item.ok ? "正常" : "缺失"}
                     </span>
                   </div>

@@ -1,3 +1,5 @@
+"""SQLAlchemy 引擎与会话：YAML 同步到 SQLite 的运行时查询缓存（非真相源）。"""
+
 from collections.abc import Generator
 
 from sqlalchemy import create_engine
@@ -12,6 +14,7 @@ Base = declarative_base()
 
 
 def get_db() -> Generator[Session, None, None]:
+    """FastAPI 依赖：请求内会话，结束即关闭。"""
     db = SessionLocal()
     try:
         yield db

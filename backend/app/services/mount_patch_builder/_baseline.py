@@ -46,7 +46,7 @@ def stage_patch5_baseline(staging: Path) -> dict[str, Any]:
             "请先放置 workspace/patch5-baseline/patch-zhCN-5.mpq"
         )
     try:
-        subprocess.run(  # noqa: S603 - 固定二进制路径 + 参数化输出目录
+        subprocess.run(
             [
                 str(patch_paths.mpqcli_path()),
                 "extract",

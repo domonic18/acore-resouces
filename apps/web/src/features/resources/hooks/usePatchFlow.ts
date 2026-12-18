@@ -19,10 +19,7 @@ export function usePatchPreview(resourceId: number | null, enabled = true) {
 }
 
 /** 资源的跨数据源关联校验结果 */
-export function useResourceRelationships(
-  resourceType: string,
-  resourceId: number | null,
-) {
+export function useResourceRelationships(resourceType: string, resourceId: number | null) {
   return useQuery({
     queryKey: ["resource-relationships", resourceType, resourceId],
     queryFn: () => getResourceRelationships(resourceType, resourceId as number),
@@ -32,10 +29,7 @@ export function useResourceRelationships(
 }
 
 /** 资源在生产流程中的位置与各步状态 */
-export function useResourceFlow(
-  resourceType: string,
-  resourceId: number | null,
-) {
+export function useResourceFlow(resourceType: string, resourceId: number | null) {
   return useQuery({
     queryKey: ["resource-flow", resourceType, resourceId],
     queryFn: () => getResourceFlow(resourceType, resourceId as number),

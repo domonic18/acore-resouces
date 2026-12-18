@@ -37,7 +37,7 @@ def cleaner_dirs(
     workspace_dirs: dict[str, Path], monkeypatch: pytest.MonkeyPatch
 ) -> dict[str, Path]:
     """工作区目录由 workspace_dirs 提供；阵容默认为空。"""
-    monkeypatch.setattr(patch_lineup, "derive_lineup", lambda: _lineup())
+    monkeypatch.setattr(patch_lineup, "derive_lineup", _lineup)
     return workspace_dirs
 
 

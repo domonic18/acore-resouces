@@ -15,6 +15,13 @@ from app.services.patch_batches import list_patch_batches
 from app.services.patch_reports import find_batch_for_job
 from app.services.path_display import project_abs, project_rel
 
+# 批次目录内随包分发的说明文件
+BATCH_META_FILES: tuple[tuple[str, str], ...] = (
+    ("manifest.json", "批次清单"),
+    ("changelog.md", "变更日志"),
+    ("readme.txt", "说明文件"),
+)
+
 
 def load_job_artifacts(job_id: str) -> JobArtifactsOut:
     """组装补丁任务的产物清单。
@@ -37,31 +44,52 @@ def load_job_artifacts(job_id: str) -> JobArtifactsOut:
     output = (manifest.get("artifacts") or {}).get("output") or {}
     resource_id = manifest.get("resource_id")
 
-    entries: list[ArtifactEntry] = []
-
     # 任务被重新创建过时产物登记会丢失（artifacts 为空），
     # 这时回退到批次级的产物清单——产物本身还在磁盘上。
     if not output:
         output = _batch_output_for_job(job_id)
 
-    # job.json 的 sql_files 是批次级列表，这里只取属于本任务的那些
-    # （SQL 目录名以资源 ID 前缀命名，如 mounts/0004_CoreHound2/）。
-    sql_files = output.get("sql_files") or []
+    batch = _batch_of(output.get("mpq"))
+    entries = _sql_entries(output.get("sql_files") or [], resource_id)
+    entries.extend(_mpq_entries(output.get("mpq")))
+    entries.extend(_report_entries(output))
+    if batch:
+        for name, label in BATCH_META_FILES:
+            candidate = patch_paths.mpq_dir() / batch / name
+            entries.append(_file_entry("batch_meta", label, project_rel(candidate)))
+
+    return JobArtifactsOut(job_id=job_id, batch=batch, entries=entries)
+
+
+def _sql_entries(sql_files: list[Any], resource_id: Any) -> list[ArtifactEntry]:
+    """job.json 的 sql_files 是批次级列表，这里只取属于本任务的那些。
+
+    SQL 目录名以资源 ID 前缀命名，如 mounts/0004_CoreHound2/。
+    """
+    entries: list[ArtifactEntry] = []
     for sql_file in sql_files:
         path = str(sql_file)
         if isinstance(resource_id, int) and f"/{resource_id:04d}_" not in path:
             continue
         entries.append(_file_entry("sql", "SQL 补丁", path))
+    return entries
 
-    mpq_path = output.get("mpq")
+
+def _mpq_entries(mpq_path: Any) -> list[ArtifactEntry]:
+    """客户端补丁包及其已发布副本（发布后构建侧目录会被清理）。"""
+    if not mpq_path:
+        return []
+    entries = [_file_entry("mpq", "客户端补丁包", str(mpq_path))]
     batch = _batch_of(mpq_path)
-    if mpq_path:
-        entries.append(_file_entry("mpq", "客户端补丁包", str(mpq_path)))
-        if batch:
-            dist_mpq = _published_mpq(batch)
-            if dist_mpq is not None:
-                entries.append(_file_entry("mpq_published", "已发布补丁包", dist_mpq))
+    dist_mpq = _published_mpq(batch) if batch else None
+    if dist_mpq is not None:
+        entries.append(_file_entry("mpq_published", "已发布补丁包", dist_mpq))
+    return entries
 
+
+def _report_entries(output: dict[str, Any]) -> list[ArtifactEntry]:
+    """校验报告、审计报告与 DBC 源目录。"""
+    entries: list[ArtifactEntry] = []
     validation_report = output.get("validation_report")
     if validation_report:
         entries.append(_file_entry("validation_report", "校验报告", str(validation_report)))
@@ -82,17 +110,7 @@ def load_job_artifacts(job_id: str) -> JobArtifactsOut:
                 is_dir=True,
             )
         )
-
-    if batch:
-        for name, label in (
-            ("manifest.json", "批次清单"),
-            ("changelog.md", "变更日志"),
-            ("readme.txt", "说明文件"),
-        ):
-            candidate = patch_paths.mpq_dir() / batch / name
-            entries.append(_file_entry("batch_meta", label, project_rel(candidate)))
-
-    return JobArtifactsOut(job_id=job_id, batch=batch, entries=entries)
+    return entries
 
 
 def _batch_output_for_job(job_id: str) -> dict[str, Any]:

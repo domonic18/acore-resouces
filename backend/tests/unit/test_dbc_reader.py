@@ -6,10 +6,10 @@ import struct
 from pathlib import Path
 
 import pytest
-from wow_dbc_tool import FieldDef, SchemaRegistry
 
 from app.core.config import settings
 from app.services import dbc_reader
+from wow_dbc_tool import FieldDef, SchemaRegistry
 
 
 def _write_dbc(

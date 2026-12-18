@@ -61,7 +61,7 @@ def _extract_zip(zip_path: Path, target: Path) -> None:
         with zipfile.ZipFile(zip_path) as zf:
             for name in zf.namelist():
                 parts = Path(name).parts
-                if name.startswith("/") or ".." in parts or name.startswith("__MACOSX"):
+                if name.startswith(("/", "__MACOSX")) or ".." in parts:
                     raise ModelImportError(f"zip 内含不安全/垃圾路径，拒绝解压：{name}")
             members = [info for info in zf.infolist() if not info.filename.endswith(".DS_Store")]
             zf.extractall(target, members)
@@ -72,7 +72,7 @@ def _extract_zip(zip_path: Path, target: Path) -> None:
 
 
 def _flatten_single_root(target: Path) -> None:
-    """zip 只有一个打包根目录时，把其内容上移一层。"""
+    """Zip 只有一个打包根目录时，把其内容上移一层。"""
     entries = sorted(target.iterdir())
     if len(entries) == 1 and entries[0].is_dir():
         root = entries[0]
@@ -159,15 +159,13 @@ def pick_main_m2(model_dir: Path, model_name_hint: str | None) -> Path:
 
 
 def build_model_name(model_dir: Path, m2_path: Path) -> str:
-    """按库内约定生成 MPQ 路径：creature\\{内层}\\{文件名}.m2。
+    r"""按库内约定生成 MPQ 路径：creature\\{内层}\\{文件名}.m2。
 
     内层目录与主名保留磁盘大小写（MPQ 路径大小写不敏感），扩展名统一小写。
     """
     relative_dir = m2_path.parent.relative_to(model_dir)
     parts = (
-        ["creature", *relative_dir.parts]
-        if relative_dir != Path(".")
-        else ["creature", m2_path.stem]
+        ["creature", *relative_dir.parts] if relative_dir != Path() else ["creature", m2_path.stem]
     )
     return "\\".join([*parts, m2_path.stem + m2_path.suffix.lower()])
 
@@ -206,7 +204,8 @@ def _warn_duplicate_folder(resource_type: str, folder: str, report: ImportCheckR
             report.issues.append(
                 CheckIssue(
                     LEVEL_WARNING,
-                    f"与已有资源 ID={existing.id} 共用 model_folder「{folder}」，MPQ 内路径可能互相覆盖",
+                    f"与已有资源 ID={existing.id} 共用 model_folder「{folder}」，"
+                    "MPQ 内路径可能互相覆盖",
                 )
             )
             return
@@ -238,7 +237,8 @@ def import_resource(
         report.issues.append(
             CheckIssue(
                 LEVEL_INFO,
-                f"目录内有 {len(candidates)} 个 .m2，已选中 {m2_path.relative_to(resolved.model_dir)}，请确认",
+                f"目录内有 {len(candidates)} 个 .m2，"
+                f"已选中 {m2_path.relative_to(resolved.model_dir)}，请确认",
             )
         )
     _warn_duplicate_folder(resource_type, resolved.model_dir.name, report)

@@ -45,8 +45,8 @@ def fake_reports(workspace_dirs: dict[str, Path], monkeypatch: pytest.MonkeyPatc
         ),
         encoding="utf-8",
     )
-    monkeypatch.setattr(patch_reports, "_batch_index_cache", None)
-    monkeypatch.setattr(patch_reports, "_batch_index_stamp", None)
+    monkeypatch.setattr(patch_reports._batch_index, "index", None)
+    monkeypatch.setattr(patch_reports._batch_index, "stamp", None)
     return reports_dir
 
 

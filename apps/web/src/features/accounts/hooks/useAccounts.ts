@@ -26,8 +26,7 @@ export function useSetAccountRole() {
     onSuccess: (updated: LocalAccount) => {
       queryClient.setQueryData<LocalAccount[]>(
         ["accounts", ""],
-        (old) =>
-          old?.map((a) => (a.account_id === updated.account_id ? updated : a)) ?? old,
+        (old) => old?.map((a) => (a.account_id === updated.account_id ? updated : a)) ?? old,
       );
     },
   });
@@ -41,8 +40,7 @@ export function useSetAccountPermissions() {
     onSuccess: (updated: LocalAccount) => {
       queryClient.setQueryData<LocalAccount[]>(
         ["accounts", ""],
-        (old) =>
-          old?.map((a) => (a.account_id === updated.account_id ? updated : a)) ?? old,
+        (old) => old?.map((a) => (a.account_id === updated.account_id ? updated : a)) ?? old,
       );
     },
   });

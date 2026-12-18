@@ -76,8 +76,10 @@ def _aggregate_status(jobs: list[dict[str, Any]]) -> PatchJobStatus:
 
 
 def _batch_mode(key: str) -> BatchMode | None:
-    """批次身份：构建侧 mpq/ 优先，发布后目录已清理则读 dist/ 的副本；
-    分层上线前的历史批次无 mode → None（按 staging 对待）。"""
+    """批次身份：构建侧 mpq/ 优先，发布后目录已清理则读 dist/ 的副本。
+
+    分层上线前的历史批次无 mode → None（按 staging 对待）。
+    """
     for root in (patch_paths.mpq_dir(), patch_paths.dist_dir()):
         mode = batch_mode(root / key)
         if mode is not None:

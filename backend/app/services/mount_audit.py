@@ -23,7 +23,6 @@ from __future__ import annotations
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any
 
 from app.core.config import settings
@@ -262,18 +261,16 @@ def _audit_dbc(
 
 def _audit_textures(
     metadata: M2Metadata,
-    m2_dir: Path,
     mpq_dir: str,
     variations: dict[int, str],
     used_textures: set[int],
     file_index: dict[str, str],
     issues: list[AuditIssue],
 ) -> None:
-    """校验 M2 贴图表引用的 .blp 是否都能解析到。
+    r"""校验 M2 贴图表引用的 .blp 是否都能解析到。
 
     Args:
         metadata: M2 元数据。
-        m2_dir: 模型文件所在目录。
         mpq_dir: 模型在 MPQ 内的目录（creature\\<子目录>）。
         variations: 各替换槽实际生效的 TextureVariation 值。
         used_textures: 被几何实际引用的贴图下标；空集合表示无法判定。
@@ -289,7 +286,6 @@ def _audit_textures(
                 slot,
                 variations.get(slot, ""),
                 texture.filename,
-                m2_dir,
                 mpq_dir,
                 unused,
                 file_index,
@@ -298,15 +294,12 @@ def _audit_textures(
             continue
         if texture.texture_type != 0:
             continue
-        _audit_hardcoded_texture(
-            index, texture.filename, m2_dir, mpq_dir, unused, file_index, issues
-        )
+        _audit_hardcoded_texture(index, texture.filename, mpq_dir, unused, file_index, issues)
 
 
 def _audit_hardcoded_texture(
     index: int,
     filename: str,
-    m2_dir: Path,
     mpq_dir: str,
     unused: bool,
     file_index: dict[str, str],
@@ -354,7 +347,6 @@ def _audit_texture_variation(
     slot: int,
     variation: str,
     m2_filename: str,
-    m2_dir: Path,
     mpq_dir: str,
     unused: bool,
     file_index: dict[str, str],
@@ -383,7 +375,7 @@ def _audit_texture_variation(
         return
 
     if m2_filename.strip():
-        _audit_hardcoded_texture(index, m2_filename, m2_dir, mpq_dir, unused, file_index, issues)
+        _audit_hardcoded_texture(index, m2_filename, mpq_dir, unused, file_index, issues)
         return
 
     severity = SEVERITY_WARNING if unused else SEVERITY_ERROR
@@ -488,9 +480,7 @@ def _audit_assets(
     mpq_dir = f"{MPQ_CREATURE_ROOT}\\{mpq_subdir}".lower()
     used_textures = read_skin_texture_usage(model_file, metadata)
     file_index = _build_file_index(model_file.parent)
-    _audit_textures(
-        metadata, model_file.parent, mpq_dir, variations, used_textures, file_index, issues
-    )
+    _audit_textures(metadata, mpq_dir, variations, used_textures, file_index, issues)
 
 
 def audit_mount(mount: Mount, lookup: DbcLookup) -> MountAuditResult:
@@ -537,7 +527,7 @@ def audit_mounts(mounts: Sequence[Mount]) -> MountAuditReport:
         by_look.setdefault(key, []).append(result)
 
     for (model_name, variations), group in by_look.items():
-        if len(group) < 2:
+        if len(group) == 1:
             continue
         names = ", ".join(f"{item.resource_id:04d}-{item.model_folder}" for item in group)
         variation_text = "/".join(v for v in variations if v) or "（无替换贴图）"

@@ -34,12 +34,7 @@ export interface BadgeProps {
 }
 
 /** 通用徽标。配色语义类定义在 src/index.css 的 .badge-* 系列。 */
-export function Badge({
-  tone = "gray",
-  title,
-  className,
-  children,
-}: BadgeProps) {
+export function Badge({ tone = "gray", title, className, children }: BadgeProps) {
   return (
     <span className={cn("badge", TONE_CLASS[tone], className)} title={title}>
       {children}

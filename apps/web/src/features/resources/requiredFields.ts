@@ -31,8 +31,7 @@ function getValueAtPath(obj: unknown, path: string): unknown {
 }
 
 export function getMissingRequiredFields(resource: Resource): string[] {
-  if (!RESOURCE_TYPE_REGISTRY[resource.resource_type].hasRequiredFields)
-    return [];
+  if (!RESOURCE_TYPE_REGISTRY[resource.resource_type].hasRequiredFields) return [];
   return REQUIRED_FIELD_DEFS.filter((def) =>
     isRequiredEmpty(getValueAtPath(resource, def.path)),
   ).map((def) => def.label);

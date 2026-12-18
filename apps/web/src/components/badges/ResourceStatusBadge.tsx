@@ -18,10 +18,7 @@ const DEBUG_DOT_CLASS: Record<DebugStatus, string> = {
   failed: "bg-danger",
 };
 
-export function ResourceStatusBadge({
-  resource,
-  verbose = false,
-}: ResourceStatusBadgeProps) {
+export function ResourceStatusBadge({ resource, verbose = false }: ResourceStatusBadgeProps) {
   const debugText = debugStatusLabel(resource.debug_status);
   const fullText = `${debugText} · ${addedStatusLabel(resource.added_status)}`;
 
@@ -30,9 +27,7 @@ export function ResourceStatusBadge({
       <span className="inline-flex items-center gap-2 text-sm text-text-secondary">
         <ResourceStageBadge resource={resource} />
         <span className="inline-flex items-center gap-1.5">
-          <span
-            className={cn("status-dot", DEBUG_DOT_CLASS[resource.debug_status])}
-          />
+          <span className={cn("status-dot", DEBUG_DOT_CLASS[resource.debug_status])} />
           {fullText}
         </span>
       </span>
@@ -53,9 +48,7 @@ export function ResourceStatusBadge({
         )}
         title={fullText}
       >
-        <span
-          className={cn("status-dot", DEBUG_DOT_CLASS[resource.debug_status])}
-        />
+        <span className={cn("status-dot", DEBUG_DOT_CLASS[resource.debug_status])} />
         {debugText}
       </span>
     </span>

@@ -55,10 +55,18 @@ export function ChangePasswordDialog({ open, onClose }: ChangePasswordDialogProp
   }
 
   return (
-    <Dialog open={open} onClose={handleClose} title="修改密码" subtitle="修改成功后需重新登录" size="sm">
+    <Dialog
+      open={open}
+      onClose={handleClose}
+      title="修改密码"
+      subtitle="修改成功后需重新登录"
+      size="sm"
+    >
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
-          <label className="form-label" htmlFor="old-password">旧密码</label>
+          <label className="form-label" htmlFor="old-password">
+            旧密码
+          </label>
           <input
             id="old-password"
             className="form-input"
@@ -71,7 +79,9 @@ export function ChangePasswordDialog({ open, onClose }: ChangePasswordDialogProp
           />
         </div>
         <div className="flex flex-col gap-1.5">
-          <label className="form-label" htmlFor="new-password">新密码</label>
+          <label className="form-label" htmlFor="new-password">
+            新密码
+          </label>
           <input
             id="new-password"
             className="form-input"
@@ -84,7 +94,9 @@ export function ChangePasswordDialog({ open, onClose }: ChangePasswordDialogProp
           />
         </div>
         <div className="flex flex-col gap-1.5">
-          <label className="form-label" htmlFor="confirm-password">确认新密码</label>
+          <label className="form-label" htmlFor="confirm-password">
+            确认新密码
+          </label>
           <input
             id="confirm-password"
             className="form-input"

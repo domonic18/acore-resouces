@@ -33,7 +33,5 @@ export function buildVehicleDraft(kind: "double" | "triple"): VehicleConfig {
 }
 
 export function isOfficialVehicleId(vehicleId: number): boolean {
-  return (OFFICIAL_MULTI_SEAT_VEHICLE_IDS as readonly number[]).includes(
-    vehicleId,
-  );
+  return (OFFICIAL_MULTI_SEAT_VEHICLE_IDS as readonly number[]).includes(vehicleId);
 }

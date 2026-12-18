@@ -15,10 +15,14 @@ from app.schemas.vehicle import VehicleConfig
 
 
 class IconUpdateRequest(BaseModel):
+    """图标字段更新：按图标名反查 icon_id / display_id 并写回。"""
+
     icon_name: str
 
 
 class DropUpdate(BaseModel):
+    """掉落挂点（副本 / Boss / 掉率）。"""
+
     entry: int | None = None
     instance: str | None = None
     boss: str | None = None
@@ -26,6 +30,8 @@ class DropUpdate(BaseModel):
 
 
 class ResourceUpdateRequest(BaseModel):
+    """资源部分更新请求；未传（None）的字段保持现值。"""
+
     name: str | None = None
     icon_name: str | None = None
     spell_icon_name: str | None = None

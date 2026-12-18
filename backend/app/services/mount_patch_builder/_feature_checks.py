@@ -22,6 +22,12 @@ from ._checks import ValidationResult, find_sql_record
 from ._dbc import record_by_id
 from ._paths import wow_dbc_dir
 
+# Spell.dbc 效果 / 光环编号；与 patch_exporter 注入模板（WATER_WALK_EFFECT_FIELDS /
+# SWIM_SPEED_EFFECT_FIELDS）一致
+SPELL_EFFECT_APPLY_AURA = 6
+SPELL_AURA_WATER_WALK = 104
+SPELL_AURA_MOD_INCREASE_SWIM_SPEED = 58
+
 
 def check_vehicle_consistency(
     resource: Mount,
@@ -221,8 +227,8 @@ def check_spell_feature_effects(
     water_walk_tagged = "水面行走" in features
     water_walk_present = bool(
         summon_record
-        and summon_record.get("Effect_3") == 6
-        and summon_record.get("EffectAura_3") == 104
+        and summon_record.get("Effect_3") == SPELL_EFFECT_APPLY_AURA
+        and summon_record.get("EffectAura_3") == SPELL_AURA_WATER_WALK
     )
     checks.append(
         ValidationResult(
@@ -240,7 +246,8 @@ def check_spell_feature_effects(
     swim_base_points = [
         summon_record.get(f"EffectBasePoints_{slot}")
         for slot in (1, 2, 3)
-        if summon_record and summon_record.get(f"EffectAura_{slot}") == 58
+        if summon_record
+        and summon_record.get(f"EffectAura_{slot}") == SPELL_AURA_MOD_INCREASE_SWIM_SPEED
     ]
     swim_ok = bool(swim_base_points) and all(
         bp == expected_swim_base_points for bp in swim_base_points

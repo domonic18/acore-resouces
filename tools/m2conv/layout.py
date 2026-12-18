@@ -2,6 +2,9 @@
 
 All offsets/strides validated against the live mount corpus (612 files, 2026-12-10).
 """
+
+from __future__ import annotations
+
 import struct
 
 M2_MAGIC = 0x3032444D  # 'MD20' little-endian
@@ -12,6 +15,7 @@ M2_VERSION_WOTLK = 264
 
 # "No entry" sentinel: empty M2Array slot, unused lookup slot, track globalSeq.
 NONE = 0xFFFF
+
 
 # Header table fields: (count_offset, ofs_offset). All counts/offsets are u32 pairs.
 class Header:
@@ -55,7 +59,9 @@ class Header:
 
 # Record strides (bytes)
 STRIDE_VERTEX = 48  # pos 3f + weights 4B + bone_idx 4B + normal 3f + uv1 2f + uv2 2f
-STRIDE_BONE = 88  # key i32 + flags u32 + parent i16 + submesh u16 + crc u32 + 3x track(20B) + pivot 3f
+STRIDE_BONE = (
+    88  # key i32 + flags u32 + parent i16 + submesh u16 + crc u32 + 3x track(20B) + pivot 3f
+)
 STRIDE_ATTACHMENT = 40  # id u32 + bone u16 + unk u16 + pos 3f + animate_attached track 20B
 STRIDE_MATERIAL = 4  # flags u16 + blending_mode u16
 STRIDE_TEXTURE = 16  # type i32 + flags i32 + filename M2Array
@@ -109,37 +115,37 @@ STRIDE_BATCH = 24
 STRIDE_TRACK = 20
 
 
-def u16(data: bytes, off: int) -> int:
+def u16(data: bytes | bytearray, off: int) -> int:
     return int(struct.unpack_from("<H", data, off)[0])
 
 
-def i16(data: bytes, off: int) -> int:
+def i16(data: bytes | bytearray, off: int) -> int:
     return int(struct.unpack_from("<h", data, off)[0])
 
 
-def u32(data: bytes, off: int) -> int:
+def u32(data: bytes | bytearray, off: int) -> int:
     return int(struct.unpack_from("<I", data, off)[0])
 
 
-def i32(data: bytes, off: int) -> int:
+def i32(data: bytes | bytearray, off: int) -> int:
     return int(struct.unpack_from("<i", data, off)[0])
 
 
-def f32(data: bytes, off: int) -> float:
+def f32(data: bytes | bytearray, off: int) -> float:
     return float(struct.unpack_from("<f", data, off)[0])
 
 
-def f32x3(data: bytes, off: int) -> tuple[float, float, float]:
+def f32x3(data: bytes | bytearray, off: int) -> tuple[float, float, float]:
     x, y, z = struct.unpack_from("<3f", data, off)
     return float(x), float(y), float(z)
 
 
-def arr(data: bytes, off: int) -> tuple[int, int]:
+def arr(data: bytes | bytearray, off: int) -> tuple[int, int]:
     """Read an M2Array field: (count, offset) u32 pair."""
     return u32(data, off), u32(data, off + 4)
 
 
-def sequence_record(data: bytes, base: int) -> tuple[int, int, int, float, int]:
+def sequence_record(data: bytes | bytearray, base: int) -> tuple[int, int, int, float, int]:
     """Decode one animation sequence record: (id, variation, length_ms, moving_speed, flags)."""
     return (
         u16(data, base + ANIM_ID),
@@ -155,7 +161,7 @@ def is_external_sequence(flags: int) -> bool:
     return flags & SEQUENCE_EXTERNAL_ANIM_MASK == 0
 
 
-def read_nulstr(data: bytes, off: int, count: int) -> str:
+def read_nulstr(data: bytes | bytearray, off: int, count: int) -> str:
     """Read a NUL-terminated string stored with explicit byte count."""
-    raw = data[off:off + count]
+    raw = data[off : off + count]
     return raw.split(b"\x00", 1)[0].decode("utf-8", "replace")

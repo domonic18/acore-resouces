@@ -57,9 +57,7 @@ function normalizeValueKey(value: unknown): string | null {
   return String(value);
 }
 
-function computeReferenceStats(
-  resources: Resource[],
-): Map<string, FieldReferenceStat> {
+function computeReferenceStats(resources: Resource[]): Map<string, FieldReferenceStat> {
   const counts = new Map<string, Map<string, number>>();
   for (const path of REFERENCE_FIELD_PATHS) counts.set(path, new Map());
 
@@ -101,10 +99,7 @@ export function useFieldReference(resourceType: Resource["resource_type"]) {
     staleTime: 5 * 60 * 1000,
   });
 
-  const stats = useMemo(
-    () => computeReferenceStats(data ?? []),
-    [data],
-  );
+  const stats = useMemo(() => computeReferenceStats(data ?? []), [data]);
 
   return (path: string): FieldReferenceStat | null => stats.get(path) ?? null;
 }

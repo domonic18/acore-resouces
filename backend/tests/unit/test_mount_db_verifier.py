@@ -57,7 +57,7 @@ def test_check_mounts_db_reports_missing_rows(monkeypatch: pytest.MonkeyPatch) -
 
 def test_check_mounts_db_complete(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(verifier, "_query_ids", lambda table, column, values: set(values))
-    monkeypatch.setattr(verifier, "_query_creatures_with_model", lambda ids: set(ids))
+    monkeypatch.setattr(verifier, "_query_creatures_with_model", set)
 
     report = verifier.check_mounts_db([_make_mount(1)])
 

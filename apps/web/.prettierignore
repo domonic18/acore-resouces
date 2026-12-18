@@ -1,0 +1,3 @@
+# 构建产物与生成文件（P6 的 src/shared/api-schema.d.ts 生成后追加到此）
+dist/
+node_modules/

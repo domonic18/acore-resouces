@@ -58,15 +58,9 @@ export function ResourceFilters({
   toolbarActions,
 }: ResourceFiltersProps) {
   const meta = getResourceTypeMeta(typeParam);
-  const selectedStatuses = new Set(
-    (searchParams.get("status") || "").split(",").filter(Boolean),
-  );
-  const selectedTags = new Set(
-    (searchParams.get("tags") || "").split(",").filter(Boolean),
-  );
-  const selectedFeatures = new Set(
-    (searchParams.get("features") || "").split(",").filter(Boolean),
-  );
+  const selectedStatuses = new Set((searchParams.get("status") || "").split(",").filter(Boolean));
+  const selectedTags = new Set((searchParams.get("tags") || "").split(",").filter(Boolean));
+  const selectedFeatures = new Set((searchParams.get("features") || "").split(",").filter(Boolean));
 
   const handleDateChange = (start: string, end: string) => {
     updateParam("updated_start", start);
@@ -85,9 +79,7 @@ export function ResourceFilters({
           value={searchParams.get("category") || ""}
           onChange={(e) => updateParam("category", e.target.value)}
         >
-          <option value="">
-            所有{meta?.categoryFilterLabel ?? "分类"}
-          </option>
+          <option value="">所有{meta?.categoryFilterLabel ?? "分类"}</option>
           {categoryOptions.map((opt) => (
             <option key={opt} value={opt}>
               {opt}
@@ -99,9 +91,7 @@ export function ResourceFilters({
           value={searchParams.get("tier") || ""}
           onChange={(e) => updateParam("tier", e.target.value)}
         >
-          <option value="">
-            所有{meta?.tierLabel ?? "稀有度"}
-          </option>
+          <option value="">所有{meta?.tierLabel ?? "稀有度"}</option>
           {tierOptions.map((opt) => (
             <option key={opt} value={opt}>
               {opt}
@@ -131,10 +121,7 @@ export function ResourceFilters({
             label="必填缺失"
             active={searchParams.get("required") === "missing"}
             onClick={() =>
-              updateParam(
-                "required",
-                searchParams.get("required") === "missing" ? "" : "missing",
-              )
+              updateParam("required", searchParams.get("required") === "missing" ? "" : "missing")
             }
           />
         )}
@@ -151,16 +138,10 @@ export function ResourceFilters({
         </div>
         {tagOptions.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5">
-            {RESOURCE_TAG_OPTIONS.filter((opt) =>
-              tagOptions.includes(opt.value),
-            ).map((opt) => (
+            {RESOURCE_TAG_OPTIONS.filter((opt) => tagOptions.includes(opt.value)).map((opt) => (
               <FilterTag
                 key={opt.value}
-                label={
-                  opt.value === "unofficial"
-                    ? getUnofficialLabel(typeParam)
-                    : opt.label
-                }
+                label={opt.value === "unofficial" ? getUnofficialLabel(typeParam) : opt.label}
                 active={selectedTags.has(opt.value)}
                 onClick={() => toggleParamValue("tags", opt.value)}
               />

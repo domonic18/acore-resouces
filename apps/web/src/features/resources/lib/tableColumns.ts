@@ -35,9 +35,7 @@ export const RESOURCE_COLUMNS: { key: ResourceColumnKey; label: string }[] = [
 const ALWAYS_VISIBLE: ResourceColumnKey[] = ["resource"];
 
 /** 参与配置的列（配置面板展示用） */
-export const CONFIGURABLE_COLUMNS = RESOURCE_COLUMNS.filter(
-  (c) => !ALWAYS_VISIBLE.includes(c.key),
-);
+export const CONFIGURABLE_COLUMNS = RESOURCE_COLUMNS.filter((c) => !ALWAYS_VISIBLE.includes(c.key));
 
 /** 各资源类型默认隐藏的列：页签已按类型过滤，类型列冗余；冷门列默认收起避免横向滚动 */
 const DEFAULT_HIDDEN: Record<string, ResourceColumnKey[]> = {
@@ -77,10 +75,7 @@ export function loadHiddenColumns(type: string): ResourceColumnKey[] {
   return defaultHiddenColumns(type);
 }
 
-export function saveHiddenColumns(
-  type: string,
-  hidden: ResourceColumnKey[],
-): void {
+export function saveHiddenColumns(type: string, hidden: ResourceColumnKey[]): void {
   try {
     localStorage.setItem(storageKey(type), JSON.stringify(hidden));
   } catch {
@@ -89,9 +84,7 @@ export function saveHiddenColumns(
 }
 
 export function useResourceColumnVisibility(type: string) {
-  const [hidden, setHidden] = useState<ResourceColumnKey[]>(() =>
-    loadHiddenColumns(type),
-  );
+  const [hidden, setHidden] = useState<ResourceColumnKey[]>(() => loadHiddenColumns(type));
 
   // 页签切换类型时重读该类型的持久化配置
   useEffect(() => {
@@ -108,23 +101,15 @@ export function useResourceColumnVisibility(type: string) {
 
   const toggle = useCallback(
     (key: ResourceColumnKey) => {
-      update(
-        hidden.includes(key)
-          ? hidden.filter((k) => k !== key)
-          : [...hidden, key],
-      );
+      update(hidden.includes(key) ? hidden.filter((k) => k !== key) : [...hidden, key]);
     },
     [hidden, update],
   );
 
-  const reset = useCallback(
-    () => update(defaultHiddenColumns(type)),
-    [type, update],
-  );
+  const reset = useCallback(() => update(defaultHiddenColumns(type)), [type, update]);
 
   const isVisible = useCallback(
-    (key: ResourceColumnKey) =>
-      ALWAYS_VISIBLE.includes(key) || !hidden.includes(key),
+    (key: ResourceColumnKey) => ALWAYS_VISIBLE.includes(key) || !hidden.includes(key),
     [hidden],
   );
 

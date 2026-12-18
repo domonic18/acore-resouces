@@ -97,15 +97,7 @@ export const RESOURCE_TYPE_REGISTRY: Record<ResourceType, ResourceTypeMeta> = {
     categoryFilterLabel: "分类",
     tierField: "rarity",
     tierLabel: "稀有度",
-    detailSections: [
-      "basic",
-      "item",
-      "spell",
-      "drop",
-      "notes",
-      "relationships",
-      "rawdata",
-    ],
+    detailSections: ["basic", "item", "spell", "drop", "notes", "relationships", "rawdata"],
     hasFeatures: false,
     hasVehicle: false,
     hasItem: true,
@@ -123,15 +115,7 @@ export const RESOURCE_TYPE_REGISTRY: Record<ResourceType, ResourceTypeMeta> = {
     categoryFilterLabel: "分类",
     tierField: "rarity",
     tierLabel: "稀有度",
-    detailSections: [
-      "basic",
-      "item",
-      "spell",
-      "drop",
-      "notes",
-      "relationships",
-      "rawdata",
-    ],
+    detailSections: ["basic", "item", "spell", "drop", "notes", "relationships", "rawdata"],
     hasFeatures: false,
     hasVehicle: false,
     hasItem: false,
@@ -141,11 +125,7 @@ export const RESOURCE_TYPE_REGISTRY: Record<ResourceType, ResourceTypeMeta> = {
   },
 };
 
-export const ALL_RESOURCE_TYPES: readonly ResourceType[] = [
-  "mount",
-  "pet",
-  "npc",
-];
+export const ALL_RESOURCE_TYPES: readonly ResourceType[] = ["mount", "pet", "npc"];
 
 export function isResourceType(value: string): value is ResourceType {
   return (ALL_RESOURCE_TYPES as readonly string[]).includes(value);
@@ -162,9 +142,7 @@ export function parseResourceType(value: string | null): ResourceTypeFilter {
   return result.success ? result.data : "all";
 }
 
-export function getResourceTypeMeta(
-  type: ResourceTypeFilter,
-): ResourceTypeMeta | null {
+export function getResourceTypeMeta(type: ResourceTypeFilter): ResourceTypeMeta | null {
   return type === "all" ? null : RESOURCE_TYPE_REGISTRY[type];
 }
 
@@ -196,9 +174,7 @@ export function resourceFeatures(resource: Resource | undefined): string[] {
   return resource.special_features ?? [];
 }
 
-export function resourceVehicle(
-  resource: Resource | undefined,
-): VehicleConfig | null {
+export function resourceVehicle(resource: Resource | undefined): VehicleConfig | null {
   if (!resource || resource.resource_type !== "mount") return null;
   return resource.vehicle ?? null;
 }

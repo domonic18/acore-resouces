@@ -10,11 +10,7 @@ import {
   Box,
   Image as ImageIcon,
 } from "lucide-react";
-import {
-  getResource,
-  getResourceAssets,
-  getModelPreview,
-} from "@/shared/resources";
+import { getResource, getResourceAssets, getModelPreview } from "@/shared/resources";
 import { AssetFileTree } from "@/components/viewer/AssetFileTree";
 import { ModelViewer } from "@/components/viewer/ModelViewer";
 import { ModelMetadataPanel } from "@/components/viewer/ModelMetadataPanel";
@@ -31,9 +27,7 @@ export function PreviewPage() {
   }>();
   const resourceId = id ? parseInt(id, 10) : 0;
   const [activeTab, setActiveTab] = useState<PreviewTab>("model");
-  const [selectedTexture, setSelectedTexture] = useState<AssetFile | null>(
-    null,
-  );
+  const [selectedTexture, setSelectedTexture] = useState<AssetFile | null>(null);
   const [selectedImage, setSelectedImage] = useState<AssetFile | null>(null);
 
   const {
@@ -88,17 +82,13 @@ export function PreviewPage() {
           <Link to="/resources" className="btn btn-sm btn-ghost mb-4">
             <ArrowLeft className="h-4 w-4" /> 返回列表
           </Link>
-          <p className="text-danger">
-            {error instanceof Error ? error.message : "资源不存在"}
-          </p>
+          <p className="text-danger">{error instanceof Error ? error.message : "资源不存在"}</p>
         </div>
       </div>
     );
   }
 
-  const textures = assets
-    ? [...assets.matched_textures, ...assets.texture_files]
-    : [];
+  const textures = assets ? [...assets.matched_textures, ...assets.texture_files] : [];
   const imageFiles = assets ? assets.image_files : [];
 
   const canShowModel = modelPreview?.status === "available";
@@ -135,15 +125,10 @@ export function PreviewPage() {
     <div className="content">
       <header className="topbar">
         <div className="flex items-center gap-3">
-          <Link
-            to={`/resources/${resourceType}/${resourceId}`}
-            className="btn btn-sm btn-ghost"
-          >
+          <Link to={`/resources/${resourceType}/${resourceId}`} className="btn btn-sm btn-ghost">
             <ArrowLeft className="h-4 w-4" /> 返回编辑
           </Link>
-          <h1 className="page-title">
-            资源预览：{resource.name || resource.model_folder}
-          </h1>
+          <h1 className="page-title">资源预览：{resource.name || resource.model_folder}</h1>
         </div>
         <div className="topbar-actions">
           <Link to={`/resources/${resourceType}/${resourceId}`} className="btn">
@@ -180,17 +165,11 @@ export function PreviewPage() {
                 />
               </div>
             ) : (
-              <div className="p-4 text-sm text-text-secondary">
-                暂无文件信息
-              </div>
+              <div className="p-4 text-sm text-text-secondary">暂无文件信息</div>
             )}
           </div>
           <div className="panel-footer">
-            <button
-              className="btn btn-sm w-full"
-              disabled
-              title="打开资源目录开发中"
-            >
+            <button className="btn btn-sm w-full" disabled title="打开资源目录开发中">
               <FolderOpen className="h-4 w-4" /> 打开资源目录
             </button>
           </div>
@@ -239,9 +218,7 @@ export function PreviewPage() {
               <div className="preview-placeholder">
                 <AlertCircle className="h-12 w-12 text-text-tertiary" />
                 <p>暂无可用的 3D 模型数据</p>
-                <p className="text-text-tertiary">
-                  状态：{modelPreview?.status || "未知"}
-                </p>
+                <p className="text-text-tertiary">状态：{modelPreview?.status || "未知"}</p>
               </div>
             )}
             {activeTab === "image" && (

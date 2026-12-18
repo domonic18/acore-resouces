@@ -38,7 +38,7 @@ class MpqObfuscationError(ValueError):
 def _run(args: list[str]) -> subprocess.CompletedProcess[str]:
     """执行 mpqcli 并捕获输出，超时/启动失败统一转 MpqObfuscationError。"""
     try:
-        return subprocess.run(  # noqa: S603 - 固定二进制路径 + 参数化列表
+        return subprocess.run(
             [str(patch_paths.mpqcli_path()), *args],
             capture_output=True,
             text=True,

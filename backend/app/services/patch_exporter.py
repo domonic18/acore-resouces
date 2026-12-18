@@ -413,7 +413,7 @@ def build_dbc_plan(resource: Resource) -> DBCPlan:
             # 特性第三效果组注入（水面行走/水下骑乘）。水上模板槽 2 已带游泳光环时
             # 无需追加（swim_speed 覆盖写槽 2）；地面双标签会争抢槽 3，显式报错。
             features = mount.special_features
-            has_swim_aura = 58 in (
+            has_swim_aura = SWIM_SPEED_EFFECT_FIELDS["EffectAura_3"] in (
                 spell_template.get("EffectAura_2"),
                 spell_template.get("EffectAura_3"),
             )
@@ -603,20 +603,20 @@ def scan_zero_ref_warnings(dbc_plan: DBCPlan) -> list[ZeroRefFinding]:
     findings: list[ZeroRefFinding] = []
     for plan_file in dbc_plan.plans:
         for op in plan_file.operations:
-            for field in DBC_ZERO_REF_FIELDS:
-                if op.fields.get(field) == 0:
-                    findings.append(
-                        ZeroRefFinding(
-                            dbc_file=plan_file.dbc_file,
-                            record_id=op.record_id,
-                            field=field,
-                            message=(
-                                f"{plan_file.dbc_file} #{op.record_id} 的 {field} 将写入 0"
-                                f"（YAML 缺少 {DBC_ZERO_REF_FIELDS[field]}），"
-                                "客户端解析时有除零崩溃风险，请补全数据后再构建"
-                            ),
-                        )
-                    )
+            findings.extend(
+                ZeroRefFinding(
+                    dbc_file=plan_file.dbc_file,
+                    record_id=op.record_id,
+                    field=field,
+                    message=(
+                        f"{plan_file.dbc_file} #{op.record_id} 的 {field} 将写入 0"
+                        f"（YAML 缺少 {yaml_path}），"
+                        "客户端解析时有除零崩溃风险，请补全数据后再构建"
+                    ),
+                )
+                for field, yaml_path in DBC_ZERO_REF_FIELDS.items()
+                if op.fields.get(field) == 0
+            )
     return findings
 
 
@@ -672,7 +672,7 @@ def build_sql_plan(resource: Resource) -> SQLPlan:
 
     # item_template
     it_full = resource.db.item_template.model_dump(by_alias=True, exclude_none=False)
-    spell_id = resource.dbc.spell.id if resource.dbc.spell.id else None
+    spell_id = resource.dbc.spell.id or None
     if it_full and it_full.get("entry"):
         # spellid_2 默认从 dbc.spell.id 推导；若 YAML 已显式填写则保留 YAML 值。
         if spell_id and not it_full.get("spellid_2"):

@@ -4,17 +4,17 @@ Run (repo root or anywhere):
     PYTHONPATH=<repo>/tools python3 -m m2conv.cli <command> ...
 Pure stdlib, no venv needed.
 """
+
 import argparse
 import sys
 from pathlib import Path
 
-from . import layout as L
-from .apply import ApplyError, apply_m2i
+from .apply import apply_m2i
 from .flyseq import FlyseqError, FlySpec
 from .flyseq import run as run_flyseq
 from .graft_anim import GraftAnimError
-from .model import read_m2
 from .m2i import read_m2i
+from .model import read_m2
 from .to_m2i import m2_to_m2i
 
 
@@ -23,38 +23,52 @@ def cmd_probe(args):
     skin = model.skin
     print(f"M2: {args.m2}")
     print(f"  name={model.name!r} version={model.version}")
-    print(f"  bones={len(model.bones)} vertices={len(model.vertices)} "
-          f"attachments={len(model.attachments)} materials={len(model.materials)} "
-          f"textures={len(model.textures)}")
-    print(f"  skin: vertices={len(skin.vertices)} indices={len(skin.indices)} "
-          f"submeshes={len(skin.submeshes)} batches={len(skin.batches)} "
-          f"bone_count_max={skin.bone_count_max}")
+    print(
+        f"  bones={len(model.bones)} vertices={len(model.vertices)} "
+        f"attachments={len(model.attachments)} materials={len(model.materials)} "
+        f"textures={len(model.textures)}"
+    )
+    print(
+        f"  skin: vertices={len(skin.vertices)} indices={len(skin.indices)} "
+        f"submeshes={len(skin.submeshes)} batches={len(skin.batches)} "
+        f"bone_count_max={skin.bone_count_max}"
+    )
     for s in skin.submeshes:
-        print(f"    sub[{s.skin_section_id}] level={s.level} "
-              f"v=[{s.vertex_start}..{s.vertex_start + s.vertex_count}) "
-              f"i=[{s.index_start}..{s.index_start + s.index_count}) "
-              f"bones={s.bone_count}")
+        print(
+            f"    sub[{s.skin_section_id}] level={s.level} "
+            f"v=[{s.vertex_start}..{s.vertex_start + s.vertex_count}) "
+            f"i=[{s.index_start}..{s.index_start + s.index_count}) "
+            f"bones={s.bone_count}"
+        )
     print("  attachments:")
     for a in model.attachments:
-        print(f"    [{a.record_index}] id={a.id} bone={a.bone} "
-              f"pos=({a.pos[0]:.4f},{a.pos[1]:.4f},{a.pos[2]:.4f})")
+        print(
+            f"    [{a.record_index}] id={a.id} bone={a.bone} "
+            f"pos=({a.pos[0]:.4f},{a.pos[1]:.4f},{a.pos[2]:.4f})"
+        )
     print("  textures:")
     for t in model.textures:
         print(f"    type={t.type} flags={t.flags:#x} name={t.name!r}")
     if args.json:
         import json
+
         data = {
             "name": model.name,
             "bones": len(model.bones),
             "vertices": len(model.vertices),
             "attachments": [
-                {"index": a.record_index, "id": a.id, "bone": a.bone,
-                 "pos": list(a.pos)} for a in model.attachments
+                {"index": a.record_index, "id": a.id, "bone": a.bone, "pos": list(a.pos)}
+                for a in model.attachments
             ],
             "submeshes": [
-                {"id": s.skin_section_id, "level": s.level,
-                 "vertex_start": s.vertex_start, "vertex_count": s.vertex_count,
-                 "index_start": s.index_start, "index_count": s.index_count}
+                {
+                    "id": s.skin_section_id,
+                    "level": s.level,
+                    "vertex_start": s.vertex_start,
+                    "vertex_count": s.vertex_count,
+                    "index_start": s.index_start,
+                    "index_count": s.index_count,
+                }
                 for s in skin.submeshes
             ],
         }
@@ -65,8 +79,10 @@ def cmd_to_m2i(args):
     f, warnings = m2_to_m2i(args.m2, args.out)
     for w in warnings:
         print(f"warning: {w}", file=sys.stderr)
-    print(f"wrote {args.out}: {len(f.meshes)} meshes, {len(f.bones)} bones, "
-          f"{len(f.attachments)} attachments")
+    print(
+        f"wrote {args.out}: {len(f.meshes)} meshes, {len(f.bones)} bones, "
+        f"{len(f.attachments)} attachments"
+    )
 
 
 def cmd_apply(args):
@@ -74,8 +90,10 @@ def cmd_apply(args):
     print(f"applied {args.m2i} -> {args.m2}")
     print(f"  vertices: {report.patched_vertices} patched ({report.moved_vertices} moved)")
     print(f"  bones: {report.patched_bones} patched ({report.moved_bones} moved)")
-    print(f"  attachments: {report.patched_attachments} patched"
-          + (" [table rebuilt]" if report.rebuilt_attachments else ""))
+    print(
+        f"  attachments: {report.patched_attachments} patched"
+        + (" [table rebuilt]" if report.rebuilt_attachments else "")
+    )
     for w in report.warnings:
         print(f"warning: {w}", file=sys.stderr)
 
@@ -84,16 +102,21 @@ def cmd_diff(args):
     a = read_m2(args.m2_a)
     b = read_m2(args.m2_b)
     changes = 0
-    if len(a.vertices) != len(b.vertices) or len(a.bones) != len(b.bones) \
-            or len(a.attachments) != len(b.attachments):
+    if (
+        len(a.vertices) != len(b.vertices)
+        or len(a.bones) != len(b.bones)
+        or len(a.attachments) != len(b.attachments)
+    ):
         print("table sizes differ; not a valid apply-pair")
         return 1
     for i, (va, vb) in enumerate(zip(a.vertices, b.vertices)):
         if va.pos != vb.pos or va.weights != vb.weights or va.bone_indices != vb.bone_indices:
             changes += 1
             if changes <= args.limit:
-                print(f"  vertex[{i}]: pos {va.pos} -> {vb.pos} "
-                      f"rig {va.weights}/{va.bone_indices} -> {vb.weights}/{vb.bone_indices}")
+                print(
+                    f"  vertex[{i}]: pos {va.pos} -> {vb.pos} "
+                    f"rig {va.weights}/{va.bone_indices} -> {vb.weights}/{vb.bone_indices}"
+                )
     print(f"  vertices changed: {changes}")
     bone_changes = 0
     for ba, bb in zip(a.bones, b.bones):
@@ -106,8 +129,10 @@ def cmd_diff(args):
     for aa, ab in zip(a.attachments, b.attachments):
         if aa.id != ab.id or aa.bone != ab.bone or aa.pos != ab.pos:
             att_changes += 1
-            print(f"  attachment[{aa.record_index}] id={aa.id}: "
-                  f"bone {aa.bone}->{ab.bone} pos {aa.pos} -> {ab.pos}")
+            print(
+                f"  attachment[{aa.record_index}] id={aa.id}: "
+                f"bone {aa.bone}->{ab.bone} pos {aa.pos} -> {ab.pos}"
+            )
     print(f"  attachments changed: {att_changes}")
     return 0
 
@@ -131,8 +156,13 @@ def cmd_selftest(args):
         problems.append("bone count differs")
     else:
         for ba, bb in zip(f.bones, g.bones):
-            if ba.index != bb.index or ba.position != bb.position or ba.flags != bb.flags \
-                    or ba.unknown0 != bb.unknown0 or ba.unknown1 != bb.unknown1:
+            if (
+                ba.index != bb.index
+                or ba.position != bb.position
+                or ba.flags != bb.flags
+                or ba.unknown0 != bb.unknown0
+                or ba.unknown1 != bb.unknown1
+            ):
                 problems.append(f"bone {ba.index}: fields differ")
     if len(g.attachments) != len(f.attachments):
         problems.append("attachment count differs")
@@ -146,8 +176,10 @@ def cmd_selftest(args):
         for p in problems:
             print(f"FAIL {p}")
         return 1
-    print(f"selftest OK: {args.m2} -> {args.out} (meshes={len(g.meshes)} "
-          f"bones={len(g.bones)} attachments={len(g.attachments)})")
+    print(
+        f"selftest OK: {args.m2} -> {args.out} (meshes={len(g.meshes)} "
+        f"bones={len(g.bones)} attachments={len(g.attachments)})"
+    )
     return 0
 
 

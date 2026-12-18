@@ -48,11 +48,7 @@ function CopyResourceButton({ resource }: { resource: Resource }) {
       title="复制资源信息"
       aria-label="复制资源信息"
     >
-      {copied ? (
-        <Check className="h-3.5 w-3.5 text-success" />
-      ) : (
-        <Copy className="h-3.5 w-3.5" />
-      )}
+      {copied ? <Check className="h-3.5 w-3.5 text-success" /> : <Copy className="h-3.5 w-3.5" />}
     </button>
   );
 }
@@ -98,10 +94,7 @@ function SpecialFeatureBadges({ resource }: { resource: Resource }) {
         <SpecialFeatureBadge key={f} feature={f} />
       ))}
       {rest > 0 && (
-        <span
-          className="badge badge-gray"
-          title={features.slice(2).join("、")}
-        >
+        <span className="badge badge-gray" title={features.slice(2).join("、")}>
           +{rest}
         </span>
       )}
@@ -165,12 +158,9 @@ export function ResourceTable({
           >
             <ResourceThumb resource={resource} />
             <div className="min-w-0">
-              <div className="resource-name truncate">
-                {resource.name || resource.model_folder}
-              </div>
+              <div className="resource-name truncate">{resource.name || resource.model_folder}</div>
               <div className="resource-meta truncate">
-                id: {String(resource.id).padStart(4, "0")} ·{" "}
-                {resource.model_folder}
+                id: {String(resource.id).padStart(4, "0")} · {resource.model_folder}
               </div>
             </div>
           </Link>
@@ -226,9 +216,7 @@ export function ResourceTable({
       key: "patch_status",
       requires: "patch_status",
       header: <th>补丁任务</th>,
-      cell: (resource) => (
-        <PatchJobStatusBadge job={patchJobs?.get(resource.id)} />
-      ),
+      cell: (resource) => <PatchJobStatusBadge job={patchJobs?.get(resource.id)} />,
     },
     {
       key: "tags",
@@ -248,9 +236,7 @@ export function ResourceTable({
         resource.duplicate_issues && resource.duplicate_issues.length > 0 ? (
           <button
             type="button"
-            onClick={() =>
-              setExpandedId(expandedId === resource.id ? null : resource.id)
-            }
+            onClick={() => setExpandedId(expandedId === resource.id ? null : resource.id)}
             className="inline-flex items-center gap-1 rounded bg-danger/10 px-2 py-0.5 text-xs font-medium text-danger hover:bg-danger/20"
             title="点击查看重复 ID 冲突详情"
           >
@@ -284,9 +270,7 @@ export function ResourceTable({
   const visibleDefs = defs.filter((d) => isVisible(d.key) && requiresMet(d));
 
   if (isLoading) {
-    return (
-      <p className="px-5 py-8 text-center text-text-secondary">加载中...</p>
-    );
+    return <p className="px-5 py-8 text-center text-text-secondary">加载中...</p>;
   }
 
   if (error) {
@@ -376,15 +360,11 @@ export function ResourceTable({
               {expandedId === resource.id &&
                 resource.duplicate_issues &&
                 resource.duplicate_issues.length > 0 && (
-                  <tr
-                    key={`${resource.resource_type}-${resource.id}-conflicts`}
-                  >
+                  <tr key={`${resource.resource_type}-${resource.id}-conflicts`}>
                     <td colSpan={colSpan}>
                       <div className="bg-danger/5 px-4 py-3">
                         <div className="flex items-center justify-between">
-                          <h4 className="text-sm font-semibold text-danger">
-                            重复 ID 冲突详情
-                          </h4>
+                          <h4 className="text-sm font-semibold text-danger">重复 ID 冲突详情</h4>
                           <button
                             type="button"
                             onClick={() => setExpandedId(null)}

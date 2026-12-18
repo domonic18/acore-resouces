@@ -48,9 +48,7 @@ export function BlpPreviewPanel({ path, name }: BlpPreviewPanelProps) {
           />
         )}
       </div>
-      <div className="panel-footer truncate text-xs text-text-tertiary">
-        {path}
-      </div>
+      <div className="panel-footer truncate text-xs text-text-tertiary">{path}</div>
     </div>
   );
 }

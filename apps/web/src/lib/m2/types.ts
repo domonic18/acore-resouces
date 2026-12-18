@@ -134,5 +134,4 @@ export interface AnimSectionData {
 }
 
 export type AnimFileData =
-  | { format: "modern"; sections: AnimSectionData[] }
-  | { format: "legacy"; buffer: ArrayBuffer };
+  { format: "modern"; sections: AnimSectionData[] } | { format: "legacy"; buffer: ArrayBuffer };

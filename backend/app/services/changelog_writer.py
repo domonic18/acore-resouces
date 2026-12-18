@@ -157,7 +157,8 @@ def render_template(ctx: dict[str, Any]) -> str:
         f"- 批次：`{ctx.get('batch', '')}`",
         f"- 文件统计：共 {files.get('total', 0)} 个（{kind_bits}）",
         f"- 混淆等级：{ctx.get('obfuscation') or 'none'}",
-        f"- 校验状态：{'全部通过' if all_passed else ('存在失败项' if all_passed is False else '未知')}",
+        "- 校验状态："
+        f"{'全部通过' if all_passed else ('存在失败项' if all_passed is False else '未知')}",
     ]
     if failed:
         lines.append(f"  - 未通过任务：{', '.join(failed)}")
@@ -209,7 +210,7 @@ def write_changelog(mpq_dir: Path, ctx: dict[str, Any]) -> str:
             if ai_text.strip():
                 content = ai_text.strip()
                 source = "ai"
-        except Exception as exc:  # noqa: BLE001 - AI 失败必须回退模板，不能阻塞构建
+        except Exception as exc:
             logger.warning("changelog AI 生成失败，回退模板：%s", exc)
             content = f"> ⚠️ AI 生成失败，已回退模板：{exc}\n\n" + render_template(ctx)
     target = Path(mpq_dir) / "changelog.md"

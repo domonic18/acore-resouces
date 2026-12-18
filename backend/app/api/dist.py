@@ -90,7 +90,7 @@ def dist_debug_download(batch: str, filename: str | None = None) -> FileResponse
 
 
 @router.get("/batches", response_model=DistAdminBatchesOut)
-def dist_admin_batches(user: AuthUser = Depends(require_admin)) -> DistAdminBatchesOut:
+def dist_admin_batches(_admin: AuthUser = Depends(require_admin)) -> DistAdminBatchesOut:
     """全部批次（含未上架/损坏），admin 视角。"""
     data = list_admin_batches()
     return DistAdminBatchesOut(
@@ -117,7 +117,7 @@ class DistMetaUpdateRequest(BaseModel):
 def dist_update_batch_meta(
     batch: str,
     body: DistMetaUpdateRequest,
-    user: AuthUser = Depends(require_admin),
+    _admin: AuthUser = Depends(require_admin),
 ) -> DistBatchMeta:
     """改批次元数据（changelog 等），不动 MPQ。"""
     _require_valid_batch(batch)
@@ -133,7 +133,7 @@ def dist_update_batch_meta(
 
 
 @router.delete("/batches/{batch}", response_model=DistBatchDeleteOut)
-def dist_delete_batch(batch: str, user: AuthUser = Depends(require_admin)) -> DistBatchDeleteOut:
+def dist_delete_batch(batch: str, _admin: AuthUser = Depends(require_admin)) -> DistBatchDeleteOut:
     """下线批次：删除 dist 下整个批次目录，玩家立即不可见。"""
     _require_valid_batch(batch)
     try:

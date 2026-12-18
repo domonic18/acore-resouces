@@ -141,5 +141,5 @@ def prune_old_builds(current_batch: str) -> None:
         return
     try:
         workspace_cleaner.prune_build_batches(settings.patch_keep_builds, current_batch, log=log)
-    except Exception as exc:  # noqa: BLE001 - 修剪是附带的清理，不能拖垮已完成的构建
+    except Exception as exc:
         log(f"[警告] 自动修剪旧构建批次失败：{exc}")

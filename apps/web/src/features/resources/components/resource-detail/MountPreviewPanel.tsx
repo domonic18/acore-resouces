@@ -71,8 +71,8 @@ export function MountPreviewPanel({ resourceId }: MountPreviewPanelProps) {
           </span>
         )}
         <span className="text-text-tertiary">
-          将写入 {preview.dbc_plan.plans.length} 个 DBC 文件 ·{" "}
-          {preview.sql_plan.tables.length} 张 SQL 表
+          将写入 {preview.dbc_plan.plans.length} 个 DBC 文件 · {preview.sql_plan.tables.length} 张
+          SQL 表
         </span>
         <button
           type="button"
@@ -101,9 +101,7 @@ export function MountPreviewPanel({ resourceId }: MountPreviewPanelProps) {
       )}
 
       <div className="space-y-1">
-        <div className="text-xs font-semibold text-text-secondary">
-          DBC 写入计划
-        </div>
+        <div className="text-xs font-semibold text-text-secondary">DBC 写入计划</div>
         {preview.dbc_plan.plans.map((planFile) => (
           <div
             key={planFile.dbc_file}
@@ -113,9 +111,7 @@ export function MountPreviewPanel({ resourceId }: MountPreviewPanelProps) {
               type="button"
               className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs"
               onClick={() =>
-                setExpanded((prev) =>
-                  prev === planFile.dbc_file ? null : planFile.dbc_file,
-                )
+                setExpanded((prev) => (prev === planFile.dbc_file ? null : planFile.dbc_file))
               }
             >
               {expanded === planFile.dbc_file ? (
@@ -123,9 +119,7 @@ export function MountPreviewPanel({ resourceId }: MountPreviewPanelProps) {
               ) : (
                 <ChevronRight className="h-3.5 w-3.5 shrink-0 text-text-tertiary" />
               )}
-              <span className="font-mono text-text-primary">
-                {planFile.dbc_file}
-              </span>
+              <span className="font-mono text-text-primary">{planFile.dbc_file}</span>
               <span className="ml-auto text-text-tertiary">
                 {planFile.operations.length} 条记录
               </span>
@@ -135,9 +129,7 @@ export function MountPreviewPanel({ resourceId }: MountPreviewPanelProps) {
                 {planFile.operations.map((op) => (
                   <li key={`${op.record_id}-${op.reason}`} className="text-xs">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-text-primary">
-                        #{op.record_id}
-                      </span>
+                      <span className="font-mono text-text-primary">#{op.record_id}</span>
                       <span className="badge badge-gray">{op.action}</span>
                       <span className="text-text-secondary">{op.reason}</span>
                     </div>
@@ -164,9 +156,7 @@ export function MountPreviewPanel({ resourceId }: MountPreviewPanelProps) {
       </div>
 
       <div className="space-y-1">
-        <div className="text-xs font-semibold text-text-secondary">
-          关联校验
-        </div>
+        <div className="text-xs font-semibold text-text-secondary">关联校验</div>
         <ul className="space-y-1">
           {preview.relationships.map((check) => (
             <li key={check.rule.key} className="flex items-start gap-1.5 text-xs">
@@ -175,9 +165,7 @@ export function MountPreviewPanel({ resourceId }: MountPreviewPanelProps) {
               ) : (
                 <XCircle className="mt-0.5 h-3 w-3 shrink-0 text-warning" />
               )}
-              <span className="text-text-primary">
-                {getRelationshipCheckLabel(check.rule.key)}
-              </span>
+              <span className="text-text-primary">{getRelationshipCheckLabel(check.rule.key)}</span>
               <span className="text-text-tertiary">{check.rule.description}</span>
             </li>
           ))}
@@ -186,9 +174,7 @@ export function MountPreviewPanel({ resourceId }: MountPreviewPanelProps) {
 
       {preview.sql_plan.tables.length > 0 && (
         <div className="space-y-1">
-          <div className="text-xs font-semibold text-text-secondary">
-            SQL 写入计划
-          </div>
+          <div className="text-xs font-semibold text-text-secondary">SQL 写入计划</div>
           <ul className="flex flex-wrap gap-1.5">
             {preview.sql_plan.tables.map((table) => (
               <li key={table.name} className="badge badge-gray">

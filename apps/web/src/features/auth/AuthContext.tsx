@@ -1,11 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { fetchMe, logout, type AuthUser } from "@/shared/auth";
-import {
-  clearAccessToken,
-  getAccessToken,
-  setAccessToken,
-} from "@/shared/token";
+import { clearAccessToken, getAccessToken, setAccessToken } from "@/shared/token";
 import { AuthContext } from "@/features/auth/context";
 import { useAuth } from "@/features/auth/useAuth";
 

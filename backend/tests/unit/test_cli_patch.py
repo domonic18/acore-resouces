@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -48,12 +49,13 @@ def test_split_job_ids_accepts_commas_and_repeats() -> None:
 
 
 def test_build_release_dry_run_json_keeps_stdout_pure(monkeypatch: pytest.MonkeyPatch) -> None:
-    """--json：进度 print 转 stderr，stdout 只有结果 JSON；参数原样传到服务层。"""
+    """--json：进度流转 stderr，stdout 只有结果 JSON；参数原样传到服务层。"""
     seen: dict[str, Any] = {}
 
     def _fake_build(**kwargs: Any) -> dict[str, Any]:
         seen.update(kwargs)
-        print("进度：计算 DBC 修剪计划...")
+        # 模拟服务层 _logging.log 的 stdout 进度流
+        sys.stdout.write("进度：计算 DBC 修剪计划...\n")
         return {
             "jobs": ["mount_0001"],
             "mode": "production",

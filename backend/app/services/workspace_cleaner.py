@@ -133,6 +133,34 @@ def _jobs_in_batches(batch_names: set[str]) -> set[str]:
     return jobs
 
 
+def _archived_report_skip(
+    batch_dir: Path,
+    retained: bool,
+    older_than_cutoff: float | None,
+) -> dict[str, Any] | None:
+    """已归档批次报告的跳过项：回滚留存内或未到期；可清理时返回 None。"""
+    if retained:
+        return {"path": project_rel(batch_dir), "reason": "回滚保留批次的报告"}
+    if not _expired(batch_dir, older_than_cutoff):
+        return {"path": project_rel(batch_dir), "reason": "未到期"}
+    return None
+
+
+def _batch_skip_reason(
+    batch_dir: Path,
+    include_published: bool,
+    older_than_cutoff: float | None,
+) -> str | None:
+    """未归档批次的跳过原因；None 表示可清理。"""
+    if _is_production_batch(batch_dir):
+        return PRODUCTION_REASON
+    if not include_published and is_batch_published(batch_dir, patch_paths.dist_dir()):
+        return "已发布批次"
+    if not _expired(batch_dir, older_than_cutoff):
+        return "未到期"
+    return None
+
+
 def _collect_batch_targets(
     parent: Path,
     older_than_cutoff: float | None,
@@ -165,22 +193,15 @@ def _collect_batch_targets(
             skipped.append({"path": project_rel(batch_dir), "reason": PROTECTED_REASON})
             continue
         if superseded is not None and batch_dir.name in superseded:
-            if superseded[batch_dir.name]:
-                skipped.append({"path": project_rel(batch_dir), "reason": "回滚保留批次的报告"})
-                continue
-            if not _expired(batch_dir, older_than_cutoff):
-                skipped.append({"path": project_rel(batch_dir), "reason": "未到期"})
+            skip = _archived_report_skip(batch_dir, superseded[batch_dir.name], older_than_cutoff)
+            if skip is not None:
+                skipped.append(skip)
                 continue
             targets.append(_target(batch_dir, "已归档批次的报告"))
             continue
-        if _is_production_batch(batch_dir):
-            skipped.append({"path": project_rel(batch_dir), "reason": PRODUCTION_REASON})
-            continue
-        if not include_published and is_batch_published(batch_dir, patch_paths.dist_dir()):
-            skipped.append({"path": project_rel(batch_dir), "reason": "已发布批次"})
-            continue
-        if not _expired(batch_dir, older_than_cutoff):
-            skipped.append({"path": project_rel(batch_dir), "reason": "未到期"})
+        reason = _batch_skip_reason(batch_dir, include_published, older_than_cutoff)
+        if reason is not None:
+            skipped.append({"path": project_rel(batch_dir), "reason": reason})
             continue
         targets.append(_target(batch_dir, "未发布批次"))
     return targets, skipped
@@ -201,7 +222,7 @@ def _superseded_targets(
     retention: dict[str, bool] = {}
     for index, batch_dir in enumerate(
         patch_paths.batch_dirs(patch_paths.dist_superseded_dir(), reverse=True)
-    ):  # noqa: E501
+    ):
         kept = index < retain
         retention[batch_dir.name] = kept
         if kept:
@@ -231,6 +252,45 @@ def _emit(log: Callable[[str], None] | None, message: str, *, level: int = loggi
         log(message)
     else:
         logger.log(level, "%s", message)
+
+
+def _job_record_targets(
+    older_than_cutoff: float | None,
+    debugging_job_ids: set[str],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """任务记录的清理目标与跳过项。
+
+    阵容任务是 ``--release`` 的输入，requested 是排队中的构建，generated 只有在
+    所在调试批次本次仍保留时才算在调——applied 只代表导入过测试服，不再承担
+    「已上线」语义；这些永不删除。
+    """
+    targets: list[dict[str, Any]] = []
+    skipped: list[dict[str, Any]] = []
+    lineup_job_ids = patch_lineup.derive_lineup().job_ids
+    for job_dir in sorted(settings.patch_jobs_dir.iterdir()):
+        if not job_dir.is_dir():
+            continue
+        if not patch_store.is_job_id(job_dir.name):
+            skipped.append({"path": project_rel(job_dir), "reason": "非任务目录"})
+            continue
+        status = _job_status(job_dir)
+        if status is None:
+            skipped.append({"path": project_rel(job_dir), "reason": "任务状态不可读"})
+            continue
+        if status == "requested":
+            skipped.append({"path": project_rel(job_dir), "reason": OPEN_JOB_REASON})
+            continue
+        if job_dir.name in lineup_job_ids:
+            skipped.append({"path": project_rel(job_dir), "reason": LINEUP_JOB_REASON})
+            continue
+        if status == "generated" and job_dir.name in debugging_job_ids:
+            skipped.append({"path": project_rel(job_dir), "reason": DEBUGGING_JOB_REASON})
+            continue
+        if not _expired(job_dir, older_than_cutoff):
+            skipped.append({"path": project_rel(job_dir), "reason": "未到期"})
+            continue
+        targets.append(_target(job_dir, "任务记录"))
+    return targets, skipped
 
 
 def clean_workspace(
@@ -263,35 +323,11 @@ def clean_workspace(
     # 受保护的最新未发布批次先算：任务记录的「在调」判据要引用它
     protected = _protected_latest(keep_latest)
 
-    # 1) 任务记录：默认不在范围内；阵容任务是 `--release` 的输入，requested
-    #    是排队中的构建，generated 只有在所在调试批次本次仍保留时才算在调——
-    #    applied 只代表导入过测试服，不再承担「已上线」语义
+    # 1) 任务记录：默认不在范围内
     if include_jobs and settings.patch_jobs_dir.exists():
-        lineup_job_ids = patch_lineup.derive_lineup().job_ids
-        debugging_job_ids = _jobs_in_batches(protected)
-        for job_dir in sorted(settings.patch_jobs_dir.iterdir()):
-            if not job_dir.is_dir():
-                continue
-            if not patch_store.is_job_id(job_dir.name):
-                skipped.append({"path": project_rel(job_dir), "reason": "非任务目录"})
-                continue
-            status = _job_status(job_dir)
-            if status is None:
-                skipped.append({"path": project_rel(job_dir), "reason": "任务状态不可读"})
-                continue
-            if status == "requested":
-                skipped.append({"path": project_rel(job_dir), "reason": OPEN_JOB_REASON})
-                continue
-            if job_dir.name in lineup_job_ids:
-                skipped.append({"path": project_rel(job_dir), "reason": LINEUP_JOB_REASON})
-                continue
-            if status == "generated" and job_dir.name in debugging_job_ids:
-                skipped.append({"path": project_rel(job_dir), "reason": DEBUGGING_JOB_REASON})
-                continue
-            if not _expired(job_dir, cutoff):
-                skipped.append({"path": project_rel(job_dir), "reason": "未到期"})
-                continue
-            targets.append(_target(job_dir, "任务记录"))
+        job_targets, job_skipped = _job_record_targets(cutoff, _jobs_in_batches(protected))
+        targets.extend(job_targets)
+        skipped.extend(job_skipped)
 
     # 2) 归档的旧正式版：按留存数清理，reports/ 侧跟随同一留存
     superseded_targets, superseded_skipped, retention = _superseded_targets(

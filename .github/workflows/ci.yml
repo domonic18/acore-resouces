@@ -70,6 +70,11 @@ jobs:
         working-directory: apps/web
         run: npm run lint
 
+      - name: Format Check / 格式检查
+        if: github.event.inputs.skip_lint != 'true'
+        working-directory: apps/web
+        run: npm run format:check
+
       - name: Type Check / 类型检查
         working-directory: apps/web
         run: npm run type-check
@@ -79,6 +84,35 @@ jobs:
         env:
           VITE_APP_VERSION: ${{ steps.version.outputs.app_version }}
         run: npm run build
+
+  # ============================================================
+  # Stage 1.5: 桌面端（Electron）类型检查
+  # ============================================================
+  desktop:
+    name: Desktop / 桌面端
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout / 检出代码
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js / 安装 Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: apps/desktop/package-lock.json
+
+      # 只做 tsc 类型检查，无需下载 Electron 二进制
+      - name: Install Dependencies / 安装依赖
+        working-directory: apps/desktop
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+        run: npm ci
+
+      - name: Type Check / 类型检查
+        working-directory: apps/desktop
+        run: npm run type-check
 
   # ============================================================
   # Stage 2: 后端代码检查与测试
@@ -125,6 +159,18 @@ jobs:
         working-directory: backend
         run: uv sync
 
+      - name: Lint / 代码检查
+        working-directory: backend
+        run: uv run ruff check app tests
+
+      - name: Format Check / 格式检查
+        working-directory: backend
+        run: uv run ruff format --check app tests
+
+      - name: Type Check / 类型检查
+        working-directory: backend
+        run: uv run mypy app/
+
       - name: Test / 运行测试
         if: github.event.inputs.skip_test != 'true'
         working-directory: backend
@@ -152,6 +198,47 @@ jobs:
         run: python3 tools/m2conv/tests/test_m2conv.py -v
 
   # ============================================================
+  # Stage 2.6: 工程基线（文件大小棘轮 + scripts 与 m2conv 的 ruff/mypy 门禁）
+  # ============================================================
+  standards:
+    name: Standards / 工程基线
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout / 检出代码
+        uses: actions/checkout@v6
+
+      - name: Init wow-dbc-tool submodule / 初始化 wow-dbc-tool 子模块
+        run: git submodule update --init --depth 1 tools/wow-dbc-tool
+
+      - name: Install uv / 安装 uv
+        uses: astral-sh/setup-uv@v3
+        with:
+          version: "0.5.x"
+          enable-cache: true
+
+      - name: Set up Python / 安装 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: File size ratchet / 文件大小棘轮
+        run: python3 scripts/check_file_sizes.py
+
+      - name: Lint scripts / scripts 脚本检查
+        working-directory: backend
+        run: |
+          uv run ruff check --isolated --line-length 100 --select E,F,W,I,B,UP,SIM ../scripts
+          uv run ruff format --check --isolated --line-length 100 ../scripts
+
+      - name: Lint m2conv / m2conv ruff 与 mypy
+        working-directory: tools/m2conv
+        run: |
+          uv run --project ../../backend ruff check .
+          uv run --project ../../backend ruff format --check .
+          uv run --project ../../backend mypy .
+
+  # ============================================================
   # Stage 3: Docker 镜像构建与推送
   # 构建机为自托管 runner（Mac，本机直推 TCR 国内链路）；与 acore-manager /
   # acore-ranking / ai-invest-assisstant 保持同一口径：
@@ -163,7 +250,7 @@ jobs:
   docker:
     name: Docker Build & Push / Docker 构建与推送
     runs-on: [self-hosted]
-    needs: [frontend, backend]
+    needs: [frontend, backend, standards]
     if: github.event_name == 'push' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
     timeout-minutes: 60
     outputs:
