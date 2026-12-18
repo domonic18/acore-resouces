@@ -1,7 +1,7 @@
 """资源 API 响应模型（/api/resources*）：真相源模型 + 列表展示派生字段。
 
 ``name`` / ``in_lineup`` / ``stage`` / ``stage_label`` / ``duplicate_issues`` 只
-存在于响应，不回写 YAML 真相源；``ResourceResponse`` 以 ``resource_type`` 判别，
+存在于响应，不回写 YAML 真相源；``ResourceOut`` 以 ``resource_type`` 判别，
 OpenAPI 生成对应的可辨识联合。
 """
 
@@ -16,7 +16,7 @@ from app.schemas.patch import PreviewAssetFile
 from app.schemas.resource import Mount, Npc, Pet, ResourceBase, ResourceStage
 
 
-class ResourceResponseBase(ResourceBase):
+class ResourceOutBase(ResourceBase):
     """资源响应公共部分：列表展示派生字段。"""
 
     duplicate_issues: list[DuplicateIssueOut] = Field(default_factory=list)
@@ -46,20 +46,20 @@ class ResourceResponseBase(ResourceBase):
         return super().stage_label
 
 
-class MountResponse(Mount, ResourceResponseBase):
+class MountOut(Mount, ResourceOutBase):
     """坐骑响应。"""
 
 
-class PetResponse(Pet, ResourceResponseBase):
+class PetOut(Pet, ResourceOutBase):
     """小宠物响应。"""
 
 
-class NpcResponse(Npc, ResourceResponseBase):
+class NpcOut(Npc, ResourceOutBase):
     """NPC 响应。"""
 
 
-ResourceResponseUnion = MountResponse | PetResponse | NpcResponse
-ResourceResponse = Annotated[ResourceResponseUnion, Field(discriminator="resource_type")]
+ResourceOutUnion = MountOut | PetOut | NpcOut
+ResourceOut = Annotated[ResourceOutUnion, Field(discriminator="resource_type")]
 
 
 class ResourceListOut(BaseModel):
@@ -68,7 +68,7 @@ class ResourceListOut(BaseModel):
     total: int
     page: int
     page_size: int
-    items: list[ResourceResponse]
+    items: list[ResourceOut]
 
 
 class ResourceAssetsOut(BaseModel):

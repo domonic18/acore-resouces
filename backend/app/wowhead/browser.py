@@ -9,9 +9,9 @@ from collections.abc import Callable
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import Locator, Page, sync_playwright
 
-from app.wowhead.wowhead.config import REQUEST_TIMEOUT, WAIT_AFTER_GOTO
-from app.wowhead.wowhead.errors import WowheadSearchError
-from app.wowhead.wowhead.extractors import (
+from app.wowhead.config import REQUEST_TIMEOUT, WAIT_AFTER_GOTO
+from app.wowhead.errors import WowheadSearchError
+from app.wowhead.extractors import (
     _extract_description,
     _extract_description_en,
     _extract_english_name,
@@ -26,7 +26,7 @@ from app.wowhead.wowhead.extractors import (
     _extract_source,
     _extract_source_en,
 )
-from app.wowhead.wowhead.urls import _extract_id_from_href, _item_path
+from app.wowhead.urls import _extract_id_from_href, _item_path
 
 logger = logging.getLogger(__name__)
 

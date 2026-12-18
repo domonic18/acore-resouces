@@ -1,4 +1,4 @@
-"""Parsed M2 v264 model + 00.skin profile, with byte-accurate raw access for in-place patching."""
+"""解析后的 M2 v264 模型 + 00.skin 剖面，带字节精确的原始访问以支持就地修补。"""
 
 from __future__ import annotations
 

@@ -6,12 +6,12 @@ from typing import Any
 
 from app.patches.constants import SqlTable
 from app.patches.exporter.templates import LOOT_TABLE_BY_SOURCE
-from app.schemas.patch import SQLPlan, SQLPlanTable
+from app.schemas.patch import SqlPlan, SqlPlanTable
 from app.schemas.resource import Mount, Resource
 from app.schemas.vehicle import VehicleConfig
 
 
-def build_sql_plan(resource: Resource) -> SQLPlan:
+def build_sql_plan(resource: Resource) -> SqlPlan:
     """根据资源生成 SQL 计划。
 
     mount/pet 共用：creature_model_info / creature_template / item_template /
@@ -33,19 +33,19 @@ def build_sql_plan(resource: Resource) -> SQLPlan:
         )
         if table is not None
     ]
-    return SQLPlan(
+    return SqlPlan(
         target_database="acore_world",
         output_sql_file="output/db_patch.sql",
         tables=tables,
     )
 
 
-def _creature_model_info_table(resource: Resource) -> SQLPlanTable | None:
+def _creature_model_info_table(resource: Resource) -> SqlPlanTable | None:
     """creature_model_info 行。"""
     cmi = resource.db.creature_model_info.model_dump(exclude_none=True)
     if not (cmi and cmi.get("display_id")):
         return None
-    return SQLPlanTable(
+    return SqlPlanTable(
         name=SqlTable.CREATURE_MODEL_INFO,
         operation="insert",
         records=[
@@ -62,7 +62,7 @@ def _creature_model_info_table(resource: Resource) -> SQLPlanTable | None:
 
 def _creature_template_table(
     resource: Resource, vehicle: VehicleConfig | None
-) -> SQLPlanTable | None:
+) -> SqlPlanTable | None:
     """creature_template 行；多人骑乘时 vehicle 块是载具配置的显式真相源，覆盖 VehicleId。"""
     ct = resource.db.creature_template.model_dump(exclude_none=True)
     if not (ct and ct.get("entry")):
@@ -75,14 +75,14 @@ def _creature_template_table(
         ct_record[key] = value
     if vehicle:
         ct_record["VehicleId"] = int(vehicle.vehicle_id)
-    return SQLPlanTable(
+    return SqlPlanTable(
         name=SqlTable.CREATURE_TEMPLATE,
         operation="insert",
         records=[ct_record],
     )
 
 
-def _item_template_table(resource: Resource) -> SQLPlanTable | None:
+def _item_template_table(resource: Resource) -> SqlPlanTable | None:
     """item_template 行；spellid_2 默认从 dbc.spell.id 推导，YAML 显式值优先。"""
     it_full = resource.db.item_template.model_dump(by_alias=True, exclude_none=False)
     if not (it_full and it_full.get("entry")):
@@ -98,14 +98,14 @@ def _item_template_table(resource: Resource) -> SQLPlanTable | None:
         if value is None:
             continue
         it_record[key] = value
-    return SQLPlanTable(
+    return SqlPlanTable(
         name=SqlTable.ITEM_TEMPLATE,
         operation="insert",
         records=[it_record],
     )
 
 
-def _creature_template_model_table(resource: Resource) -> SQLPlanTable | None:
+def _creature_template_model_table(resource: Resource) -> SqlPlanTable | None:
     """creature_template_model 行。
 
     CreatureID 与 creature_template.entry 一一对应，单显示模型固定 Idx=0；
@@ -115,7 +115,7 @@ def _creature_template_model_table(resource: Resource) -> SQLPlanTable | None:
     cdi_id = resource.dbc.creature_display_info.id
     if not (ct_entry and cdi_id):
         return None
-    return SQLPlanTable(
+    return SqlPlanTable(
         name=SqlTable.CREATURE_TEMPLATE_MODEL,
         operation="insert",
         records=[
@@ -131,12 +131,12 @@ def _creature_template_model_table(resource: Resource) -> SQLPlanTable | None:
     )
 
 
-def _spellclick_table(resource: Resource, vehicle: VehicleConfig | None) -> SQLPlanTable | None:
+def _spellclick_table(resource: Resource, vehicle: VehicleConfig | None) -> SqlPlanTable | None:
     """npc_spellclick_spells 行：乘客登载入口（aura 236 CONTROL_VEHICLE）。"""
     ct_entry = resource.db.creature_template.entry
     if not (vehicle and ct_entry):
         return None
-    return SQLPlanTable(
+    return SqlPlanTable(
         name=SqlTable.NPC_SPELLCLICK_SPELLS,
         operation="insert",
         records=[
@@ -150,13 +150,13 @@ def _spellclick_table(resource: Resource, vehicle: VehicleConfig | None) -> SQLP
     )
 
 
-def _accessory_table(resource: Resource, vehicle: VehicleConfig | None) -> SQLPlanTable | None:
+def _accessory_table(resource: Resource, vehicle: VehicleConfig | None) -> SqlPlanTable | None:
     """vehicle_template_accessory 行：可选挂件（商贩/拍卖师等）。"""
     ct_entry = resource.db.creature_template.entry
     if not (vehicle and vehicle.accessories and ct_entry):
         return None
     npc_entry = int(ct_entry)
-    return SQLPlanTable(
+    return SqlPlanTable(
         name=SqlTable.VEHICLE_TEMPLATE_ACCESSORY,
         operation="insert",
         records=[
@@ -174,7 +174,7 @@ def _accessory_table(resource: Resource, vehicle: VehicleConfig | None) -> SQLPl
     )
 
 
-def _loot_table(resource: Resource) -> SQLPlanTable | None:
+def _loot_table(resource: Resource) -> SqlPlanTable | None:
     """掉率表行（creature/gameobject_loot_template）。
 
     仅当 DropInfo 提供掉落来源 entry 时生成。
@@ -194,7 +194,7 @@ def _loot_table(resource: Resource) -> SQLPlanTable | None:
         raise ValueError(
             f"掉落来源 {drop.source!r} 没有登记掉落表（LOOT_TABLE_BY_SOURCE），拒绝生成 SQL"
         ) from None
-    return SQLPlanTable(
+    return SqlPlanTable(
         name=loot_table,
         operation="insert",
         records=[

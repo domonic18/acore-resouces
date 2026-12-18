@@ -23,7 +23,7 @@ class WowheadSearchRequest(BaseModel):
     kind: jobs.QueryKind = "mount"
 
 
-class WowheadSearchAccepted(BaseModel):
+class WowheadSearchAcceptedOut(BaseModel):
     """已受理的查询任务。"""
 
     query_id: str
@@ -31,7 +31,7 @@ class WowheadSearchAccepted(BaseModel):
     started_at: str
 
 
-class WowheadSearchStatus(BaseModel):
+class WowheadSearchStatusOut(BaseModel):
     """查询任务状态与结果。"""
 
     query_id: str
@@ -45,24 +45,24 @@ class WowheadSearchStatus(BaseModel):
     elapsed_ms: int | None = None
 
 
-@router.post("/search", status_code=202, response_model=WowheadSearchAccepted)
-def submit_search(body: WowheadSearchRequest) -> WowheadSearchAccepted:
+@router.post("/search", status_code=202, response_model=WowheadSearchAcceptedOut)
+def submit_search(body: WowheadSearchRequest) -> WowheadSearchAcceptedOut:
     """提交 Wowhead 查询，立即返回任务 ID。
 
     查询在后台线程执行，用 GET /api/wowhead/search/{query_id} 轮询结果。
     """
     job = jobs.submit(body.kind, body.query)
-    return WowheadSearchAccepted(
+    return WowheadSearchAcceptedOut(
         query_id=job.query_id,
         status=job.status,
         started_at=job.started_at,
     )
 
 
-@router.get("/search/{query_id}", response_model=WowheadSearchStatus)
-def get_search(query_id: str) -> WowheadSearchStatus:
+@router.get("/search/{query_id}", response_model=WowheadSearchStatusOut)
+def get_search(query_id: str) -> WowheadSearchStatusOut:
     """查询 Wowhead 异步任务的状态与结果。"""
     job = jobs.get(query_id)
     if job is None:
         raise HTTPException(404, f"查询任务 {query_id} 不存在或已过期")
-    return WowheadSearchStatus(**job.to_dict())
+    return WowheadSearchStatusOut(**job.to_dict())

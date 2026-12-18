@@ -1,10 +1,9 @@
-"""M2 v264 model + 00.skin -> m2i 8.1 (M2Mod intermediate) conversion.
+"""M2 v264 模型 + 00.skin -> m2i 8.1（M2Mod 中间格式）转换。
 
-One m2i mesh per skin submesh; OriginalMeshIndex carries the submesh index
-back through Blender. Geometry stays in WoW model space (no transform here —
-the Blender leg does the axis swap). Values the fork importer cannot hold in
-its Blender enums (legacy shader ids 0-19) are neutralized to -1: apply never
-writes materials back, so this loses nothing.
+每个 skin 子网格生成一个 m2i 网格；OriginalMeshIndex 把子网格索引经 Blender
+带回来。几何保持 WoW 模型空间（此处不做变换 —— Blender 一侧负责轴交换）。
+分叉版导入器无法在其 Blender 枚举中容纳的值（旧版 shader id 0-19）会被
+中和为 -1：apply 从不回写材质，因此不会丢失内容。
 """
 
 from __future__ import annotations
@@ -111,7 +110,7 @@ def _mesh_from_submesh(
 
 
 def convert(model: M2Model) -> tuple[M2IFile, list[str]]:
-    """Build an M2IFile from a parsed M2Model. Returns (M2IFile, warnings list)."""
+    """从解析后的 M2Model 构建 M2IFile。返回 (M2IFile, 警告列表)。"""
     warnings: list[str] = []
     f = M2IFile()
     for i, submesh in enumerate(model.skin.submeshes):
@@ -148,7 +147,7 @@ def convert(model: M2Model) -> tuple[M2IFile, list[str]]:
 
 
 def m2_to_m2i(m2_path: str | Path, m2i_path: str | Path) -> tuple[M2IFile, list[str]]:
-    """Read an M2 (+00.skin) and write its m2i 8.1 counterpart. Returns warnings."""
+    """读取一个 M2（+00.skin）并写出其 m2i 8.1 对应文件。返回警告列表。"""
     model = read_m2(m2_path)
     f, warnings = convert(model)
     write_m2i(f, m2i_path)

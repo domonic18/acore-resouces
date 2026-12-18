@@ -14,7 +14,7 @@ class LoginRequest(BaseModel):
     password: str
 
 
-class LoginResponse(BaseModel):
+class LoginOut(BaseModel):
     """登录成功：JWT 与账号概要。"""
 
     token: str
@@ -31,7 +31,7 @@ class VerifyRequest(BaseModel):
     password: str
 
 
-class VerifyResponse(BaseModel):
+class VerifyOut(BaseModel):
     """委托验证结果；验密失败时只输出 ``valid``（路由以 exclude_unset 序列化）。"""
 
     valid: bool
@@ -55,7 +55,7 @@ class MessageOut(BaseModel):
     detail: str
 
 
-class AccountResponse(BaseModel):
+class AccountOut(BaseModel):
     """账号信息（不含密码哈希）。"""
 
     account_id: int

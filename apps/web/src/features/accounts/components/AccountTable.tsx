@@ -1,7 +1,7 @@
 import { KeyRound, Trash2 } from "lucide-react";
 import type { AccountsPageState } from "@/features/accounts/hooks/useAccountsPage";
 import { PermissionCheckboxes } from "@/features/accounts/components/PermissionCheckboxes";
-import { ROLE_BADGE } from "@/features/accounts/constants";
+import { ROLE_BADGE } from "@/features/accounts/lib/constants";
 import { Badge } from "@/shared/components/ui/Badge";
 import { formatDateTime } from "@/shared/format";
 

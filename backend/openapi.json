@@ -29,7 +29,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LoginResponse"
+                  "$ref": "#/components/schemas/LoginOut"
                 }
               }
             }
@@ -89,7 +89,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/VerifyResponse"
+                  "$ref": "#/components/schemas/VerifyOut"
                 }
               }
             }
@@ -189,7 +189,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/AccountResponse"
+                    "$ref": "#/components/schemas/AccountOut"
                   },
                   "title": "Response List Accounts Api Auth Accounts Get"
                 }
@@ -231,7 +231,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AccountResponse"
+                  "$ref": "#/components/schemas/AccountOut"
                 }
               }
             }
@@ -284,7 +284,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AccountResponse"
+                  "$ref": "#/components/schemas/AccountOut"
                 }
               }
             }
@@ -337,7 +337,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AccountResponse"
+                  "$ref": "#/components/schemas/AccountOut"
                 }
               }
             }
@@ -390,7 +390,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AccountResponse"
+                  "$ref": "#/components/schemas/AccountOut"
                 }
               }
             }
@@ -507,7 +507,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DistTreeNode"
+                  "$ref": "#/components/schemas/DistTreeNodeOut"
                 }
               }
             }
@@ -735,7 +735,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DistBatchMeta"
+                  "$ref": "#/components/schemas/DistBatchMetaOut"
                 }
               }
             }
@@ -799,9 +799,9 @@
         "tags": [
           "resources"
         ],
-        "summary": "List Resources Endpoint",
+        "summary": "List Resources",
         "description": "分页列出资源。",
-        "operationId": "list_resources_endpoint_api_resources__resource_type__get",
+        "operationId": "list_resources_api_resources__resource_type__get",
         "parameters": [
           {
             "name": "resource_type",
@@ -953,9 +953,9 @@
         "tags": [
           "resources"
         ],
-        "summary": "Get Resource Endpoint",
+        "summary": "Get Resource",
         "description": "获取单个资源详情。",
-        "operationId": "get_resource_endpoint_api_resources__resource_type___resource_id__get",
+        "operationId": "get_resource_api_resources__resource_type___resource_id__get",
         "parameters": [
           {
             "name": "resource_type",
@@ -984,24 +984,24 @@
                 "schema": {
                   "oneOf": [
                     {
-                      "$ref": "#/components/schemas/MountResponse"
+                      "$ref": "#/components/schemas/MountOut"
                     },
                     {
-                      "$ref": "#/components/schemas/PetResponse"
+                      "$ref": "#/components/schemas/PetOut"
                     },
                     {
-                      "$ref": "#/components/schemas/NpcResponse"
+                      "$ref": "#/components/schemas/NpcOut"
                     }
                   ],
                   "discriminator": {
                     "propertyName": "resource_type",
                     "mapping": {
-                      "mount": "#/components/schemas/MountResponse",
-                      "pet": "#/components/schemas/PetResponse",
-                      "npc": "#/components/schemas/NpcResponse"
+                      "mount": "#/components/schemas/MountOut",
+                      "pet": "#/components/schemas/PetOut",
+                      "npc": "#/components/schemas/NpcOut"
                     }
                   },
-                  "title": "Response Get Resource Endpoint Api Resources  Resource Type   Resource Id  Get"
+                  "title": "Response Get Resource Api Resources  Resource Type   Resource Id  Get"
                 }
               }
             }
@@ -1022,9 +1022,9 @@
         "tags": [
           "resources"
         ],
-        "summary": "Update Resource Endpoint",
+        "summary": "Update Resource",
         "description": "更新资源基础字段。",
-        "operationId": "update_resource_endpoint_api_resources__resource_type___resource_id__put",
+        "operationId": "update_resource_api_resources__resource_type___resource_id__put",
         "parameters": [
           {
             "name": "resource_type",
@@ -1063,24 +1063,24 @@
                 "schema": {
                   "oneOf": [
                     {
-                      "$ref": "#/components/schemas/MountResponse"
+                      "$ref": "#/components/schemas/MountOut"
                     },
                     {
-                      "$ref": "#/components/schemas/PetResponse"
+                      "$ref": "#/components/schemas/PetOut"
                     },
                     {
-                      "$ref": "#/components/schemas/NpcResponse"
+                      "$ref": "#/components/schemas/NpcOut"
                     }
                   ],
                   "discriminator": {
                     "propertyName": "resource_type",
                     "mapping": {
-                      "mount": "#/components/schemas/MountResponse",
-                      "pet": "#/components/schemas/PetResponse",
-                      "npc": "#/components/schemas/NpcResponse"
+                      "mount": "#/components/schemas/MountOut",
+                      "pet": "#/components/schemas/PetOut",
+                      "npc": "#/components/schemas/NpcOut"
                     }
                   },
-                  "title": "Response Update Resource Endpoint Api Resources  Resource Type   Resource Id  Put"
+                  "title": "Response Update Resource Api Resources  Resource Type   Resource Id  Put"
                 }
               }
             }
@@ -1132,7 +1132,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ResourceRelationshipReport"
+                  "$ref": "#/components/schemas/ResourceRelationshipReportOut"
                 }
               }
             }
@@ -1184,7 +1184,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ResourceFlowState"
+                  "$ref": "#/components/schemas/ResourceFlowStateOut"
                 }
               }
             }
@@ -1248,21 +1248,21 @@
                 "schema": {
                   "oneOf": [
                     {
-                      "$ref": "#/components/schemas/MountResponse"
+                      "$ref": "#/components/schemas/MountOut"
                     },
                     {
-                      "$ref": "#/components/schemas/PetResponse"
+                      "$ref": "#/components/schemas/PetOut"
                     },
                     {
-                      "$ref": "#/components/schemas/NpcResponse"
+                      "$ref": "#/components/schemas/NpcOut"
                     }
                   ],
                   "discriminator": {
                     "propertyName": "resource_type",
                     "mapping": {
-                      "mount": "#/components/schemas/MountResponse",
-                      "pet": "#/components/schemas/PetResponse",
-                      "npc": "#/components/schemas/NpcResponse"
+                      "mount": "#/components/schemas/MountOut",
+                      "pet": "#/components/schemas/PetOut",
+                      "npc": "#/components/schemas/NpcOut"
                     }
                   },
                   "title": "Response Update Resource Icon Api Resources  Resource Type   Resource Id  Icon Put"
@@ -1288,9 +1288,9 @@
         "tags": [
           "resources"
         ],
-        "summary": "Get Resource Assets Endpoint",
+        "summary": "Get Resource Assets",
         "description": "获取指定资源的文件树、贴图关联与图标。",
-        "operationId": "get_resource_assets_endpoint_api_resources__resource_type___resource_id__assets_get",
+        "operationId": "get_resource_assets_api_resources__resource_type___resource_id__assets_get",
         "parameters": [
           {
             "name": "resource_type",
@@ -1340,9 +1340,9 @@
         "tags": [
           "dbc"
         ],
-        "summary": "Search Item Display Info Endpoint",
+        "summary": "Search Item Display Info",
         "description": "分页搜索 ItemDisplayInfo.dbc 记录（供 Display ID 选择器使用）。",
-        "operationId": "search_item_display_info_endpoint_api_dbc_item_display_info_get",
+        "operationId": "search_item_display_info_api_dbc_item_display_info_get",
         "parameters": [
           {
             "name": "search",
@@ -1414,9 +1414,9 @@
         "tags": [
           "dbc"
         ],
-        "summary": "Get Item Display Info Endpoint",
+        "summary": "Get Item Display Info",
         "description": "按 ID 精确查询单条 ItemDisplayInfo 记录。",
-        "operationId": "get_item_display_info_endpoint_api_dbc_item_display_info__record_id__get",
+        "operationId": "get_item_display_info_api_dbc_item_display_info__record_id__get",
         "parameters": [
           {
             "name": "record_id",
@@ -1457,16 +1457,16 @@
         "tags": [
           "dbc"
         ],
-        "summary": "List Dbc Files Endpoint",
+        "summary": "List Dbc Files",
         "description": "列出全部 DBC 文件（名称、大小、记录数、schema 注册状态、文件头信息）。",
-        "operationId": "list_dbc_files_endpoint_api_dbc_files_get",
+        "operationId": "list_dbc_files_api_dbc_files_get",
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DbcFileList"
+                  "$ref": "#/components/schemas/DbcFileListOut"
                 }
               }
             }
@@ -1479,9 +1479,9 @@
         "tags": [
           "dbc"
         ],
-        "summary": "Lookup Spell Icon Endpoint",
+        "summary": "Lookup Spell Icon",
         "description": "按图标名反查 SpellIcon.dbc 的记录 ID。\n\n精确命中用于直接填入 YAML 的 dbc.spell.icon_id；\n模糊候选用于图标名拼写有出入时给出备选。",
-        "operationId": "lookup_spell_icon_endpoint_api_dbc_spell_icon_lookup_get",
+        "operationId": "lookup_spell_icon_api_dbc_spell_icon_lookup_get",
         "parameters": [
           {
             "name": "name",
@@ -1540,9 +1540,9 @@
         "tags": [
           "dbc"
         ],
-        "summary": "Next Free Id Endpoint",
+        "summary": "Next Free Id",
         "description": "探测指定 DBC 文件从 start 起的第一个空闲 ID。\n\n除 DBC 已占用 ID 外，还合并所有坐骑 YAML 已声明的自建 vehicle_id，\n避免并发选号时与尚未写回 DBC 的占用撞号。",
-        "operationId": "next_free_id_endpoint_api_dbc__file__next_free_id_get",
+        "operationId": "next_free_id_api_dbc__file__next_free_id_get",
         "parameters": [
           {
             "name": "file",
@@ -1573,7 +1573,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DbcNextFreeId"
+                  "$ref": "#/components/schemas/DbcNextFreeIdOut"
                 }
               }
             }
@@ -1596,9 +1596,9 @@
         "tags": [
           "dbc"
         ],
-        "summary": "Query Dbc Records Endpoint",
+        "summary": "Query Dbc Records",
         "description": "分页查询指定 DBC 文件的记录（可选单字段过滤），附字段元数据与来源资源标注。",
-        "operationId": "query_dbc_records_endpoint_api_dbc__file__records_get",
+        "operationId": "query_dbc_records_api_dbc__file__records_get",
         "parameters": [
           {
             "name": "file",
@@ -1693,7 +1693,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DbcRecordPageAnnotated"
+                  "$ref": "#/components/schemas/DbcRecordPageAnnotatedOut"
                 }
               }
             }
@@ -1716,9 +1716,9 @@
         "tags": [
           "dbc"
         ],
-        "summary": "Get Dbc Record Endpoint",
+        "summary": "Get Dbc Record",
         "description": "查询单条 DBC 记录的全字段详情（名称/类型/值 + 来源资源标注）。",
-        "operationId": "get_dbc_record_endpoint_api_dbc__file__records__record_id__get",
+        "operationId": "get_dbc_record_api_dbc__file__records__record_id__get",
         "parameters": [
           {
             "name": "file",
@@ -1745,7 +1745,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DbcRecordDetailAnnotated"
+                  "$ref": "#/components/schemas/DbcRecordDetailAnnotatedOut"
                 }
               }
             }
@@ -1768,16 +1768,16 @@
         "tags": [
           "mpq"
         ],
-        "summary": "List Mpq Archives Endpoint",
+        "summary": "List Mpq Archives",
         "description": "列出 workspace/mpq 与 workspace/dist 下全部 MPQ 档案（含混淆等级）。",
-        "operationId": "list_mpq_archives_endpoint_api_mpq_archives_get",
+        "operationId": "list_mpq_archives_api_mpq_archives_get",
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MpqArchiveList"
+                  "$ref": "#/components/schemas/MpqArchiveListOut"
                 }
               }
             }
@@ -1876,9 +1876,9 @@
         "tags": [
           "mpq"
         ],
-        "summary": "List Mpq Files Endpoint",
+        "summary": "List Mpq Files",
         "description": "列出档案内容：prefix 一级子项（懒加载层级树）或 search 扁平匹配。",
-        "operationId": "list_mpq_files_endpoint_api_mpq_files_get",
+        "operationId": "list_mpq_files_api_mpq_files_get",
         "parameters": [
           {
             "name": "archive",
@@ -1954,9 +1954,9 @@
         "tags": [
           "mpq"
         ],
-        "summary": "Read Mpq Changelog Endpoint",
+        "summary": "Read Mpq Changelog",
         "description": "读取批次变更日志（changelog.md，AI 起草或模板回退生成）。",
-        "operationId": "read_mpq_changelog_endpoint_api_mpq_changelog_get",
+        "operationId": "read_mpq_changelog_api_mpq_changelog_get",
         "parameters": [
           {
             "name": "archive",
@@ -2000,9 +2000,9 @@
         "tags": [
           "mpq"
         ],
-        "summary": "Read Mpq File Endpoint",
+        "summary": "Read Mpq File",
         "description": "提取单个文件并按扩展名分发内容预览（text/blp/dbc/binary）。",
-        "operationId": "read_mpq_file_endpoint_api_mpq_file_get",
+        "operationId": "read_mpq_file_api_mpq_file_get",
         "parameters": [
           {
             "name": "archive",
@@ -2058,9 +2058,9 @@
         "tags": [
           "mpq"
         ],
-        "summary": "Query Mpq Dbc Records Endpoint",
+        "summary": "Query Mpq Dbc Records",
         "description": "分页查询档案内 DBC 文件的记录（复用 dbc_reader，无来源标注）。",
-        "operationId": "query_mpq_dbc_records_endpoint_api_mpq_file_records_get",
+        "operationId": "query_mpq_dbc_records_api_mpq_file_records_get",
         "parameters": [
           {
             "name": "archive",
@@ -2170,7 +2170,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DbcRecordPage"
+                  "$ref": "#/components/schemas/DbcRecordPageOut"
                 }
               }
             }
@@ -2193,9 +2193,9 @@
         "tags": [
           "mpq"
         ],
-        "summary": "Get Mpq Dbc Record Endpoint",
+        "summary": "Get Mpq Dbc Record",
         "description": "查询单条 DBC 记录全字段详情（复用 dbc_reader，无来源标注）。",
-        "operationId": "get_mpq_dbc_record_endpoint_api_mpq_file_record_get",
+        "operationId": "get_mpq_dbc_record_api_mpq_file_record_get",
         "parameters": [
           {
             "name": "archive",
@@ -2239,7 +2239,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DbcRecordDetail"
+                  "$ref": "#/components/schemas/DbcRecordDetailOut"
                 }
               }
             }
@@ -2597,7 +2597,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FileTreeNode"
+                  "$ref": "#/components/schemas/FileTreeNodeOut"
                 }
               }
             }
@@ -2666,7 +2666,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FileTreeNode"
+                  "$ref": "#/components/schemas/FileTreeNodeOut"
                 }
               }
             }
@@ -2940,7 +2940,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BatchCompareResult"
+                  "$ref": "#/components/schemas/BatchCompareResultOut"
                 }
               }
             }
@@ -2992,7 +2992,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MountPatchPreview"
+                  "$ref": "#/components/schemas/MountPatchPreviewOut"
                 }
               }
             }
@@ -3295,7 +3295,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AiConfigResponse"
+                  "$ref": "#/components/schemas/AiConfigOut"
                 }
               }
             }
@@ -3313,7 +3313,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AiConfigUpdate"
+                "$ref": "#/components/schemas/AiConfigUpdateRequest"
               }
             }
           },
@@ -3325,7 +3325,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AiConfigResponse"
+                  "$ref": "#/components/schemas/AiConfigOut"
                 }
               }
             }
@@ -3357,7 +3357,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AiConfigTestResponse"
+                  "$ref": "#/components/schemas/AiConfigTestOut"
                 }
               }
             }
@@ -3411,7 +3411,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WowheadSearchAccepted"
+                  "$ref": "#/components/schemas/WowheadSearchAcceptedOut"
                 }
               }
             }
@@ -3454,7 +3454,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WowheadSearchStatus"
+                  "$ref": "#/components/schemas/WowheadSearchStatusOut"
                 }
               }
             }
@@ -3525,7 +3525,7 @@
         "title": "AccountCreateRequest",
         "description": "管理员创建账号。"
       },
-      "AccountResponse": {
+      "AccountOut": {
         "properties": {
           "account_id": {
             "type": "integer",
@@ -3573,7 +3573,7 @@
           "created_at",
           "last_login_at"
         ],
-        "title": "AccountResponse",
+        "title": "AccountOut",
         "description": "账号信息（不含密码哈希）。"
       },
       "AddedStatus": {
@@ -3586,7 +3586,7 @@
         "title": "AddedStatus",
         "description": "补丁添加状态。"
       },
-      "AiConfigResponse": {
+      "AiConfigOut": {
         "properties": {
           "configured": {
             "type": "boolean",
@@ -3677,10 +3677,10 @@
           "model",
           "enabled"
         ],
-        "title": "AiConfigResponse",
+        "title": "AiConfigOut",
         "description": "AI 配置的对外视图；密钥只给打码后的形式。"
       },
-      "AiConfigTestResponse": {
+      "AiConfigTestOut": {
         "properties": {
           "ok": {
             "type": "boolean",
@@ -3708,10 +3708,10 @@
           "ok",
           "tested_at"
         ],
-        "title": "AiConfigTestResponse",
+        "title": "AiConfigTestOut",
         "description": "连通性测试结果。"
       },
-      "AiConfigUpdate": {
+      "AiConfigUpdateRequest": {
         "properties": {
           "base_url": {
             "type": "string",
@@ -3777,7 +3777,7 @@
           }
         },
         "type": "object",
-        "title": "AiConfigUpdate",
+        "title": "AiConfigUpdateRequest",
         "description": "更新 AI 配置；api_key 留空表示不修改，clear_api_key 用于清除。"
       },
       "ArtifactEntry": {
@@ -3903,7 +3903,7 @@
         "title": "BatchCompareJobEntry",
         "description": "两批次坐骑任务对比的单侧条目。"
       },
-      "BatchCompareResult": {
+      "BatchCompareResultOut": {
         "properties": {
           "base_batch": {
             "type": "string",
@@ -3971,7 +3971,7 @@
           "against_batch",
           "generated_at"
         ],
-        "title": "BatchCompareResult",
+        "title": "BatchCompareResultOut",
         "description": "任选两批次的产物对比结果（基于审计报告的 JSON 归并，不触碰 MPQ）。"
       },
       "CreatureDisplayInfo": {
@@ -4661,94 +4661,6 @@
         "title": "CreatureTemplate",
         "description": "creature_template 表记录。\n\nWotLK AzerothCore 当前 schema 已将 modelid1/bounding_radius/combat_reach/gender/\ndisplay_id_other_gender 迁出至 creature_model_info 表，creature_template 仅保留\n坐骑 creature 自身属性。\n\n字段默认值与历史 batch1 SQL 保持一致，便于旧坐骑在不显式填写时仍能生成等价 SQL。"
       },
-      "DBCPlan": {
-        "properties": {
-          "source_dbc_dir": {
-            "type": "string",
-            "title": "Source Dbc Dir"
-          },
-          "output_dbc_dir": {
-            "type": "string",
-            "title": "Output Dbc Dir"
-          },
-          "spell_profile": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Spell Profile"
-          },
-          "plans": {
-            "items": {
-              "$ref": "#/components/schemas/DBCPlanFile"
-            },
-            "type": "array",
-            "title": "Plans"
-          }
-        },
-        "additionalProperties": true,
-        "type": "object",
-        "required": [
-          "source_dbc_dir",
-          "output_dbc_dir"
-        ],
-        "title": "DBCPlan",
-        "description": "DBC 修改计划。"
-      },
-      "DBCPlanFile": {
-        "properties": {
-          "dbc_file": {
-            "type": "string",
-            "title": "Dbc File"
-          },
-          "operations": {
-            "items": {
-              "$ref": "#/components/schemas/DBCPlanOperation"
-            },
-            "type": "array",
-            "title": "Operations"
-          }
-        },
-        "additionalProperties": true,
-        "type": "object",
-        "required": [
-          "dbc_file"
-        ],
-        "title": "DBCPlanFile",
-        "description": "一个 DBC 文件的修改计划。"
-      },
-      "DBCPlanOperation": {
-        "properties": {
-          "action": {
-            "type": "string",
-            "enum": [
-              "add",
-              "edit"
-            ],
-            "title": "Action"
-          },
-          "record_id": {
-            "type": "integer",
-            "title": "Record Id"
-          },
-          "reason": {
-            "type": "string",
-            "title": "Reason"
-          },
-          "fields": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Fields"
-          }
-        },
-        "additionalProperties": true,
-        "type": "object",
-        "required": [
-          "action",
-          "record_id",
-          "reason"
-        ],
-        "title": "DBCPlanOperation",
-        "description": "单个 DBC 文件上的操作。"
-      },
       "DbInfo": {
         "properties": {
           "creature_template": {
@@ -4898,7 +4810,7 @@
         "title": "DbcFileItem",
         "description": "DBC 目录下的一个文件条目。"
       },
-      "DbcFileList": {
+      "DbcFileListOut": {
         "properties": {
           "total": {
             "type": "integer",
@@ -4922,7 +4834,7 @@
           "base_dir",
           "items"
         ],
-        "title": "DbcFileList",
+        "title": "DbcFileListOut",
         "description": "GET /api/dbc/files。"
       },
       "DbcInfo": {
@@ -4944,7 +4856,7 @@
         "title": "DbcInfo",
         "description": "客户端 DBC 四件套：CreatureModelData / CreatureDisplayInfo / Spell / Item。"
       },
-      "DbcNextFreeId": {
+      "DbcNextFreeIdOut": {
         "properties": {
           "file": {
             "type": "string",
@@ -4965,8 +4877,96 @@
           "start",
           "next_free_id"
         ],
-        "title": "DbcNextFreeId",
+        "title": "DbcNextFreeIdOut",
         "description": "从 start 起（含）探测到的第一个空闲 ID。"
+      },
+      "DbcPlan": {
+        "properties": {
+          "source_dbc_dir": {
+            "type": "string",
+            "title": "Source Dbc Dir"
+          },
+          "output_dbc_dir": {
+            "type": "string",
+            "title": "Output Dbc Dir"
+          },
+          "spell_profile": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Spell Profile"
+          },
+          "plans": {
+            "items": {
+              "$ref": "#/components/schemas/DbcPlanFile"
+            },
+            "type": "array",
+            "title": "Plans"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "source_dbc_dir",
+          "output_dbc_dir"
+        ],
+        "title": "DbcPlan",
+        "description": "DBC 修改计划。"
+      },
+      "DbcPlanFile": {
+        "properties": {
+          "dbc_file": {
+            "type": "string",
+            "title": "Dbc File"
+          },
+          "operations": {
+            "items": {
+              "$ref": "#/components/schemas/DbcPlanOperation"
+            },
+            "type": "array",
+            "title": "Operations"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "dbc_file"
+        ],
+        "title": "DbcPlanFile",
+        "description": "一个 DBC 文件的修改计划。"
+      },
+      "DbcPlanOperation": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "add",
+              "edit"
+            ],
+            "title": "Action"
+          },
+          "record_id": {
+            "type": "integer",
+            "title": "Record Id"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "fields": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Fields"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "action",
+          "record_id",
+          "reason"
+        ],
+        "title": "DbcPlanOperation",
+        "description": "单个 DBC 文件上的操作。"
       },
       "DbcRecordAnnotation": {
         "properties": {
@@ -4990,39 +4990,7 @@
         "title": "DbcRecordAnnotation",
         "description": "一条记录的来源资源标注。"
       },
-      "DbcRecordDetail": {
-        "properties": {
-          "file": {
-            "type": "string",
-            "title": "File"
-          },
-          "record_id": {
-            "type": "integer",
-            "title": "Record Id"
-          },
-          "index": {
-            "type": "integer",
-            "title": "Index"
-          },
-          "fields": {
-            "items": {
-              "$ref": "#/components/schemas/DbcFieldValue"
-            },
-            "type": "array",
-            "title": "Fields"
-          }
-        },
-        "type": "object",
-        "required": [
-          "file",
-          "record_id",
-          "index",
-          "fields"
-        ],
-        "title": "DbcRecordDetail",
-        "description": "单条记录全字段详情。"
-      },
-      "DbcRecordDetailAnnotated": {
+      "DbcRecordDetailAnnotatedOut": {
         "properties": {
           "file": {
             "type": "string",
@@ -5059,33 +5027,26 @@
           "fields",
           "resources"
         ],
-        "title": "DbcRecordDetailAnnotated",
+        "title": "DbcRecordDetailAnnotatedOut",
         "description": "单条记录详情 + 来源资源列表（无引用为空列表）。"
       },
-      "DbcRecordPage": {
+      "DbcRecordDetailOut": {
         "properties": {
-          "total": {
-            "type": "integer",
-            "title": "Total"
+          "file": {
+            "type": "string",
+            "title": "File"
           },
-          "page": {
+          "record_id": {
             "type": "integer",
-            "title": "Page"
+            "title": "Record Id"
           },
-          "page_size": {
+          "index": {
             "type": "integer",
-            "title": "Page Size"
-          },
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/DbcRecordRow"
-            },
-            "type": "array",
-            "title": "Items"
+            "title": "Index"
           },
           "fields": {
             "items": {
-              "$ref": "#/components/schemas/DbcFieldMeta"
+              "$ref": "#/components/schemas/DbcFieldValue"
             },
             "type": "array",
             "title": "Fields"
@@ -5093,16 +5054,15 @@
         },
         "type": "object",
         "required": [
-          "total",
-          "page",
-          "page_size",
-          "items",
+          "file",
+          "record_id",
+          "index",
           "fields"
         ],
-        "title": "DbcRecordPage",
-        "description": "分页记录行 + 字段元数据。"
+        "title": "DbcRecordDetailOut",
+        "description": "单条记录全字段详情。"
       },
-      "DbcRecordPageAnnotated": {
+      "DbcRecordPageAnnotatedOut": {
         "properties": {
           "total": {
             "type": "integer",
@@ -5147,8 +5107,48 @@
           "fields",
           "annotations"
         ],
-        "title": "DbcRecordPageAnnotated",
+        "title": "DbcRecordPageAnnotatedOut",
         "description": "分页记录行 + 来源标注（只含命中记录）。"
+      },
+      "DbcRecordPageOut": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "page_size": {
+            "type": "integer",
+            "title": "Page Size"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DbcRecordRow"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/DbcFieldMeta"
+            },
+            "type": "array",
+            "title": "Fields"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "page",
+          "page_size",
+          "items",
+          "fields"
+        ],
+        "title": "DbcRecordPageOut",
+        "description": "分页记录行 + 字段元数据。"
       },
       "DbcRecordResource": {
         "properties": {
@@ -5213,7 +5213,7 @@
         "properties": {
           "batches": {
             "items": {
-              "$ref": "#/components/schemas/DistBatchMeta"
+              "$ref": "#/components/schemas/DistBatchMetaOut"
             },
             "type": "array",
             "title": "Batches"
@@ -5254,7 +5254,7 @@
         "title": "DistBatchDeleteOut",
         "description": "批次下线结果。"
       },
-      "DistBatchMeta": {
+      "DistBatchMetaOut": {
         "properties": {
           "batch": {
             "type": "string",
@@ -5374,7 +5374,7 @@
         "required": [
           "batch"
         ],
-        "title": "DistBatchMeta",
+        "title": "DistBatchMetaOut",
         "description": "一个分发批次摘要。"
       },
       "DistChangelogOut": {
@@ -5585,7 +5585,7 @@
         "title": "DistMetaUpdateRequest",
         "description": "更新批次元数据请求。"
       },
-      "DistTreeNode": {
+      "DistTreeNodeOut": {
         "properties": {
           "name": {
             "type": "string",
@@ -5606,7 +5606,7 @@
           "meta": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/DistBatchMeta"
+                "$ref": "#/components/schemas/DistBatchMetaOut"
               },
               {
                 "$ref": "#/components/schemas/DistFileMeta"
@@ -5619,7 +5619,7 @@
           },
           "children": {
             "items": {
-              "$ref": "#/components/schemas/DistTreeNode"
+              "$ref": "#/components/schemas/DistTreeNodeOut"
             },
             "type": "array",
             "title": "Children"
@@ -5631,7 +5631,7 @@
           "path",
           "type"
         ],
-        "title": "DistTreeNode",
+        "title": "DistTreeNodeOut",
         "description": "玩家下载树节点（形状与旧分发站 /api/dist/tree 一致）。"
       },
       "DropInfo": {
@@ -5806,7 +5806,7 @@
         "title": "DuplicateResourceOut",
         "description": "参与 ID 冲突的一个资源。"
       },
-      "FileTreeNode": {
+      "FileTreeNodeOut": {
         "properties": {
           "name": {
             "type": "string",
@@ -5828,7 +5828,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/FileTreeNode"
+                  "$ref": "#/components/schemas/FileTreeNodeOut"
                 },
                 "type": "array"
               },
@@ -5850,7 +5850,7 @@
           "path",
           "type"
         ],
-        "title": "FileTreeNode",
+        "title": "FileTreeNodeOut",
         "description": "目录树节点。\n\n路由以 ``exclude_unset`` 序列化：``children`` 仅目录未达深度上限时存在，\n``truncated`` 仅子项被截断时存在，两者缺省即不输出。"
       },
       "FlowStepState": {
@@ -6772,10 +6772,10 @@
             "title": "Source"
           },
           "dbc_plan": {
-            "$ref": "#/components/schemas/DBCPlan"
+            "$ref": "#/components/schemas/DbcPlan"
           },
           "sql_plan": {
-            "$ref": "#/components/schemas/SQLPlan"
+            "$ref": "#/components/schemas/SqlPlan"
           },
           "assets": {
             "additionalProperties": true,
@@ -6794,26 +6794,7 @@
         "title": "JobPlansOut",
         "description": "补丁任务的 DBC/SQL 生成计划。\n\nsource=stored 读 dry-run 落盘的 plans/ 目录；\nsource=live  按当前真相源现场重算，不落盘。"
       },
-      "LoginRequest": {
-        "properties": {
-          "username": {
-            "type": "string",
-            "title": "Username"
-          },
-          "password": {
-            "type": "string",
-            "title": "Password"
-          }
-        },
-        "type": "object",
-        "required": [
-          "username",
-          "password"
-        ],
-        "title": "LoginRequest",
-        "description": "登录请求。"
-      },
-      "LoginResponse": {
+      "LoginOut": {
         "properties": {
           "token": {
             "type": "string",
@@ -6847,8 +6828,27 @@
           "role",
           "permissions"
         ],
-        "title": "LoginResponse",
+        "title": "LoginOut",
         "description": "登录成功：JWT 与账号概要。"
+      },
+      "LoginRequest": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "password": {
+            "type": "string",
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "LoginRequest",
+        "description": "登录请求。"
       },
       "M2MetadataOut": {
         "properties": {
@@ -7160,78 +7160,7 @@
         "title": "ModelPreviewOut",
         "description": "前端原生 M2 渲染所需的模型元数据与文件清单。\n\n路由以 ``exclude_unset`` 序列化：``main_m2`` 仅在找到 .m2 时存在，\n``message`` 仅 ``not_found`` 时存在。"
       },
-      "MountPatchPreview": {
-        "properties": {
-          "resource_type": {
-            "type": "string",
-            "title": "Resource Type"
-          },
-          "resource_id": {
-            "type": "integer",
-            "title": "Resource Id"
-          },
-          "resource_name": {
-            "type": "string",
-            "title": "Resource Name"
-          },
-          "model_folder": {
-            "type": "string",
-            "title": "Model Folder"
-          },
-          "dbc_plan": {
-            "$ref": "#/components/schemas/DBCPlan"
-          },
-          "sql_plan": {
-            "$ref": "#/components/schemas/SQLPlan"
-          },
-          "assets": {
-            "$ref": "#/components/schemas/PreviewAssets"
-          },
-          "relationships": {
-            "items": {
-              "$ref": "#/components/schemas/RelationshipCheckOut"
-            },
-            "type": "array",
-            "title": "Relationships"
-          },
-          "duplicates": {
-            "items": {
-              "$ref": "#/components/schemas/DuplicateIssueOut"
-            },
-            "type": "array",
-            "title": "Duplicates"
-          },
-          "required_fields": {
-            "$ref": "#/components/schemas/RequiredFieldsReport"
-          },
-          "issues": {
-            "items": {
-              "$ref": "#/components/schemas/PreviewIssue"
-            },
-            "type": "array",
-            "title": "Issues"
-          },
-          "ready": {
-            "type": "boolean",
-            "title": "Ready",
-            "default": false
-          }
-        },
-        "additionalProperties": true,
-        "type": "object",
-        "required": [
-          "resource_type",
-          "resource_id",
-          "resource_name",
-          "model_folder",
-          "dbc_plan",
-          "sql_plan",
-          "assets"
-        ],
-        "title": "MountPatchPreview",
-        "description": "坐骑补丁预览（所见即所得，纯读不落盘）。\n\n与 dry-run 的区别：本预览在创建补丁任务之前进行，只在内存中计算，\n不写 workspace/patch-jobs/*/plans/。"
-      },
-      "MountResponse": {
+      "MountOut": {
         "properties": {
           "id": {
             "type": "integer",
@@ -7418,8 +7347,79 @@
           "stage",
           "stage_label"
         ],
-        "title": "MountResponse",
+        "title": "MountOut",
         "description": "坐骑响应。"
+      },
+      "MountPatchPreviewOut": {
+        "properties": {
+          "resource_type": {
+            "type": "string",
+            "title": "Resource Type"
+          },
+          "resource_id": {
+            "type": "integer",
+            "title": "Resource Id"
+          },
+          "resource_name": {
+            "type": "string",
+            "title": "Resource Name"
+          },
+          "model_folder": {
+            "type": "string",
+            "title": "Model Folder"
+          },
+          "dbc_plan": {
+            "$ref": "#/components/schemas/DbcPlan"
+          },
+          "sql_plan": {
+            "$ref": "#/components/schemas/SqlPlan"
+          },
+          "assets": {
+            "$ref": "#/components/schemas/PreviewAssets"
+          },
+          "relationships": {
+            "items": {
+              "$ref": "#/components/schemas/RelationshipCheckOut"
+            },
+            "type": "array",
+            "title": "Relationships"
+          },
+          "duplicates": {
+            "items": {
+              "$ref": "#/components/schemas/DuplicateIssueOut"
+            },
+            "type": "array",
+            "title": "Duplicates"
+          },
+          "required_fields": {
+            "$ref": "#/components/schemas/RequiredFieldsReport"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/PreviewIssue"
+            },
+            "type": "array",
+            "title": "Issues"
+          },
+          "ready": {
+            "type": "boolean",
+            "title": "Ready",
+            "default": false
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "resource_type",
+          "resource_id",
+          "resource_name",
+          "model_folder",
+          "dbc_plan",
+          "sql_plan",
+          "assets"
+        ],
+        "title": "MountPatchPreviewOut",
+        "description": "坐骑补丁预览（所见即所得，纯读不落盘）。\n\n与 dry-run 的区别：本预览在创建补丁任务之前进行，只在内存中计算，\n不写 workspace/patch-jobs/*/plans/。"
       },
       "MpqArchiveDeleteOut": {
         "properties": {
@@ -7562,7 +7562,7 @@
         "title": "MpqArchiveItem",
         "description": "workspace/mpq 或 workspace/dist 下的一个 MPQ 档案。"
       },
-      "MpqArchiveList": {
+      "MpqArchiveListOut": {
         "properties": {
           "total": {
             "type": "integer",
@@ -7581,7 +7581,7 @@
           "total",
           "items"
         ],
-        "title": "MpqArchiveList",
+        "title": "MpqArchiveListOut",
         "description": "全部 MPQ 档案（按 mtime 降序）。"
       },
       "MpqChangelogOut": {
@@ -7895,7 +7895,7 @@
         "title": "MpqObfuscateOut",
         "description": "档案 basic 混淆的结果。"
       },
-      "NpcResponse": {
+      "NpcOut": {
         "properties": {
           "id": {
             "type": "integer",
@@ -8065,7 +8065,7 @@
           "stage",
           "stage_label"
         ],
-        "title": "NpcResponse",
+        "title": "NpcOut",
         "description": "NPC 响应。"
       },
       "OfficialDbInfo": {
@@ -8531,7 +8531,7 @@
         "title": "PermissionsUpdateRequest",
         "description": "管理员改 viewer 的查看权限（须为 PERMISSION_CODES 子集）。"
       },
-      "PetResponse": {
+      "PetOut": {
         "properties": {
           "id": {
             "type": "integer",
@@ -8701,7 +8701,7 @@
           "stage",
           "stage_label"
         ],
-        "title": "PetResponse",
+        "title": "PetOut",
         "description": "小宠物响应。"
       },
       "PreviewAssetFile": {
@@ -9074,7 +9074,7 @@
         "title": "ResourceAssetsOut",
         "description": "资源文件树、贴图关联与图标。"
       },
-      "ResourceFlowState": {
+      "ResourceFlowStateOut": {
         "properties": {
           "resource_type": {
             "type": "string",
@@ -9136,7 +9136,7 @@
           "current_step_id",
           "current_step_index"
         ],
-        "title": "ResourceFlowState",
+        "title": "ResourceFlowStateOut",
         "description": "一个资源在生产流程中的位置与各步状态。"
       },
       "ResourceListOut": {
@@ -9157,21 +9157,21 @@
             "items": {
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/MountResponse"
+                  "$ref": "#/components/schemas/MountOut"
                 },
                 {
-                  "$ref": "#/components/schemas/PetResponse"
+                  "$ref": "#/components/schemas/PetOut"
                 },
                 {
-                  "$ref": "#/components/schemas/NpcResponse"
+                  "$ref": "#/components/schemas/NpcOut"
                 }
               ],
               "discriminator": {
                 "propertyName": "resource_type",
                 "mapping": {
-                  "mount": "#/components/schemas/MountResponse",
-                  "npc": "#/components/schemas/NpcResponse",
-                  "pet": "#/components/schemas/PetResponse"
+                  "mount": "#/components/schemas/MountOut",
+                  "npc": "#/components/schemas/NpcOut",
+                  "pet": "#/components/schemas/PetOut"
                 }
               }
             },
@@ -9189,7 +9189,7 @@
         "title": "ResourceListOut",
         "description": "分页资源列表。"
       },
-      "ResourceRelationshipReport": {
+      "ResourceRelationshipReportOut": {
         "properties": {
           "resource_type": {
             "type": "string",
@@ -9232,7 +9232,7 @@
           "resource_id",
           "overall_status"
         ],
-        "title": "ResourceRelationshipReport",
+        "title": "ResourceRelationshipReportOut",
         "description": "资源的跨数据源关联校验报告。\n\noverall_status 只反映 relationships；duplicates 单独呈现，\n与既有 CLI / 前端实现的判定口径保持一致。"
       },
       "ResourceUpdateRequest": {
@@ -9516,62 +9516,6 @@
         "title": "RoleUpdateRequest",
         "description": "管理员改角色；生效后该账号已签发令牌全部失效。"
       },
-      "SQLPlan": {
-        "properties": {
-          "target_database": {
-            "type": "string",
-            "title": "Target Database"
-          },
-          "output_sql_file": {
-            "type": "string",
-            "title": "Output Sql File"
-          },
-          "tables": {
-            "items": {
-              "$ref": "#/components/schemas/SQLPlanTable"
-            },
-            "type": "array",
-            "title": "Tables"
-          }
-        },
-        "additionalProperties": true,
-        "type": "object",
-        "required": [
-          "target_database",
-          "output_sql_file"
-        ],
-        "title": "SQLPlan",
-        "description": "SQL 生成计划。"
-      },
-      "SQLPlanTable": {
-        "properties": {
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "operation": {
-            "type": "string",
-            "const": "insert",
-            "title": "Operation"
-          },
-          "records": {
-            "items": {
-              "additionalProperties": true,
-              "type": "object"
-            },
-            "type": "array",
-            "title": "Records"
-          }
-        },
-        "additionalProperties": true,
-        "type": "object",
-        "required": [
-          "name",
-          "operation"
-        ],
-        "title": "SQLPlanTable",
-        "description": "SQL 计划中的一张表。"
-      },
       "Spell": {
         "properties": {
           "id": {
@@ -9729,6 +9673,62 @@
         ],
         "title": "SpellIconLookupOut",
         "description": "按图标名反查 SpellIcon.dbc 的结果。"
+      },
+      "SqlPlan": {
+        "properties": {
+          "target_database": {
+            "type": "string",
+            "title": "Target Database"
+          },
+          "output_sql_file": {
+            "type": "string",
+            "title": "Output Sql File"
+          },
+          "tables": {
+            "items": {
+              "$ref": "#/components/schemas/SqlPlanTable"
+            },
+            "type": "array",
+            "title": "Tables"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "target_database",
+          "output_sql_file"
+        ],
+        "title": "SqlPlan",
+        "description": "SQL 生成计划。"
+      },
+      "SqlPlanTable": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "operation": {
+            "type": "string",
+            "const": "insert",
+            "title": "Operation"
+          },
+          "records": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Records"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "name",
+          "operation"
+        ],
+        "title": "SqlPlanTable",
+        "description": "SQL 计划中的一张表。"
       },
       "SystemHealth": {
         "properties": {
@@ -10136,26 +10136,7 @@
         "title": "VehicleSeatSpec",
         "description": "自建 VehicleSeat.dbc 记录（乘客位的挂点）。\n\nattachment_id 为模型骨骼索引；官方座位只覆盖到骨骼 21，\n而载具模型的骨骼可以到 50+，想挂在模型后半段必须自建记录。\noffset_x/y/z 是相对挂点的偏移（米），可用来微调座位落点。"
       },
-      "VerifyRequest": {
-        "properties": {
-          "username": {
-            "type": "string",
-            "title": "Username"
-          },
-          "password": {
-            "type": "string",
-            "title": "Password"
-          }
-        },
-        "type": "object",
-        "required": [
-          "username",
-          "password"
-        ],
-        "title": "VerifyRequest",
-        "description": "委托验证：外部系统用同一套账号校验用户名密码。"
-      },
-      "VerifyResponse": {
+      "VerifyOut": {
         "properties": {
           "valid": {
             "type": "boolean",
@@ -10199,10 +10180,29 @@
         "required": [
           "valid"
         ],
-        "title": "VerifyResponse",
+        "title": "VerifyOut",
         "description": "委托验证结果；验密失败时只输出 ``valid``（路由以 exclude_unset 序列化）。"
       },
-      "WowheadSearchAccepted": {
+      "VerifyRequest": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "password": {
+            "type": "string",
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "VerifyRequest",
+        "description": "委托验证：外部系统用同一套账号校验用户名密码。"
+      },
+      "WowheadSearchAcceptedOut": {
         "properties": {
           "query_id": {
             "type": "string",
@@ -10229,7 +10229,7 @@
           "status",
           "started_at"
         ],
-        "title": "WowheadSearchAccepted",
+        "title": "WowheadSearchAcceptedOut",
         "description": "已受理的查询任务。"
       },
       "WowheadSearchRequest": {
@@ -10259,7 +10259,7 @@
         "title": "WowheadSearchRequest",
         "description": "Wowhead 查询请求。"
       },
-      "WowheadSearchStatus": {
+      "WowheadSearchStatusOut": {
         "properties": {
           "query_id": {
             "type": "string",
@@ -10341,7 +10341,7 @@
           "status",
           "started_at"
         ],
-        "title": "WowheadSearchStatus",
+        "title": "WowheadSearchStatusOut",
         "description": "查询任务状态与结果。"
       }
     }

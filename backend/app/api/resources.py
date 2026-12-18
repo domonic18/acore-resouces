@@ -9,7 +9,7 @@ from pydantic import TypeAdapter
 
 from app.audit.mount_flow import get_mount_flow_state
 from app.preview.asset_resolver import resolve_resource_assets
-from app.resources.store import list_resources, load_resource, save_resource
+from app.resources import store as resource_store
 from app.resources.update import (
     DuplicateResourceIdError,
     ResourceNotFoundError,
@@ -24,33 +24,33 @@ from app.resources.validation import (
     relationship_checks_to_out,
     resource_key,
 )
-from app.schemas.flow import ResourceFlowState, ResourceRelationshipReport
+from app.schemas.flow import ResourceFlowStateOut, ResourceRelationshipReportOut
 from app.schemas.patch import PreviewAssetFile
 from app.schemas.resource import AddedStatus, DebugStatus, Resource
 from app.schemas.resource_response import (
     ResourceAssetsOut,
     ResourceListOut,
-    ResourceResponse,
-    ResourceResponseUnion,
+    ResourceOut,
+    ResourceOutUnion,
 )
 from app.schemas.resource_update import IconUpdateRequest, ResourceUpdateRequest
 
 router = APIRouter(prefix="/api/resources", tags=["resources"])
 
-_RESPONSE_ADAPTER: TypeAdapter[ResourceResponseUnion] = TypeAdapter(ResourceResponse)
+_RESPONSE_ADAPTER: TypeAdapter[ResourceOutUnion] = TypeAdapter(ResourceOut)
 
 
 def _resource_response(
     resource: Resource,
     duplicate_issues: list[dict[str, Any]] | None = None,
-) -> ResourceResponseUnion:
+) -> ResourceOutUnion:
     data = resource.model_dump(by_alias=True)
     data["duplicate_issues"] = duplicate_issues or []
     return _RESPONSE_ADAPTER.validate_python(data)
 
 
 @router.get("/{resource_type}", response_model=ResourceListOut)
-def list_resources_endpoint(
+def list_resources(
     resource_type: str,
     search: str | None = Query(None, description="关键词搜索"),
     added_status: AddedStatus | None = Query(None, description="补丁添加状态"),
@@ -61,7 +61,7 @@ def list_resources_endpoint(
     sort_order: str = Query("desc", description="排序方向：asc 或 desc"),
 ) -> ResourceListOut:
     """分页列出资源。"""
-    resources = list_resources(resource_type)
+    resources = resource_store.list_resources(resource_type)
 
     duplicate_issue_map: dict[tuple[int, str], list[dict[str, Any]]] = {}
     if resource_type == "mount":
@@ -113,13 +113,13 @@ def list_resources_endpoint(
     )
 
 
-@router.get("/{resource_type}/{resource_id}", response_model=ResourceResponse)
-def get_resource_endpoint(
+@router.get("/{resource_type}/{resource_id}", response_model=ResourceOut)
+def get_resource(
     resource_type: str,
     resource_id: int,
-) -> ResourceResponseUnion:
+) -> ResourceOutUnion:
     """获取单个资源详情。"""
-    resource = load_resource(resource_type, resource_id)
+    resource = resource_store.load_resource(resource_type, resource_id)
     if not resource:
         raise HTTPException(
             status_code=404,
@@ -129,22 +129,22 @@ def get_resource_endpoint(
 
 
 @router.get(
-    "/{resource_type}/{resource_id}/relationships", response_model=ResourceRelationshipReport
+    "/{resource_type}/{resource_id}/relationships", response_model=ResourceRelationshipReportOut
 )
 def get_resource_relationships(
     resource_type: str,
     resource_id: int,
-) -> ResourceRelationshipReport:
+) -> ResourceRelationshipReportOut:
     """获取资源的跨数据源关联校验结果与全局唯一 ID 冲突。
 
     这是关联校验的唯一实现入口——CLI 与界面共用同一份判定口径。
     """
-    resource = load_resource(resource_type, resource_id)
+    resource = resource_store.load_resource(resource_type, resource_id)
     if resource is None:
         raise HTTPException(404, f"未找到 {resource_type} ID={resource_id}")
 
     relationships = relationship_checks_to_out(check_resource_relationships(resource))
-    all_resources = list_resources(resource_type)
+    all_resources = resource_store.list_resources(resource_type)
     duplicates = duplicate_issues_to_out(
         check_duplicate_resource_ids(all_resources, focus_resource=resource),
         all_resources,
@@ -159,7 +159,7 @@ def get_resource_relationships(
     else:
         overall = "missing"
 
-    return ResourceRelationshipReport(
+    return ResourceRelationshipReportOut(
         resource_type=resource_type,
         resource_id=resource_id,
         overall_status=overall,
@@ -169,13 +169,13 @@ def get_resource_relationships(
     )
 
 
-@router.get("/{resource_type}/{resource_id}/flow", response_model=ResourceFlowState)
+@router.get("/{resource_type}/{resource_id}/flow", response_model=ResourceFlowStateOut)
 def get_resource_flow(
     resource_type: str,
     resource_id: int,
-) -> ResourceFlowState:
+) -> ResourceFlowStateOut:
     """获取资源在坐骑生产流程中的位置与各步状态。"""
-    resource = load_resource(resource_type, resource_id)
+    resource = resource_store.load_resource(resource_type, resource_id)
     if resource is None:
         raise HTTPException(404, f"未找到 {resource_type} ID={resource_id}")
     if resource.resource_type != "mount":
@@ -183,12 +183,12 @@ def get_resource_flow(
     return get_mount_flow_state(resource)
 
 
-@router.put("/{resource_type}/{resource_id}", response_model=ResourceResponse)
-def update_resource_endpoint(
+@router.put("/{resource_type}/{resource_id}", response_model=ResourceOut)
+def update_resource(
     resource_type: str,
     resource_id: int,
     body: ResourceUpdateRequest,
-) -> ResourceResponseUnion:
+) -> ResourceOutUnion:
     """更新资源基础字段。"""
     try:
         resource = update_resource_fields(resource_type, resource_id, body)
@@ -202,14 +202,14 @@ def update_resource_endpoint(
     return _resource_response(resource)
 
 
-@router.put("/{resource_type}/{resource_id}/icon", response_model=ResourceResponse)
+@router.put("/{resource_type}/{resource_id}/icon", response_model=ResourceOut)
 def update_resource_icon(
     resource_type: str,
     resource_id: int,
     body: IconUpdateRequest,
-) -> ResourceResponseUnion:
+) -> ResourceOutUnion:
     """更新资源的图标字段。"""
-    resource = load_resource(resource_type, resource_id)
+    resource = resource_store.load_resource(resource_type, resource_id)
     if not resource:
         raise HTTPException(
             status_code=404,
@@ -217,17 +217,17 @@ def update_resource_icon(
         )
     resource.official_db.icon_name = body.icon_name
     resource.official_db.spell_icon_name = body.icon_name
-    save_resource(resource)
+    resource_store.save_resource(resource)
     return _resource_response(resource)
 
 
 @router.get("/{resource_type}/{resource_id}/assets", response_model=ResourceAssetsOut)
-def get_resource_assets_endpoint(
+def get_resource_assets(
     resource_type: str,
     resource_id: int,
 ) -> ResourceAssetsOut:
     """获取指定资源的文件树、贴图关联与图标。"""
-    resource = load_resource(resource_type, resource_id)
+    resource = resource_store.load_resource(resource_type, resource_id)
     if not resource:
         raise HTTPException(
             status_code=404,

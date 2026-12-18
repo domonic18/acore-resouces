@@ -9,10 +9,10 @@ from fastapi import APIRouter, HTTPException, Query
 from app.dbc import reader
 from app.dbc.record_filter import DbcInvalidQueryError, RecordFilter
 from app.patches import mpq_inspector, mpq_obfuscator
-from app.schemas.dbc import DbcRecordDetail, DbcRecordPage
+from app.schemas.dbc import DbcRecordDetailOut, DbcRecordPageOut
 from app.schemas.mpq import (
     MpqArchiveDeleteOut,
-    MpqArchiveList,
+    MpqArchiveListOut,
     MpqChangelogOut,
     MpqFilePreviewOut,
     MpqFilesOut,
@@ -22,10 +22,10 @@ from app.schemas.mpq import (
 router = APIRouter(prefix="/api/mpq", tags=["mpq"])
 
 
-@router.get("/archives", response_model=MpqArchiveList)
-def list_mpq_archives_endpoint() -> MpqArchiveList:
+@router.get("/archives", response_model=MpqArchiveListOut)
+def list_mpq_archives() -> MpqArchiveListOut:
     """列出 workspace/mpq 与 workspace/dist 下全部 MPQ 档案（含混淆等级）。"""
-    return MpqArchiveList.model_validate(mpq_inspector.list_archives())
+    return MpqArchiveListOut.model_validate(mpq_inspector.list_archives())
 
 
 @router.delete("/archives/{archive:path}", response_model=MpqArchiveDeleteOut)
@@ -59,7 +59,7 @@ def obfuscate_mpq_archive(archive: str) -> MpqObfuscateOut:
 
 
 @router.get("/files", response_model=MpqFilesOut, response_model_exclude_unset=True)
-def list_mpq_files_endpoint(
+def list_mpq_files(
     archive: str = Query(..., max_length=300, description="档案工作区相对路径"),
     prefix: str = Query("", max_length=500, description="档案内目录前缀"),
     search: str | None = Query(None, max_length=200, description="路径搜索词"),
@@ -78,7 +78,7 @@ def list_mpq_files_endpoint(
 
 
 @router.get("/changelog", response_model=MpqChangelogOut)
-def read_mpq_changelog_endpoint(
+def read_mpq_changelog(
     archive: str = Query(..., max_length=300, description="档案工作区相对路径"),
 ) -> MpqChangelogOut:
     """读取批次变更日志（changelog.md，AI 起草或模板回退生成）。"""
@@ -91,7 +91,7 @@ def read_mpq_changelog_endpoint(
 
 
 @router.get("/file", response_model=MpqFilePreviewOut, response_model_exclude_unset=True)
-def read_mpq_file_endpoint(
+def read_mpq_file(
     archive: str = Query(..., max_length=300, description="档案工作区相对路径"),
     path: str = Query(..., max_length=500, description="档案内文件路径"),
 ) -> MpqFilePreviewOut:
@@ -116,8 +116,8 @@ def read_mpq_file_endpoint(
     return MpqFilePreviewOut.model_validate(result)
 
 
-@router.get("/file/records", response_model=DbcRecordPage)
-def query_mpq_dbc_records_endpoint(
+@router.get("/file/records", response_model=DbcRecordPageOut)
+def query_mpq_dbc_records(
     archive: str = Query(..., max_length=300, description="档案工作区相对路径"),
     path: str = Query(..., max_length=500, description="档案内 DBC 文件路径"),
     page: int = Query(1, ge=1, description="页码"),
@@ -125,11 +125,11 @@ def query_mpq_dbc_records_endpoint(
     field: str | None = Query(None, max_length=100, description="过滤字段名"),
     op: str = Query("eq", description="过滤操作符：eq/contains/gt/lt"),
     value: str | None = Query(None, max_length=200, description="过滤值"),
-) -> DbcRecordPage:
+) -> DbcRecordPageOut:
     """分页查询档案内 DBC 文件的记录（复用 dbc_reader，无来源标注）。"""
     try:
         target = mpq_inspector.extract_file(archive, path)
-        return DbcRecordPage.model_validate(
+        return DbcRecordPageOut.model_validate(
             reader.query_records(
                 target.name,
                 page=page,
@@ -154,12 +154,12 @@ def query_mpq_dbc_records_endpoint(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-@router.get("/file/record", response_model=DbcRecordDetail)
-def get_mpq_dbc_record_endpoint(
+@router.get("/file/record", response_model=DbcRecordDetailOut)
+def get_mpq_dbc_record(
     archive: str = Query(..., max_length=300, description="档案工作区相对路径"),
     path: str = Query(..., max_length=500, description="档案内 DBC 文件路径"),
     record_id: int = Query(..., description="记录 ID（或行号）"),
-) -> DbcRecordDetail:
+) -> DbcRecordDetailOut:
     """查询单条 DBC 记录全字段详情（复用 dbc_reader，无来源标注）。"""
     try:
         target = mpq_inspector.extract_file(archive, path)
@@ -178,4 +178,4 @@ def get_mpq_dbc_record_endpoint(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     if result is None:
         raise HTTPException(status_code=404, detail=f"记录不存在：{path} #{record_id}")
-    return DbcRecordDetail.model_validate(result)
+    return DbcRecordDetailOut.model_validate(result)

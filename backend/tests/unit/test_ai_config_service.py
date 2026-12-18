@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.ai import service
 from app.ai.service import AiConfigError, EffectiveAiConfig
 from app.core.config import settings
-from app.schemas.ai_config import AiConfigUpdate
+from app.schemas.ai_config import AiConfigUpdateRequest
 
 
 @pytest.fixture
@@ -38,7 +38,7 @@ def test_upsert_encrypts_and_roundtrip(db: Session, key_env: Path) -> None:
     """密钥 Fernet 加密落库，可解密还原。"""
     row = service.upsert(
         db,
-        AiConfigUpdate(
+        AiConfigUpdateRequest(
             base_url="https://open.bigmodel.cn/api/paas/v4/",
             model="glm-4.7",
             api_key="sk-test-1234567890abcdef",
@@ -57,12 +57,17 @@ def test_upsert_encrypts_and_roundtrip(db: Session, key_env: Path) -> None:
 def test_upsert_blank_key_keeps_and_clear_removes(db: Session, key_env: Path) -> None:
     """api_key 留空保持不变；clear_api_key 清除。"""
     service.upsert(
-        db, AiConfigUpdate(base_url="https://x", model="m", api_key="sk-keep-me-123", enabled=True)
+        db,
+        AiConfigUpdateRequest(
+            base_url="https://x", model="m", api_key="sk-keep-me-123", enabled=True
+        ),
     )
-    row = service.upsert(db, AiConfigUpdate(base_url="https://x", model="m", enabled=True))
+    row = service.upsert(db, AiConfigUpdateRequest(base_url="https://x", model="m", enabled=True))
     assert service.decrypt_key(row) == "sk-keep-me-123"
 
-    row = service.upsert(db, AiConfigUpdate(base_url="https://x", model="m", clear_api_key=True))
+    row = service.upsert(
+        db, AiConfigUpdateRequest(base_url="https://x", model="m", clear_api_key=True)
+    )
     assert service.decrypt_key(row) is None
 
 
@@ -72,15 +77,15 @@ def test_load_effective_config_gates(
     """未启用或缺 base_url/model 时返回 None。"""
     service.upsert(
         db,
-        AiConfigUpdate(base_url="https://x", model="m", api_key="sk-k", enabled=False),
+        AiConfigUpdateRequest(base_url="https://x", model="m", api_key="sk-k", enabled=False),
     )
     monkeypatch.setattr(service, "SessionLocal", sessionmaker(bind=db.get_bind()))
     assert service.load_effective_config() is None
 
-    service.upsert(db, AiConfigUpdate(base_url="https://x", model="", enabled=True))
+    service.upsert(db, AiConfigUpdateRequest(base_url="https://x", model="", enabled=True))
     assert service.load_effective_config() is None
 
-    service.upsert(db, AiConfigUpdate(base_url="https://x", model="m", enabled=True))
+    service.upsert(db, AiConfigUpdateRequest(base_url="https://x", model="m", enabled=True))
     cfg = service.load_effective_config()
     assert cfg is not None
     assert cfg.base_url == "https://x"
@@ -90,7 +95,7 @@ def test_load_effective_config_gates(
 
     service.upsert(
         db,
-        AiConfigUpdate(
+        AiConfigUpdateRequest(
             base_url="https://x", model="m", timeout_seconds=300, max_tokens=8000, enabled=True
         ),
     )
@@ -123,7 +128,7 @@ def test_test_connection_ok_persists(
     monkeypatch.setattr(service.httpx, "post", _fake_httpx_post(200))
     service.upsert(
         db,
-        AiConfigUpdate(
+        AiConfigUpdateRequest(
             base_url="https://api.test/v1", model="m", api_key="sk-abcdef123456", enabled=True
         ),
     )
@@ -148,7 +153,9 @@ def test_test_connection_http_error_and_timeout(
     monkeypatch.setattr(service.httpx, "post", _fake_httpx_post(401))
     service.upsert(
         db,
-        AiConfigUpdate(base_url="https://api.test/v1", model="m", api_key="sk-bad", enabled=True),
+        AiConfigUpdateRequest(
+            base_url="https://api.test/v1", model="m", api_key="sk-bad", enabled=True
+        ),
     )
     ok, err = service.test_connection(db)
     assert not ok and err is not None and "401" in err
@@ -173,7 +180,7 @@ def test_test_connection_anthropic_ok(
     monkeypatch.setattr(service.httpx, "post", _fake_httpx_post(200, protocol="anthropic"))
     service.upsert(
         db,
-        AiConfigUpdate(
+        AiConfigUpdateRequest(
             base_url="https://api.moonshot.cn/anthropic",
             model="kimi-k2.5",
             protocol="anthropic",
@@ -302,7 +309,9 @@ def test_mask_key() -> None:
 def test_to_response_masks(db: Session, key_env: Path) -> None:
     row = service.upsert(
         db,
-        AiConfigUpdate(base_url="https://x", model="m", api_key="sk-abcdefgh1234", enabled=True),
+        AiConfigUpdateRequest(
+            base_url="https://x", model="m", api_key="sk-abcdefgh1234", enabled=True
+        ),
     )
     resp = service.to_response(row)
     assert resp.configured and resp.enabled

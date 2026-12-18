@@ -1,4 +1,4 @@
-"""Append-only writers shared by the graft tools: M2 appender, track deep copy, aux packing."""
+"""嫁接工具共用的只追加写入器：M2 追加器、轨道深拷贝、aux 打包。"""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ EMPTY_TRACK = struct.pack("<HHIIII", 0, NONE, 0, 0, 0, 0)
 
 
 class Appender:
-    """Byte wrapper that only ever adds data at the end and repoints header fields."""
+    """只在尾部追加数据并重指头部字段的字节包装器。"""
 
     def __init__(self, base: bytes) -> None:
         self.buf = bytearray(base)
@@ -33,10 +33,9 @@ class Appender:
 
 
 def copy_track(ap: Appender, raw: bytes, ofs: int, value_size: int, nseq: int) -> bytes:
-    """Deep-copy a 20B track whose data lives in `raw`, appending into `ap`.
+    """深拷贝一个数据位于 `raw` 的 20B 轨道，追加到 `ap`。
 
-    Returns the new record. Handles empty, plain (static) and per-sequence
-    (count == nseq, pairs of (n, ofs)) layouts.
+    返回新记录。支持空、普通（静态）与按序列（count == nseq，成对的 (n, ofs)）布局。
     """
     interp, gseq, tn, to, vn, vo = struct.unpack_from("<HHIIII", raw, ofs)
     if tn == 0 and vn == 0:
@@ -59,7 +58,7 @@ def copy_track(ap: Appender, raw: bytes, ofs: int, value_size: int, nseq: int) -
 
 
 def aux_value(weights: bytes, bones: bytes, combo_index: dict[int, int]) -> int:
-    """Skin aux: bone-window-relative index of each non-zero influence, u8x4 in array order."""
+    """Skin aux：每个非零影响的骨窗相对索引，按数组顺序 u8x4。"""
     value = 0
     for i in range(4):
         if weights[i]:
@@ -73,10 +72,10 @@ def remap_vertex(
     fallback: int,
     xf: Callable[[tuple[float, float, float]], tuple[float, float, float]],
 ) -> tuple[bytes, int, list[tuple[int, int]], tuple[float, float, float]]:
-    """Return (new 48B record, influence count, [(weight, bone)], position).
+    """返回 (新的 48B 记录, 影响数, [(weight, bone)], 位置)。
 
-    Bones are remapped and the position transformed. Influences that land on the same target
-    bone are merged into the first slot (weight sum preserved).
+    骨骼会被重映射，位置会被变换。落在同一目标骨骼上的影响合并到第一个槽位
+    （权重和保持不变）。
     """
     pos = struct.unpack_from("<3f", rec, 0)
     new_pos = xf(pos)

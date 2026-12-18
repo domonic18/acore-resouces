@@ -1,4 +1,4 @@
-"""Allow `python3 -m m2conv <command> ...` (delegates to .cli.main)."""
+"""支持 `python3 -m m2conv <command> ...`（委托给 .cli.main）。"""
 
 import sys
 

@@ -106,7 +106,7 @@ class DuplicateIssueOut(BaseModel):
     resources: list[DuplicateResourceOut] = Field(default_factory=list)
 
 
-class ResourceRelationshipReport(BaseModel):
+class ResourceRelationshipReportOut(BaseModel):
     """资源的跨数据源关联校验报告。
 
     overall_status 只反映 relationships；duplicates 单独呈现，
@@ -134,7 +134,7 @@ class FlowStepState(BaseModel):
     details: dict[str, Any] | None = None
 
 
-class ResourceFlowState(BaseModel):
+class ResourceFlowStateOut(BaseModel):
     """一个资源在生产流程中的位置与各步状态。"""
 
     model_config = ConfigDict(extra="allow")

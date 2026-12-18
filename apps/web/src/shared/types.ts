@@ -27,16 +27,16 @@ export type DebugStatus = S["DebugStatus"];
 /** 补丁添加状态：未添加 / 测试添加 / 正式添加 */
 export type AddedStatus = S["AddedStatus"];
 /** 资源阶段（展示态）：候选 / 测试中 / 已上线 / 已下架 / 已淘汰 */
-export type ResourceStage = S["MountResponse"]["stage"];
+export type ResourceStage = S["MountOut"]["stage"];
 /** 批次身份：staging = 调试构建；production = 发布构建 */
 export type BatchMode = NonNullable<S["MpqArchiveItem"]["mode"]>;
 export type ResourceType = S["ModelPreviewOut"]["resource_type"];
 
 /* ---------- 资源域 ---------- */
 
-export type MountResource = Serialized<S["MountResponse"]>;
-export type PetResource = Serialized<S["PetResponse"]>;
-export type NpcResource = Serialized<S["NpcResponse"]>;
+export type MountResource = Serialized<S["MountOut"]>;
+export type PetResource = Serialized<S["PetOut"]>;
+export type NpcResource = Serialized<S["NpcOut"]>;
 export type Resource = MountResource | PetResource | NpcResource;
 export type ResourceUpdate = S["ResourceUpdateRequest"];
 export type PaginatedResources = Serialized<S["ResourceListOut"]>;
@@ -54,21 +54,21 @@ export type ModelPreview = S["ModelPreviewOut"];
 export type PatchJob = Serialized<S["PatchJobOut"]>;
 export type JobArtifactsOut = Serialized<S["JobArtifactsOut"]>;
 export type JobPlansOut = Serialized<S["JobPlansOut"]>;
-export type MountPatchPreview = Serialized<S["MountPatchPreview"]>;
+export type MountPatchPreview = Serialized<S["MountPatchPreviewOut"]>;
 export type ValidationReportOut = Serialized<S["ValidationReportOut"]>;
 export type RelationshipCheckOut = Serialized<S["RelationshipCheckOut"]>;
 export type RelationshipFieldOut = Serialized<S["RelationshipFieldOut"]>;
 export type RelationshipRuleOut = Serialized<S["RelationshipRuleOut"]>;
-export type ResourceRelationshipReport = Serialized<S["ResourceRelationshipReport"]>;
-export type ResourceFlowState = Serialized<S["ResourceFlowState"]>;
+export type ResourceRelationshipReport = Serialized<S["ResourceRelationshipReportOut"]>;
+export type ResourceFlowState = Serialized<S["ResourceFlowStateOut"]>;
 
 /* ---------- DBC ---------- */
 
 export type DbcFieldDef = Serialized<S["DbcFieldMeta"]>;
-export type DbcFilesPage = Serialized<S["DbcFileList"]>;
+export type DbcFilesPage = Serialized<S["DbcFileListOut"]>;
 export type DbcRecordRow = Serialized<S["DbcRecordRow"]>;
-export type DbcRecordsPage = Serialized<S["DbcRecordPageAnnotated"]>;
-export type DbcRecordDetail = Serialized<S["DbcRecordDetailAnnotated"]>;
+export type DbcRecordsPage = Serialized<S["DbcRecordPageAnnotatedOut"]>;
+export type DbcRecordDetail = Serialized<S["DbcRecordDetailAnnotatedOut"]>;
 export type DbcSourceResource = Serialized<S["DbcRecordResource"]>;
 export type DbcAnnotation = Serialized<S["DbcRecordAnnotation"]>;
 export type ItemDisplayInfoEntry = Serialized<S["ItemDisplayInfoEntry"]>;
@@ -77,7 +77,7 @@ export type ItemDisplayInfoPage = Serialized<S["ItemDisplayInfoPage"]>;
 /* ---------- MPQ ---------- */
 
 export type MpqArchiveItem = Serialized<S["MpqArchiveItem"]>;
-export type MpqArchivesPage = Serialized<S["MpqArchiveList"]>;
+export type MpqArchivesPage = Serialized<S["MpqArchiveListOut"]>;
 export type MpqFileEntry = S["MpqDirEntry"] | S["MpqFileEntry"];
 export type MpqFilesPage = S["MpqFilesOut"];
 export type MpqFilePreview = S["MpqFilePreviewOut"];
@@ -88,9 +88,9 @@ export type MpqObfuscateOut = Serialized<S["MpqObfuscateOut"]>;
 /* ---------- 系统 / 设置 ---------- */
 
 export type SystemInfo = Serialized<S["SystemInfoOut"]>;
-export type AiConfig = Serialized<S["AiConfigResponse"]>;
-export type AiConfigUpdateRequest = S["AiConfigUpdate"];
-export type AiConfigTestResult = Serialized<S["AiConfigTestResponse"]>;
+export type AiConfig = Serialized<S["AiConfigOut"]>;
+export type AiConfigUpdateRequest = S["AiConfigUpdateRequest"];
+export type AiConfigTestResult = Serialized<S["AiConfigTestOut"]>;
 
 /* ---------- 通用分页容器（各域共享的列表信封） ---------- */
 

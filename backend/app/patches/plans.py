@@ -19,7 +19,7 @@ from app.patches.mount_builder import (
     MountPatchBuilderError,
     build_job_context,
 )
-from app.schemas.patch import DBCPlan, JobPlansOut, SQLPlan
+from app.schemas.patch import DbcPlan, JobPlansOut, SqlPlan
 
 
 def load_stored_plans(job_id: str) -> JobPlansOut:
@@ -45,10 +45,10 @@ def load_stored_plans(job_id: str) -> JobPlansOut:
     return JobPlansOut(
         job_id=job_id,
         source="stored",
-        dbc_plan=DBCPlan(**_read_yaml(dbc_yaml)),
-        sql_plan=SQLPlan(**_read_yaml(sql_yaml))
+        dbc_plan=DbcPlan(**_read_yaml(dbc_yaml)),
+        sql_plan=SqlPlan(**_read_yaml(sql_yaml))
         if sql_yaml.exists()
-        else SQLPlan(target_database="", output_sql_file=""),
+        else SqlPlan(target_database="", output_sql_file=""),
         assets=_read_json(assets_json) if assets_json.exists() else {},
     )
 

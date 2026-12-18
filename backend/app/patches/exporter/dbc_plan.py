@@ -23,11 +23,11 @@ from app.patches.exporter.templates import (
 )
 from app.patches.exporter.vehicle_plan import build_vehicle_plan, build_vehicle_seat_plan
 from app.preview.texture_variations import TEXTURE_VARIATION_DBC_FIELDS, TEXTURE_VARIATION_FIELDS
-from app.schemas.patch import DBCPlan, DBCPlanFile, DBCPlanOperation
+from app.schemas.patch import DbcPlan, DbcPlanFile, DbcPlanOperation
 from app.schemas.resource import Mount, Resource
 
 
-def build_dbc_plan(resource: Resource) -> DBCPlan:
+def build_dbc_plan(resource: Resource) -> DbcPlan:
     """根据资源生成 DBC 修改计划。
 
     mount/pet 共用：CreatureModelData / CreatureDisplayInfo / Spell / Item
@@ -56,7 +56,7 @@ def build_dbc_plan(resource: Resource) -> DBCPlan:
     if mount is not None:
         spell_profile["mount_type"] = mount_type
     spell_profile.update(spell_template if mount is not None else PET_SPELL_TEMPLATE)
-    return DBCPlan(
+    return DbcPlan(
         source_dbc_dir=str(settings.wow_dbc_dir),
         output_dbc_dir="output/dbc",
         spell_profile=spell_profile,
@@ -83,15 +83,15 @@ def _prepare_mount_spell_template(mount: Mount, mount_type: str) -> dict[str, An
     return spell_template
 
 
-def _build_cmd_plan(resource: Resource) -> DBCPlanFile | None:
+def _build_cmd_plan(resource: Resource) -> DbcPlanFile | None:
     """CreatureModelData.dbc 计划。"""
     cmd = resource.dbc.creature_model_data.model_dump(exclude_none=True)
     if not (cmd and cmd.get("id")):
         return None
-    return DBCPlanFile(
+    return DbcPlanFile(
         dbc_file=CREATURE_MODEL_DATA.name,
         operations=[
-            DBCPlanOperation(
+            DbcPlanOperation(
                 action="add",
                 record_id=int(cmd["id"]),
                 reason="新增模型数据",
@@ -112,7 +112,7 @@ def _build_cmd_plan(resource: Resource) -> DBCPlanFile | None:
     )
 
 
-def _build_cdi_plan(resource: Resource) -> DBCPlanFile | None:
+def _build_cdi_plan(resource: Resource) -> DbcPlanFile | None:
     """CreatureDisplayInfo.dbc 计划。"""
     cdi = resource.dbc.creature_display_info.model_dump(exclude_none=True)
     if not (cdi and cdi.get("id")):
@@ -149,10 +149,10 @@ def _build_cdi_plan(resource: Resource) -> DBCPlanFile | None:
         except (ValueError, TypeError):
             fields[dbc_name] = default
 
-    return DBCPlanFile(
+    return DbcPlanFile(
         dbc_file=CREATURE_DISPLAY_INFO.name,
         operations=[
-            DBCPlanOperation(
+            DbcPlanOperation(
                 action="add",
                 record_id=int(cdi["id"]),
                 reason="新增显示信息",
@@ -167,7 +167,7 @@ def _build_spell_plan(
     mount: Mount | None,
     mount_type: str,
     spell_template: dict[str, Any],
-) -> DBCPlanFile | None:
+) -> DbcPlanFile | None:
     """Spell.dbc 计划。
 
     召唤法术挂载的生物来自 creature_template.entry（EffectMiscValue_1），
@@ -189,10 +189,10 @@ def _build_spell_plan(
     # 真正的 SpellVisualID_1 覆盖（visual_id 字段存的是挂载生物 entry，与此无关）
     if spell.get("spell_visual_id"):
         spell_fields["SpellVisualID_1"] = int(spell["spell_visual_id"])
-    return DBCPlanFile(
+    return DbcPlanFile(
         dbc_file=SPELL.name,
         operations=[
-            DBCPlanOperation(
+            DbcPlanOperation(
                 action="add",
                 record_id=int(spell["id"]),
                 reason=spell_reason,
@@ -266,15 +266,15 @@ def _pet_spell_fields(spell: dict[str, Any], spell_name: str, ct_entry: int) -> 
     }
 
 
-def _build_item_plan(resource: Resource) -> DBCPlanFile | None:
+def _build_item_plan(resource: Resource) -> DbcPlanFile | None:
     """Item.dbc 计划。"""
     item = resource.dbc.item.model_dump(by_alias=True, exclude_none=True)
     if not (item and item.get("id")):
         return None
-    return DBCPlanFile(
+    return DbcPlanFile(
         dbc_file=ITEM.name,
         operations=[
-            DBCPlanOperation(
+            DbcPlanOperation(
                 action="add",
                 record_id=int(item["id"]),
                 reason="新增物品数据",

@@ -111,8 +111,8 @@ def publish_batch(batch_dir: Path, dist_dir: Path, number: int) -> Path:
 
     try:
         shutil.rmtree(batch_dir)
-    except OSError as e:
-        logger.warning("发布成功但清理构建目录失败（可稍后用 workspace 清理移除）：%s", e)
+    except OSError as exc:
+        logger.warning("发布成功但清理构建目录失败（可稍后用 workspace 清理移除）：%s", exc)
 
     mark_batch_jobs_applied(
         batch_name=batch_dir.name,
@@ -146,8 +146,8 @@ def _write_release_info(
             }
         )
         target_manifest.save()
-    except (OSError, PatchStoreError) as e:
-        logger.warning("批次 %s manifest 回写发布信息失败：%s", target_dir.name, e)
+    except (OSError, PatchStoreError) as exc:
+        logger.warning("批次 %s manifest 回写发布信息失败：%s", target_dir.name, exc)
 
 
 def _staging_refused(batches: list[str]) -> PatchPublisherError:

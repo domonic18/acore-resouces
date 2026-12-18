@@ -141,8 +141,8 @@ def update_batch_meta(batch: str, updates: dict[str, Any]) -> dict[str, Any]:
 
     try:
         manifest = load_batch_manifest(batch_dir, strict=True)
-    except PatchStoreError as e:
-        raise DistSiteError(f"批次 {batch} manifest 缺失或损坏，无法更新：{e}") from e
+    except PatchStoreError as exc:
+        raise DistSiteError(f"批次 {batch} manifest 缺失或损坏，无法更新：{exc}") from exc
 
     changed = False
     for field in ("mount_count", "file_count", "generated_at"):

@@ -21,7 +21,7 @@ from app.patches import exporter, store
 from app.patches.build_log import log
 from app.patches.errors import MountPatchBuilderError
 from app.resources import store as resource_store
-from app.schemas.patch import DBCPlan, SQLPlan
+from app.schemas.patch import DbcPlan, SqlPlan
 from app.schemas.resource import Resource
 
 # --all-requested 模式下可处理的任务状态（已发布 applied 的不重做）。
@@ -40,8 +40,8 @@ class JobContext:
     job_id: str
     manifest: dict[str, Any]
     resource: Resource
-    dbc_plan: DBCPlan
-    sql_plan: SQLPlan
+    dbc_plan: DbcPlan
+    sql_plan: SqlPlan
     assets: dict[str, Any]
 
 

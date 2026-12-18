@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from app.schemas.patch import DBCPlan
+from app.schemas.patch import DbcPlan
 
 # 客户端除零雷区字段：写入 0 会让客户端在图标/模型解析路径触发
 # #132 INT_DIVIDE_BY_ZERO（2026-11-23 测试服崩溃复盘：YAML 缺 icon_id /
@@ -30,7 +30,7 @@ class ZeroRefFinding:
     message: str
 
 
-def scan_zero_ref_warnings(dbc_plan: DBCPlan) -> list[ZeroRefFinding]:
+def scan_zero_ref_warnings(dbc_plan: DbcPlan) -> list[ZeroRefFinding]:
     """扫描 DBC 计划中写入 0 的除零雷区字段。
 
     预检（app.audit.mount_view）与构建校验（app.patches.mount_builder）共用本扫描，

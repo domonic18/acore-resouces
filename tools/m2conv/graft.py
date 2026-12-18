@@ -1,10 +1,9 @@
-"""Graft submeshes (e.g. wings) from a donor M2 onto a host M2 with an append-only rewrite.
+"""以只追加方式从供体 M2 向宿主 M2 嫁接种网格（如翅膀）。
 
-Usage: PYTHONPATH=tools python3 -m m2conv.graft spec.json
-Spec keys: host_m2, donor_m2, out_dir, host_parent_bone, donor_bones, donor_submeshes,
+用法：PYTHONPATH=tools python3 -m m2conv.graft spec.json
+Spec 键：host_m2, donor_m2, out_dir, host_parent_bone, donor_bones, donor_submeshes,
 scale, target_point, [root_point], [texture_dir], [combo_start], [bounds_pad],
-[default_anim], [anim_map]  (donor animation id for every embedded host sequence; per host id
-overrides).
+[default_anim], [anim_map]（每个内嵌宿主序列对应的供体动画 id；可按宿主 id 覆盖）。
 """
 
 from __future__ import annotations
@@ -301,8 +300,8 @@ def main(argv: list[str]) -> None:
     """命令行入口：读取 spec 文件路径并执行嫁接。"""
     try:
         report = run(GraftSpec.load(Path(argv[1])))
-    except GraftAnimError as e:
-        print(f"error: {e}", file=sys.stderr)
+    except GraftAnimError as exc:
+        print(f"error: {exc}", file=sys.stderr)
         sys.exit(1)
     print(json.dumps(report, indent=2, ensure_ascii=False))
 

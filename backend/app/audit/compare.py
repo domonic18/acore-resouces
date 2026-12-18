@@ -16,7 +16,7 @@ from app.audit.patch import load_audit_by_batch
 from app.schemas.patch import (
     BatchCompareFileEntry,
     BatchCompareJobEntry,
-    BatchCompareResult,
+    BatchCompareResultOut,
 )
 
 
@@ -43,7 +43,7 @@ def _job_entries(report: dict[str, Any]) -> dict[str, BatchCompareJobEntry]:
     return entries
 
 
-def compare_batches(base_batch: str, against_batch: str) -> BatchCompareResult:
+def compare_batches(base_batch: str, against_batch: str) -> BatchCompareResultOut:
     """对比两个批次的 MPQ 文件清单与坐骑任务集合。
 
     Args:
@@ -59,12 +59,12 @@ def compare_batches(base_batch: str, against_batch: str) -> BatchCompareResult:
         raise ValueError("不能与自身对比")
     try:
         base_report = load_audit_by_batch(base_batch)
-    except FileNotFoundError as e:
-        raise FileNotFoundError(f"批次 {base_batch} 无审计报告") from e
+    except FileNotFoundError as exc:
+        raise FileNotFoundError(f"批次 {base_batch} 无审计报告") from exc
     try:
         against_report = load_audit_by_batch(against_batch)
-    except FileNotFoundError as e:
-        raise FileNotFoundError(f"批次 {against_batch} 无审计报告") from e
+    except FileNotFoundError as exc:
+        raise FileNotFoundError(f"批次 {against_batch} 无审计报告") from exc
 
     base_files = _file_hashes(base_report)
     against_files = _file_hashes(against_report)
@@ -86,7 +86,7 @@ def compare_batches(base_batch: str, against_batch: str) -> BatchCompareResult:
     base_jobs = _job_entries(base_report)
     against_jobs = _job_entries(against_report)
 
-    return BatchCompareResult(
+    return BatchCompareResultOut(
         base_batch=base_batch,
         against_batch=against_batch,
         generated_at=datetime.now(UTC).isoformat(),

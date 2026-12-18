@@ -1,13 +1,13 @@
-"""Per-sequence rotation tracks for grafted bones.
+"""嫁接骨骼的按序列旋转轨道。
 
-Donor keyframes are retimed onto the host sequence table.
+供体关键帧重定时到宿主序列表上。
 
-External host sequences (flags & 0x130 == 0, data lives in .anim files) get empty (0, 0) pairs.
-Embedded ones get the donor sequence's keys copied verbatim (8B compressed quaternions), with
-timestamps warped so that an integer number of donor cycles fits the host length near native speed.
+外部宿主序列（flags & 0x130 == 0，数据在 .anim 文件中）使用空的 (0, 0) 对。
+内嵌序列原样复制供体序列的关键帧（8B 压缩四元数），时间戳经时间轴调整，使
+整数个供体循环在接近原速下适配宿主长度。
 
-Host sequences listed in ``half_cycles`` instead use the closed first half of the donor loop, so a
-short host loop (e.g. a one-shot transition) flaps once instead of twice.
+列在 ``half_cycles`` 中的宿主序列改用供体循环的闭合前半段，让短宿主循环
+（如一次性过渡）扇一次而不是两次。
 """
 
 from __future__ import annotations
@@ -26,11 +26,11 @@ SequenceRow = tuple[int, int, int, bool]
 
 
 class GraftAnimError(RuntimeError):
-    """Donor/host animation data the graft tools cannot handle."""
+    """嫁接工具无法处理的供体/宿主动画数据。"""
 
 
 def sequence_table(raw: bytes) -> list[SequenceRow]:
-    """(id, variation, length_ms, external) for every sequence."""
+    """每个序列的 (id, variation, length_ms, external)。"""
     n, o = L.arr(raw, L.Header.ANIMATIONS)
     table: list[SequenceRow] = []
     for i in range(n):
@@ -40,7 +40,7 @@ def sequence_table(raw: bytes) -> list[SequenceRow]:
 
 
 def donor_index(donor_seqs: list[SequenceRow], ref: int | str) -> int:
-    """Sequence index for an animation id (int: first record with that id) or an "id:var" string."""
+    """动画 id 对应的序列索引（int：该 id 的首条记录）或 "id:var" 字符串。"""
     want_id, want_var = (
         (int(ref), None)
         if isinstance(ref, int)
@@ -61,7 +61,7 @@ def resolve_mapping(
     anim_map: Mapping[int, int | str],
     default_anim: int | str,
 ) -> list[int | None]:
-    """Donor sequence index per host sequence; None for external host sequences."""
+    """每个宿主序列对应的供体序列索引；外部宿主序列为 None。"""
     out: list[int | None] = []
     for sid, _, _, external in host_seqs:
         if external:
@@ -72,7 +72,7 @@ def resolve_mapping(
 
 
 def read_block(raw: bytes, bone: int, seq_idx: int) -> tuple[int, list[int], list[bytes]]:
-    """(count, times, 8B values) of one donor rotation block plus the track header checks."""
+    """一个供体旋转块的 (count, times, 8B values) 以及轨道头校验。"""
     _, ob = L.arr(raw, L.Header.BONES)
     interp, gseq, tn, to, vn, vo = struct.unpack_from(
         "<HHIIII", raw, ob + L.STRIDE_BONE * bone + L.BONE_TRACK_ROTATION
@@ -95,9 +95,9 @@ def read_block(raw: bytes, bone: int, seq_idx: int) -> tuple[int, list[int], lis
 def retime(
     times: list[int], values: list[bytes], donor_len: int, host_len: int
 ) -> tuple[list[int], list[bytes]]:
-    """Repeat the donor loop an integral number of times so the speed stays near native.
+    """把供体循环重复整数次，使速度接近原速。
 
-    The last key lands exactly at host_len.
+    最后一个关键帧正好落在 host_len。
     """
     if host_len <= 0 or not times:
         return [0], values[:1]
@@ -121,9 +121,9 @@ def retime(
 def half_cycle(
     times: list[int], values: list[bytes], donor_len: int
 ) -> tuple[list[int], list[bytes], int]:
-    """Return the closed first half of a donor loop: keys before the midpoint plus a closing key.
+    """返回供体循环的闭合前半段：中点之前的关键帧加一个闭合关键帧。
 
-    Returns (times, values, donor_len) unchanged when the loop is too short to halve.
+    循环太短无法减半时原样返回 (times, values, donor_len)。
     """
     mid = donor_len // 2
     if mid <= 0:
@@ -140,7 +140,7 @@ def build_rotation_track(  # noqa: PLR0913  # 逐轨道构建需要宿主/供体
     host_seqs: list[SequenceRow],
     half_cycles: Collection[int] = (),
 ) -> bytes:
-    """Append key blocks + pair tables for one host bone; return its 20B rotation track header."""
+    """为单个宿主骨骼追加关键帧块 + pair 表；返回其 20B 旋转轨道头。"""
     interp, gseq = 1, NONE
     ts_pairs: list[tuple[int, int]] = []
     val_pairs: list[tuple[int, int]] = []
@@ -181,20 +181,20 @@ def apply_bone_animation(  # noqa: PLR0913  # 公共入口参数由 spec 与调�
     default_anim: int | str,
     half_cycles: Collection[int] = (),
 ) -> dict[str, object]:
-    """Write rotation tracks for every grafted bone.
+    """为所有嫁接骨骼写入旋转轨道。
 
-    The BONES table of ap.buf must already be relocated.
+    ap.buf 的 BONES 表必须已完成重定位。
 
-    Args:
-        ap: Appender holding the rewritten host M2.
-        donor_raw: donor M2 bytes the keyframes come from.
-        bone_map: donor bone index -> host bone index.
-        anim_map: host sequence id -> donor animation id ("id:var" allowed).
-        default_anim: donor animation id for embedded host sequences missing from anim_map.
-        half_cycles: host sequence ids that use the closed first half of the donor loop.
+    参数：
+        ap: 持有改写后宿主 M2 的 Appender。
+        donor_raw: 关键帧来源的供体 M2 字节。
+        bone_map: 供体骨骼索引 -> 宿主骨骼索引。
+        anim_map: 宿主序列 id -> 供体动画 id（允许 "id:var"）。
+        default_anim: anim_map 中缺失的内嵌宿主序列所用供体动画 id。
+        half_cycles: 使用供体循环闭合前半段的宿主序列 id。
 
-    Returns:
-        Summary of the sequences and bones written.
+    返回：
+        已写入序列与骨骼的摘要。
     """
     host_seqs = sequence_table(bytes(ap.buf))
     donor_seqs = sequence_table(donor_raw)

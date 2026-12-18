@@ -9,28 +9,28 @@ from sqlalchemy.orm import Session
 
 from app.ai import service
 from app.api.deps import get_db
-from app.schemas.ai_config import AiConfigResponse, AiConfigTestResponse, AiConfigUpdate
+from app.schemas.ai_config import AiConfigOut, AiConfigTestOut, AiConfigUpdateRequest
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
 
 
-@router.get("/ai-config", response_model=AiConfigResponse)
-def read_ai_config(db: Session = Depends(get_db)) -> AiConfigResponse:
+@router.get("/ai-config", response_model=AiConfigOut)
+def read_ai_config(db: Session = Depends(get_db)) -> AiConfigOut:
     """读取 AI 服务配置（密钥脱敏回显）。"""
     return service.to_response(service.get_row(db))
 
 
-@router.put("/ai-config", response_model=AiConfigResponse)
-def update_ai_config(payload: AiConfigUpdate, db: Session = Depends(get_db)) -> AiConfigResponse:
+@router.put("/ai-config", response_model=AiConfigOut)
+def update_ai_config(payload: AiConfigUpdateRequest, db: Session = Depends(get_db)) -> AiConfigOut:
     """保存 AI 服务配置；api_key 留空表示保持不变。"""
     row = service.upsert(db, payload)
     return service.to_response(row)
 
 
-@router.post("/ai-config/test", response_model=AiConfigTestResponse)
-def test_ai_config(db: Session = Depends(get_db)) -> AiConfigTestResponse:
+@router.post("/ai-config/test", response_model=AiConfigTestOut)
+def test_ai_config(db: Session = Depends(get_db)) -> AiConfigTestOut:
     """用已保存配置做一次连通性测试（max_tokens=1）。"""
     ok, err = service.test_connection(db)
     if not ok and err and err.startswith("尚未保存"):
         raise HTTPException(status_code=400, detail=err)
-    return AiConfigTestResponse(ok=ok, error=err, tested_at=datetime.now(UTC))
+    return AiConfigTestOut(ok=ok, error=err, tested_at=datetime.now(UTC))

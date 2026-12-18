@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from app.schemas.patch import BatchMode
 
 
-class DistBatchMeta(BaseModel):
+class DistBatchMetaOut(BaseModel):
     """一个分发批次摘要。"""
 
     batch: str
@@ -29,7 +29,7 @@ class DistBatchMeta(BaseModel):
 class DistAdminBatchesOut(BaseModel):
     """admin 视角批次清单（含未上架目录与孤儿目录）。"""
 
-    batches: list[DistBatchMeta] = Field(default_factory=list)
+    batches: list[DistBatchMetaOut] = Field(default_factory=list)
     orphans: list[str] = Field(default_factory=list)
 
 
@@ -42,14 +42,14 @@ class DistFileMeta(BaseModel):
     patch_number: int | None = None
 
 
-class DistTreeNode(BaseModel):
+class DistTreeNodeOut(BaseModel):
     """玩家下载树节点（形状与旧分发站 /api/dist/tree 一致）。"""
 
     name: str
     path: str
     type: Literal["dir", "file"]
-    meta: DistBatchMeta | DistFileMeta | None = None
-    children: list[DistTreeNode] = Field(default_factory=list)
+    meta: DistBatchMetaOut | DistFileMeta | None = None
+    children: list[DistTreeNodeOut] = Field(default_factory=list)
 
 
 class DistChangelogOut(BaseModel):

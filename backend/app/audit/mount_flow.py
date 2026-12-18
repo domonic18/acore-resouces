@@ -13,8 +13,8 @@ from app.audit.mount_view import build_patch_preview
 from app.audit.reports import load_validation_report_by_job
 from app.patches.exporter import get_patch_job
 from app.resources.validation import compute_required_fields
-from app.schemas.flow import FLOW_STEP_IDS, FlowStepState, ResourceFlowState
-from app.schemas.patch import MountPatchPreview, PatchJobManifest
+from app.schemas.flow import FLOW_STEP_IDS, FlowStepState, ResourceFlowStateOut
+from app.schemas.patch import MountPatchPreviewOut, PatchJobManifest
 from app.schemas.resource import ADDED_STATUS_LABELS, DEBUG_STATUS_LABELS, AddedStatus, Mount
 
 # 「无官方数据」的豁免标签：补全步骤可显式跳过。
@@ -27,7 +27,7 @@ BUILT_JOB_STATUSES = ("generated", "applied")
 StepResult = tuple[bool | None, str]
 
 
-def get_mount_flow_state(resource: Mount) -> ResourceFlowState:
+def get_mount_flow_state(resource: Mount) -> ResourceFlowStateOut:
     """推导坐骑在 9 步生产流程中的位置与各步状态。
 
     Args:
@@ -75,7 +75,7 @@ def get_mount_flow_state(resource: Mount) -> ResourceFlowState:
             )
         )
 
-    return ResourceFlowState(
+    return ResourceFlowStateOut(
         resource_type=resource.resource_type,
         resource_id=resource.id,
         current_step_id=FLOW_STEP_IDS[current_index],
@@ -87,7 +87,7 @@ def get_mount_flow_state(resource: Mount) -> ResourceFlowState:
     )
 
 
-def _assets_step(preview: MountPatchPreview) -> StepResult:
+def _assets_step(preview: MountPatchPreviewOut) -> StepResult:
     """第 2 步：模型与贴图文件就位。"""
     assets = preview.assets
     completed = bool(assets.exists and assets.m2_files and assets.matched_textures)
@@ -119,7 +119,7 @@ def _official_step(resource: Mount) -> StepResult:
     return has_data or exempted, message
 
 
-def _precheck_step(preview: MountPatchPreview) -> StepResult:
+def _precheck_step(preview: MountPatchPreviewOut) -> StepResult:
     """第 5 步：补丁预检无错误级问题。"""
     error_count = sum(1 for issue in preview.issues if issue.severity == "error")
     return preview.ready, "预检通过" if preview.ready else f"{error_count} 个错误"

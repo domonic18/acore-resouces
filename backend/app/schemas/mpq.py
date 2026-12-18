@@ -27,7 +27,7 @@ class MpqArchiveItem(BaseModel):
     mode: BatchMode | None = None
 
 
-class MpqArchiveList(BaseModel):
+class MpqArchiveListOut(BaseModel):
     """全部 MPQ 档案（按 mtime 降序）。"""
 
     total: int

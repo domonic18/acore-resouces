@@ -27,10 +27,10 @@ from app.patches.mount_builder import MountPatchBuilderError
 from app.patches.plans import build_live_plans, load_stored_plans
 from app.resources.store import load_resource
 from app.schemas.patch import (
-    BatchCompareResult,
+    BatchCompareResultOut,
     JobArtifactsOut,
     JobPlansOut,
-    MountPatchPreview,
+    MountPatchPreviewOut,
     PatchJobManifest,
     PatchJobStatus,
     ValidationReportOut,
@@ -81,22 +81,22 @@ def list_batches(
     return PatchBatchListOut(total=len(items), items=items)
 
 
-@router.get("/batches/{batch_id}/compare", response_model=BatchCompareResult)
+@router.get("/batches/{batch_id}/compare", response_model=BatchCompareResultOut)
 def compare_batch(
     batch_id: str,
     against: str = Query(..., description="对比的目标批次"),
-) -> BatchCompareResult:
+) -> BatchCompareResultOut:
     """任选两批次产物对比（基于审计报告的文件清单 + 任务集合）。"""
     try:
         return compare_batches(batch_id, against)
-    except ValueError as e:
-        raise HTTPException(400, str(e)) from e
-    except FileNotFoundError as e:
-        raise HTTPException(404, str(e)) from e
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
 
 
-@router.get("/preview/{resource_type}/{resource_id}", response_model=MountPatchPreview)
-def preview_patch(resource_type: str, resource_id: int) -> MountPatchPreview:
+@router.get("/preview/{resource_type}/{resource_id}", response_model=MountPatchPreviewOut)
+def preview_patch(resource_type: str, resource_id: int) -> MountPatchPreviewOut:
     """补丁预览（所见即所得）。
 
     纯读：在创建补丁任务之前计算「这次构建会往 DBC/SQL 写入什么」，
@@ -118,8 +118,8 @@ def get_batch_validation_report(batch: str) -> ValidationReportOut:
     """按批次读取校验报告。"""
     try:
         return load_validation_report_by_batch(batch)
-    except FileNotFoundError as e:
-        raise HTTPException(404, str(e)) from e
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
 
 
 @router.get("/jobs/{job_id}/validation-report", response_model=ValidationReportOut)
@@ -127,8 +127,8 @@ def get_job_validation_report(job_id: str) -> ValidationReportOut:
     """按任务读取校验报告切片。"""
     try:
         return load_validation_report_by_job(job_id)
-    except FileNotFoundError as e:
-        raise HTTPException(404, str(e)) from e
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
 
 
 @router.get("/jobs/{job_id}/plans", response_model=JobPlansOut)
@@ -143,10 +143,10 @@ def get_job_plans(
         if source == "live":
             return build_live_plans(job_id)
         return load_stored_plans(job_id)
-    except FileNotFoundError as e:
-        raise HTTPException(404, str(e)) from e
-    except MountPatchBuilderError as e:
-        raise HTTPException(409, str(e)) from e
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except MountPatchBuilderError as exc:
+        raise HTTPException(409, str(exc)) from exc
 
 
 @router.get("/jobs/{job_id}/artifacts", response_model=JobArtifactsOut)
@@ -154,8 +154,8 @@ def get_job_artifacts(job_id: str) -> JobArtifactsOut:
     """读取补丁任务的产物清单（含可下载链接）。"""
     try:
         return load_job_artifacts(job_id)
-    except FileNotFoundError as e:
-        raise HTTPException(404, str(e)) from e
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
 
 
 @router.get("/{job_id}", response_model=PatchJobOut)
@@ -172,5 +172,5 @@ def get_job_audit(job_id: str) -> JobAuditOut:
     """获取任务的字段级审计切片（批次报告按 job 过滤）。"""
     try:
         return JobAuditOut.model_validate(load_audit_by_job(job_id))
-    except FileNotFoundError as e:
-        raise HTTPException(404, str(e)) from e
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc

@@ -76,12 +76,12 @@ def query(
             page_size=page_size,
             record_filter=RecordFilter(field, value, op) if field is not None else None,
         )
-    except reader.DbcFileNotFoundError as e:
-        console.print(f"[red]{e}[/red]")
-        raise typer.Exit(1) from e
-    except (DbcInvalidQueryError, reader.DbcUnreadableError) as e:
-        console.print(f"[red]{e}[/red]")
-        raise typer.Exit(2) from e
+    except reader.DbcFileNotFoundError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(1) from exc
+    except (DbcInvalidQueryError, reader.DbcUnreadableError) as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(2) from exc
 
     if json_output:
         console.print_json(json.dumps(result, ensure_ascii=False))
@@ -127,12 +127,12 @@ def get(
     """查询单条 DBC 记录的全部字段（名称/类型/值）与来源资源。"""
     try:
         result = reader.get_record(file, record_id)
-    except reader.DbcFileNotFoundError as e:
-        console.print(f"[red]{e}[/red]")
-        raise typer.Exit(1) from e
-    except reader.DbcUnreadableError as e:
-        console.print(f"[red]{e}[/red]")
-        raise typer.Exit(2) from e
+    except reader.DbcFileNotFoundError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(1) from exc
+    except reader.DbcUnreadableError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(2) from exc
     if result is None:
         console.print(f"[red]记录不存在：{file} #{record_id}[/red]")
         raise typer.Exit(1)
@@ -174,9 +174,9 @@ def icon_id(
     try:
         exact = dbc_query.lookup_spell_icon_ids(name)
         candidates = dbc_query.search_spell_icon_candidates(name)
-    except FileNotFoundError as e:
-        console.print(f"[red]{e}[/red]")
-        raise typer.Exit(1) from e
+    except FileNotFoundError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(1) from exc
 
     if json_output:
         console.print_json(

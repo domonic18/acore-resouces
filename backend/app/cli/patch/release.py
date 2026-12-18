@@ -64,8 +64,8 @@ def status_cmd(
     """定位「这只坐骑现在到哪一步了」：YAML 阶段、调试任务、调试/发布批次、测试库与 DBC 行。"""
     try:
         status = collect_mount_status(resource_id)
-    except LookupError as e:
-        raise _fail(json_output, error=str(e)) from e
+    except LookupError as exc:
+        raise _fail(json_output, error=str(exc)) from exc
     if json_output:
         _emit_json({"ok": True, **status})
         return
@@ -110,8 +110,8 @@ def _db_apply_job(job: str, *, revert: bool, execute: bool, json_output: bool) -
     """调试任务 SQL 的直连导入 / 回滚（默认 dry-run 列计划）。"""
     try:
         report = apply_job_sql(job, revert=revert, dry_run=not execute)
-    except DbApplyError as e:
-        raise _fail(json_output, error=str(e)) from e
+    except DbApplyError as exc:
+        raise _fail(json_output, error=str(exc)) from exc
 
     if json_output:
         _emit_json({"ok": not report.failed, **report.to_dict()})
@@ -165,8 +165,8 @@ def _db_apply_module(
             if json_output
             else (lambda message: console.print(f"[dim]{message}[/dim]")),
         )
-    except DbApplyError as e:
-        raise _fail(json_output, error=str(e)) from e
+    except DbApplyError as exc:
+        raise _fail(json_output, error=str(exc)) from exc
 
     if json_output:
         _emit_json({"ok": not report.failed, **_module_report_payload(report, dry_run=not execute)})

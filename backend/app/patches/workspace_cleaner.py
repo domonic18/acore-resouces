@@ -233,8 +233,8 @@ def _remove_targets(targets: list[dict[str, Any]]) -> list[dict[str, str]]:
     for target in targets:
         try:
             shutil.rmtree(project_abs(target["path"]))
-        except OSError as e:
-            errors.append({"path": target["path"], "error": str(e)})
+        except OSError as exc:
+            errors.append({"path": target["path"], "error": str(exc)})
     return errors
 
 

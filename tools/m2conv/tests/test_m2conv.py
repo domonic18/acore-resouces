@@ -1,9 +1,8 @@
-"""m2conv tests: unit (synthetic m2i roundtrip) + integration (real mount file).
+"""m2conv 测试：单元（合成 m2i 往返）+ 集成（真实坐骑文件）。
 
-Run:
-    python3 tools/m2conv/tests/test_m2conv.py          (direct)
-    python3 -m pytest tools/m2conv/tests -q            (pytest)
-"""
+运行：
+    python3 tools/m2conv/tests/test_m2conv.py          （直接运行）
+    python3 -m pytest tools/m2conv/tests -q            （pytest）"""
 
 import contextlib
 import dataclasses
@@ -67,7 +66,7 @@ REAL_FLYSEQ_SPEC = (
 
 
 def _copy_pair(dest_dir, stem="copy"):
-    """Copy the M2 and its 00.skin into dest_dir; returns the copied m2 path."""
+    """把 M2 及其 00.skin 复制到 dest_dir；返回复制后的 m2 路径。"""
     skin_src = REAL_M2.with_name(REAL_M2.stem + "00.skin")
     copy = dest_dir / f"{stem}.m2"
     copy.write_bytes(REAL_M2.read_bytes())
@@ -297,7 +296,7 @@ def _append_table(buf, field, data, item_size):
 
 
 def _seq_records(seqs):
-    """seqs: (id, variation, length_ms, external) -> ANIMATIONS table bytes."""
+    """seqs: (id, variation, length_ms, external) -> ANIMATIONS 表字节。"""
     out = bytearray()
     for i, (sid, var, length, external) in enumerate(seqs):
         rec = bytearray(L.STRIDE_ANIM)
@@ -319,7 +318,7 @@ def _host_m2(seqs, bones=1, n_lut=8):
 
 
 def _set_rotation_track(buf, bone, nseq, blocks, interp=1):
-    """blocks: {seq_idx: (times, values)}; missing sequences get empty (0, 0) pairs."""
+    """blocks: {seq_idx: (times, values)}；缺失的序列使用空的 (0, 0) 对。"""
     ts_pairs, val_pairs = [], []
     for i in range(nseq):
         times, values = blocks.get(i, ([], []))
@@ -353,7 +352,7 @@ def _donor_m2(seqs, blocks, bone=0):
 
 
 def _read_track(raw, rec):
-    """20B track header -> (interp, gseq, tn, vn, {seq_idx: (times, values)})."""
+    """20B 轨道头 -> (interp, gseq, tn, vn, {seq_idx: (times, values)})。"""
     interp, gseq, tn, to, vn, vo = struct.unpack("<HHIIII", rec)
     blocks = {}
     for i in range(tn):
@@ -373,7 +372,7 @@ def _bone_rotation(raw, bone):
 
 
 def _client_lookup(raw, anim_id):
-    """Client ANIM_LOOKUP probe: id % nLut with quadratic probing over var==0 records."""
+    """客户端 ANIM_LOOKUP 探测：对 var==0 记录做 id % nLut 二次探测。"""
     n, o = L.arr(raw, L.Header.ANIMATIONS)
     nl, ol = L.arr(raw, L.Header.ANIM_LOOKUP)
     slot = anim_id % nl
@@ -502,7 +501,7 @@ class GraftAnimTest(unittest.TestCase):
 
 
 class GraftChainTest(unittest.TestCase):
-    """End-to-end graft.run: skin aux entries stay relative to the submesh bone window."""
+    """graft.run 端到端：skin aux 条目保持相对子网格骨窗。"""
 
     @staticmethod
     def _vertex(pos, weights, bones):
@@ -831,7 +830,7 @@ def _repair_m2_bytes(
     total_size=0x340,
     magic=b"MD20",
 ):
-    """Synthetic MD20 v264 with the header fields repair_anim_stand reads."""
+    """带 repair_anim_stand 所读头部字段的合成 MD20 v264。"""
     lookup_count = len(lookup)
     lookup_offset = 0x1C0 if lookup_count else 0
     data = bytearray(total_size)

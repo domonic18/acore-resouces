@@ -1,4 +1,4 @@
-"""Parse a .skin file into raw tables, append graft groups, serialize back in the same order."""
+"""把 .skin 文件解析为原始表，追加嫁接组，再按相同顺序序列化回去。"""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ def batch_fields(rec: bytes) -> tuple[int, ...]:
 
 
 def trail_index(batches: list[bytes], batch_idx: int) -> int:
-    """Trailing-array entry for a batch: one per batch without BATCH_FLAG_NO_TRAIL, in order."""
+    """批次对应的尾部数组条目：按顺序每个不带 BATCH_FLAG_NO_TRAIL 的批次一个。"""
     return sum(1 for b in batches[:batch_idx] if not (batch_fields(b)[0] & BATCH_FLAG_NO_TRAIL))
 
 
