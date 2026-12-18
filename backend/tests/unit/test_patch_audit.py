@@ -89,9 +89,7 @@ def test_write_audit_report_shape(audit_dirs: Path) -> None:
         }
     ]
 
-    path = audit_report.write_audit_report(
-        ctxs, dbc_records, sql_entries, manifest, "20260101_120000"
-    )
+    path = audit_report.write_audit_report(ctxs, dbc_records, sql_entries, manifest)
 
     assert path == audit_dirs / "reports" / "20260101_120000" / "audit-report.json"
     data = json.loads(path.read_text(encoding="utf-8"))
@@ -109,9 +107,7 @@ def test_write_audit_report_shape(audit_dirs: Path) -> None:
 
 def test_write_audit_report_dry_run_no_write(audit_dirs: Path) -> None:
     """dry_run 只返回路径不落盘。"""
-    path = audit_report.write_audit_report(
-        [], [], [], _sample_manifest(), "20260101_120000", dry_run=True
-    )
+    path = audit_report.write_audit_report([], [], [], _sample_manifest(), dry_run=True)
     assert not path.exists()
 
 
@@ -143,7 +139,7 @@ def test_write_audit_report_diff_vs_previous_batch(audit_dirs: Path) -> None:
         ],
     }
     path = audit_report.write_audit_report(
-        [_StubCtx("mount_0003", _stub_mount())], [], [], manifest, "20260101_120000"
+        [_StubCtx("mount_0003", _stub_mount())], [], [], manifest
     )
     data = json.loads(path.read_text(encoding="utf-8"))
     diff = data["mpq"]["diff"]

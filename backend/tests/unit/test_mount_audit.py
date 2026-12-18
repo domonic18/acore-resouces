@@ -8,6 +8,8 @@ from pathlib import Path
 import pytest
 
 from app.audit import mount as mount_audit
+from app.audit import mount_assets
+from app.audit.issues import SEVERITY_WARNING
 from app.schemas.resource import Mount
 
 
@@ -96,7 +98,7 @@ def model_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     sources = tmp_path / "sources" / "mounts"
     sources.mkdir(parents=True)
     monkeypatch.setattr(
-        mount_audit, "resolve_resource_dir", lambda resource_type, folder: sources / folder
+        mount_assets, "resolve_resource_dir", lambda resource_type, folder: sources / folder
     )
     return sources
 
@@ -144,7 +146,7 @@ def test_unused_empty_type0_texture_is_warning(model_dir: Path) -> None:
     result = _audit(_make_mount("demo", "creature\\demo\\demo.m2"))
     empty = [issue for issue in result.issues if issue.code == "texture_name_empty"]
     assert len(empty) == 1
-    assert empty[0].severity == mount_audit.SEVERITY_WARNING
+    assert empty[0].severity == SEVERITY_WARNING
 
 
 def test_missing_texture_file_is_error(model_dir: Path) -> None:

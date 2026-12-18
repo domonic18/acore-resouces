@@ -46,7 +46,7 @@ def load_release_resources(resource_types: Sequence[str] | None = None) -> list[
 
 
 def lineup_job_id(resource: Resource) -> str:
-    """阵容 job id 与 exporter._build_job_id 同口径。"""
+    """阵容 job id 与 exporter.jobs._build_job_id 同口径。"""
     return f"{resource.resource_type}_{resource.id:04d}"
 
 

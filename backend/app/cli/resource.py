@@ -175,7 +175,7 @@ def import_cmd(
     id: int | None = typer.Option(None, "--id", help="资源 ID（默认自动分配 max+1）"),
     yes: bool = typer.Option(False, "--yes", "-y", help="跳过确认"),
 ) -> None:
-    """导入模型目录 / zip 包：预检通过后生成登记草稿 YAML（execute 语义=写入）。"""
+    """导入模型目录 / zip 包：预检通过后生成登记草稿（确认后写入 YAML）。"""
     if type not in TYPE_MAP:
         console.print(f"[red]未知资源类型：{type}（可选 mount/pet/npc）[/red]")
         raise typer.Exit(1)

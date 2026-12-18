@@ -9,6 +9,7 @@ from app.patches.icon_infra import (
     ICON_INFRA_DBC_FILES,
     MPQ_DBC_DIR,
     MPQ_ICON_DIR,
+    IconSources,
     collect_referenced_icon_names,
     stage_icon_infrastructure,
 )
@@ -134,10 +135,12 @@ class TestStageIconInfrastructure:
         result = stage_icon_infrastructure(
             staging,
             mounts,
-            dbc_dir=dbc_dir,
-            icon_lookup=lambda name: lib_icon if name == "inv_brontosaurusmount" else None,
-            spell_icon_names=SPELL_ICONS,
-            item_display_icons=ITEM_ICONS,
+            sources=IconSources(
+                dbc_dir=dbc_dir,
+                icon_lookup=lambda name: lib_icon if name == "inv_brontosaurusmount" else None,
+                spell_icon_names=SPELL_ICONS,
+                item_display_icons=ITEM_ICONS,
+            ),
         )
 
         assert (staging / MPQ_DBC_DIR / "SpellIcon.dbc").read_bytes() == b"DBC"
@@ -160,10 +163,12 @@ class TestStageIconInfrastructure:
         result = stage_icon_infrastructure(
             staging,
             mounts,
-            dbc_dir=dbc_dir,
-            icon_lookup=lambda _name: None,
-            spell_icon_names=SPELL_ICONS,
-            item_display_icons=ITEM_ICONS,
+            sources=IconSources(
+                dbc_dir=dbc_dir,
+                icon_lookup=lambda _name: None,
+                spell_icon_names=SPELL_ICONS,
+                item_display_icons=ITEM_ICONS,
+            ),
         )
         assert result["icons"] == []
         assert result["missing"][0]["source"] == "Interface/icons/inv_brontosaurusmount.blp"
@@ -181,10 +186,12 @@ class TestStageIconInfrastructure:
         result = stage_icon_infrastructure(
             staging,
             mounts,
-            dbc_dir=dbc_dir,
-            icon_lookup=lambda _name: None,
-            spell_icon_names={},
-            item_display_icons={},
+            sources=IconSources(
+                dbc_dir=dbc_dir,
+                icon_lookup=lambda _name: None,
+                spell_icon_names={},
+                item_display_icons={},
+            ),
         )
         assert MPQ_DBC_DIR / "SpellIcon.dbc" in result["dbc"]
         missing_sources = {entry["source"] for entry in result["missing"]}
@@ -243,10 +250,12 @@ class TestStageIconInfrastructureClientScope:
         result = stage_icon_infrastructure(
             staging,
             mounts,
-            dbc_dir=tmp_path / "dbc-src",
-            icon_lookup=lambda name: lib_icon if name == "inv_brontosaurusmount" else None,
-            spell_icon_names=SPELL_ICONS,
-            item_display_icons=ITEM_ICONS,
+            sources=IconSources(
+                dbc_dir=tmp_path / "dbc-src",
+                icon_lookup=lambda name: lib_icon if name == "inv_brontosaurusmount" else None,
+                spell_icon_names=SPELL_ICONS,
+                item_display_icons=ITEM_ICONS,
+            ),
             client_state=client_state,
         )
 
@@ -264,10 +273,12 @@ class TestStageIconInfrastructureClientScope:
         result = stage_icon_infrastructure(
             staging,
             mounts,
-            dbc_dir=tmp_path / "dbc-src",
-            icon_lookup=lambda name: lib_icon if name == "inv_brontosaurusmount" else None,
-            spell_icon_names=SPELL_ICONS,
-            item_display_icons=ITEM_ICONS,
+            sources=IconSources(
+                dbc_dir=tmp_path / "dbc-src",
+                icon_lookup=lambda name: lib_icon if name == "inv_brontosaurusmount" else None,
+                spell_icon_names=SPELL_ICONS,
+                item_display_icons=ITEM_ICONS,
+            ),
             client_state=client_state,
         )
 
@@ -285,10 +296,12 @@ class TestStageIconInfrastructureClientScope:
         result = stage_icon_infrastructure(
             staging,
             mounts,
-            dbc_dir=tmp_path / "dbc-src",
-            icon_lookup=lambda _name: None,
-            spell_icon_names=SPELL_ICONS,
-            item_display_icons=ITEM_ICONS,
+            sources=IconSources(
+                dbc_dir=tmp_path / "dbc-src",
+                icon_lookup=lambda _name: None,
+                spell_icon_names=SPELL_ICONS,
+                item_display_icons=ITEM_ICONS,
+            ),
             client_state=client_state,
         )
 

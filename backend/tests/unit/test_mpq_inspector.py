@@ -150,8 +150,8 @@ class TestListFiles:
         )
         calls: list[list[str]] = []
         monkeypatch.setattr(
-            mpq_inspector,
-            "_run_mpqcli",
+            mpq_inspector.listing,
+            "run_mpqcli",
             lambda args: calls.append(args) or subprocess.CompletedProcess([], 0, "", ""),
         )
 
@@ -169,8 +169,8 @@ class TestListFiles:
         _make_archive(env["dist"], "b9", "patch-zhCN-4.mpq")
         _write_manifest(env["dist"], "b9", {"files": [{"path": "x.dbc"}]})
         monkeypatch.setattr(
-            mpq_inspector,
-            "_run_mpqcli",
+            mpq_inspector.listing,
+            "run_mpqcli",
             lambda args: subprocess.CompletedProcess([], 0, "", ""),
         )
 
@@ -183,8 +183,8 @@ class TestListFiles:
         _make_archive(env["mpq"], "b2")
         (env["mpq"] / "b2" / "listfile.txt").write_text("a.txt\nb.txt\n", encoding="utf-8")
         monkeypatch.setattr(
-            mpq_inspector,
-            "_run_mpqcli",
+            mpq_inspector.listing,
+            "run_mpqcli",
             lambda args: subprocess.CompletedProcess(
                 [], 0, "a.txt\nb.txt\n" if "-l" in args else "", ""
             ),
@@ -200,8 +200,8 @@ class TestListFiles:
     ) -> None:
         _make_archive(env["mpq"], "b3")
         monkeypatch.setattr(
-            mpq_inspector,
-            "_run_mpqcli",
+            mpq_inspector.listing,
+            "run_mpqcli",
             lambda args: subprocess.CompletedProcess([], 0, "x/y.dbc\nx/z.lua\n", ""),
         )
 
@@ -215,8 +215,8 @@ class TestListFiles:
     ) -> None:
         _make_archive(env["mpq"], "b4")
         monkeypatch.setattr(
-            mpq_inspector,
-            "_run_mpqcli",
+            mpq_inspector.listing,
+            "run_mpqcli",
             lambda args: subprocess.CompletedProcess([], 0, "", ""),
         )
 
@@ -317,7 +317,7 @@ class TestExtractAndPreview:
             counter["n"] += 1
             return self._fake_extract(env["cache"])(args)
 
-        monkeypatch.setattr(mpq_inspector, "_run_mpqcli", _run)
+        monkeypatch.setattr(mpq_inspector.extract, "run_mpqcli", _run)
 
         first = mpq_inspector.extract_file("mpq/b8/patch-mounts.mpq", "DBFilesClient/Mount.dbc")
         second = mpq_inspector.extract_file("mpq/b8/patch-mounts.mpq", "DBFilesClient/Mount.dbc")
@@ -331,8 +331,8 @@ class TestExtractAndPreview:
     ) -> None:
         _make_archive(env["mpq"], "b9")
         monkeypatch.setattr(
-            mpq_inspector,
-            "_run_mpqcli",
+            mpq_inspector.extract,
+            "run_mpqcli",
             lambda args: subprocess.CompletedProcess([], 0, "", ""),
         )
         with pytest.raises(mpq_inspector.MpqFileNotFoundError):
@@ -351,7 +351,7 @@ class TestExtractAndPreview:
             target.write_bytes("中文内容".encode())
             return subprocess.CompletedProcess([], 0, "", "")
 
-        monkeypatch.setattr(mpq_inspector, "_run_mpqcli", _run)
+        monkeypatch.setattr(mpq_inspector.extract, "run_mpqcli", _run)
 
         result = mpq_inspector.read_file_preview("mpq/b10/patch-mounts.mpq", "notes.txt")
 
@@ -372,7 +372,7 @@ class TestExtractAndPreview:
             target.write_bytes(b"\x00\x01")
             return subprocess.CompletedProcess([], 0, "", "")
 
-        monkeypatch.setattr(mpq_inspector, "_run_mpqcli", _run)
+        monkeypatch.setattr(mpq_inspector.extract, "run_mpqcli", _run)
 
         for inner, kind in (
             ("Interface/Icons/a.blp", "blp"),
@@ -397,7 +397,7 @@ class TestExtractAndPreview:
             target.write_bytes(b"a" * big)
             return subprocess.CompletedProcess([], 0, "", "")
 
-        monkeypatch.setattr(mpq_inspector, "_run_mpqcli", _run)
+        monkeypatch.setattr(mpq_inspector.extract, "run_mpqcli", _run)
 
         result = mpq_inspector.read_file_preview("mpq/b12/patch-mounts.mpq", "huge.txt")
         assert result["kind"] == "binary"
@@ -409,8 +409,8 @@ class TestRunMpqcli:
     ) -> None:
         _make_archive(env["mpq"], "b13")
         monkeypatch.setattr(
-            mpq_inspector,
-            "_run_mpqcli",
+            mpq_inspector.listing,
+            "run_mpqcli",
             lambda args: subprocess.CompletedProcess([], 2, "", "boom"),
         )
         with pytest.raises(mpq_inspector.MpqInspectionError, match="boom"):
@@ -419,8 +419,8 @@ class TestRunMpqcli:
     def test_info_parsing(self, env: dict[str, Path], monkeypatch: pytest.MonkeyPatch) -> None:
         _make_archive(env["mpq"], "b14")
         monkeypatch.setattr(
-            mpq_inspector,
-            "_run_mpqcli",
+            mpq_inspector.listing,
+            "run_mpqcli",
             lambda args: subprocess.CompletedProcess(
                 [],
                 0,

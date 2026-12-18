@@ -26,7 +26,7 @@ from app.core.config import settings
 from app.core.json_io import load_json, save_json
 from app.schemas.patch import BatchMode, PatchJobStatus
 
-# 与 app.patches.exporter._build_job_id 的产出一致：{resource_type}_{id:04d}
+# 与 app.patches.exporter.jobs._build_job_id 的产出一致：{resource_type}_{id:04d}
 JOB_ID_PATTERN = re.compile(r"^[a-z]+_\d{4}$")
 JOB_STATUSES: frozenset[str] = frozenset({"requested", "generated", "applied", "failed"})
 JOB_JSON = "job.json"

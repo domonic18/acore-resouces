@@ -17,7 +17,9 @@ from app.core.config import settings
 BATCH_NAME_PATTERN = re.compile(r"^\d{8}_\d{6}$")
 # 构建产物（workspace/mpq/{批次}/）与正式补丁（publish 后的 dist 批次）的文件名
 BUILD_PATCH_GLOB = "patch-*.mpq"
-PUBLISHED_PATCH_GLOB = "patch-zhCN-*.mpq"
+# 正式补丁文件名 patch-zhCN-{N}.mpq（客户端按 locale 目录 + 编号加载）
+PUBLISHED_PATCH_PREFIX = "patch-zhCN-"
+PUBLISHED_PATCH_GLOB = f"{PUBLISHED_PATCH_PREFIX}*.mpq"
 # 构建产物 MPQ 文件名：manifest / readme / 批次清单 / 审计共用同一约定。
 MPQ_FILENAME = "patch-mounts.mpq"
 

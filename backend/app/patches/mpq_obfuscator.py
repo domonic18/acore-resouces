@@ -93,7 +93,7 @@ def obfuscate_archive(rel: str) -> dict[str, Any]:
         MpqObfuscationError: dist 档案、缺 manifest、已混淆或 mpqcli 失败。
         mpq_inspector.MpqArchiveNotFoundError: 档案不存在或越界。
     """
-    path = mpq_inspector._resolve_archive(rel)
+    path = mpq_inspector.resolve_archive(rel)
     source = rel.replace("\\", "/").strip("/").split("/")[0]
     if source == "dist":
         # 发布是移动语义：上架后构建侧批次已清空，dist 里的 MPQ 是唯一产物，

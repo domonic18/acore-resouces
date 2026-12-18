@@ -28,6 +28,7 @@ import logging
 import shutil
 import time
 from collections.abc import Callable
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -35,7 +36,8 @@ from app.core import paths
 from app.core.config import settings
 from app.core.path_display import project_abs, project_rel
 from app.patches import lineup, store
-from app.patches.publisher import SUPERSEDED_RETAIN, is_batch_published
+from app.patches.publisher import is_batch_published
+from app.patches.superseded import SUPERSEDED_RETAIN
 from app.schemas.patch import PatchJobStatus
 
 logger = logging.getLogger(__name__)
@@ -107,15 +109,6 @@ def _protected_latest(keep_latest: int) -> set[str]:
         if not is_batch_published(d, paths.dist_dir()) and not _is_production_batch(d)
     ]
     return {d.name for d in pending[-keep_latest:]}
-
-
-def _archived_report_guard() -> dict[str, bool]:
-    """归档批次的报告一律保留（供构建收尾的自动修剪用）。
-
-    归档相关的删除只由 ``patch clean`` 按留存数执行。构建收尾修剪若把
-    回滚保留批次的报告当「未发布批次」删掉，回滚点就失去校验依据。
-    """
-    return {d.name: True for d in paths.batch_dirs(paths.dist_superseded_dir())}
 
 
 def _job_status(job_dir: Path) -> PatchJobStatus | None:
@@ -314,7 +307,7 @@ def clean_workspace(
     """
     cutoff: float | None = None
     if older_than_days is not None:
-        cutoff = time.time() - older_than_days * 86400
+        cutoff = time.time() - older_than_days * timedelta(days=1).total_seconds()
 
     targets: list[dict[str, Any]] = []
     skipped: list[dict[str, Any]] = []
@@ -376,7 +369,9 @@ def prune_build_batches(
     if keep_latest <= 0:
         return []
     protected = {current_batch} | _protected_latest(keep_latest)
-    guard = _archived_report_guard()
+    # 归档批次的报告一律保留：归档相关的删除只由 ``patch clean`` 按留存数执行，
+    # 构建收尾修剪若删掉回滚保留批次的报告，回滚点就失去校验依据
+    guard = {d.name: True for d in paths.batch_dirs(paths.dist_superseded_dir())}
     targets: list[dict[str, Any]] = []
     for parent, superseded in (
         (paths.reports_dir(), guard),

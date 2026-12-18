@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from app.core import paths
+from app.patches.constants import MAX_LOADABLE_PATCH_NUMBER
 from app.patches.store import PatchStoreError, load_batch_manifest
 
 # PATCH-able 元数据字段（changelog 真相源是 changelog.md 文件）
@@ -253,7 +254,9 @@ def resolve_download(path: str) -> Path:
 # 供测试客户端下载验证；转正（publish）后才进入 dist 对玩家可见。
 DEBUG_MPQ_FILENAME = "patch-mounts.mpq"
 # 下载时可选的保存名：必须是客户端会加载的编号槽位（1-9）
-DEBUG_SAVE_NAME_RE = re.compile(r"^patch-zhCN-[1-9]\.mpq$")
+DEBUG_SAVE_NAME_RE = re.compile(
+    rf"^{re.escape(paths.PUBLISHED_PATCH_PREFIX)}[1-{MAX_LOADABLE_PATCH_NUMBER}]\.mpq$"
+)
 
 
 def list_debug_batches() -> list[dict[str, Any]]:

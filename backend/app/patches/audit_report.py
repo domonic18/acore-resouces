@@ -53,7 +53,6 @@ def write_audit_report(
     dbc_records: list[dict[str, Any]],
     sql_entries: list[dict[str, Any]],
     manifest: dict[str, Any],
-    batch: str,
     dry_run: bool = False,
 ) -> Path:
     """组装并写入批次级审计报告。
@@ -62,13 +61,13 @@ def write_audit_report(
         contexts: 本次构建的任务上下文。
         dbc_records: apply_dbc_operations 捕获的字段级变更记录。
         sql_entries: 每任务的 SQL 计划与落盘状态。
-        manifest: build_mpq 生成的批次清单。
-        batch: 批次时间戳（YYYYMMDD_HHMMSS）。
+        manifest: build_mpq 生成的批次清单（报告按其 ``batch`` 字段归档）。
         dry_run: 为 True 时只返回路径，不落盘。
 
     Returns:
         审计报告路径。
     """
+    batch = str(manifest["batch"])
     report_path = paths.reports_dir() / batch / "audit-report.json"
     if dry_run:
         return report_path
@@ -90,7 +89,7 @@ def write_audit_report(
         "dbc": dbc_records,
         "sql": sql_entries,
         "mpq": {
-            "batch": manifest.get("batch", batch),
+            "batch": batch,
             "path": manifest.get("mpq", MPQ_FILENAME),
             "obfuscation": manifest.get("obfuscation", "none"),
             "file_count": len(files),

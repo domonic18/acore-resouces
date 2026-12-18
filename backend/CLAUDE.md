@@ -80,16 +80,16 @@ def resolve_texture_files(
 ### 后端包布局
 
 - `core/`：横切基础 —— `config.py`、`json_io.py`、`errors.py`（`AppError` 基类）、`paths.py`（工作区/发布区路径与批次命名单一来源）、`path_display.py`。
-- `dbc/`（叶子）：`registry.py`（DBC 表注册表）、`reader.py`、`query.py`、`annotation.py`、`constants.py`（`CUSTOM_ITEM_MIN_ENTRY` 等，`Item.dbc` 自定义段下界唯一真相源）。
+- `dbc/`（叶子）：`registry.py`（DBC 表注册表）、`reader.py`、`query.py`、`record_filter.py`（记录查询单字段过滤）、`annotation.py`、`constants.py`（`CUSTOM_ITEM_MIN_ENTRY`、`DBC_ARCHIVE_DIR`，`Item.dbc` 自定义段下界唯一真相源）。
 - `preview/`：`.m2`/`.blp` 解析与模型/贴图预览（含 `texture_variations.py` 贴图替换槽映射）；不依赖任何业务域。
 - `resources/`：`store.py`（YAML 主存储）、`repository.py`（SQLite 查询缓存）、`update.py`、`validation.py`、`importer.py`、`import_check.py`、`changelog.py`、`asset_closure.py`。
-- `patches/`：补丁域 —— `store.py`（任务/批次索引）、`errors.py`、`context.py`（`JobContext` 与 job 发现）、`plans.py`、`artifacts.py`、`batches.py`、`lineup.py`、`publisher.py`、`dist_site.py`、`workspace_cleaner.py`、`sql_parsing.py`、`build_log.py`、`audit_report.py`、`icon_infra.py`、`mpq_inspector.py`、`mpq_obfuscator.py`；子包 `exporter/`（DBC/SQL 计划与 job CRUD）、`mount_builder/`（坐骑补丁构建，包内 `_*.py` 只经 `__init__` 门面）、`db_applier/`、`dbc_merge/`、`client_state/`。
-- `audit/`：审计域（只读组合资源与补丁状态）—— `mount.py`、`mount_view.py`、`mount_flow.py`、`patch.py`、`compare.py`、`reports.py`。
+- `patches/`：补丁域 —— `store.py`（任务/批次索引）、`errors.py`（领域异常）、`context.py`（`JobContext` 与 job 发现）、`constants.py`（`SqlTable` 表名与 DELETE 定位列、正式补丁槽位编号）、`plans.py`、`artifacts.py`、`batches.py`、`lineup.py`、`publisher.py` + `superseded.py` / `preservation.py` / `publish_baseline.py`（旧批次归档 / 行保全校验 / 基线快照收尾）、`dist_site.py`、`workspace_cleaner.py`、`sql_parsing.py`、`build_log.py`、`audit_report.py`、`icon_infra.py`、`mpq_obfuscator.py`；子包 `exporter/`（`templates.py` 字段模板、`dbc_plan.py` / `vehicle_plan.py` / `sql_plan.py` 计划生成、`jobs.py` job CRUD、`assets.py` / `zero_ref.py` 资产快照与除零扫描）、`mount_builder/`（坐骑补丁构建，包内 `_*.py` 只经 `__init__` 门面）、`mpq_inspector/`（`archives.py` / `listing.py` / `extract.py`）、`db_applier/`、`dbc_merge/`、`client_state/`。
+- `audit/`：审计域（只读组合资源与补丁状态）—— 坐骑静态审计 `mount.py` + `issues.py` / `mount_dbc.py` / `mount_textures.py` / `mount_assets.py`、`mount_view.py`、`mount_flow.py`、`patch.py`（审计报告读取）、`compare.py`、`reports.py`（校验报告读取）。
 - `auth/`：`service.py`（自建账号）、`throttle.py`（登录限流）、`security.py`（JWT 中间件）。
 - `ai/`：`service.py`（LLM 配置）。
-- `wowhead/`：`wowhead.py`、`jobs.py`；`wago/`：`client.py`、`models.py`。
+- `wowhead/`：`wowhead/`（包：`browser.py` / `urls.py` / `extractors.py` / `mount.py` / `pet.py` / `npc.py`）、`jobs.py`；`wago/`：`client.py`、`models.py`。
 - `api/`：薄路由；`get_db` / `get_current_user` / `require_admin` 一律经 `api/deps.py` 再导出，路由禁止直接 import `app.db`。
-- `cli/`：Typer 命令；`db/`、`models/`、`schemas/`：会话、ORM、Pydantic 模型。
+- `cli/`：Typer 命令（`patch/` 为子包：`lifecycle.py` export/build/publish、`release.py` lineup/status/db-apply、`jobs.py`、`workspace.py`）；`db/`、`models/`、`schemas/`：会话、ORM、Pydantic 模型。
 - 分层依赖单向（`api > audit > patches > resources > 领域叶子 > 基础`），由 `uv run lint-imports` 守卫，全貌见根目录 `docs/arch/07` §1.2。
 
 ### 数据存储分层

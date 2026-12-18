@@ -26,7 +26,7 @@ from app.core.json_io import save_json
 from app.core.path_display import project_rel
 from app.core.paths import sql_mounts_dir
 from app.patches.audit_report import write_audit_report
-from app.patches.build_log import log, phase, progress
+from app.patches.build_log import log
 from app.patches.context import JobContext, context_from_resource, ensure_sql_symlink
 from app.patches.errors import DbcConflictError, ReleasePreflightError
 from app.patches.exporter import create_patch_job
@@ -41,7 +41,7 @@ from app.resources import changelog
 from app.schemas.resource import Resource
 
 from ._dbc import apply_dbc_operations, check_conflicts, collect_dbc_operations
-from ._mpq import build_mpq
+from ._mpq import MpqBuildRequest, build_mpq
 from ._prune import (
     PRUNE_MIN_IDS,
     PrunePlan,
@@ -51,7 +51,12 @@ from ._prune import (
     plan_module_cleanup,
     publisher_table_ids,
 )
-from ._reports import prune_old_builds, update_job_records, write_validation_report
+from ._reports import (
+    BatchArtifacts,
+    prune_old_builds,
+    update_job_records,
+    write_validation_report,
+)
 from ._sql import generate_sql
 
 _WRITTEN_STATUSES = ("written", "tombstone")
@@ -104,23 +109,17 @@ def _collect_and_check(
 
 def _plan_contexts(lineup: list[Resource]) -> list[JobContext]:
     """只读：按阵容现场构建计划，不建任务目录。"""
-    contexts: list[JobContext] = []
-    progress(0, len(lineup), None)
-    for index, resource in enumerate(lineup, start=1):
-        progress(index, len(lineup), lineup_job_id(resource))
-        contexts.append(
-            context_from_resource(resource, settings.patch_jobs_dir / lineup_job_id(resource))
-        )
-    return contexts
+    return [
+        context_from_resource(resource, settings.patch_jobs_dir / lineup_job_id(resource))
+        for resource in lineup
+    ]
 
 
 def _build_contexts(lineup: list[Resource]) -> list[JobContext]:
     """逐只创建/刷新任务（幂等，保留既有状态与产物登记）后现场构建计划。"""
     contexts: list[JobContext] = []
-    progress(0, len(lineup), None)
-    for index, resource in enumerate(lineup, start=1):
+    for resource in lineup:
         job_id = lineup_job_id(resource)
-        progress(index, len(lineup), job_id)
         create_patch_job(resource.resource_type, resource.id)
         contexts.append(context_from_resource(resource, settings.patch_jobs_dir / job_id))
     return contexts
@@ -159,7 +158,6 @@ def _generate_module_sql(
 def _plan_only(
     snapshot: LineupSnapshot, non_lineup: list[Resource], shrink: list[str], obfuscation: str
 ) -> dict[str, Any]:
-    phase("plan")
     log("试运行：只算计划，不建任务、不改 DBC / SQL / 模块目录 / MPQ。")
     lineup = list(snapshot.resources)
     contexts = _plan_contexts(lineup)
@@ -224,11 +222,9 @@ def _write_lineup_dbc(
     Returns:
         (DBC 审计记录, 修剪计划, {表名: 实际删除行数})。
     """
-    phase("apply_dbc")
     log("写入阵容 DBC 行（已有记录按计划重写）...")
     dbc_audit = apply_dbc_operations(grouped_ops, force=True)
 
-    phase("prune")
     log("修剪非阵容 DBC 行...")
     prune_plan = compute_prune_plan(
         lineup, non_lineup, publisher=publisher_table_ids(PRUNE_MIN_IDS)
@@ -249,7 +245,6 @@ def _run_release(
     lineup = list(snapshot.resources)
     all_resources = lineup + non_lineup
 
-    phase("jobs")
     log(f"创建/刷新 {len(lineup)} 个阵容任务并现场构建计划...")
     contexts = _build_contexts(lineup)
     grouped_ops = _collect_and_check(contexts)
@@ -257,35 +252,32 @@ def _run_release(
 
     dbc_audit, prune_plan, pruned = _write_lineup_dbc(lineup, non_lineup, grouped_ops)
 
-    phase("module_cleanup")
     log("模块 mounts/ 目录分流（目录集合 == 阵容）...")
     ensure_sql_symlink()
     cleanup_plan = plan_module_cleanup(sql_mounts_dir(), lineup, all_resources)
     cleanup_result = apply_module_cleanup(cleanup_plan)
     log(f"  {cleanup_result}\n")
 
-    phase("gen_sql")
     log("生成模块 SQL...")
     sql_files, sql_entries, sql_summary = _generate_module_sql(contexts, dry_run=False)
     for entry in sql_summary["files"]:
         log(f"  [{entry['status']}] {entry['path']}")
     log()
 
-    phase("build_mpq")
     log("构建 production MPQ...")
     retired_auto = prune_plan.retired_auto
-    mpq_path, job_assets, manifest = build_mpq(
-        contexts,
-        sql_files,
-        obfuscation=obfuscation,
+    request = MpqBuildRequest(
+        contexts=contexts,
+        sql_files=sql_files,
         mode="production",
+        obfuscation=obfuscation,
         manifest_extra={"retired_auto": retired_auto, "lineup_shrink": shrink},
         retired_auto=retired_auto,
     )
+    mpq_path, job_assets, manifest = build_mpq(request)
     batch = mpq_path.parent.name
     log(f"  {mpq_path}\n")
 
-    phase("report")
     log("生成校验报告...")
     report_path = write_validation_report(contexts, job_assets, batch)
     changelog_path = mpq_path.parent / "changelog.md"
@@ -294,11 +286,10 @@ def _run_release(
         mpq_path.parent, changelog.build_context(contexts, sql_files, manifest, report_path)
     )
     log("生成审计报告...")
-    audit_path = write_audit_report(contexts, dbc_audit, sql_entries, manifest, batch)
+    audit_path = write_audit_report(contexts, dbc_audit, sql_entries, manifest)
 
-    phase("finalize")
     log("更新任务状态与发布报告...")
-    update_job_records(contexts, sql_files, mpq_path, report_path, audit_path)
+    update_job_records(contexts, sql_files, BatchArtifacts(mpq_path, report_path, audit_path))
     job_ids = [ctx.job_id for ctx in contexts]
     report = {
         "generated_at": datetime.now(UTC).isoformat(),
@@ -363,7 +354,6 @@ def run_release_pipeline(
         ReleasePreflightError: 现役补丁含非阵容 job 且未确认收缩（零写入）。
         DbcConflictError: 阵容内 DBC ID 冲突。
     """
-    phase("lineup")
     resources = _load_resources()
     snapshot = derive_lineup(resources)
     _log_lineup(snapshot, len(resources))

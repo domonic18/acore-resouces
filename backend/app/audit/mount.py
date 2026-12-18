@@ -5,11 +5,11 @@
 
 三层检查：
 
-1. **DBC 闭包**：YAML 声明的 CreatureModelData / CreatureDisplayInfo 行是否真实
-   存在于 data/wow-dbc 的 DBC 文件中，且 ModelName / ModelID / TextureVariation
-   与 YAML 一致——DBC 是客户端实际读取的内容，YAML 只是真相源。
-2. **资源闭包**：模型目录、.m2 模型文件、.skin 文件是否就位。
-3. **贴图闭包**：M2 贴图表中两类引用的 .blp 是否都能解析到：
+1. **DBC 闭包**（``mount_dbc``）：YAML 声明的 CreatureModelData / CreatureDisplayInfo
+   行是否真实存在于 data/wow-dbc 的 DBC 文件中，且 ModelName / ModelID /
+   TextureVariation 与 YAML 一致——DBC 是客户端实际读取的内容，YAML 只是真相源。
+2. **资源闭包**（``mount_assets``）：模型目录、.m2 模型文件、.skin 文件是否就位。
+3. **贴图闭包**（``mount_textures``）：M2 贴图表中两类引用的 .blp 是否都能解析到：
    - type 0：硬编码路径，文件名被清零或文件不在模型目录 → 必白模；
    - type 11/12/13：TextureVariation_1/2/3 替换槽，槽位为空或对应 .blp
      不在模型目录 → 替换槽失效，同样白模。
@@ -20,57 +20,28 @@
 
 from __future__ import annotations
 
-import logging
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from app.core.config import settings
-from app.dbc.reader import DbcFileNotFoundError, DbcUnreadableError, query_records
-from app.preview.asset_resolver import resolve_resource_dir
-from app.preview.m2_reader import M2Metadata, read_m2_metadata, read_skin_texture_usage
-from app.preview.model_paths import (
-    MPQ_CREATURE_ROOT,
-)
-from app.preview.model_paths import (
-    build_file_index as _build_file_index,
-)
-from app.preview.model_paths import (
-    resolve_model_file as _resolve_model_file,
-)
-from app.preview.model_paths import (
-    split_mpq_path as _split_mpq_path,
-)
-from app.preview.texture_variations import (
-    TEXTURE_VARIATION_DBC_FIELDS,
-    TEXTURE_VARIATION_FIELDS,
-    TEXTURE_VARIATION_SLOTS,
-)
+from app.audit.issues import SEVERITY_ERROR, AuditIssue
+from app.audit.mount_assets import audit_assets
+from app.audit.mount_dbc import DbcLookup
+from app.preview.texture_variations import TEXTURE_VARIATION_FIELDS
 from app.schemas.resource import Mount
-
-logger = logging.getLogger(__name__)
-
-SEVERITY_ERROR = "error"
-SEVERITY_WARNING = "warning"
-
-
-@dataclass(frozen=True)
-class AuditIssue:
-    """单条审计问题。"""
-
-    severity: str
-    code: str
-    message: str
-
-    @property
-    def is_error(self) -> bool:
-        """是否为阻断性问题。"""
-        return self.severity == SEVERITY_ERROR
 
 
 @dataclass
 class MountAuditResult:
-    """单个坐骑的审计结果。"""
+    """单个坐骑的审计结果。
+
+    Attributes:
+        resource_id: 坐骑 ID。
+        model_folder: 资源目录名。
+        model_name: YAML 声明的模型名。
+        texture_variations: YAML 声明的替换贴图三元组（外观指纹）。
+        issues: 审计发现的问题。
+    """
 
     resource_id: int
     model_folder: str
@@ -111,378 +82,6 @@ class MountAuditReport:
         return [result for result in self.results if result.errors]
 
 
-class DbcLookup:
-    """DBC 记录查询缓存。
-
-    CreatureModelData / CreatureDisplayInfo 体积不大，整表载入后按 ID 建索引，
-    避免批量审计时反复解析同一文件。
-    """
-
-    def __init__(self) -> None:
-        self._indexes: dict[str, dict[int, dict[str, Any]]] = {}
-        self._unavailable: set[str] = set()
-
-    def get(self, dbc_file: str, record_id: int | None) -> dict[str, Any] | None:
-        """按 ID 取记录；DBC 缺失或记录不存在时返回 None。"""
-        if not record_id or record_id <= 0:
-            return None
-        index = self._indexes.get(dbc_file)
-        if index is None:
-            if dbc_file in self._unavailable:
-                return None
-            index = self._build_index(dbc_file)
-            if index is None:
-                self._unavailable.add(dbc_file)
-                return None
-            self._indexes[dbc_file] = index
-        return index.get(record_id)
-
-    def _build_index(self, dbc_file: str) -> dict[int, dict[str, Any]] | None:
-        """载入整表并按 ID 建索引；文件缺失时返回 None。"""
-        try:
-            result = query_records(dbc_file, page_size=1)
-        except (DbcFileNotFoundError, DbcUnreadableError) as exc:
-            logger.warning("DBC 不可用，跳过相关校验：%s（%s）", dbc_file, exc)
-            return None
-
-        index: dict[int, dict[str, Any]] = {}
-        page = 1
-        total = result["total"]
-        while True:
-            page_result = query_records(dbc_file, page=page, page_size=1000)
-            for item in page_result["items"]:
-                record_id = item.get("ID")
-                if isinstance(record_id, int):
-                    index[record_id] = item
-            if page * page_result["page_size"] >= total:
-                break
-            page += 1
-        return index
-
-
-def _audit_dbc(
-    mount: Mount,
-    lookup: DbcLookup,
-    deployed: bool,
-    issues: list[AuditIssue],
-) -> dict[int, str]:
-    """校验 YAML 声明的 DBC 行，返回各替换槽实际生效的 TextureVariation 值。
-
-    Args:
-        mount: 坐骑资源。
-        lookup: DBC 查询缓存。
-        deployed: 该坐骑是否已生成过上线 SQL——已上线却没有 DBC 行是阻断性
-            问题，尚未上线则只是提示。
-        issues: 问题收集列表。
-
-    Returns:
-        {槽位序号: CreatureDisplayInfo 里的 TextureVariation 值}；DBC 不可用时
-        返回空字典，交由 YAML 值兜底。
-    """
-    cmd = mount.dbc.creature_model_data
-    cdi = mount.dbc.creature_display_info
-    missing_severity = SEVERITY_ERROR if deployed else SEVERITY_WARNING
-
-    cmd_row = lookup.get("CreatureModelData.dbc", cmd.id)
-    if cmd.id and cmd_row is None:
-        issues.append(
-            AuditIssue(
-                missing_severity,
-                "dbc_cmd_missing",
-                f"CreatureModelData.dbc 中不存在 ID={cmd.id}"
-                + (
-                    "（已上线却没有 DBC 行 → 客户端加载不到该模型）" if deployed else "（尚未上线）"
-                ),
-            )
-        )
-    elif cmd_row is not None:
-        dbc_model_name = str(cmd_row.get("ModelName") or "")
-        if cmd.model_name and dbc_model_name.lower() != cmd.model_name.lower():
-            issues.append(
-                AuditIssue(
-                    SEVERITY_ERROR,
-                    "dbc_cmd_model_name_mismatch",
-                    f"CreatureModelData#{cmd.id}.ModelName 与 YAML 不一致："
-                    f"DBC={dbc_model_name!r} YAML={cmd.model_name!r}",
-                )
-            )
-
-    cdi_row = lookup.get("CreatureDisplayInfo.dbc", cdi.id)
-    if cdi.id and cdi_row is None:
-        issues.append(
-            AuditIssue(
-                missing_severity,
-                "dbc_cdi_missing",
-                f"CreatureDisplayInfo.dbc 中不存在 ID={cdi.id}"
-                + (
-                    "（已上线却没有 DBC 行 → 客户端加载不到该外观）" if deployed else "（尚未上线）"
-                ),
-            )
-        )
-
-    if cdi_row is not None:
-        dbc_model_id = cdi_row.get("ModelID")
-        if isinstance(dbc_model_id, int) and cmd.id and dbc_model_id != cmd.id:
-            issues.append(
-                AuditIssue(
-                    SEVERITY_ERROR,
-                    "dbc_cdi_model_id_mismatch",
-                    f"CreatureDisplayInfo#{cdi.id}.ModelID={dbc_model_id} "
-                    f"与 CreatureModelData.ID={cmd.id} 不一致",
-                )
-            )
-        for dbc_field, yaml_field in zip(
-            TEXTURE_VARIATION_DBC_FIELDS, TEXTURE_VARIATION_FIELDS, strict=True
-        ):
-            dbc_value = str(cdi_row.get(dbc_field) or "")
-            yaml_value = str(getattr(cdi, yaml_field, "") or "")
-            if yaml_value and dbc_value.lower() != yaml_value.lower():
-                issues.append(
-                    AuditIssue(
-                        SEVERITY_ERROR,
-                        "dbc_cdi_texture_mismatch",
-                        f"CreatureDisplayInfo#{cdi.id}.{dbc_field} 与 YAML 不一致："
-                        f"DBC={dbc_value!r} YAML={yaml_value!r}",
-                    )
-                )
-
-    variations: dict[int, str] = {}
-    for slot, (dbc_field, yaml_field) in enumerate(
-        zip(TEXTURE_VARIATION_DBC_FIELDS, TEXTURE_VARIATION_FIELDS, strict=True), start=1
-    ):
-        if cdi_row is not None:
-            value = str(cdi_row.get(dbc_field) or "")
-        else:
-            value = str(getattr(cdi, yaml_field, "") or "")
-        if value:
-            variations[slot] = value
-    return variations
-
-
-def _audit_textures(
-    metadata: M2Metadata,
-    mpq_dir: str,
-    variations: dict[int, str],
-    used_textures: set[int],
-    file_index: dict[str, str],
-    issues: list[AuditIssue],
-) -> None:
-    r"""校验 M2 贴图表引用的 .blp 是否都能解析到。
-
-    Args:
-        metadata: M2 元数据。
-        mpq_dir: 模型在 MPQ 内的目录（creature\\<子目录>）。
-        variations: 各替换槽实际生效的 TextureVariation 值。
-        used_textures: 被几何实际引用的贴图下标；空集合表示无法判定。
-        file_index: 模型目录内文件名（小写）→ 实际文件名。
-        issues: 问题收集列表。
-    """
-    for index, texture in enumerate(metadata.textures):
-        unused = bool(used_textures) and index not in used_textures
-        slot = TEXTURE_VARIATION_SLOTS.get(texture.texture_type)
-        if slot is not None:
-            _audit_texture_variation(
-                index,
-                slot,
-                variations.get(slot, ""),
-                texture.filename,
-                mpq_dir,
-                unused,
-                file_index,
-                issues,
-            )
-            continue
-        if texture.texture_type != 0:
-            continue
-        _audit_hardcoded_texture(index, texture.filename, mpq_dir, unused, file_index, issues)
-
-
-def _audit_hardcoded_texture(
-    index: int,
-    filename: str,
-    mpq_dir: str,
-    unused: bool,
-    file_index: dict[str, str],
-    issues: list[AuditIssue],
-) -> None:
-    """校验 type 0（硬编码路径）贴图。"""
-    if not filename.strip():
-        severity = SEVERITY_WARNING if unused else SEVERITY_ERROR
-        suffix = "（当前几何未引用，不影响外观）" if unused else " → 客户端必然渲染成白色"
-        issues.append(
-            AuditIssue(
-                severity,
-                "texture_name_empty",
-                f"TEX[{index}] 是 type 0 硬编码贴图但文件名为空{suffix}",
-            )
-        )
-        return
-
-    texture_dir, texture_file = _split_mpq_path(filename)
-    if texture_dir in ("", MPQ_CREATURE_ROOT) or texture_dir == mpq_dir:
-        if texture_file.lower() not in file_index:
-            severity = SEVERITY_WARNING if unused else SEVERITY_ERROR
-            suffix = "（当前几何未引用，不影响外观）" if unused else " → 白模"
-            issues.append(
-                AuditIssue(
-                    severity,
-                    "texture_file_missing",
-                    f"TEX[{index}] 引用 {filename}，模型目录里没有 {texture_file}{suffix}",
-                )
-            )
-        return
-
-    issues.append(
-        AuditIssue(
-            SEVERITY_WARNING,
-            "texture_external_ref",
-            f"TEX[{index}] 引用了其它目录的贴图 {filename}，本地无法校验是否存在"
-            "（原版客户端资源通常如此）",
-        )
-    )
-
-
-def _audit_texture_variation(
-    index: int,
-    slot: int,
-    variation: str,
-    m2_filename: str,
-    mpq_dir: str,
-    unused: bool,
-    file_index: dict[str, str],
-    issues: list[AuditIssue],
-) -> None:
-    """校验 type 11/12/13（替换槽）贴图。
-
-    客户端优先使用 CreatureDisplayInfo 的 TextureVariation_N；该槽为空时回退到
-    M2 自带的文件名。两者都没有可用贴图才会白模。
-    """
-    if variation.strip():
-        texture_file = variation.replace("\\", "/").split("/")[-1]
-        if texture_file.lower().endswith(".blp"):
-            texture_file = texture_file[:-4]
-        if f"{texture_file}.blp".lower() not in file_index:
-            severity = SEVERITY_WARNING if unused else SEVERITY_ERROR
-            suffix = "（当前几何未引用，不影响外观）" if unused else " → 白模"
-            issues.append(
-                AuditIssue(
-                    severity,
-                    "texture_variation_missing",
-                    f"TEX[{index}] 的 TextureVariation_{slot}={variation} → "
-                    f"模型目录里没有 {texture_file}.blp{suffix}",
-                )
-            )
-        return
-
-    if m2_filename.strip():
-        _audit_hardcoded_texture(index, m2_filename, mpq_dir, unused, file_index, issues)
-        return
-
-    severity = SEVERITY_WARNING if unused else SEVERITY_ERROR
-    suffix = "（当前几何未引用，不影响外观）" if unused else " → 贴图无法解析"
-    issues.append(
-        AuditIssue(
-            severity,
-            "texture_variation_unset",
-            f"TEX[{index}] 使用 TextureVariation_{slot} 槽，但该槽未设置且 M2 未自带贴图名{suffix}",
-        )
-    )
-
-
-def _is_deployed(mount_id: int) -> bool:
-    """判断坐骑是否已生成过 SQL（模块发布区或任务目录的调试 SQL）。
-
-    发布 SQL 落在 AzerothCore 的 updates 目录（目录名以坐骑 ID 开头），调试 SQL
-    落在 workspace/patch-jobs/mount_NNNN/sql/。两者任一存在即视为已构建：
-    已构建却没有 DBC 行属于阻断性问题，尚未构建则只提示。
-    """
-    sql_mounts_dir = settings.sql_mounts_dir
-    if sql_mounts_dir.is_dir() and any(sql_mounts_dir.glob(f"{mount_id:04d}_*")):
-        return True
-    return any((settings.patch_jobs_dir / f"mount_{mount_id:04d}" / "sql").glob("*.sql"))
-
-
-def _audit_assets(
-    mount: Mount,
-    lookup: DbcLookup,
-    issues: list[AuditIssue],
-) -> None:
-    """校验 DBC 行、资源文件与贴图闭包。"""
-    variations = _audit_dbc(mount, lookup, _is_deployed(mount.id), issues)
-
-    model_dir = resolve_resource_dir("mount", mount.model_folder)
-    if not model_dir.is_dir():
-        issues.append(
-            AuditIssue(
-                SEVERITY_ERROR,
-                "source_dir_missing",
-                f"资源目录不存在：{model_dir}",
-            )
-        )
-        return
-
-    model_name = mount.dbc.creature_model_data.model_name or ""
-    if not model_name:
-        issues.append(
-            AuditIssue(
-                SEVERITY_ERROR,
-                "model_name_missing",
-                "YAML 未声明 creature_model_data.model_name",
-            )
-        )
-        return
-
-    model_file, relative_dir = _resolve_model_file(model_dir, model_name)
-    if model_file is None:
-        issues.append(
-            AuditIssue(
-                SEVERITY_ERROR,
-                "model_file_missing",
-                f"模型目录内找不到 {model_name}",
-            )
-        )
-        return
-
-    if not list(model_file.parent.glob(f"{model_file.stem}*.skin")):
-        issues.append(
-            AuditIssue(
-                SEVERITY_WARNING,
-                "skin_missing",
-                f"{model_file.name} 没有配套 .skin 文件 → 模型不会渲染出网格",
-            )
-        )
-
-    try:
-        metadata = read_m2_metadata(model_file)
-    except (OSError, ValueError) as exc:
-        issues.append(
-            AuditIssue(
-                SEVERITY_ERROR,
-                "m2_unreadable",
-                f"无法解析模型文件：{exc}",
-            )
-        )
-        return
-
-    if metadata.partial:
-        issues.append(
-            AuditIssue(
-                SEVERITY_WARNING,
-                "m2_version_unsupported",
-                f"{model_file.name} 的 M2 版本 {metadata.version} 未经验证，贴图表未做校验",
-            )
-        )
-        return
-
-    mpq_subdir = relative_dir.as_posix().replace("/", "\\")
-    # 目录比较统一小写：客户端解析 MPQ 路径大小写不敏感，
-    # 否则 creature\TravelersYak 与 creature\travelersyak 会被当成不同目录。
-    mpq_dir = f"{MPQ_CREATURE_ROOT}\\{mpq_subdir}".lower()
-    used_textures = read_skin_texture_usage(model_file, metadata)
-    file_index = _build_file_index(model_file.parent)
-    _audit_textures(metadata, mpq_dir, variations, used_textures, file_index, issues)
-
-
 def audit_mount(mount: Mount, lookup: DbcLookup) -> MountAuditResult:
     """审计单个坐骑资源。
 
@@ -494,7 +93,7 @@ def audit_mount(mount: Mount, lookup: DbcLookup) -> MountAuditResult:
         审计结果。
     """
     issues: list[AuditIssue] = []
-    _audit_assets(mount, lookup, issues)
+    audit_assets(mount, lookup, issues)
     cdi = mount.dbc.creature_display_info
     variations = tuple(str(getattr(cdi, field, "") or "") for field in TEXTURE_VARIATION_FIELDS)
     return MountAuditResult(
@@ -518,7 +117,12 @@ def audit_mounts(mounts: Sequence[Mount]) -> MountAuditReport:
     """
     lookup = DbcLookup()
     results = [audit_mount(mount, lookup) for mount in mounts]
+    _flag_duplicate_looks(results)
+    return MountAuditReport(results=results)
 
+
+def _flag_duplicate_looks(results: list[MountAuditResult]) -> None:
+    """外观指纹（模型 + 替换贴图）相同的坐骑互斥：每组都记 error。"""
     by_look: dict[tuple[str, tuple[str, ...]], list[MountAuditResult]] = {}
     for result in results:
         if not result.model_name:
@@ -539,8 +143,6 @@ def audit_mounts(mounts: Sequence[Mount]) -> MountAuditReport:
                     f"模型 {model_name} + 替换贴图 {variation_text} 被多个坐骑占用：{names}",
                 )
             )
-
-    return MountAuditReport(results=results)
 
 
 def audit_report_to_dict(report: MountAuditReport) -> dict[str, Any]:

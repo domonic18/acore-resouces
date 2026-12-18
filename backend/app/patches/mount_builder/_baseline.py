@@ -20,6 +20,7 @@ from typing import Any
 
 from app.core import paths
 from app.core.config import settings
+from app.dbc.constants import DBC_ARCHIVE_DIR
 from app.patches.client_state import MPQCLI_TIMEOUT
 from app.patches.errors import MountPatchBuilderError
 
@@ -76,7 +77,7 @@ def stage_patch5_baseline(staging: Path) -> dict[str, Any]:
 def _summarize(mpq: Path, staging: Path) -> dict[str, Any]:
     """基线进包摘要（写 manifest 供审计）：文件数、随包 DBC 表、档案指纹。"""
     files = sum(1 for path in staging.rglob("*") if path.is_file())
-    dbc_dir = staging / "DBFilesClient"
+    dbc_dir = staging / DBC_ARCHIVE_DIR
     tables: list[str] = []
     if dbc_dir.is_dir():
         tables = sorted(path.name for path in dbc_dir.iterdir() if path.suffix.lower() == ".dbc")

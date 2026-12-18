@@ -15,7 +15,7 @@ from rich.table import Table
 
 from app.core.config import settings
 from app.patches.client_state import dbc_ids, get_client_state
-from app.patches.dbc_merge import merge_table, resolve_merge_copies
+from app.patches.dbc_merge import ClientCopies, merge_table, resolve_merge_copies
 
 app = typer.Typer(help="客户端状态")
 console = Console()
@@ -72,15 +72,13 @@ def report(
             }
             for copy, path in zip(copies, client_paths, strict=True)
         ]
-        merged = merge_table(
-            table,
-            our_path,
-            staging / table,
-            client_paths,
-            client_source=copies[0].archive.label if copies else None,
-            client_form=copies[0].form if copies else None,
-            client_copies=details,
+        client = ClientCopies(
+            paths=client_paths,
+            source=copies[0].archive.label if copies else None,
+            form=copies[0].form if copies else None,
+            details=details,
         )
+        merged = merge_table(table, our_path, staging / table, client)
         results.append(merged.to_dict())
 
     if as_json:

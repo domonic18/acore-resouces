@@ -22,6 +22,7 @@ from typing import Any
 
 from app.core.config import settings
 from app.core.path_display import display_path
+from app.dbc.record_filter import RecordFilter, apply_record_filter
 from wow_dbc_tool import DBCFile, DBCRecord, FieldDef, SchemaRegistry
 from wow_dbc_tool.core.exceptions import DBCError, DBCSchemaError
 
@@ -57,7 +58,6 @@ def load_dbc_record_ids(dbc_path: Path) -> set[int]:
 
 
 FILE_NAME_RE = re.compile(r"^[A-Za-z0-9_]+\.dbc$")
-VALID_OPS = ("eq", "contains", "gt", "lt")
 # WDBC 文件头：magic + 记录数 / 字段数 / 记录长度 / 字符串块长度
 WDBC_HEADER_SIZE = 20
 
@@ -73,10 +73,6 @@ class DbcFileNotFoundError(FileNotFoundError):
 
 class DbcUnreadableError(ValueError):
     """DBC 文件无法解析（非 WDBC 格式或数据损坏）。"""
-
-
-class DbcInvalidQueryError(ValueError):
-    """查询参数非法（字段不存在、操作符不支持或值类型不匹配）。"""
 
 
 def _resolve_path(file: str, base_dir: Path | None = None) -> Path:
@@ -189,39 +185,21 @@ def _sanitize(value: Any) -> Any:
     return value
 
 
-def _coerce_value(field: FieldDef, value: str) -> int | float | str:
-    """按字段类型转换过滤值，失败抛 DbcInvalidQueryError。"""
-    try:
-        if field.type in ("uint32", "int32"):
-            return int(value)
-        if field.type == "float":
-            return float(value)
-    except ValueError as exc:
-        raise DbcInvalidQueryError(
-            f"字段 {field.name!r}（{field.type}）不接受值 {value!r}"
-        ) from exc
-    return value
-
-
 def query_records(
     file: str,
     *,
     page: int = 1,
     page_size: int = 20,
-    field: str | None = None,
-    op: str = "eq",
-    value: str | None = None,
+    record_filter: RecordFilter | None = None,
     base_dir: Path | None = None,
 ) -> dict[str, Any]:
-    """分页查询 DBC 记录，可选单字段过滤（op ∈ eq/contains/gt/lt）。
+    """分页查询 DBC 记录，可选单字段过滤。
 
     Args:
         file: DBC 文件名（如 "Spell.dbc"）。
         page: 页码（1-based）。
         page_size: 每页数量。
-        field: 过滤字段名，None 表示不过滤。
-        op: 过滤操作符。
-        value: 过滤值（按字段类型转换）。
+        record_filter: 单字段过滤条件，None 表示不过滤。
         base_dir: 文件所在目录，None 用默认 DBC 目录（MPQ 提取件复用）。
 
     Returns:
@@ -237,18 +215,7 @@ def query_records(
     all_records = dbc.all()
     index_of = {id(r): i for i, r in enumerate(all_records)}
 
-    if field is not None:
-        if value is None or value == "":
-            raise DbcInvalidQueryError("指定过滤字段时 value 不能为空")
-        if op not in VALID_OPS:
-            raise DbcInvalidQueryError(f"不支持的操作符：{op!r}（可选 {'/'.join(VALID_OPS)}）")
-        field_def = next((f for f in dbc.schema if f.name == field), None)
-        if field_def is None:
-            raise DbcInvalidQueryError(f"字段不存在：{field!r}")
-        filter_key = field if op == "eq" else f"{field}__{op}"
-        records = dbc.query(**{filter_key: _coerce_value(field_def, value)})
-    else:
-        records = all_records
+    records = apply_record_filter(dbc, record_filter) if record_filter is not None else all_records
 
     total = len(records)
     start = (page - 1) * page_size

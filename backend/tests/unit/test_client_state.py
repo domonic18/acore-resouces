@@ -20,6 +20,8 @@ from app.patches.client_state import (
     dbc_shape,
     normalize_path,
 )
+from app.patches.client_state import cache as cs_cache
+from app.patches.client_state import state as cs_state
 
 
 def _wdbc(records: list[tuple[int, ...]], *, field_count: int = 8) -> bytes:
@@ -384,9 +386,7 @@ class TestCacheEviction:
         other_label.write_text("keep", encoding="utf-8")
         unrelated = listings / "notes.txt"
         unrelated.write_text("keep", encoding="utf-8")
-        monkeypatch.setattr(
-            client_state, "mpq_listing", lambda _p: {"dbfilesclient\\item.dbc": "X"}
-        )
+        monkeypatch.setattr(cs_cache, "mpq_listing", lambda _p: {"dbfilesclient\\item.dbc": "X"})
         mpq = tmp_path / "patch-zhCN-5.mpq"
         mpq.write_bytes(b"MPQ\x1a baseline")
 
@@ -413,7 +413,7 @@ class TestCacheEviction:
         listings.mkdir(parents=True)
         stale = listings / "patch-zhCN-6.mpq-1-1.txt"
         stale.write_text("stale", encoding="utf-8")
-        monkeypatch.setattr(client_state, "mpq_listing", lambda _p: {"x": "X"})
+        monkeypatch.setattr(cs_cache, "mpq_listing", lambda _p: {"x": "X"})
 
         state = ClientState()
         archives = state.published_archives()
@@ -440,7 +440,7 @@ class TestCacheEviction:
         _write_dist_batch(dist, 6)
         listings = tmp_path / "workspace" / "client-state" / "listings"
         listings.mkdir(parents=True)
-        monkeypatch.setattr(client_state, "mpq_listing", lambda _p: {"x": "X"})
+        monkeypatch.setattr(cs_cache, "mpq_listing", lambda _p: {"x": "X"})
 
         state = ClientState()
         archives = state.published_archives()
@@ -462,7 +462,7 @@ class TestCacheEviction:
         (stale / "Item.dbc").write_bytes(b"old")
         legacy = tables / "patch-zhCN-5.mpq"  # 早期不带磁盘身份的缓存目录
         legacy.mkdir()
-        monkeypatch.setattr(client_state, "mpq_read", lambda _p, _inner: _wdbc([_item_row(1)]))
+        monkeypatch.setattr(cs_state, "mpq_read", lambda _p, _inner: _wdbc([_item_row(1)]))
         mpq = tmp_path / "patch-zhCN-5.mpq"
         mpq.write_bytes(b"MPQ\x1a baseline")
 

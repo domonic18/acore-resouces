@@ -12,6 +12,7 @@ from rich.table import Table
 
 from app.dbc import annotation, reader
 from app.dbc import query as dbc_query
+from app.dbc.record_filter import DbcInvalidQueryError, RecordFilter
 
 app = typer.Typer(help="DBC 只读查询（文件列表 / 分页查询 / 记录详情 / 图标 ID 反查）")
 console = Console()
@@ -73,14 +74,12 @@ def query(
             file,
             page=page,
             page_size=page_size,
-            field=field,
-            op=op,
-            value=value,
+            record_filter=RecordFilter(field, value, op) if field is not None else None,
         )
     except reader.DbcFileNotFoundError as e:
         console.print(f"[red]{e}[/red]")
         raise typer.Exit(1) from e
-    except (reader.DbcInvalidQueryError, reader.DbcUnreadableError) as e:
+    except (DbcInvalidQueryError, reader.DbcUnreadableError) as e:
         console.print(f"[red]{e}[/red]")
         raise typer.Exit(2) from e
 
