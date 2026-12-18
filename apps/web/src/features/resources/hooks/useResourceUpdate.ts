@@ -24,8 +24,7 @@ export function useResourceUpdate(resourceType: string, resourceId: number) {
   const queryClient = useQueryClient();
 
   const updateMutation = useMutation({
-    mutationFn: (update: ResourceUpdate) =>
-      updateResource(resourceType, resourceId, update),
+    mutationFn: (update: ResourceUpdate) => updateResource(resourceType, resourceId, update),
     onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: ["resource", resourceType, resourceId],
@@ -60,12 +59,8 @@ export function useResourceUpdate(resourceType: string, resourceId: number) {
     if (form.star_rating !== baseline.star_rating) {
       update.star_rating = form.star_rating || null;
     }
-    if (form.subtype !== baseline.subtype)
-      update.subtype = form.subtype || null;
-    if (
-      JSON.stringify(form.special_features) !==
-      JSON.stringify(baseline.special_features)
-    ) {
+    if (form.subtype !== baseline.subtype) update.subtype = form.subtype || null;
+    if (JSON.stringify(form.special_features) !== JSON.stringify(baseline.special_features)) {
       update.special_features = form.special_features;
     }
     if (form.rarity !== baseline.rarity) update.rarity = form.rarity || null;
@@ -97,8 +92,7 @@ export function useResourceUpdate(resourceType: string, resourceId: number) {
     // 表单中 drop_rate 是百分比表示（1 = 1%），写回 YAML 时转为小数（0.01）；
     // toFixed(10) 避免 0.35/100 的 1-ulp 偏差把未改动的掉率写脏
     const ratePercent = normalizeFloat(form.drop_rate);
-    const rate =
-      ratePercent === null ? null : Number((ratePercent / 100).toFixed(10));
+    const rate = ratePercent === null ? null : Number((ratePercent / 100).toFixed(10));
     if (rate !== resource.drop.rate) dropUpdate.rate = rate;
     if (form.drop_instance !== (resource.drop.instance ?? "")) {
       dropUpdate.instance = form.drop_instance || null;
@@ -126,18 +120,13 @@ export function useResourceUpdate(resourceType: string, resourceId: number) {
     if (JSON.stringify(itemDbc) !== JSON.stringify(resource.dbc.item ?? {})) {
       update.dbc_item = itemDbc;
     }
-    if (
-      JSON.stringify(itemDb) !== JSON.stringify(resource.db.item_template ?? {})
-    ) {
+    if (JSON.stringify(itemDb) !== JSON.stringify(resource.db.item_template ?? {})) {
       update.db_item_template = itemDb;
     }
     if (JSON.stringify(spellDbc) !== JSON.stringify(resource.dbc.spell ?? {})) {
       update.dbc_spell = spellDbc;
     }
-    if (
-      JSON.stringify(spellDb) !==
-      JSON.stringify(resource.db.creature_template ?? {})
-    ) {
+    if (JSON.stringify(spellDb) !== JSON.stringify(resource.db.creature_template ?? {})) {
       update.db_creature_template = spellDb;
     }
     if (

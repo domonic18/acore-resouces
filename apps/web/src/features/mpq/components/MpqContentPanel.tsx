@@ -35,9 +35,7 @@ export function MpqContentPanel({ archive, path }: MpqContentPanelProps) {
   if (isLoading) {
     return (
       <div className="card">
-        <div className="card-body py-12 text-center text-sm text-text-secondary">
-          提取文件中...
-        </div>
+        <div className="card-body py-12 text-center text-sm text-text-secondary">提取文件中...</div>
       </div>
     );
   }
@@ -59,9 +57,7 @@ export function MpqContentPanel({ archive, path }: MpqContentPanelProps) {
           <div className="min-w-0">
             <div className="card-title flex flex-wrap items-center gap-2">
               <span className="break-all font-mono">{data.path}</span>
-              <span className="badge badge-blue">
-                {KIND_LABELS[data.kind] ?? data.kind}
-              </span>
+              <span className="badge badge-blue">{KIND_LABELS[data.kind] ?? data.kind}</span>
               <span className="badge badge-gray">{formatBytes(data.size)}</span>
             </div>
             {data.cache_abs_path && (
@@ -72,19 +68,12 @@ export function MpqContentPanel({ archive, path }: MpqContentPanelProps) {
                 >
                   {data.cache_abs_path}
                 </code>
-                <CopyButton
-                  value={data.cache_abs_path}
-                  title="复制提取文件完整路径"
-                />
+                <CopyButton value={data.cache_abs_path} title="复制提取文件完整路径" />
               </div>
             )}
           </div>
           {data.cache_path && (
-            <a
-              className="btn btn-sm shrink-0"
-              href={artifactUrl(data.cache_path)}
-              download
-            >
+            <a className="btn btn-sm shrink-0" href={artifactUrl(data.cache_path)} download>
               <Download className="h-3.5 w-3.5" /> 下载原文件
             </a>
           )}
@@ -121,11 +110,7 @@ export function MpqContentPanel({ archive, path }: MpqContentPanelProps) {
             <FileText className="h-10 w-10 text-text-tertiary" />
             <div className="text-sm">二进制文件不支持预览</div>
             {data.cache_path && (
-              <a
-                className="btn btn-sm"
-                href={artifactUrl(data.cache_path)}
-                download
-              >
+              <a className="btn btn-sm" href={artifactUrl(data.cache_path)} download>
                 <Download className="h-3.5 w-3.5" /> 下载查看
               </a>
             )}

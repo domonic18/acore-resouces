@@ -8,13 +8,7 @@ interface TextureViewerProps {
   onClick?: () => void;
 }
 
-export function TextureViewer({
-  path,
-  label,
-  size = 96,
-  active,
-  onClick,
-}: TextureViewerProps) {
+export function TextureViewer({ path, label, size = 96, active, onClick }: TextureViewerProps) {
   const url = getBlpPreviewUrl(path, size);
 
   return (

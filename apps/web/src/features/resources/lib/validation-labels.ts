@@ -6,8 +6,7 @@
  */
 
 export const VALIDATION_CHECK_LABELS: Record<string, string> = {
-  spell_id_matches_item_template_spellid_2:
-    "法术 ID 与 item_template.spellid_2 一致",
+  spell_id_matches_item_template_spellid_2: "法术 ID 与 item_template.spellid_2 一致",
   creature_model_data_id_matches_display_info_model_id:
     "CreatureModelData.ID 与 CreatureDisplayInfo.ModelID 一致",
   creature_display_info_id_matches_creature_template_model:
@@ -23,16 +22,13 @@ export const VALIDATION_CHECK_LABELS: Record<string, string> = {
   vehicle_id_matches_creature_template_sql:
     "creature_template.VehicleId 与 vehicle.vehicle_id 一致",
   vehicle_dbc_record_matches_plan: "Vehicle.dbc 记录与计划一致",
-  vehicle_seat_count_matches_special_features:
-    "载具座位数与 special_features 标注一致",
+  vehicle_seat_count_matches_special_features: "载具座位数与 special_features 标注一致",
   spellclick_spell_exists: "登载法术存在于 Spell.dbc",
   npc_spellclick_sql_present: "SQL 计划含 npc_spellclick_spells 记录",
   accessory_vendor_matches_special_features: "商贩挂件与「自带商人」标注一致",
   accessory_repair_matches_special_features: "修理挂件与「修理」标注一致",
-  accessory_auctioneer_matches_special_features:
-    "拍卖师挂件与「自带拍卖行」标注一致",
-  spell_water_walk_effect_matches_special_features:
-    "召唤法术第三效果与「水面行走」一致",
+  accessory_auctioneer_matches_special_features: "拍卖师挂件与「自带拍卖行」标注一致",
+  spell_water_walk_effect_matches_special_features: "召唤法术第三效果与「水面行走」一致",
   spell_swim_effect_matches_special_features: "游泳光环与「水下骑乘」一致",
 };
 

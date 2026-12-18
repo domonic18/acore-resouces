@@ -1,8 +1,7 @@
 import * as THREE from "three";
 import { CAMERA_BOTTOM_PRESET_MULTIPLIER } from "./constants";
 
-export type CameraPreset =
-  "default" | "front" | "back" | "left" | "right" | "top" | "bottom";
+export type CameraPreset = "default" | "front" | "back" | "left" | "right" | "top" | "bottom";
 
 export const PRESET_LABELS: Record<CameraPreset, string> = {
   default: "默认视角",
@@ -38,10 +37,6 @@ export function getPresetPosition(
       );
     case "default":
     default:
-      return new THREE.Vector3(
-        center.x + distance,
-        center.y + distance,
-        center.z + distance,
-      );
+      return new THREE.Vector3(center.x + distance, center.y + distance, center.z + distance);
   }
 }

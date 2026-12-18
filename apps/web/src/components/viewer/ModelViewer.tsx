@@ -33,14 +33,8 @@ export function ModelViewer({
   const [customAnimId, setCustomAnimId] = useState("");
   const [debugAnimId, setDebugAnimId] = useState<number | null>(null);
 
-  const { parsed, error, loading, m2BufferRef, canRender } =
-    useM2Loader(preview);
-  const textureUrls = useM2Textures(
-    parsed,
-    preview,
-    selectedTexture,
-    selectedVariations,
-  );
+  const { parsed, error, loading, m2BufferRef, canRender } = useM2Loader(preview);
+  const textureUrls = useM2Textures(parsed, preview, selectedTexture, selectedVariations);
   const animationClip = useM2Animation(
     parsed,
     preview.anim_files,

@@ -37,17 +37,14 @@ export function DistributionCard({
               </div>
             ))
           : rows.map((row) => {
-              const pct =
-                total > 0 ? Math.round((row.value / total) * 100) : 0;
+              const pct = total > 0 ? Math.round((row.value / total) * 100) : 0;
               const content = (
                 <>
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-medium">{row.label}</span>
                     <span className="text-sm">
                       <span className="font-semibold">{row.value}</span>
-                      <span className="ml-1.5 text-xs text-text-tertiary">
-                        {pct}%
-                      </span>
+                      <span className="ml-1.5 text-xs text-text-tertiary">{pct}%</span>
                     </span>
                   </div>
                   <div className="mt-1.5 h-1.5 rounded-full bg-border">

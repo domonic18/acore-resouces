@@ -41,11 +41,7 @@ function buildEffectivePreview(
   if (!preview || preview.status !== "available") return preview;
   if (!modelName) return preview;
 
-  const targetBasename = modelName
-    .split(/[\\/]/)
-    .pop()
-    ?.toLowerCase()
-    .replace(/\.m2$/, "");
+  const targetBasename = modelName.split(/[\\/]/).pop()?.toLowerCase().replace(/\.m2$/, "");
   if (!targetBasename) return preview;
 
   const selectedM2 = preview.m2_files.find((path) => {
@@ -94,11 +90,7 @@ export function ResourceDetailSidebar({
   );
 
   const galleryFiles = assets
-    ? uniqueFiles([
-        ...assets.image_files,
-        ...assets.matched_textures,
-        ...assets.icon_files,
-      ])
+    ? uniqueFiles([...assets.image_files, ...assets.matched_textures, ...assets.icon_files])
     : [];
 
   const canShowModel = effectivePreview?.status === "available";
@@ -200,11 +192,7 @@ export function ResourceDetailSidebar({
                   {assets.model_folder}
                 </div>
               )}
-              <AssetFileTree
-                title=""
-                icon=<Layers className="h-4 w-4" />
-                files={allFiles}
-              />
+              <AssetFileTree title="" icon=<Layers className="h-4 w-4" /> files={allFiles} />
             </>
           ) : (
             <p className="text-sm text-text-secondary">暂无文件信息</p>

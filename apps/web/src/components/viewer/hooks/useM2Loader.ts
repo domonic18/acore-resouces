@@ -10,8 +10,7 @@ export function useM2Loader(preview: ModelPreview) {
   const [loading, setLoading] = useState(false);
   const m2BufferRef = useRef<ArrayBuffer | null>(null);
 
-  const canRender =
-    preview.status === "available" && preview.skin_files.length > 0;
+  const canRender = preview.status === "available" && preview.skin_files.length > 0;
 
   useEffect(() => {
     if (!canRender) {

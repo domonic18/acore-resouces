@@ -1,14 +1,6 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useState } from "react";
-import {
-  Eye,
-  Search,
-  Compass,
-  PawPrint,
-  Users,
-  Bug,
-  ArrowRight,
-} from "lucide-react";
+import { Eye, Search, Compass, PawPrint, Users, Bug, ArrowRight } from "lucide-react";
 import { ResourceThumb } from "@/components/ResourceThumb";
 import { StatCard } from "@/components/cards/StatCard";
 import { DistributionCard } from "@/components/cards/DistributionCard";
@@ -26,8 +18,7 @@ export function DashboardPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const { data: stats, isLoading: statsLoading } = useResourceStats();
   const recent = useRecentResources();
-  const { allItems: mounts, isLoading: mountsLoading } =
-    useResourceListData("mount");
+  const { allItems: mounts, isLoading: mountsLoading } = useResourceListData("mount");
   const mountStats = computeMountStats(mounts ?? []);
 
   const handleSearch = () => {
@@ -103,9 +94,7 @@ export function DashboardPage() {
 
       <div className="mt-6">
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-text-secondary">
-            坐骑数据统计
-          </h2>
+          <h2 className="text-sm font-semibold text-text-secondary">坐骑数据统计</h2>
           <Link
             to="/resources?type=mount"
             className="flex items-center gap-1 text-xs text-text-tertiary transition-colors hover:text-text-secondary"
@@ -195,8 +184,7 @@ export function DashboardPage() {
                             {resource.name || resource.model_folder}
                           </div>
                           <div className="resource-meta">
-                            id: {String(resource.id).padStart(4, "0")} ·{" "}
-                            {resource.model_folder}
+                            id: {String(resource.id).padStart(4, "0")} · {resource.model_folder}
                           </div>
                         </div>
                       </Link>
@@ -204,25 +192,18 @@ export function DashboardPage() {
                     <td>
                       <ResourceTypeBadge resource={resource} />
                     </td>
-                    <td>
-                      {resourceCategory(resource) || resourceTier(resource) || "—"}
-                    </td>
+                    <td>{resourceCategory(resource) || resourceTier(resource) || "—"}</td>
                     <td>
                       <ResourceStatusBadge resource={resource} verbose />
                     </td>
                     <td className="text-text-tertiary">
-                      {resource.updated_at
-                        ? new Date(resource.updated_at).toLocaleString()
-                        : "—"}
+                      {resource.updated_at ? new Date(resource.updated_at).toLocaleString() : "—"}
                     </td>
                   </tr>
                 ))}
                 {recent.length === 0 && (
                   <tr>
-                    <td
-                      colSpan={5}
-                      className="py-8 text-center text-text-secondary"
-                    >
+                    <td colSpan={5} className="py-8 text-center text-text-secondary">
                       暂无资源
                     </td>
                   </tr>

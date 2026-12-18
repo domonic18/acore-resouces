@@ -2,11 +2,7 @@ import { useState, useMemo } from "react";
 import type { ReactNode } from "react";
 import { useParams, Link, useLocation, Navigate } from "react-router-dom";
 import { ArrowLeft, Save } from "lucide-react";
-import {
-  useCanWrite,
-  useAuth,
-  resourcePermsOf,
-} from "@/features/auth/useAuth";
+import { useCanWrite, useAuth, resourcePermsOf } from "@/features/auth/useAuth";
 import { useResourceDetail } from "@/features/resources/hooks/useResourceDetail";
 import { useResourceAssets } from "@/features/resources/hooks/useResourceAssets";
 import { useResourceIcons } from "@/features/resources/hooks/useResourceIcons";
@@ -56,11 +52,9 @@ export function ResourceDetailPage() {
   }>();
   const resourceId = parseInt(id || "0", 10);
   // viewer 仅能打开已授权类型的详情；越权访问回列表页
-  const typeAllowed =
-    isAdmin || resourcePermsOf(user).includes(resourceType);
+  const typeAllowed = isAdmin || resourcePermsOf(user).includes(resourceType);
   const location = useLocation();
-  const listLocation = location.state?.from as
-    { pathname: string; search: string } | undefined;
+  const listLocation = location.state?.from as { pathname: string; search: string } | undefined;
   const backTo = listLocation
     ? { pathname: listLocation.pathname, search: listLocation.search }
     : "/resources";
@@ -68,9 +62,7 @@ export function ResourceDetailPage() {
 
   const [activeTab, setActiveTab] = useState("creature_display_info");
   const [selectedImage, setSelectedImage] = useState<AssetFile | null>(null);
-  const [pickerTarget, setPickerTarget] = useState<
-    "item" | "spell" | "displayId" | null
-  >(null);
+  const [pickerTarget, setPickerTarget] = useState<"item" | "spell" | "displayId" | null>(null);
   const [pickerSearch, setPickerSearch] = useState("");
 
   const {
@@ -79,20 +71,12 @@ export function ResourceDetailPage() {
     error,
   } = useResourceDetail(resourceType, resourceId, typeAllowed);
 
-  const { data: assets } = useResourceAssets(
-    resourceType,
-    resourceId,
-    typeAllowed && !!resource,
-  );
+  const { data: assets } = useResourceAssets(resourceType, resourceId, typeAllowed && !!resource);
 
   const flowAllowed =
-    typeAllowed &&
-    getResourceTypeMeta(parseResourceType(resourceType))?.hasPatchFlow === true;
+    typeAllowed && getResourceTypeMeta(parseResourceType(resourceType))?.hasPatchFlow === true;
 
-  const flowQuery = useResourceFlow(
-    resourceType,
-    flowAllowed && resource ? resourceId : null,
-  );
+  const flowQuery = useResourceFlow(resourceType, flowAllowed && resource ? resourceId : null);
 
   const {
     data: iconNames = [],
@@ -103,10 +87,7 @@ export function ResourceDetailPage() {
   } = useResourceIcons(typeAllowed && !!resource);
 
   const formState = useResourceForm(resource);
-  const { updateMutation, handleSave } = useResourceUpdate(
-    resourceType,
-    resourceId,
-  );
+  const { updateMutation, handleSave } = useResourceUpdate(resourceType, resourceId);
 
   // 勾选双人/三人骑乘时预填载具配置草稿；两标签全取消时提示清除
   const updateFieldWithVehiclePrefill = <
@@ -120,9 +101,7 @@ export function ResourceDetailPage() {
       const hasDouble = features.includes("双人骑乘");
       const hasTriple = features.includes("三人骑乘");
       if ((hasDouble || hasTriple) && !formState.vehicle) {
-        formState.setVehicle(
-          buildVehicleDraft(hasTriple ? "triple" : "double"),
-        );
+        formState.setVehicle(buildVehicleDraft(hasTriple ? "triple" : "double"));
       } else if (!hasDouble && !hasTriple && formState.vehicle) {
         if (window.confirm("已取消双人/三人骑乘标签，是否同时清除载具配置？")) {
           formState.setVehicle(null);
@@ -142,26 +121,15 @@ export function ResourceDetailPage() {
   }, [formState.creatureDisplayInfoDbc, resource]);
 
   const liveVariations = useMemo(() => {
-    if (!resource)
-      return [null, null, null] as [
-        string | null,
-        string | null,
-        string | null,
-      ];
+    if (!resource) return [null, null, null] as [string | null, string | null, string | null];
     const getValue = (key: string) =>
       key in formState.creatureDisplayInfoDbc
         ? formState.creatureDisplayInfoDbc[key]
         : resource.dbc.creature_display_info[key];
     return [
-      getValue("texture_variation_1")
-        ? String(getValue("texture_variation_1"))
-        : null,
-      getValue("texture_variation_2")
-        ? String(getValue("texture_variation_2"))
-        : null,
-      getValue("texture_variation_3")
-        ? String(getValue("texture_variation_3"))
-        : null,
+      getValue("texture_variation_1") ? String(getValue("texture_variation_1")) : null,
+      getValue("texture_variation_2") ? String(getValue("texture_variation_2")) : null,
+      getValue("texture_variation_3") ? String(getValue("texture_variation_3")) : null,
     ] as [string | null, string | null, string | null];
   }, [formState.creatureDisplayInfoDbc, resource]);
 
@@ -181,21 +149,14 @@ export function ResourceDetailPage() {
         ? formState.creatureModelDataDbc.id
         : resource.dbc.creature_model_data.id;
     const n = Number(raw);
-    return raw !== null && raw !== undefined && raw !== "" && !Number.isNaN(n)
-      ? n
-      : null;
+    return raw !== null && raw !== undefined && raw !== "" && !Number.isNaN(n) ? n : null;
   }, [formState.creatureModelDataDbc, resource]);
 
   const liveSpellId = useMemo(() => {
     if (!resource) return null;
-    const raw =
-      "id" in formState.spellDbc
-        ? formState.spellDbc.id
-        : resource.dbc.spell.id;
+    const raw = "id" in formState.spellDbc ? formState.spellDbc.id : resource.dbc.spell.id;
     const n = Number(raw);
-    return raw !== null && raw !== undefined && raw !== "" && !Number.isNaN(n)
-      ? n
-      : null;
+    return raw !== null && raw !== undefined && raw !== "" && !Number.isNaN(n) ? n : null;
   }, [formState.spellDbc, resource]);
 
   const liveItemDisplayId = useMemo(() => {
@@ -205,9 +166,7 @@ export function ResourceDetailPage() {
         ? formState.itemDbc.display_id
         : resource.dbc.item.display_id;
     const n = Number(raw);
-    return raw !== null && raw !== undefined && raw !== "" && !Number.isNaN(n)
-      ? n
-      : null;
+    return raw !== null && raw !== undefined && raw !== "" && !Number.isNaN(n) ? n : null;
   }, [formState.itemDbc, resource]);
 
   if (!typeAllowed) {
@@ -226,16 +185,10 @@ export function ResourceDetailPage() {
     return (
       <div className="content">
         <div className="card p-6">
-          <Link
-            to={backTo}
-            state={backState}
-            className="btn btn-sm btn-ghost mb-4"
-          >
+          <Link to={backTo} state={backState} className="btn btn-sm btn-ghost mb-4">
             <ArrowLeft className="h-4 w-4" /> 返回列表
           </Link>
-          <p className="text-danger">
-            {error instanceof Error ? error.message : "资源不存在"}
-          </p>
+          <p className="text-danger">{error instanceof Error ? error.message : "资源不存在"}</p>
         </div>
       </div>
     );
@@ -257,9 +210,7 @@ export function ResourceDetailPage() {
     (formState.form.special_features.includes("双人骑乘") ||
       formState.form.special_features.includes("三人骑乘") ||
       formState.vehicle !== null);
-  const navSections = sections.filter(
-    (sectionId) => sectionId !== "vehicle" || showVehicleSection,
-  );
+  const navSections = sections.filter((sectionId) => sectionId !== "vehicle" || showVehicleSection);
 
   const sectionRenderers: Record<ResourceDetailSectionId, () => ReactNode> = {
     basic: () => (
@@ -336,16 +287,8 @@ export function ResourceDetailPage() {
         compact
       />
     ),
-    drop: () => (
-      <DropSection form={formState.form} updateField={formState.updateField} compact />
-    ),
-    notes: () => (
-      <NotesSection
-        form={formState.form}
-        updateField={formState.updateField}
-        compact
-      />
-    ),
+    drop: () => <DropSection form={formState.form} updateField={formState.updateField} compact />,
+    notes: () => <NotesSection form={formState.form} updateField={formState.updateField} compact />,
     relationships: () => (
       <RelationshipCheckSection
         resourceType={resourceType}
@@ -397,9 +340,7 @@ export function ResourceDetailPage() {
 
       {updateMutation.isError && (
         <div className="mb-4 rounded-md border border-danger/30 bg-danger/10 px-4 py-2 text-sm text-danger">
-          {updateMutation.error instanceof Error
-            ? updateMutation.error.message
-            : "保存失败"}
+          {updateMutation.error instanceof Error ? updateMutation.error.message : "保存失败"}
         </div>
       )}
 
@@ -439,9 +380,7 @@ export function ResourceDetailPage() {
             <div className="card">
               <div className="card-header">
                 <div className="card-title">补丁预检</div>
-                <div className="card-subtitle">
-                  创建补丁任务前预览将要写入的 DBC/SQL 记录
-                </div>
+                <div className="card-subtitle">创建补丁任务前预览将要写入的 DBC/SQL 记录</div>
               </div>
               <div className="card-body">
                 <MountPreviewPanel resourceId={resourceId} />
@@ -453,11 +392,7 @@ export function ResourceDetailPage() {
             const content = sectionRenderers[sectionId]();
             if (content === null) return null;
             return (
-              <div
-                key={sectionId}
-                id={`section-${sectionId}`}
-                className="scroll-mt-20"
-              >
+              <div key={sectionId} id={`section-${sectionId}`} className="scroll-mt-20">
                 {content}
               </div>
             );
@@ -491,9 +426,7 @@ export function ResourceDetailPage() {
       {(pickerTarget === "item" || pickerTarget === "spell") && (
         <IconPickerDialog
           title={pickerTarget === "item" ? "选择 Item 图标" : "选择 Spell 图标"}
-          selectedValue={
-            pickerTarget === "item" ? formState.itemIcon : formState.spellIcon
-          }
+          selectedValue={pickerTarget === "item" ? formState.itemIcon : formState.spellIcon}
           iconNames={iconNames}
           isLoading={iconsLoading}
           isError={iconsError}

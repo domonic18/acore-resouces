@@ -31,10 +31,9 @@ export function resolveAnimationId(
   // keep real animation data on the canonical internal sequence (e.g. run=5)
   // and only use external retro IDs as alternates. If the canonical ID is
   // missing, fall back to the retro-port ID.
-  const candidates = [
-    ANIMATION_CANONICAL[state],
-    ANIMATION_RETRO_PORT[state],
-  ].filter((id): id is number => id !== undefined);
+  const candidates = [ANIMATION_CANONICAL[state], ANIMATION_RETRO_PORT[state]].filter(
+    (id): id is number => id !== undefined,
+  );
 
   for (const id of candidates) {
     if (availableIds.has(id)) return id;

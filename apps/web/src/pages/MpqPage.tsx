@@ -8,8 +8,7 @@ import type { MpqArchiveItem } from "@/shared/types";
 export function MpqPage() {
   const [selectedArchive, setSelectedArchive] = useState<string | null>(null);
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
-  const [changelogArchive, setChangelogArchive] =
-    useState<MpqArchiveItem | null>(null);
+  const [changelogArchive, setChangelogArchive] = useState<MpqArchiveItem | null>(null);
 
   const selectArchive = (relPath: string) => {
     setSelectedArchive((prev) => {

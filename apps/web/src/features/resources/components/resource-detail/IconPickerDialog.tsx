@@ -66,9 +66,7 @@ export function IconPickerDialog({
           value={search}
           onChange={(e) => onSearch(e.target.value)}
         />
-        <p className="mt-2 text-xs text-text-secondary">
-          共 {filtered.length} 个图标
-        </p>
+        <p className="mt-2 text-xs text-text-secondary">共 {filtered.length} 个图标</p>
       </div>
       <div className="grid grid-cols-6 gap-2 sm:grid-cols-8">
         {isLoading ? (
@@ -85,16 +83,11 @@ export function IconPickerDialog({
             </p>
             {error?.message?.includes("<!doctype") && (
               <p className="mt-2 max-w-md px-4 text-center text-xs text-text-secondary">
-                后端 /api/preview/icons 接口返回了网页而非 JSON，
-                通常是后端代码未更新或未重启导致。
+                后端 /api/preview/icons 接口返回了网页而非 JSON， 通常是后端代码未更新或未重启导致。
               </p>
             )}
             {onRefresh && (
-              <button
-                type="button"
-                onClick={onRefresh}
-                className="btn btn-primary mt-4 text-xs"
-              >
+              <button type="button" onClick={onRefresh} className="btn btn-primary mt-4 text-xs">
                 重试
               </button>
             )}
@@ -115,9 +108,7 @@ export function IconPickerDialog({
                 onClick={() => onSelect(name)}
                 className={cn(
                   "flex flex-col items-center gap-1 rounded-md border p-2 transition-colors hover:border-primary hover:bg-bg-hover",
-                  isSelected
-                    ? "border-primary bg-primary/10 ring-1 ring-primary"
-                    : "border-border",
+                  isSelected ? "border-primary bg-primary/10 ring-1 ring-primary" : "border-border",
                 )}
                 title={name}
               >
@@ -127,8 +118,7 @@ export function IconPickerDialog({
                   className="h-10 w-10 object-contain"
                   loading="lazy"
                   onError={(e) => {
-                    (e.currentTarget as HTMLImageElement).style.display =
-                      "none";
+                    (e.currentTarget as HTMLImageElement).style.display = "none";
                   }}
                 />
                 <span className="block max-w-full truncate text-[10px] text-text-secondary">

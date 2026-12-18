@@ -46,9 +46,7 @@ export function NotesSection({ form, updateField, compact }: NotesSectionProps) 
           <div className="form-textarea min-h-[120px] overflow-y-auto">
             {form.notes ? (
               <article className="markdown-body">
-                <ReactMarkdown components={markdownComponents}>
-                  {form.notes}
-                </ReactMarkdown>
+                <ReactMarkdown components={markdownComponents}>{form.notes}</ReactMarkdown>
               </article>
             ) : (
               <p className="text-sm text-text-tertiary">暂无备注内容</p>

@@ -30,9 +30,7 @@ export function PatchJobStatusBadge({ job }: PatchJobStatusBadgeProps) {
     );
   }
   const meta = STATUS_META[job.status];
-  const updated = job.updated_at
-    ? new Date(job.updated_at).toLocaleString("zh-CN")
-    : null;
+  const updated = job.updated_at ? new Date(job.updated_at).toLocaleString("zh-CN") : null;
   return (
     <Badge
       tone={meta.tone}

@@ -37,8 +37,7 @@ export function VehicleSection({
         <div className="flex items-center justify-between gap-3">
           <p className="text-xs text-text-secondary">
             已勾选多人骑乘标签但尚未配置载具。启用后 Agent 执行 patch export 时将自动生成
-            Vehicle.dbc / npc_spellclick_spells / vehicle_template_accessory
-            产物。
+            Vehicle.dbc / npc_spellclick_spells / vehicle_template_accessory 产物。
           </p>
           <button
             type="button"
@@ -54,8 +53,7 @@ export function VehicleSection({
 
   const isOfficial = isOfficialVehicleId(vehicle.vehicle_id);
 
-  const patchVehicle = (patch: Partial<VehicleConfig>) =>
-    setVehicle({ ...vehicle, ...patch });
+  const patchVehicle = (patch: Partial<VehicleConfig>) => setVehicle({ ...vehicle, ...patch });
 
   const patchAccessory = (index: number, patch: Partial<VehicleAccessory>) => {
     const accessories = vehicle.accessories.map((acc, i) =>
@@ -100,8 +98,7 @@ export function VehicleSection({
               if (value === "custom") {
                 patchVehicle({
                   vehicle_id: isOfficial ? 0 : vehicle.vehicle_id,
-                  seat_ids:
-                    vehicle.seat_ids.length > 0 ? vehicle.seat_ids : [2764],
+                  seat_ids: vehicle.seat_ids.length > 0 ? vehicle.seat_ids : [2764],
                 });
               } else {
                 patchVehicle({ vehicle_id: Number(value), seat_ids: [] });
@@ -130,9 +127,7 @@ export function VehicleSection({
                 className={inputCls}
                 value={vehicle.vehicle_id || ""}
                 placeholder="待分配"
-                onChange={(e) =>
-                  patchVehicle({ vehicle_id: Number(e.target.value) || 0 })
-                }
+                onChange={(e) => patchVehicle({ vehicle_id: Number(e.target.value) || 0 })}
               />
               <button
                 type="button"
@@ -148,9 +143,7 @@ export function VehicleSection({
                 尚未分配 Vehicle ID，保存时不会写入载具配置
               </p>
             )}
-            {suggestError && (
-              <p className="mt-1 text-[11px] text-red-500">{suggestError}</p>
-            )}
+            {suggestError && <p className="mt-1 text-[11px] text-red-500">{suggestError}</p>}
           </FormGroup>
         )}
 
@@ -164,9 +157,7 @@ export function VehicleSection({
             <div className="space-y-1.5">
               {vehicle.seat_ids.map((seatId, index) => (
                 <div key={index} className="flex items-center gap-2">
-                  <span className="w-16 text-[11px] text-text-secondary">
-                    SeatID_{index + 1}
-                  </span>
+                  <span className="w-16 text-[11px] text-text-secondary">SeatID_{index + 1}</span>
                   <input
                     type="number"
                     className={inputCls}
@@ -178,9 +169,7 @@ export function VehicleSection({
                     className="btn-icon text-text-secondary hover:text-red-500"
                     onClick={() =>
                       patchVehicle({
-                        seat_ids: vehicle.seat_ids.filter(
-                          (_, i) => i !== index,
-                        ),
+                        seat_ids: vehicle.seat_ids.filter((_, i) => i !== index),
                       })
                     }
                   >
@@ -192,9 +181,7 @@ export function VehicleSection({
                 <button
                   type="button"
                   className="btn-secondary"
-                  onClick={() =>
-                    patchVehicle({ seat_ids: [...vehicle.seat_ids, 0] })
-                  }
+                  onClick={() => patchVehicle({ seat_ids: [...vehicle.seat_ids, 0] })}
                 >
                   + 添加座位
                 </button>
@@ -229,10 +216,7 @@ export function VehicleSection({
                   max={7}
                   onChange={(e) =>
                     patchAccessory(index, {
-                      seat_id: Math.min(
-                        7,
-                        Math.max(0, Number(e.target.value) || 0),
-                      ),
+                      seat_id: Math.min(7, Math.max(0, Number(e.target.value) || 0)),
                     })
                   }
                 />
@@ -263,9 +247,7 @@ export function VehicleSection({
                   className="btn-icon text-text-secondary hover:text-red-500"
                   onClick={() =>
                     patchVehicle({
-                      accessories: vehicle.accessories.filter(
-                        (_, i) => i !== index,
-                      ),
+                      accessories: vehicle.accessories.filter((_, i) => i !== index),
                     })
                   }
                 >
@@ -315,8 +297,7 @@ export function VehicleSection({
                 value={vehicle.spellclick_spell_id || ""}
                 onChange={(e) =>
                   patchVehicle({
-                    spellclick_spell_id:
-                      Number(e.target.value) || vehicle.spellclick_spell_id,
+                    spellclick_spell_id: Number(e.target.value) || vehicle.spellclick_spell_id,
                   })
                 }
               />

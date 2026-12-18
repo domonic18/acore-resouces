@@ -59,8 +59,7 @@ function TreeNode({
 
   const children = data?.children ?? node.children;
   const hasChildren = isDirectory && (children?.length ?? 0) > 0;
-  const showChevron =
-    isDirectory && (!hasKnownChildren || hasChildren || initialEmpty);
+  const showChevron = isDirectory && (!hasKnownChildren || hasChildren || initialEmpty);
 
   function handleClick() {
     if (isDirectory) {
@@ -91,15 +90,9 @@ function TreeNode({
         ) : (
           <span className="h-4 w-4" />
         )}
-        {isDirectory ? (
-          <Folder className="h-4 w-4 text-accent" />
-        ) : (
-          getFileIcon(node.name)
-        )}
+        {isDirectory ? <Folder className="h-4 w-4 text-accent" /> : getFileIcon(node.name)}
         <span className="truncate text-left">{node.name}</span>
-        {node.truncated && (
-          <span className="ml-1 text-[10px] text-text-tertiary">截断</span>
-        )}
+        {node.truncated && <span className="ml-1 text-[10px] text-text-tertiary">截断</span>}
       </button>
       {expanded && isDirectory && (
         <div>
@@ -155,12 +148,7 @@ function TreeNode({
   );
 }
 
-export function FolderTree({
-  nodes,
-  root,
-  selectedPath,
-  onSelectFile,
-}: FolderTreeProps) {
+export function FolderTree({ nodes, root, selectedPath, onSelectFile }: FolderTreeProps) {
   return (
     <div className="file-tree">
       {nodes.map((node) => (

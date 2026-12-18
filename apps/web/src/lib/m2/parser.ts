@@ -123,11 +123,7 @@ class BufferReader {
     while (end < limit && this.view.getUint8(end) !== 0) {
       end++;
     }
-    const bytes = new Uint8Array(
-      this.view.buffer,
-      this._offset,
-      end - this._offset,
-    );
+    const bytes = new Uint8Array(this.view.buffer, this._offset, end - this._offset);
     this._offset = end;
     return new TextDecoder("utf-8").decode(bytes);
   }

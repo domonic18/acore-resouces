@@ -79,17 +79,14 @@ export function DbcPage() {
         <DbcRecordDetailPane file={selectedFile} recordId={selectedRecordId} />
       </div>
 
-      {compareOpen &&
-        compareA != null &&
-        compareB != null &&
-        selectedFile != null && (
-          <DbcCompareDialog
-            file={selectedFile}
-            recordAId={compareA}
-            recordBId={compareB}
-            onClose={() => setCompareOpen(false)}
-          />
-        )}
+      {compareOpen && compareA != null && compareB != null && selectedFile != null && (
+        <DbcCompareDialog
+          file={selectedFile}
+          recordAId={compareA}
+          recordBId={compareB}
+          onClose={() => setCompareOpen(false)}
+        />
+      )}
     </div>
   );
 }

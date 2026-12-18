@@ -47,19 +47,11 @@ export function ResourceFolderPage() {
     queryFn: () => getFileTree(root, depth),
   });
 
-  const modelInfo =
-    selectedFile && isM2(selectedFile)
-      ? parseModelPath(selectedFile.path)
-      : null;
+  const modelInfo = selectedFile && isM2(selectedFile) ? parseModelPath(selectedFile.path) : null;
 
   const { data: modelPreview, isLoading: modelLoading } = useQuery({
-    queryKey: [
-      "folder-model-preview",
-      modelInfo?.modelFolder,
-      modelInfo?.resourceType,
-    ],
-    queryFn: () =>
-      getModelPreview(modelInfo!.modelFolder, modelInfo!.resourceType),
+    queryKey: ["folder-model-preview", modelInfo?.modelFolder, modelInfo?.resourceType],
+    queryFn: () => getModelPreview(modelInfo!.modelFolder, modelInfo!.resourceType),
     enabled: !!modelInfo,
   });
 
@@ -112,17 +104,13 @@ export function ResourceFolderPage() {
         <div className="flex h-full flex-col items-center justify-center text-text-tertiary">
           <FolderOpen className="mb-4 h-16 w-16" />
           <p>在左侧选择一个文件以预览</p>
-          <p className="mt-1 text-sm">
-            支持 .blp/.png/.jpg/.webp/.gif 图片和 .m2 模型
-          </p>
+          <p className="mt-1 text-sm">支持 .blp/.png/.jpg/.webp/.gif 图片和 .m2 模型</p>
         </div>
       );
     }
 
     if (isImage(selectedFile)) {
-      return (
-        <BlpPreviewPanel path={selectedFile.path} name={selectedFile.name} />
-      );
+      return <BlpPreviewPanel path={selectedFile.path} name={selectedFile.name} />;
     }
 
     if (isM2(selectedFile)) {
@@ -192,9 +180,7 @@ export function ResourceFolderPage() {
           <select
             className="h-9 rounded-md border border-border bg-bg-surface px-3 text-sm text-text-primary"
             value={root}
-            onChange={(e) =>
-              handleRootChange(e.target.value as "sources" | "resources")
-            }
+            onChange={(e) => handleRootChange(e.target.value as "sources" | "resources")}
           >
             {ROOT_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -221,15 +207,11 @@ export function ResourceFolderPage() {
         style={{ minHeight: "600px", height: "calc(100vh - 128px)" }}
       >
         <div className="viewer-panel flex flex-col overflow-hidden">
-          <div className="panel-header">
-            {root === "sources" ? "资源文件夹" : "数据文件夹"}
-          </div>
+          <div className="panel-header">{root === "sources" ? "资源文件夹" : "数据文件夹"}</div>
           <div className="panel-body overflow-y-auto p-2">
             {isLoading && <p className="text-text-secondary">加载中...</p>}
             {error && (
-              <p className="text-danger">
-                {error instanceof Error ? error.message : "加载失败"}
-              </p>
+              <p className="text-danger">{error instanceof Error ? error.message : "加载失败"}</p>
             )}
             {data && data.children && (
               <FolderTree
@@ -239,15 +221,11 @@ export function ResourceFolderPage() {
                 onSelectFile={handleSelectFile}
               />
             )}
-            {data && !data.children?.length && (
-              <p className="text-text-secondary">暂无文件</p>
-            )}
+            {data && !data.children?.length && <p className="text-text-secondary">暂无文件</p>}
           </div>
         </div>
 
-        <div className="viewer-panel flex flex-col overflow-hidden">
-          {renderPreview()}
-        </div>
+        <div className="viewer-panel flex flex-col overflow-hidden">{renderPreview()}</div>
       </div>
     </div>
   );

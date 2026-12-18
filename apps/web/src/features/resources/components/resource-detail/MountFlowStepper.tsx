@@ -34,16 +34,12 @@ const STATUS_CLASS: Record<FlowStepStatus, string> = {
  */
 export function MountFlowStepper({ flow }: MountFlowStepperProps) {
   const currentStep = getFlowStep(flow.current_step_id);
-  const phaseLabel = currentStep
-    ? FLOW_PHASE_LABELS[currentStep.phase]
-    : "";
+  const phaseLabel = currentStep ? FLOW_PHASE_LABELS[currentStep.phase] : "";
 
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-semibold text-text-primary">
-          生产流程
-        </span>
+        <span className="text-sm font-semibold text-text-primary">生产流程</span>
         <span className="text-xs text-text-tertiary">
           第 {flow.current_step_index} / {PATCH_FLOW_STEPS.length} 步
           {phaseLabel ? ` · ${phaseLabel}` : ""}
@@ -57,9 +53,7 @@ export function MountFlowStepper({ flow }: MountFlowStepperProps) {
           const Icon = STATUS_ICON[status];
           return (
             <li key={step.id} className="flex items-start gap-2 text-sm">
-              <Icon
-                className={`mt-0.5 h-4 w-4 shrink-0 ${STATUS_CLASS[status]}`}
-              />
+              <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${STATUS_CLASS[status]}`} />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span
@@ -78,14 +72,10 @@ export function MountFlowStepper({ flow }: MountFlowStepperProps) {
                   </span>
                 </div>
                 {state?.message && (
-                  <div className="text-xs text-text-tertiary">
-                    {state.message}
-                  </div>
+                  <div className="text-xs text-text-tertiary">{state.message}</div>
                 )}
                 {status === "active" && (
-                  <div className="text-xs text-text-secondary">
-                    {step.summary}
-                  </div>
+                  <div className="text-xs text-text-secondary">{step.summary}</div>
                 )}
               </div>
             </li>

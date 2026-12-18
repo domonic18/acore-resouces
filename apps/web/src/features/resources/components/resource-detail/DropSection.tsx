@@ -38,10 +38,7 @@ export function DropSection({ form, updateField, compact }: DropSectionProps) {
             onChange={(e) => updateField("drop_instance", e.target.value)}
           />
         </FormGroup>
-        <FormGroup
-          label="Boss 名称"
-          hint={<FieldHint description="掉落该坐骑的 Boss 名称" />}
-        >
+        <FormGroup label="Boss 名称" hint={<FieldHint description="掉落该坐骑的 Boss 名称" />}>
           <input
             type="text"
             className="form-input"

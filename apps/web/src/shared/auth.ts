@@ -1,9 +1,5 @@
 import { apiFetch, apiGetJson } from "@/shared/api";
-import {
-  clearAccessToken,
-  getAccessToken,
-  setAccessToken,
-} from "@/shared/token";
+import { clearAccessToken, getAccessToken, setAccessToken } from "@/shared/token";
 
 export interface AuthUser {
   account_id: number;
@@ -43,10 +39,7 @@ export interface AccountCreateInput {
 
 export { clearAccessToken, getAccessToken, setAccessToken };
 
-export async function login(
-  username: string,
-  password: string,
-): Promise<LoginResponse> {
+export async function login(username: string, password: string): Promise<LoginResponse> {
   const response = await apiFetch("/api/auth/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -118,10 +111,7 @@ export async function deleteAccount(accountId: number): Promise<void> {
   await apiFetch(`/api/auth/accounts/${accountId}`, { method: "DELETE" });
 }
 
-export async function changeMyPassword(
-  oldPassword: string,
-  newPassword: string,
-): Promise<void> {
+export async function changeMyPassword(oldPassword: string, newPassword: string): Promise<void> {
   await apiFetch("/api/auth/me/password", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },

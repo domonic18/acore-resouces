@@ -13,11 +13,7 @@ export function ItemCell({ resource }: { resource: Resource }) {
   const iconName = resource.official_db.icon_name;
   const { copied, copy } = useClipboard();
 
-  if (
-    !RESOURCE_TYPE_REGISTRY[resource.resource_type].hasItem ||
-    itemId === null ||
-    itemId <= 0
-  ) {
+  if (!RESOURCE_TYPE_REGISTRY[resource.resource_type].hasItem || itemId === null || itemId <= 0) {
     return <span className="text-text-secondary">—</span>;
   }
 
@@ -56,11 +52,7 @@ export function ItemCell({ resource }: { resource: Resource }) {
         aria-label="复制物品 ID"
         onClick={() => copy(String(itemId))}
       >
-        {copied ? (
-          <Check className="h-3.5 w-3.5 text-success" />
-        ) : (
-          <Copy className="h-3.5 w-3.5" />
-        )}
+        {copied ? <Check className="h-3.5 w-3.5 text-success" /> : <Copy className="h-3.5 w-3.5" />}
       </button>
     </div>
   );

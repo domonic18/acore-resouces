@@ -10,11 +10,7 @@ interface DbcColumnConfigProps {
 }
 
 /** 摘要列配置弹层：搜索 + 复选框，选择持久化由父组件负责 */
-export function DbcColumnConfig({
-  fields,
-  visibleColumns,
-  onToggle,
-}: DbcColumnConfigProps) {
+export function DbcColumnConfig({ fields, visibleColumns, onToggle }: DbcColumnConfigProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
 
@@ -26,21 +22,13 @@ export function DbcColumnConfig({
 
   return (
     <div className="relative">
-      <button
-        type="button"
-        className="btn btn-sm"
-        onClick={() => setOpen((v) => !v)}
-      >
-        <Columns3 className="h-3.5 w-3.5" /> 列显示 {visibleColumns.length} /{" "}
-        {fields.length}
+      <button type="button" className="btn btn-sm" onClick={() => setOpen((v) => !v)}>
+        <Columns3 className="h-3.5 w-3.5" /> 列显示 {visibleColumns.length} / {fields.length}
       </button>
 
       {open && (
         <>
-          <div
-            className="fixed inset-0 z-40"
-            onClick={() => setOpen(false)}
-          />
+          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
           <div className="absolute right-0 z-50 mt-1 w-72 rounded-lg border border-border bg-bg-surface p-3 shadow-xl">
             <div className="relative">
               <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-tertiary" />
@@ -76,16 +64,12 @@ export function DbcColumnConfig({
                         {field.name}
                       </span>
                     </span>
-                    <span className="shrink-0 text-[10px] text-text-tertiary">
-                      {field.type}
-                    </span>
+                    <span className="shrink-0 text-[10px] text-text-tertiary">{field.type}</span>
                   </label>
                 );
               })}
               {filtered.length === 0 && (
-                <div className="py-4 text-center text-xs text-text-tertiary">
-                  无匹配字段
-                </div>
+                <div className="py-4 text-center text-xs text-text-tertiary">无匹配字段</div>
               )}
             </div>
           </div>

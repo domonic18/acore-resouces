@@ -10,14 +10,7 @@ interface StatCardProps {
   to?: string;
 }
 
-export function StatCard({
-  icon,
-  label,
-  value,
-  change,
-  colorClass,
-  to,
-}: StatCardProps) {
+export function StatCard({ icon, label, value, change, colorClass, to }: StatCardProps) {
   const classes =
     "card border-border bg-bg-elevated p-5 transition-all hover:-translate-y-0.5 hover:border-border-hover";
   const content = (
@@ -32,11 +25,7 @@ export function StatCard({
       </div>
       <div className="text-[28px] font-extrabold tracking-tight">{value}</div>
       <div className="text-xs font-medium text-text-secondary">{label}</div>
-      {change && (
-        <div className="mt-2 text-[11px] font-medium text-success">
-          {change}
-        </div>
-      )}
+      {change && <div className="mt-2 text-[11px] font-medium text-success">{change}</div>}
     </>
   );
 

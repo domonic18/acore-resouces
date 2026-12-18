@@ -34,17 +34,11 @@ interface MpqFileTreeProps {
 }
 
 /** 档案文件树：搜索框（扁平匹配）+ 懒加载层级目录（按前缀逐级请求）。 */
-export function MpqFileTree({
-  archive,
-  selectedPath,
-  onSelectFile,
-}: MpqFileTreeProps) {
+export function MpqFileTree({ archive, selectedPath, onSelectFile }: MpqFileTreeProps) {
   const [search, setSearch] = useState("");
   const trimmed = search.trim();
   const archivesQuery = useMpqArchives();
-  const absPath = archivesQuery.data?.items.find(
-    (item) => item.rel_path === archive,
-  )?.abs_path;
+  const absPath = archivesQuery.data?.items.find((item) => item.rel_path === archive)?.abs_path;
 
   return (
     <div className="card">
@@ -81,9 +75,7 @@ export function MpqFileTree({
 
         <div className="mt-3">
           {!archive ? (
-            <div className="py-10 text-center text-sm text-text-secondary">
-              从左侧选择 MPQ 档案
-            </div>
+            <div className="py-10 text-center text-sm text-text-secondary">从左侧选择 MPQ 档案</div>
           ) : trimmed ? (
             <SearchResults archive={archive} search={trimmed} onSelectFile={onSelectFile} />
           ) : (
@@ -115,9 +107,7 @@ function SearchResults({
   });
 
   if (isLoading) {
-    return (
-      <div className="py-8 text-center text-sm text-text-secondary">加载中...</div>
-    );
+    return <div className="py-8 text-center text-sm text-text-secondary">加载中...</div>;
   }
   if (isError) {
     return (
@@ -141,9 +131,7 @@ function SearchResults({
         </button>
       ))}
       {data?.entries?.length === 0 && (
-        <div className="py-6 text-center text-xs text-text-tertiary">
-          无匹配路径
-        </div>
+        <div className="py-6 text-center text-xs text-text-tertiary">无匹配路径</div>
       )}
       {data?.truncated && (
         <div className="pt-2 text-center text-[10px] text-text-tertiary">
@@ -172,9 +160,7 @@ function TreeLevel({
   });
 
   if (isLoading) {
-    return (
-      <div className="py-4 text-center text-xs text-text-secondary">加载中...</div>
-    );
+    return <div className="py-4 text-center text-xs text-text-secondary">加载中...</div>;
   }
   if (isError) {
     return (
@@ -186,9 +172,7 @@ function TreeLevel({
 
   return (
     <div className="space-y-0.5">
-      {depth === 0 && data && (
-        <SourceBanner source={data.source} obfuscation={data.obfuscation} />
-      )}
+      {depth === 0 && data && <SourceBanner source={data.source} obfuscation={data.obfuscation} />}
       {(data?.entries ?? []).map((entry) =>
         entry.type === "dir" ? (
           <DirNode
@@ -224,9 +208,7 @@ function TreeLevel({
         ),
       )}
       {depth === 0 && data?.entries?.length === 0 && (
-        <div className="py-6 text-center text-xs text-text-tertiary">
-          档案内容为空
-        </div>
+        <div className="py-6 text-center text-xs text-text-tertiary">档案内容为空</div>
       )}
     </div>
   );
@@ -262,9 +244,7 @@ function DirNode({
         )}
         {entryIcon(entry)}
         <span className="min-w-0 flex-1 truncate">{entry.name}</span>
-        <span className="shrink-0 text-[10px] text-text-tertiary">
-          {entry.file_count ?? 0}
-        </span>
+        <span className="shrink-0 text-[10px] text-text-tertiary">{entry.file_count ?? 0}</span>
       </button>
       {expanded && (
         <TreeLevel
@@ -279,13 +259,7 @@ function DirNode({
   );
 }
 
-function SourceBanner({
-  source,
-  obfuscation,
-}: {
-  source: string;
-  obfuscation: string | null;
-}) {
+function SourceBanner({ source, obfuscation }: { source: string; obfuscation: string | null }) {
   if (source === "manifest") {
     return (
       <div className="mb-2 rounded-md border border-warning/30 bg-warning/10 px-2.5 py-1.5 text-[10px] leading-4 text-warning">

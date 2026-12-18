@@ -51,9 +51,7 @@ export function LoginPage() {
             <i className="text-[10px] not-italic text-[color:var(--border-hover)]">◆</i>
             <span className="h-px flex-1 bg-[color:var(--gold-btn-border)]" />
           </div>
-          <p className="text-sm text-text-secondary">
-            使用系统账号登录（与补丁分发站共用）
-          </p>
+          <p className="text-sm text-text-secondary">使用系统账号登录（与补丁分发站共用）</p>
         </div>
         <form onSubmit={handleSubmit} className="card p-6">
           <div className="flex flex-col gap-4">

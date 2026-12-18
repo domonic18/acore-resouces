@@ -1,9 +1,6 @@
 import { useMemo } from "react";
 import { useResourceRelationships as useRelationshipReport } from "../hooks/usePatchFlow";
-import {
-  evaluateRelationship,
-  summarizeRelationshipStatus,
-} from "../lib/relationships";
+import { evaluateRelationship, summarizeRelationshipStatus } from "../lib/relationships";
 import type { RelationshipCheckOut } from "@/shared/types";
 
 /**
@@ -26,10 +23,7 @@ export function useResourceRelationships(
     return saved.map((check) => evaluateRelationship(check.rule, liveDbc, liveDb));
   }, [query.data?.relationships, liveDbc, liveDb]);
 
-  const overallStatus = useMemo(
-    () => summarizeRelationshipStatus(results),
-    [results],
-  );
+  const overallStatus = useMemo(() => summarizeRelationshipStatus(results), [results]);
 
   return { results, overallStatus, isLoading: query.isLoading };
 }

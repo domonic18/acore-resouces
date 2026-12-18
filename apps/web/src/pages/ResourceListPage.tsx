@@ -17,10 +17,7 @@ import { ResourceTable } from "@/features/resources/components/ResourceTable";
 import { useResourceColumnVisibility } from "@/features/resources/lib/tableColumns";
 import type { ResourceColumnKey } from "@/features/resources/lib/tableColumns";
 import { ResourcePagination } from "@/features/resources/components/ResourcePagination";
-import {
-  toJobMap,
-  useMountPatchJobs,
-} from "@/features/resources/hooks/useMountPatchJobs";
+import { toJobMap, useMountPatchJobs } from "@/features/resources/hooks/useMountPatchJobs";
 import { useAuth, resourcePermsOf } from "@/features/auth/useAuth";
 
 const PAGE_SIZE = 20;
@@ -31,9 +28,7 @@ export function ResourceListPage() {
   const { isAdmin } = useAuth();
   const perms = resourcePermsOf(useAuth().user);
   // 页签只有具体类型；viewer 仅显示已授权类型
-  const visibleTypes = ALL_RESOURCE_TYPES.filter(
-    (key) => isAdmin || perms.includes(key),
-  );
+  const visibleTypes = ALL_RESOURCE_TYPES.filter((key) => isAdmin || perms.includes(key));
   const allowedKeys: readonly ResourceType[] = isAdmin
     ? ALL_RESOURCE_TYPES
     : ALL_RESOURCE_TYPES.filter((k) => perms.includes(k));
@@ -49,10 +44,7 @@ export function ResourceListPage() {
     }
   }, [location.state]);
 
-  const { allItems, isLoading, error, countMap } = useResourceListData(
-    typeParam,
-    allowedKeys,
-  );
+  const { allItems, isLoading, error, countMap } = useResourceListData(typeParam, allowedKeys);
 
   const {
     searchInput,
@@ -98,10 +90,7 @@ export function ResourceListPage() {
 
   // 补丁任务状态：让列表页直接显示每只坐骑在补丁流水线上的位置
   const patchJobsQuery = useMountPatchJobs(isAdmin);
-  const patchJobMap = useMemo(
-    () => toJobMap(patchJobsQuery.data ?? []),
-    [patchJobsQuery.data],
-  );
+  const patchJobMap = useMemo(() => toJobMap(patchJobsQuery.data ?? []), [patchJobsQuery.data]);
 
   // 无 ?type（parse 回退 "all"）或越权类型 → 落到首个允许类型（admin 即坐骑）
   if (typeParam === "all" || !allowedKeys.includes(typeParam)) {
@@ -125,12 +114,7 @@ export function ResourceListPage() {
             />
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-tertiary" />
             {searchInput && (
-              <button
-                type="button"
-                className="search-clear"
-                onClick={clearSearch}
-                title="清空搜索"
-              >
+              <button type="button" className="search-clear" onClick={clearSearch} title="清空搜索">
                 <X className="h-3.5 w-3.5" />
               </button>
             )}

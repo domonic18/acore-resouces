@@ -43,9 +43,7 @@ function PermissionCheckboxes({
             disabled={disabled}
             onChange={(e) =>
               onChange(
-                e.target.checked
-                  ? [...value, def.code]
-                  : value.filter((code) => code !== def.code),
+                e.target.checked ? [...value, def.code] : value.filter((code) => code !== def.code),
               )
             }
           />
@@ -95,8 +93,7 @@ export function AccountsPage() {
           setCreateOpen(false);
           setForm({ username: "", password: "", role: "viewer", permissions: ["dist"] });
         },
-        onError: (err) =>
-          setFormError(err instanceof Error ? err.message : "创建失败"),
+        onError: (err) => setFormError(err instanceof Error ? err.message : "创建失败"),
       },
     );
   }
@@ -112,8 +109,7 @@ export function AccountsPage() {
           setResetTarget(null);
           setResetPasswordValue("");
         },
-        onError: (err) =>
-          setResetError(err instanceof Error ? err.message : "重置失败"),
+        onError: (err) => setResetError(err instanceof Error ? err.message : "重置失败"),
       },
     );
   }
@@ -126,7 +122,9 @@ export function AccountsPage() {
   const createForm = (
     <form onSubmit={handleCreate} className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
-        <label className="form-label" htmlFor="account-username">用户名</label>
+        <label className="form-label" htmlFor="account-username">
+          用户名
+        </label>
         <input
           id="account-username"
           className="form-input"
@@ -139,7 +137,9 @@ export function AccountsPage() {
         />
       </div>
       <div className="flex flex-col gap-1.5">
-        <label className="form-label" htmlFor="account-password">密码</label>
+        <label className="form-label" htmlFor="account-password">
+          密码
+        </label>
         <input
           id="account-password"
           className="form-input"
@@ -152,7 +152,9 @@ export function AccountsPage() {
         />
       </div>
       <div className="flex flex-col gap-1.5">
-        <label className="form-label" htmlFor="account-role">角色</label>
+        <label className="form-label" htmlFor="account-role">
+          角色
+        </label>
         <select
           id="account-role"
           className="form-input"
@@ -196,7 +198,9 @@ export function AccountsPage() {
         为账号「{resetTarget?.username}」设置新密码，无需旧密码。
       </p>
       <div className="flex flex-col gap-1.5">
-        <label className="form-label" htmlFor="reset-password">新密码</label>
+        <label className="form-label" htmlFor="reset-password">
+          新密码
+        </label>
         <input
           id="reset-password"
           className="form-input"
@@ -238,7 +242,11 @@ export function AccountsPage() {
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <button type="button" className="btn btn-primary btn-sm" onClick={() => setCreateOpen(true)}>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => setCreateOpen(true)}
+          >
             <Plus className="h-4 w-4" /> 新建账号
           </button>
         </div>
@@ -268,9 +276,7 @@ export function AccountsPage() {
                 {error instanceof Error ? error.message : "账号列表加载失败"}
               </div>
             ) : !data || data.length === 0 ? (
-              <div className="py-12 text-center text-sm text-text-tertiary">
-                未找到匹配的账号
-              </div>
+              <div className="py-12 text-center text-sm text-text-tertiary">未找到匹配的账号</div>
             ) : (
               <table className="data-table w-full">
                 <thead>
@@ -332,8 +338,12 @@ export function AccountsPage() {
                             />
                           )}
                         </td>
-                        <td className="text-text-tertiary">{formatDateTime(account.created_at, "从未登录")}</td>
-                        <td className="text-text-tertiary">{formatDateTime(account.last_login_at, "从未登录")}</td>
+                        <td className="text-text-tertiary">
+                          {formatDateTime(account.created_at, "从未登录")}
+                        </td>
+                        <td className="text-text-tertiary">
+                          {formatDateTime(account.last_login_at, "从未登录")}
+                        </td>
                         <td>
                           <div className="flex items-center gap-1.5">
                             <button
@@ -375,9 +385,9 @@ export function AccountsPage() {
 
       <p className="mt-4 flex items-center gap-1.5 text-xs text-text-tertiary">
         <ShieldCheck className="h-3.5 w-3.5" />
-        管理员可执行导出、发布与权限设置；普通账号仅拥有勾选的查看权限（下载补丁 /
-        坐骑 / 宠物 / NPC），所有编辑与写操作仅限管理员。权限变更在账号重新登录后生效。
-        首次部署的 admin 账号请在侧边栏「修改密码」中更新初始密码。
+        管理员可执行导出、发布与权限设置；普通账号仅拥有勾选的查看权限（下载补丁 / 坐骑 / 宠物 /
+        NPC），所有编辑与写操作仅限管理员。权限变更在账号重新登录后生效。 首次部署的 admin
+        账号请在侧边栏「修改密码」中更新初始密码。
       </p>
 
       <Dialog

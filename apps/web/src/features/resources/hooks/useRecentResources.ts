@@ -42,11 +42,7 @@ export function useRecentResources() {
       if (res.data) all.push(...res.data.items);
     }
     return all
-      .sort(
-        (a, b) =>
-          new Date(b.updated_at ?? 0).getTime() -
-          new Date(a.updated_at ?? 0).getTime(),
-      )
+      .sort((a, b) => new Date(b.updated_at ?? 0).getTime() - new Date(a.updated_at ?? 0).getTime())
       .slice(0, 5);
   }, [results]);
 }

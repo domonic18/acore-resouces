@@ -22,10 +22,7 @@ export function SectionCard({
       <button
         type="button"
         onClick={() => setExpanded((v) => !v)}
-        className={cn(
-          "card-header w-full cursor-pointer text-left",
-          compact && "px-4 py-3",
-        )}
+        className={cn("card-header w-full cursor-pointer text-left", compact && "px-4 py-3")}
       >
         <div className="card-title">{title}</div>
         <ChevronDown
@@ -35,9 +32,7 @@ export function SectionCard({
           )}
         />
       </button>
-      {expanded && (
-        <div className={cn("card-body", compact && "p-4")}>{children}</div>
-      )}
+      {expanded && <div className={cn("card-body", compact && "p-4")}>{children}</div>}
     </div>
   );
 }

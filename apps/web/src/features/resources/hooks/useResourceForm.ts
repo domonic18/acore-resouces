@@ -1,11 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { resourceVehicle } from "@/shared/resource-types";
-import type {
-  AddedStatus,
-  DebugStatus,
-  Resource,
-  VehicleConfig,
-} from "@/shared/types";
+import type { AddedStatus, DebugStatus, Resource, VehicleConfig } from "@/shared/types";
 
 export interface FormState {
   name: string;
@@ -56,41 +51,29 @@ export function buildForm(resource?: Resource): FormState {
 
 export function useResourceForm(resource?: Resource) {
   const [form, setForm] = useState<FormState>(() => buildForm(resource));
-  const [itemIcon, setItemIcon] = useState(
-    resource?.official_db.icon_name || "",
-  );
-  const [spellIcon, setSpellIcon] = useState(
-    resource?.official_db.spell_icon_name || "",
-  );
+  const [itemIcon, setItemIcon] = useState(resource?.official_db.icon_name || "");
+  const [spellIcon, setSpellIcon] = useState(resource?.official_db.spell_icon_name || "");
   const [itemWowheadUrl, setItemWowheadUrl] = useState(
     resource?.official_db.item_wowhead_url || "",
   );
   const [spellWowheadUrl, setSpellWowheadUrl] = useState(
     resource?.official_db.spell_wowhead_url || "",
   );
-  const [itemDbc, setItemDbc] = useState<Record<string, unknown>>(
-    resource?.dbc.item ?? {},
-  );
-  const [itemDb, setItemDb] = useState<Record<string, unknown>>(
-    resource?.db.item_template ?? {},
-  );
-  const [spellDbc, setSpellDbc] = useState<Record<string, unknown>>(
-    resource?.dbc.spell ?? {},
-  );
+  const [itemDbc, setItemDbc] = useState<Record<string, unknown>>(resource?.dbc.item ?? {});
+  const [itemDb, setItemDb] = useState<Record<string, unknown>>(resource?.db.item_template ?? {});
+  const [spellDbc, setSpellDbc] = useState<Record<string, unknown>>(resource?.dbc.spell ?? {});
   const [spellDb, setSpellDb] = useState<Record<string, unknown>>(
     resource?.db.creature_template ?? {},
   );
-  const [creatureDisplayInfoDbc, setCreatureDisplayInfoDbc] = useState<
-    Record<string, unknown>
-  >(resource?.dbc.creature_display_info ?? {});
-  const [creatureModelDataDbc, setCreatureModelDataDbc] = useState<
-    Record<string, unknown>
-  >(resource?.dbc.creature_model_data ?? {});
+  const [creatureDisplayInfoDbc, setCreatureDisplayInfoDbc] = useState<Record<string, unknown>>(
+    resource?.dbc.creature_display_info ?? {},
+  );
+  const [creatureModelDataDbc, setCreatureModelDataDbc] = useState<Record<string, unknown>>(
+    resource?.dbc.creature_model_data ?? {},
+  );
   // vehicle_id = 0 表示草稿状态（勾选双人骑乘预填后尚未分配 ID），
   // 保存时仅当 vehicle_id > 0 才会写入。
-  const [vehicle, setVehicle] = useState<VehicleConfig | null>(
-    resourceVehicle(resource),
-  );
+  const [vehicle, setVehicle] = useState<VehicleConfig | null>(resourceVehicle(resource));
 
   useEffect(() => {
     if (!resource) return;
@@ -108,10 +91,7 @@ export function useResourceForm(resource?: Resource) {
     setVehicle(resourceVehicle(resource));
   }, [resource]);
 
-  const updateField = <K extends keyof FormState>(
-    key: K,
-    value: FormState[K],
-  ) => {
+  const updateField = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
@@ -121,22 +101,12 @@ export function useResourceForm(resource?: Resource) {
     if (JSON.stringify(form) !== JSON.stringify(baseForm)) return true;
     if (itemIcon !== (resource.official_db.icon_name || "")) return true;
     if (spellIcon !== (resource.official_db.spell_icon_name || "")) return true;
-    if (itemWowheadUrl !== (resource.official_db.item_wowhead_url || ""))
-      return true;
-    if (spellWowheadUrl !== (resource.official_db.spell_wowhead_url || ""))
-      return true;
-    if (JSON.stringify(itemDbc) !== JSON.stringify(resource.dbc.item ?? {}))
-      return true;
-    if (
-      JSON.stringify(itemDb) !== JSON.stringify(resource.db.item_template ?? {})
-    )
-      return true;
-    if (JSON.stringify(spellDbc) !== JSON.stringify(resource.dbc.spell ?? {}))
-      return true;
-    if (
-      JSON.stringify(spellDb) !==
-      JSON.stringify(resource.db.creature_template ?? {})
-    )
+    if (itemWowheadUrl !== (resource.official_db.item_wowhead_url || "")) return true;
+    if (spellWowheadUrl !== (resource.official_db.spell_wowhead_url || "")) return true;
+    if (JSON.stringify(itemDbc) !== JSON.stringify(resource.dbc.item ?? {})) return true;
+    if (JSON.stringify(itemDb) !== JSON.stringify(resource.db.item_template ?? {})) return true;
+    if (JSON.stringify(spellDbc) !== JSON.stringify(resource.dbc.spell ?? {})) return true;
+    if (JSON.stringify(spellDb) !== JSON.stringify(resource.db.creature_template ?? {}))
       return true;
     if (
       JSON.stringify(creatureDisplayInfoDbc) !==
@@ -148,8 +118,7 @@ export function useResourceForm(resource?: Resource) {
       JSON.stringify(resource.dbc.creature_model_data ?? {})
     )
       return true;
-    if (JSON.stringify(vehicle) !== JSON.stringify(resourceVehicle(resource)))
-      return true;
+    if (JSON.stringify(vehicle) !== JSON.stringify(resourceVehicle(resource))) return true;
     return false;
   }, [
     form,
@@ -175,13 +144,7 @@ export function useResourceForm(resource?: Resource) {
       creature_display_info: creatureDisplayInfoDbc,
       creature_model_data: creatureModelDataDbc,
     }),
-    [
-      resource?.dbc,
-      itemDbc,
-      spellDbc,
-      creatureDisplayInfoDbc,
-      creatureModelDataDbc,
-    ],
+    [resource?.dbc, itemDbc, spellDbc, creatureDisplayInfoDbc, creatureModelDataDbc],
   );
 
   const liveDb = useMemo(

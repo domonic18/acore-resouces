@@ -15,20 +15,14 @@ export function OptionSelect({
   placeholder = "未设置",
   compact,
 }: OptionSelectProps) {
-  const numValue =
-    value === null || value === undefined || value === ""
-      ? null
-      : Number(value);
-  const currentInList =
-    numValue !== null && options.some((o) => o.value === numValue);
+  const numValue = value === null || value === undefined || value === "" ? null : Number(value);
+  const currentInList = numValue !== null && options.some((o) => o.value === numValue);
 
   return (
     <select
       className={cn(compact ? "form-select-compact" : "form-select")}
       value={numValue === null ? "" : String(numValue)}
-      onChange={(e) =>
-        onChange(e.target.value === "" ? null : Number(e.target.value))
-      }
+      onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}
     >
       <option value="">{placeholder}</option>
       {!currentInList && numValue !== null && (

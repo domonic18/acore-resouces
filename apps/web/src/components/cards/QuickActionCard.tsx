@@ -9,13 +9,7 @@ interface QuickActionCardProps {
   color: "blue" | "purple" | "green";
 }
 
-export function QuickActionCard({
-  to,
-  icon,
-  title,
-  desc,
-  color,
-}: QuickActionCardProps) {
+export function QuickActionCard({ to, icon, title, desc, color }: QuickActionCardProps) {
   const colorClass = {
     blue: "bg-blue-500/15 text-blue-400",
     purple: "bg-purple-500/15 text-purple-400",

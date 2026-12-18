@@ -150,8 +150,8 @@ export function AiConfigCard() {
             <Sparkles className="h-4 w-4" /> AI 服务配置
           </div>
           <div className="card-subtitle">
-            OpenAI 兼容或 Anthropic
-            协议端点，用于补丁构建时 AI 起草 changelog；未配置或生成失败时自动回退代码模板
+            OpenAI 兼容或 Anthropic 协议端点，用于补丁构建时 AI 起草
+            changelog；未配置或生成失败时自动回退代码模板
           </div>
         </div>
         <span className={`badge ${configured ? "badge-success" : "badge-gray"}`}>
@@ -160,11 +160,7 @@ export function AiConfigCard() {
       </div>
 
       <div className="card-body space-y-4">
-        {isLoading && (
-          <div className="py-6 text-center text-sm text-text-secondary">
-            加载中...
-          </div>
-        )}
+        {isLoading && <div className="py-6 text-center text-sm text-text-secondary">加载中...</div>}
         {isError && (
           <div className="rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">
             AI 配置加载失败，请确认后端服务正在运行
@@ -179,13 +175,8 @@ export function AiConfigCard() {
               </div>
               <div className="space-y-1.5">
                 {PRESETS.map((preset) => (
-                  <div
-                    key={preset.label}
-                    className="flex items-center gap-2 text-xs"
-                  >
-                    <span className="w-20 shrink-0 text-text-secondary">
-                      {preset.label}
-                    </span>
+                  <div key={preset.label} className="flex items-center gap-2 text-xs">
+                    <span className="w-20 shrink-0 text-text-secondary">{preset.label}</span>
                     <div className="flex flex-wrap gap-1.5">
                       {preset.variants.map((v) => (
                         <button
@@ -199,9 +190,7 @@ export function AiConfigCard() {
                           }}
                           title={`${v.baseUrl} · ${v.model}`}
                         >
-                          {v.protocol === "anthropic"
-                            ? "Anthropic"
-                            : "OpenAI 兼容"}
+                          {v.protocol === "anthropic" ? "Anthropic" : "OpenAI 兼容"}
                         </button>
                       ))}
                     </div>
@@ -218,16 +207,10 @@ export function AiConfigCard() {
                 <select
                   className="form-select w-full"
                   value={protocol}
-                  onChange={(e) =>
-                    setProtocol(e.target.value as "openai" | "anthropic")
-                  }
+                  onChange={(e) => setProtocol(e.target.value as "openai" | "anthropic")}
                 >
-                  <option value="openai">
-                    OpenAI 兼容（/chat/completions）
-                  </option>
-                  <option value="anthropic">
-                    Anthropic（/v1/messages，Kimi 等）
-                  </option>
+                  <option value="openai">OpenAI 兼容（/chat/completions）</option>
+                  <option value="anthropic">Anthropic（/v1/messages，Kimi 等）</option>
                 </select>
               </div>
               <div>
@@ -267,9 +250,7 @@ export function AiConfigCard() {
                   autoComplete="new-password"
                   className="form-input w-full font-mono text-xs"
                   placeholder={
-                    data.api_key_masked
-                      ? `已保存 ${data.api_key_masked}，留空表示不修改`
-                      : "sk-..."
+                    data.api_key_masked ? `已保存 ${data.api_key_masked}，留空表示不修改` : "sk-..."
                   }
                   value={apiKey}
                   onChange={(e) => setApiKey(e.target.value)}
@@ -300,9 +281,7 @@ export function AiConfigCard() {
                     value={timeoutSeconds}
                     onChange={(e) => setTimeoutSeconds(Number(e.target.value))}
                   />
-                  <div className="mt-1 text-[11px] text-text-tertiary">
-                    10–600，大批次建议 ≥180
-                  </div>
+                  <div className="mt-1 text-[11px] text-text-tertiary">10–600，大批次建议 ≥180</div>
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-medium text-text-secondary">
@@ -419,16 +398,12 @@ export function AiConfigCard() {
                 上次测试：
                 <span
                   className={`ml-1 font-medium ${
-                    data.last_test_status === "ok"
-                      ? "text-success"
-                      : "text-danger"
+                    data.last_test_status === "ok" ? "text-success" : "text-danger"
                   }`}
                 >
                   {data.last_test_status === "ok" ? "成功" : "失败"}
                 </span>
-                <span className="ml-2">
-                  {new Date(data.last_tested_at).toLocaleString()}
-                </span>
+                <span className="ml-2">{new Date(data.last_tested_at).toLocaleString()}</span>
                 {data.last_test_status !== "ok" && data.last_test_error && (
                   <div className="mt-1 break-all">{data.last_test_error}</div>
                 )}

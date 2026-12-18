@@ -1,10 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import {
-  fetchDbcFiles,
-  fetchDbcRecord,
-  fetchDbcRecords,
-  type DbcRecordQuery,
-} from "@/shared/dbc";
+import { fetchDbcFiles, fetchDbcRecord, fetchDbcRecords, type DbcRecordQuery } from "@/shared/dbc";
 
 export function useDbcFiles() {
   return useQuery({

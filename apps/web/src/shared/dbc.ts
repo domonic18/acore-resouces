@@ -1,9 +1,5 @@
 import { apiGetJson } from "@/shared/api";
-import type {
-  DbcFilesPage,
-  DbcRecordDetail,
-  DbcRecordsPage,
-} from "@/shared/types";
+import type { DbcFilesPage, DbcRecordDetail, DbcRecordsPage } from "@/shared/types";
 
 export interface DbcRecordQuery {
   page?: number;
@@ -17,10 +13,7 @@ export function fetchDbcFiles(): Promise<DbcFilesPage> {
   return apiGetJson<DbcFilesPage>("/api/dbc/files");
 }
 
-export function fetchDbcRecords(
-  file: string,
-  params: DbcRecordQuery,
-): Promise<DbcRecordsPage> {
+export function fetchDbcRecords(file: string, params: DbcRecordQuery): Promise<DbcRecordsPage> {
   const query = new URLSearchParams();
   query.set("page", String(params.page ?? 1));
   query.set("page_size", String(params.page_size ?? 20));
@@ -34,13 +27,8 @@ export function fetchDbcRecords(
   );
 }
 
-export function fetchDbcRecord(
-  file: string,
-  recordId: number,
-): Promise<DbcRecordDetail> {
-  return apiGetJson<DbcRecordDetail>(
-    `/api/dbc/${encodeURIComponent(file)}/records/${recordId}`,
-  );
+export function fetchDbcRecord(file: string, recordId: number): Promise<DbcRecordDetail> {
+  return apiGetJson<DbcRecordDetail>(`/api/dbc/${encodeURIComponent(file)}/records/${recordId}`);
 }
 
 export interface NextFreeIdResult {
@@ -49,10 +37,7 @@ export interface NextFreeIdResult {
   next_free_id: number;
 }
 
-export function fetchNextFreeId(
-  file: string,
-  start = 90000,
-): Promise<NextFreeIdResult> {
+export function fetchNextFreeId(file: string, start = 90000): Promise<NextFreeIdResult> {
   return apiGetJson<NextFreeIdResult>(
     `/api/dbc/${encodeURIComponent(file)}/next-free-id?start=${start}`,
   );
