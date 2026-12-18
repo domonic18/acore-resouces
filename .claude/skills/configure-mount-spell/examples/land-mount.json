@@ -35,7 +35,7 @@
   },
   "source": {
     "note": "本项目不手改 Spell.dbc。示例仅用于理解字段语义。",
-    "actual_generator": "backend/app/services/patch_exporter.py 的 build_dbc_plan()",
+    "actual_generator": "backend/app/patches/exporter/dbc_plan.py 的 build_dbc_plan()",
     "yaml_input": "在 data/resources/mounts/{id}.yaml 里设置 mount_type: 陆地坐骑 与 dbc.spell.speed"
   }
 }

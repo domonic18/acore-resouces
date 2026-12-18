@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from app.services import patch_audit, patch_compare
+from app.audit import compare
 
 BATCH_A = "20261120_100000"
 BATCH_B = "20261122_100000"
@@ -40,11 +40,9 @@ def _files(*specs: tuple[str, str | None]) -> list[dict[str, str | None]]:
 
 
 @pytest.fixture
-def reports_dir(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
-    """将审计报告目录指向临时目录。"""
-    reports = tmp_path / "reports"
-    monkeypatch.setattr(patch_audit, "REPORTS_DIR", reports)
-    return reports
+def reports_dir(workspace_dirs: dict[str, Path]) -> Path:
+    """审计报告目录由 workspace_dirs 指向临时目录。"""
+    return workspace_dirs["reports"]
 
 
 def test_file_and_job_diff(reports_dir: Path) -> None:
@@ -64,7 +62,7 @@ def test_file_and_job_diff(reports_dir: Path) -> None:
         ["mount_0002", "mount_0003"],
     )
 
-    result = patch_compare.compare_batches(BATCH_A, BATCH_B)
+    result = compare.compare_batches(BATCH_A, BATCH_B)
 
     assert result.files_added == ["DBFilesClient/New.dbc"]
     # Spell.dbc 两批 sha 相同 → unchanged，无移除
@@ -84,7 +82,7 @@ def test_removed_direction(reports_dir: Path) -> None:
     _write_audit_report(reports_dir, BATCH_A, _files(("DBC/Old.dbc", "xxx")), ["mount_0001"])
     _write_audit_report(reports_dir, BATCH_B, _files(), [])
 
-    result = patch_compare.compare_batches(BATCH_A, BATCH_B)
+    result = compare.compare_batches(BATCH_A, BATCH_B)
 
     assert result.files_removed == ["DBC/Old.dbc"]
     assert result.files_added == []
@@ -96,11 +94,11 @@ def test_same_batch_rejected(reports_dir: Path) -> None:
     """同批对比直接拒绝。"""
     _write_audit_report(reports_dir, BATCH_A, _files(), [])
     with pytest.raises(ValueError):
-        patch_compare.compare_batches(BATCH_A, BATCH_A)
+        compare.compare_batches(BATCH_A, BATCH_A)
 
 
 def test_missing_report_raises(reports_dir: Path) -> None:
     """任一批次缺审计报告时明确报错。"""
     _write_audit_report(reports_dir, BATCH_A, _files(), [])
     with pytest.raises(FileNotFoundError):
-        patch_compare.compare_batches(BATCH_A, BATCH_B)
+        compare.compare_batches(BATCH_A, BATCH_B)

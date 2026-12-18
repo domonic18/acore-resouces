@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import pytest
 
+from app.patches.constants import SqlTable
+from app.patches.db_applier import verify as verifier
 from app.schemas.resource import Mount
-from app.services import mount_db_verifier as verifier
+from tests.factories import make_mount
 
 
 def _make_mount(
@@ -15,8 +17,8 @@ def _make_mount(
     item_entry: int | None = None,
 ) -> Mount:
     """构造一个带数据库记录的坐骑资源。"""
-    return Mount(
-        id=resource_id,
+    return make_mount(
+        resource_id,
         model_folder=f"mount{resource_id:04d}",
         db={
             "creature_template": {
@@ -37,9 +39,7 @@ def test_check_mounts_db_reports_missing_rows(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setattr(
         verifier,
         "_query_ids",
-        lambda table, column, values: (
-            set(values) if table == verifier.TABLE_CREATURE_TEMPLATE else set()
-        ),
+        lambda table, column, values: set(values) if table == SqlTable.CREATURE_TEMPLATE else set(),
     )
     monkeypatch.setattr(verifier, "_query_creatures_with_model", lambda ids: set())
 
@@ -57,7 +57,7 @@ def test_check_mounts_db_reports_missing_rows(monkeypatch: pytest.MonkeyPatch) -
 
 def test_check_mounts_db_complete(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(verifier, "_query_ids", lambda table, column, values: set(values))
-    monkeypatch.setattr(verifier, "_query_creatures_with_model", lambda ids: set(ids))
+    monkeypatch.setattr(verifier, "_query_creatures_with_model", set)
 
     report = verifier.check_mounts_db([_make_mount(1)])
 

@@ -6,11 +6,15 @@ import type { MpqArchiveItem } from "@/shared/types";
 
 interface ObfuscateArchiveDialogProps {
   archive: MpqArchiveItem;
-  mutation: UseMutationResult<{
-    rel_path: string;
-    obfuscation: string;
-    obfuscated_at: string;
-  }, Error, string>;
+  mutation: UseMutationResult<
+    {
+      rel_path: string;
+      obfuscation: string;
+      obfuscated_at: string;
+    },
+    Error,
+    string
+  >;
   onClose: () => void;
 }
 
@@ -66,35 +70,28 @@ export function ObfuscateArchiveDialog({
       <div className="space-y-3 text-sm">
         <div className="rounded-md border border-border bg-bg-surface px-3 py-2 text-xs">
           <div className="flex items-center justify-between gap-2">
-            <span className="truncate font-mono text-text-primary">
-              {archive.name}
-            </span>
-            <span className="shrink-0 text-text-tertiary">
-              {formatBytes(archive.size)}
-            </span>
+            <span className="truncate font-mono text-text-primary">{archive.name}</span>
+            <span className="shrink-0 text-text-tertiary">{formatBytes(archive.size)}</span>
           </div>
           <div className="mt-1 text-text-tertiary">{archive.rel_path}</div>
         </div>
 
         <div className="text-xs text-text-secondary">
-          basic 混淆会永久剥除档案内的 (listfile) 与 (attributes)
-          内部文件：第三方 MPQ 工具将无法枚举补丁内容。游戏客户端按路径哈希
-          定位文件，<b>加载不受任何影响</b>；按显式路径提取也仍可用。
+          basic 混淆会永久剥除档案内的 (listfile) 与 (attributes) 内部文件：第三方 MPQ
+          工具将无法枚举补丁内容。游戏客户端按路径哈希 定位文件，<b>加载不受任何影响</b>
+          ；按显式路径提取也仍可用。
         </div>
 
         <div className="flex gap-2 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
           <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span>
-            混淆<b>不可逆</b>：无法还原档案内文件清单。如需重新枚举，只能
-            重新构建该批次补丁。
+            混淆<b>不可逆</b>：无法还原档案内文件清单。如需重新枚举，只能 重新构建该批次补丁。
           </span>
         </div>
 
         {mutation.isError && (
           <div className="rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">
-            {mutation.error instanceof Error
-              ? mutation.error.message
-              : "混淆失败"}
+            {mutation.error instanceof Error ? mutation.error.message : "混淆失败"}
           </div>
         )}
       </div>

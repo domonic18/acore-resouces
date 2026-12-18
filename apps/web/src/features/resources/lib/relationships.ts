@@ -1,4 +1,4 @@
-import { normalizeInt } from "./detail-helpers";
+import { normalizeInt } from "./detailHelpers";
 import type {
   RelationshipCheckOut,
   RelationshipFieldOut,
@@ -22,9 +22,7 @@ function getFieldValue(
   liveDb: Record<string, unknown>,
 ): unknown {
   const sourceData = spec.source === "dbc" ? liveDbc : liveDb;
-  const tableData = sourceData[spec.table] as
-    | Record<string, unknown>
-    | undefined;
+  const tableData = sourceData[spec.table] as Record<string, unknown> | undefined;
   return tableData?.[spec.field];
 }
 
@@ -68,9 +66,7 @@ export function evaluateRelationship(
 }
 
 /** 汇总多个规则的总体状态。 */
-export function summarizeRelationshipStatus(
-  results: RelationshipCheckOut[],
-): RelationshipStatus {
+export function summarizeRelationshipStatus(results: RelationshipCheckOut[]): RelationshipStatus {
   if (results.length === 0) return "missing";
   if (results.some((r) => r.status === "mismatch")) return "mismatch";
   if (results.some((r) => r.status === "missing")) return "missing";

@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { STALE_TIME } from "@/shared/queryClient";
+import { queryKeys } from "@/shared/queryKeys";
 import {
   createAccount,
   deleteAccount,
@@ -12,9 +14,9 @@ import {
 
 export function useAccounts(search: string) {
   return useQuery({
-    queryKey: ["accounts", search],
+    queryKey: queryKeys.accounts.list(search),
     queryFn: () => listAccounts(search, 100),
-    staleTime: 30 * 1000,
+    staleTime: STALE_TIME.medium,
   });
 }
 
@@ -25,9 +27,8 @@ export function useSetAccountRole() {
       setAccountRole(accountId, role),
     onSuccess: (updated: LocalAccount) => {
       queryClient.setQueryData<LocalAccount[]>(
-        ["accounts", ""],
-        (old) =>
-          old?.map((a) => (a.account_id === updated.account_id ? updated : a)) ?? old,
+        queryKeys.accounts.list(""),
+        (old) => old?.map((a) => (a.account_id === updated.account_id ? updated : a)) ?? old,
       );
     },
   });
@@ -40,9 +41,8 @@ export function useSetAccountPermissions() {
       setAccountPermissions(accountId, permissions),
     onSuccess: (updated: LocalAccount) => {
       queryClient.setQueryData<LocalAccount[]>(
-        ["accounts", ""],
-        (old) =>
-          old?.map((a) => (a.account_id === updated.account_id ? updated : a)) ?? old,
+        queryKeys.accounts.list(""),
+        (old) => old?.map((a) => (a.account_id === updated.account_id ? updated : a)) ?? old,
       );
     },
   });
@@ -53,7 +53,7 @@ export function useCreateAccount() {
   return useMutation({
     mutationFn: (input: AccountCreateInput) => createAccount(input),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["accounts"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all() });
     },
   });
 }
@@ -64,7 +64,7 @@ export function useResetAccountPassword() {
     mutationFn: ({ accountId, password }: { accountId: number; password: string }) =>
       resetAccountPassword(accountId, password),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["accounts"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all() });
     },
   });
 }
@@ -74,7 +74,7 @@ export function useDeleteAccount() {
   return useMutation({
     mutationFn: (accountId: number) => deleteAccount(accountId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["accounts"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all() });
     },
   });
 }

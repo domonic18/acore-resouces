@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
-import { SectionCard } from "@/components/form/SectionCard";
-import { FormGroup } from "@/components/form/FormGroup";
-import { NumberInput } from "@/components/form/NumberInput";
-import { FieldHint } from "@/components/form/FieldHint";
+import { SectionCard } from "@/features/resources/components/form/SectionCard";
+import { FormGroup } from "@/features/resources/components/form/FormGroup";
+import { NumberInput } from "@/features/resources/components/form/NumberInput";
+import { FieldHint } from "@/features/resources/components/form/FieldHint";
 import { useFieldReference } from "@/features/resources/hooks/useFieldReference";
 import { TextureViewer } from "@/components/viewer/TextureViewer";
 import { cn, uniqueFiles } from "@/shared/utils";
@@ -13,9 +13,7 @@ import { useLinkedFieldValue } from "../../hooks/useLinkedFieldValue";
 interface CreatureDisplayInfoSectionProps {
   resource: Resource;
   creatureDisplayInfoDbc: Record<string, unknown>;
-  setCreatureDisplayInfoDbc: React.Dispatch<
-    React.SetStateAction<Record<string, unknown>>
-  >;
+  setCreatureDisplayInfoDbc: React.Dispatch<React.SetStateAction<Record<string, unknown>>>;
   assets: ResourceAssets | undefined;
   /** 实时模型数据 ID（跟随编辑中的 CreatureModelData.id），用于 ModelID 自动跟随 */
   linkedModelDataId: number | null;
@@ -139,13 +137,8 @@ const FIELDS: FieldDef[] = [
 function useTextureCandidates(assets: ResourceAssets | undefined) {
   return useMemo(() => {
     if (!assets) return [];
-    return uniqueFiles([
-      ...assets.texture_files,
-      ...(assets.matched_textures ?? []),
-    ]).filter(
-      (file) =>
-        file.file_type === "blp" ||
-        file.relative_path.toLowerCase().endsWith(".blp"),
+    return uniqueFiles([...assets.texture_files, ...(assets.matched_textures ?? [])]).filter(
+      (file) => file.file_type === "blp" || file.relative_path.toLowerCase().endsWith(".blp"),
     );
   }, [assets]);
 }
@@ -197,17 +190,12 @@ function TextureVariationInput({
   return (
     <div className="flex items-center gap-2">
       <select
-        className={cn(
-          "flex-1",
-          compact ? "form-select-compact" : "form-select",
-        )}
+        className={cn("flex-1", compact ? "form-select-compact" : "form-select")}
         value={current}
         onChange={(e) => onChange(e.target.value)}
       >
         <option value="">未设置</option>
-        {current && !currentInCandidates && (
-          <option value={current}>{current}（自定义）</option>
-        )}
+        {current && !currentInCandidates && <option value={current}>{current}（自定义）</option>}
         {candidates.map((file) => {
           const base = file.name.replace(/\.blp$/i, "");
           return (
@@ -217,9 +205,7 @@ function TextureVariationInput({
           );
         })}
       </select>
-      {selectedPath && (
-        <TextureViewer path={selectedPath} size={compact ? 40 : 56} />
-      )}
+      {selectedPath && <TextureViewer path={selectedPath} size={compact ? 40 : 56} />}
     </div>
   );
 }
@@ -238,18 +224,13 @@ export function CreatureDisplayInfoSection({
 
   const [modelIdLocked, setModelIdLocked] = useState(true);
 
-  useLinkedFieldValue(
-    modelIdLocked,
-    linkedModelDataId,
-    "model_id",
-    setCreatureDisplayInfoDbc,
-  );
+  useLinkedFieldValue(modelIdLocked, linkedModelDataId, "model_id", setCreatureDisplayInfoDbc);
 
   function getValue(key: string): unknown {
     if (key in creatureDisplayInfoDbc) {
       return creatureDisplayInfoDbc[key];
     }
-    return resource.dbc.creature_display_info[key];
+    return (resource.dbc.creature_display_info as Record<string, unknown>)[key];
   }
 
   function setValue(key: string, value: unknown) {
@@ -286,11 +267,7 @@ export function CreatureDisplayInfoSection({
 
     if (field.type === "int" || field.type === "float") {
       return (
-        <NumberInput
-          value={value}
-          onChange={(v) => setValue(field.key, v)}
-          compact={compact}
-        />
+        <NumberInput value={value} onChange={(v) => setValue(field.key, v)} compact={compact} />
       );
     }
 
@@ -320,9 +297,7 @@ export function CreatureDisplayInfoSection({
     <SectionCard title="显示信息（CreatureDisplayInfo）" compact={compact}>
       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
         {FIELDS.map((field) => {
-          const reference = getReference(
-            `dbc.creature_display_info.${field.key}`,
-          );
+          const reference = getReference(`dbc.creature_display_info.${field.key}`);
           const refValue = reference?.value ?? null;
           const canApply = field.type === "int" || field.type === "float";
           return (
@@ -339,10 +314,7 @@ export function CreatureDisplayInfoSection({
                     canApply && refValue !== null
                       ? () => {
                           const numeric = Number(refValue);
-                          setValue(
-                            field.key,
-                            Number.isNaN(numeric) ? refValue : numeric,
-                          );
+                          setValue(field.key, Number.isNaN(numeric) ? refValue : numeric);
                         }
                       : undefined
                   }

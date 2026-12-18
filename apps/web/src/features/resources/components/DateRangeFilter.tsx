@@ -1,11 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Calendar } from "lucide-react";
-import {
-  DATE_PRESETS,
-  formatDateInputValue,
-  parseDateInputValue,
-} from "../lib/resource-list";
-import type { DatePresetKey } from "../lib/resource-list";
+import { DATE_PRESETS, formatDateInputValue, parseDateInputValue } from "../lib/resourceList";
+import type { DatePresetKey } from "../lib/resourceList";
 
 interface DateRangeFilterProps {
   start: string;
@@ -13,11 +9,7 @@ interface DateRangeFilterProps {
   onChange: (start: string, end: string) => void;
 }
 
-export function DateRangeFilter({
-  start,
-  end,
-  onChange,
-}: DateRangeFilterProps) {
+export function DateRangeFilter({ start, end, onChange }: DateRangeFilterProps) {
   const [open, setOpen] = useState(false);
   const [draftStart, setDraftStart] = useState(start);
   const [draftEnd, setDraftEnd] = useState(end);
@@ -30,10 +22,7 @@ export function DateRangeFilter({
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(event.target as Node)
-      ) {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
         setOpen(false);
       }
     }
@@ -52,13 +41,7 @@ export function DateRangeFilter({
   })();
 
   const displayLabel =
-    start && end
-      ? `${start} ~ ${end}`
-      : start
-        ? `${start} 起`
-        : end
-          ? `截止 ${end}`
-          : "修改时间";
+    start && end ? `${start} ~ ${end}` : start ? `${start} 起` : end ? `截止 ${end}` : "修改时间";
 
   const apply = (nextStart: string, nextEnd: string) => {
     const normalizedStart = parseDateInputValue(nextStart)
@@ -98,7 +81,7 @@ export function DateRangeFilter({
       </button>
 
       {open && (
-        <div className="absolute left-0 top-full z-50 mt-2 w-[280px] rounded-lg border border-border bg-bg-surface p-3 shadow">
+        <div className="absolute left-0 top-full z-50 mt-2 w-[280px] max-w-[calc(100vw-1rem)] rounded-lg border border-border bg-bg-surface p-3 shadow">
           <div className="mb-3 flex flex-wrap gap-1.5">
             {DATE_PRESETS.map((preset) => (
               <button
@@ -106,9 +89,7 @@ export function DateRangeFilter({
                 type="button"
                 onClick={() => handlePresetClick(preset)}
                 className={`badge cursor-pointer transition-colors ${
-                  activePreset === preset.value
-                    ? "badge-blue"
-                    : "badge-gray hover:bg-gray-500/25"
+                  activePreset === preset.value ? "badge-blue" : "badge-gray hover:bg-gray-500/25"
                 }`}
               >
                 {preset.label}

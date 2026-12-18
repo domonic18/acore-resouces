@@ -2,61 +2,46 @@
 
 from __future__ import annotations
 
-import json
 import subprocess
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from app.services import mpq_inspector
+from app.core.config import settings
+from app.patches import mpq_inspector
+from tests.factories import make_batch_dir
 
 
 @pytest.fixture
 def env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Path]:
-    """将服务常量指向临时目录，返回目录映射。"""
-    mpq_dir = tmp_path / "mpq"
-    dist_dir = tmp_path / "dist"
-    cache_dir = tmp_path / "mpq-cache"
-    for d in (mpq_dir, dist_dir, cache_dir):
+    """将工作区目录指向临时目录，返回目录映射。"""
+    ws = tmp_path / "workspace"
+    mpq_dir = ws / "mpq"
+    dist_dir = ws / "dist"
+    cache_dir = ws / "assets" / "mpq-cache"
+    for d in (mpq_dir, dist_dir):
         d.mkdir(parents=True)
-    monkeypatch.setattr(mpq_inspector, "MPQ_OUTPUT_DIR", mpq_dir)
-    monkeypatch.setattr(mpq_inspector, "DIST_DIR", dist_dir)
-    monkeypatch.setattr(mpq_inspector, "MPQ_CACHE_DIR", cache_dir)
-    monkeypatch.setattr(
-        mpq_inspector,
-        "ARCHIVE_ROOTS",
-        {"mpq": mpq_dir, "dist": dist_dir},
-    )
+    monkeypatch.setattr(settings, "workspace_dir", ws)
+    monkeypatch.setattr(settings, "mpq_output_dir", mpq_dir)
     return {"mpq": mpq_dir, "dist": dist_dir, "cache": cache_dir}
-
-
-def _make_archive(mpq_dir: Path, batch: str, name: str = "patch-mounts.mpq") -> Path:
-    path = mpq_dir / batch / name
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(b"MPQ\x1a fake")
-    return path
-
-
-def _write_manifest(mpq_dir: Path, batch: str, manifest: dict[str, Any]) -> None:
-    (mpq_dir / batch / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
 
 
 class TestListArchives:
     def test_scans_both_roots_with_badges(self, env: dict[str, Path]) -> None:
-        _make_archive(env["mpq"], "20260907_024029")
-        _write_manifest(
+        make_batch_dir(env["mpq"], "20260907_024029")
+        make_batch_dir(
             env["mpq"],
             "20260907_024029",
-            {
+            archive=None,
+            manifest={
                 "batch": "20260907_024029",
                 "obfuscation": "none",
                 "mode": "production",
                 "files": [{"path": "a.dbc"}, {"path": "b.dbc"}],
             },
         )
-        dist_archive = _make_archive(env["dist"], "20260907_024029")
-        dist_archive.rename(dist_archive.with_name("patch-zhCN-4.mpq"))
+        make_batch_dir(env["dist"], "20260907_024029", archive="patch-zhCN-4.mpq")
 
         result = mpq_inspector.list_archives()
 
@@ -76,12 +61,12 @@ class TestListArchives:
         assert dist["mode"] == "production"
 
     def test_dist_ignores_non_patch_files(self, env: dict[str, Path]) -> None:
-        stray = _make_archive(env["dist"], "20260907_024029", "notes.mpq")
+        make_batch_dir(env["dist"], "20260907_024029", archive="notes.mpq")
         assert mpq_inspector.list_archives()["total"] == 0
-        assert stray.exists()
+        assert (env["dist"] / "20260907_024029" / "notes.mpq").exists()
 
     def test_without_manifest_badges_unknown(self, env: dict[str, Path]) -> None:
-        _make_archive(env["mpq"], "20260903_010709")
+        make_batch_dir(env["mpq"], "20260903_010709")
         item = mpq_inspector.list_archives()["items"][0]
         assert item["obfuscation"] is None
         assert item["file_count"] is None
@@ -90,19 +75,22 @@ class TestListArchives:
         assert item["mode"] is None
 
     def test_legacy_manifest_without_mode_is_none(self, env: dict[str, Path]) -> None:
-        _make_archive(env["mpq"], "20260903_010709")
-        _write_manifest(env["mpq"], "20260903_010709", {"obfuscation": "basic"})
+        make_batch_dir(env["mpq"], "20260903_010709")
+        make_batch_dir(
+            env["mpq"], "20260903_010709", archive=None, manifest={"obfuscation": "basic"}
+        )
         item = mpq_inspector.list_archives()["items"][0]
         assert item["has_manifest"] is True
         assert item["mode"] is None
 
     def test_dist_side_manifest_after_publish(self, env: dict[str, Path]) -> None:
         """发布移动语义后：manifest 随附在 dist，构建侧批次目录已清理。"""
-        _make_archive(env["dist"], "20260907_024029", "patch-zhCN-4.mpq")
-        _write_manifest(
+        make_batch_dir(env["dist"], "20260907_024029", archive="patch-zhCN-4.mpq")
+        make_batch_dir(
             env["dist"],
             "20260907_024029",
-            {
+            archive=None,
+            manifest={
                 "batch": "20260907_024029",
                 "obfuscation": "basic",
                 "files": [{"path": "a.dbc"}],
@@ -118,7 +106,7 @@ class TestListArchives:
 
     def test_has_changelog_badge_and_read(self, env: dict[str, Path]) -> None:
         """changelog.md 存在时档案列表标记，read_changelog 返回内容。"""
-        _make_archive(env["dist"], "20260907_024029", "patch-zhCN-4.mpq")
+        make_batch_dir(env["dist"], "20260907_024029", archive="patch-zhCN-4.mpq")
         (env["dist"] / "20260907_024029" / "changelog.md").write_text(
             "## 玩家公告\n测试", encoding="utf-8"
         )
@@ -131,7 +119,7 @@ class TestListArchives:
         assert "玩家公告" in result["content"]
 
     def test_read_changelog_missing_raises(self, env: dict[str, Path]) -> None:
-        _make_archive(env["dist"], "20260907_024029", "patch-zhCN-4.mpq")
+        make_batch_dir(env["dist"], "20260907_024029", archive="patch-zhCN-4.mpq")
         assert mpq_inspector.list_archives()["items"][0]["has_changelog"] is False
         with pytest.raises(mpq_inspector.MpqFileNotFoundError):
             mpq_inspector.read_changelog("dist/20260907_024029/patch-zhCN-4.mpq")
@@ -141,11 +129,12 @@ class TestListFiles:
     def test_manifest_source_priority(
         self, env: dict[str, Path], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        _make_archive(env["mpq"], "b1")
-        _write_manifest(
+        make_batch_dir(env["mpq"], "b1")
+        make_batch_dir(
             env["mpq"],
             "b1",
-            {
+            archive=None,
+            manifest={
                 "files": [
                     {"path": "DBFilesClient/Mount.dbc", "size_bytes": 10, "kind": "dbc"},
                     {"path": "readme.txt", "kind": "asset"},
@@ -154,8 +143,8 @@ class TestListFiles:
         )
         calls: list[list[str]] = []
         monkeypatch.setattr(
-            mpq_inspector,
-            "_run_mpqcli",
+            mpq_inspector.listing,
+            "run_mpqcli",
             lambda args: calls.append(args) or subprocess.CompletedProcess([], 0, "", ""),
         )
 
@@ -170,11 +159,11 @@ class TestListFiles:
         self, env: dict[str, Path], monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """dist 档案优先读同侧 manifest（发布随附），不再依赖构建侧目录。"""
-        _make_archive(env["dist"], "b9", "patch-zhCN-4.mpq")
-        _write_manifest(env["dist"], "b9", {"files": [{"path": "x.dbc"}]})
+        make_batch_dir(env["dist"], "b9", archive="patch-zhCN-4.mpq")
+        make_batch_dir(env["dist"], "b9", archive=None, manifest={"files": [{"path": "x.dbc"}]})
         monkeypatch.setattr(
-            mpq_inspector,
-            "_run_mpqcli",
+            mpq_inspector.listing,
+            "run_mpqcli",
             lambda args: subprocess.CompletedProcess([], 0, "", ""),
         )
 
@@ -184,11 +173,11 @@ class TestListFiles:
         assert result["total_files"] == 1
 
     def test_listfile_fallback(self, env: dict[str, Path], monkeypatch: pytest.MonkeyPatch) -> None:
-        _make_archive(env["mpq"], "b2")
+        make_batch_dir(env["mpq"], "b2")
         (env["mpq"] / "b2" / "listfile.txt").write_text("a.txt\nb.txt\n", encoding="utf-8")
         monkeypatch.setattr(
-            mpq_inspector,
-            "_run_mpqcli",
+            mpq_inspector.listing,
+            "run_mpqcli",
             lambda args: subprocess.CompletedProcess(
                 [], 0, "a.txt\nb.txt\n" if "-l" in args else "", ""
             ),
@@ -202,10 +191,10 @@ class TestListFiles:
     def test_mpqcli_list_fallback(
         self, env: dict[str, Path], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        _make_archive(env["mpq"], "b3")
+        make_batch_dir(env["mpq"], "b3")
         monkeypatch.setattr(
-            mpq_inspector,
-            "_run_mpqcli",
+            mpq_inspector.listing,
+            "run_mpqcli",
             lambda args: subprocess.CompletedProcess([], 0, "x/y.dbc\nx/z.lua\n", ""),
         )
 
@@ -217,10 +206,10 @@ class TestListFiles:
     def test_obfuscated_without_manifest_raises(
         self, env: dict[str, Path], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        _make_archive(env["mpq"], "b4")
+        make_batch_dir(env["mpq"], "b4")
         monkeypatch.setattr(
-            mpq_inspector,
-            "_run_mpqcli",
+            mpq_inspector.listing,
+            "run_mpqcli",
             lambda args: subprocess.CompletedProcess([], 0, "", ""),
         )
 
@@ -230,11 +219,12 @@ class TestListFiles:
     def test_prefix_children_aggregation(
         self, env: dict[str, Path], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        _make_archive(env["mpq"], "b5")
-        _write_manifest(
+        make_batch_dir(env["mpq"], "b5")
+        make_batch_dir(
             env["mpq"],
             "b5",
-            {
+            archive=None,
+            manifest={
                 "files": [
                     {"path": "DBFilesClient/Mount.dbc", "size_bytes": 100, "kind": "dbc"},
                     {"path": "DBFilesClient/Item.dbc", "size_bytes": 50, "kind": "dbc"},
@@ -257,11 +247,12 @@ class TestListFiles:
         assert mount["size"] == 100 and mount["kind"] == "dbc"
 
     def test_search_flatten(self, env: dict[str, Path]) -> None:
-        _make_archive(env["mpq"], "b6")
-        _write_manifest(
+        make_batch_dir(env["mpq"], "b6")
+        make_batch_dir(
             env["mpq"],
             "b6",
-            {
+            archive=None,
+            manifest={
                 "files": [
                     {"path": "DBFilesClient/Mount.dbc", "kind": "dbc"},
                     {"path": "Interface/Icons/abc.blp", "kind": "icon"},
@@ -281,7 +272,7 @@ class TestPathValidation:
             mpq_inspector.list_files("etc/b1/x.mpq")
 
     def test_reject_traversal(self, env: dict[str, Path], monkeypatch: pytest.MonkeyPatch) -> None:
-        _make_archive(env["mpq"], "b7")
+        make_batch_dir(env["mpq"], "b7")
         for bad in ("../x.dbc", "/abs.dbc", "a//b.dbc", "a/../b.dbc"):
             with pytest.raises(mpq_inspector.MpqInvalidPathError):
                 mpq_inspector.read_file_preview("mpq/b7/patch-mounts.mpq", bad)
@@ -314,14 +305,14 @@ class TestExtractAndPreview:
     def test_extract_caches_and_reuses(
         self, env: dict[str, Path], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        _make_archive(env["mpq"], "b8")
+        make_batch_dir(env["mpq"], "b8")
         counter = {"n": 0}
 
         def _run(args: list[str]) -> subprocess.CompletedProcess[str]:
             counter["n"] += 1
             return self._fake_extract(env["cache"])(args)
 
-        monkeypatch.setattr(mpq_inspector, "_run_mpqcli", _run)
+        monkeypatch.setattr(mpq_inspector.extract, "run_mpqcli", _run)
 
         first = mpq_inspector.extract_file("mpq/b8/patch-mounts.mpq", "DBFilesClient/Mount.dbc")
         second = mpq_inspector.extract_file("mpq/b8/patch-mounts.mpq", "DBFilesClient/Mount.dbc")
@@ -333,10 +324,10 @@ class TestExtractAndPreview:
     def test_extract_missing_inner_raises(
         self, env: dict[str, Path], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        _make_archive(env["mpq"], "b9")
+        make_batch_dir(env["mpq"], "b9")
         monkeypatch.setattr(
-            mpq_inspector,
-            "_run_mpqcli",
+            mpq_inspector.extract,
+            "run_mpqcli",
             lambda args: subprocess.CompletedProcess([], 0, "", ""),
         )
         with pytest.raises(mpq_inspector.MpqFileNotFoundError):
@@ -345,7 +336,7 @@ class TestExtractAndPreview:
     def test_text_preview_dispatch(
         self, env: dict[str, Path], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        _make_archive(env["mpq"], "b10")
+        make_batch_dir(env["mpq"], "b10")
 
         def _run(args: list[str]) -> subprocess.CompletedProcess[str]:
             inner = args[args.index("-f") + 1]
@@ -355,7 +346,7 @@ class TestExtractAndPreview:
             target.write_bytes("中文内容".encode())
             return subprocess.CompletedProcess([], 0, "", "")
 
-        monkeypatch.setattr(mpq_inspector, "_run_mpqcli", _run)
+        monkeypatch.setattr(mpq_inspector.extract, "run_mpqcli", _run)
 
         result = mpq_inspector.read_file_preview("mpq/b10/patch-mounts.mpq", "notes.txt")
 
@@ -366,7 +357,7 @@ class TestExtractAndPreview:
     def test_blp_dbc_binary_dispatch(
         self, env: dict[str, Path], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        _make_archive(env["mpq"], "b11")
+        make_batch_dir(env["mpq"], "b11")
 
         def _run(args: list[str]) -> subprocess.CompletedProcess[str]:
             inner = args[args.index("-f") + 1].replace("\\", "/")
@@ -376,7 +367,7 @@ class TestExtractAndPreview:
             target.write_bytes(b"\x00\x01")
             return subprocess.CompletedProcess([], 0, "", "")
 
-        monkeypatch.setattr(mpq_inspector, "_run_mpqcli", _run)
+        monkeypatch.setattr(mpq_inspector.extract, "run_mpqcli", _run)
 
         for inner, kind in (
             ("Interface/Icons/a.blp", "blp"),
@@ -390,7 +381,7 @@ class TestExtractAndPreview:
     def test_oversized_text_falls_back_to_binary(
         self, env: dict[str, Path], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        _make_archive(env["mpq"], "b12")
+        make_batch_dir(env["mpq"], "b12")
         big = mpq_inspector.TEXT_PREVIEW_LIMIT + 1
 
         def _run(args: list[str]) -> subprocess.CompletedProcess[str]:
@@ -401,7 +392,7 @@ class TestExtractAndPreview:
             target.write_bytes(b"a" * big)
             return subprocess.CompletedProcess([], 0, "", "")
 
-        monkeypatch.setattr(mpq_inspector, "_run_mpqcli", _run)
+        monkeypatch.setattr(mpq_inspector.extract, "run_mpqcli", _run)
 
         result = mpq_inspector.read_file_preview("mpq/b12/patch-mounts.mpq", "huge.txt")
         assert result["kind"] == "binary"
@@ -411,20 +402,20 @@ class TestRunMpqcli:
     def test_nonzero_exit_raises(
         self, env: dict[str, Path], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        _make_archive(env["mpq"], "b13")
+        make_batch_dir(env["mpq"], "b13")
         monkeypatch.setattr(
-            mpq_inspector,
-            "_run_mpqcli",
+            mpq_inspector.listing,
+            "run_mpqcli",
             lambda args: subprocess.CompletedProcess([], 2, "", "boom"),
         )
         with pytest.raises(mpq_inspector.MpqInspectionError, match="boom"):
             mpq_inspector.get_archive_info("mpq/b13/patch-mounts.mpq")
 
     def test_info_parsing(self, env: dict[str, Path], monkeypatch: pytest.MonkeyPatch) -> None:
-        _make_archive(env["mpq"], "b14")
+        make_batch_dir(env["mpq"], "b14")
         monkeypatch.setattr(
-            mpq_inspector,
-            "_run_mpqcli",
+            mpq_inspector.listing,
+            "run_mpqcli",
             lambda args: subprocess.CompletedProcess(
                 [],
                 0,

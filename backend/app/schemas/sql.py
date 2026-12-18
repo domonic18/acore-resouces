@@ -14,10 +14,10 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 def _empty_to_none(value: Any) -> Any:
     """将空字符串或 0 归一化为 None，兼容旧 YAML/Excel 数据。"""
-    return None if value == "" or value == 0 else value
+    return None if value in ("", 0) else value
 
 
-class SQLRecord(BaseModel):
+class SqlRecord(BaseModel):
     """SQL 记录基类，忽略 YAML 中可能存在的未知字段。"""
 
     model_config = ConfigDict(extra="ignore", populate_by_name=True)
@@ -36,16 +36,14 @@ class SQLRecord(BaseModel):
             hint = hints.get(key)
             if key in empty_str_fields:
                 normalized[key] = value
-            elif value == "":
-                normalized[key] = None
-            elif hint == (str | None) and value == 0:
+            elif value == "" or (hint == (str | None) and value == 0):
                 normalized[key] = None
             else:
                 normalized[key] = value
         return normalized
 
 
-class CreatureModelInfo(SQLRecord):
+class CreatureModelInfo(SqlRecord):
     """creature_model_info 表记录。"""
 
     display_id: int | None = Field(default=None)
@@ -55,7 +53,7 @@ class CreatureModelInfo(SQLRecord):
     display_id_other_gender: int | None = Field(default=None)
 
 
-class CreatureTemplate(SQLRecord):
+class CreatureTemplate(SqlRecord):
     """creature_template 表记录。
 
     WotLK AzerothCore 当前 schema 已将 modelid1/bounding_radius/combat_reach/gender/
@@ -98,7 +96,7 @@ class CreatureTemplate(SQLRecord):
     VerifiedBuild: int | None = Field(default=0)
 
 
-class ItemTemplate(SQLRecord):
+class ItemTemplate(SqlRecord):
     """item_template 表记录。
 
     spellid_1 / spelltrigger_2 / spellcategory_* 等坐骑机制字段使用 batch1 默认值

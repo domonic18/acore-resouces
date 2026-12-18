@@ -1,0 +1,134 @@
+import type { ReactNode } from "react";
+import type { ResourceDetailPageState } from "@/features/resources/hooks/useResourceDetailPage";
+import type { ResourceDetailSectionId } from "@/shared/resourceTypes";
+import { BasicInfoSection } from "./BasicInfoSection";
+import { CreatureDisplayInfoSection } from "./CreatureDisplayInfoSection";
+import { CreatureModelDataSection } from "./CreatureModelDataSection";
+import { DropSection } from "./DropSection";
+import { NotesSection } from "./NotesSection";
+import { RelationshipCheckSection } from "./RelationshipCheckSection";
+import { RawDataSection } from "./RawDataSection";
+import { VehicleSection } from "./VehicleSection";
+import { ItemInfoSection } from "./item-info/ItemInfoSection";
+import { SpellInfoSection } from "./spell-info/SpellInfoSection";
+import { scrollToSection } from "@/features/resources/lib/detailHelpers";
+
+interface DetailSectionsProps {
+  state: ResourceDetailPageState;
+}
+
+export function DetailSections({ state }: DetailSectionsProps) {
+  const {
+    resource,
+    resourceType,
+    resourceId,
+    iconNames,
+    formState,
+    liveModelDataId,
+    liveSpellId,
+    activeTab,
+    setActiveTab,
+    setPickerTarget,
+    updateFieldWithVehiclePrefill,
+    sections,
+  } = state;
+
+  if (!resource) return null;
+
+  const sectionRenderers: Record<ResourceDetailSectionId, () => ReactNode> = {
+    basic: () => (
+      <BasicInfoSection
+        resource={resource}
+        form={formState.form}
+        updateField={updateFieldWithVehiclePrefill}
+        compact
+      />
+    ),
+    vehicle: () =>
+      state.showVehicleSection ? (
+        <VehicleSection
+          vehicle={formState.vehicle}
+          setVehicle={formState.setVehicle}
+          specialFeatures={formState.form.special_features}
+          compact
+        />
+      ) : null,
+    model: () => (
+      <CreatureModelDataSection
+        resource={resource}
+        creatureModelDataDbc={formState.creatureModelDataDbc}
+        setCreatureModelDataDbc={formState.setCreatureModelDataDbc}
+        assets={state.assets}
+        compact
+      />
+    ),
+    display: () => (
+      <CreatureDisplayInfoSection
+        resource={resource}
+        creatureDisplayInfoDbc={formState.creatureDisplayInfoDbc}
+        setCreatureDisplayInfoDbc={formState.setCreatureDisplayInfoDbc}
+        assets={state.assets}
+        linkedModelDataId={liveModelDataId}
+        onNavigateToLinkedSection={() => scrollToSection("section-model")}
+        compact
+      />
+    ),
+    item: () => (
+      <ItemInfoSection
+        form={formState}
+        resourceType={resource.resource_type}
+        iconNames={iconNames}
+        linkedSpellId={liveSpellId}
+        onOpenIconPicker={() => setPickerTarget("item")}
+        onOpenDisplayPicker={() => setPickerTarget("displayId")}
+        onNavigateToLinkedSection={() => scrollToSection("section-spell")}
+        compact
+      />
+    ),
+    spell: () => (
+      <SpellInfoSection
+        form={formState}
+        resourceType={resource.resource_type}
+        iconNames={iconNames}
+        mountType={formState.form.mount_type}
+        onOpenIconPicker={() => setPickerTarget("spell")}
+        compact
+      />
+    ),
+    drop: () => <DropSection form={formState.form} updateField={formState.updateField} compact />,
+    notes: () => <NotesSection form={formState.form} updateField={formState.updateField} compact />,
+    relationships: () => (
+      <RelationshipCheckSection
+        resourceType={resourceType}
+        resourceId={resourceId}
+        liveDbc={formState.liveDbc}
+        liveDb={formState.liveDb}
+        compact
+        onSelectTab={setActiveTab}
+      />
+    ),
+    rawdata: () => (
+      <RawDataSection
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        liveDbc={formState.liveDbc}
+        liveDb={formState.liveDb}
+        compact
+      />
+    ),
+  };
+
+  return (
+    <>
+      {sections.map((sectionId) => {
+        const content = sectionRenderers[sectionId]();
+        if (content === null) return null;
+        return (
+          <div key={sectionId} id={`section-${sectionId}`} className="scroll-mt-20">
+            {content}
+          </div>
+        );
+      })}
+    </>
+  );
+}

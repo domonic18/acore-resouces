@@ -10,19 +10,23 @@ from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
 
-from app.services import dbc_annotation, dbc_query, dbc_reader
+from app.dbc import annotation, reader
+from app.dbc import query as dbc_query
+from app.dbc.record_filter import DbcInvalidQueryError, RecordFilter
 
 app = typer.Typer(help="DBC 只读查询（文件列表 / 分页查询 / 记录详情 / 图标 ID 反查）")
 console = Console()
+
+_BYTES_PER_UNIT = 1024
 
 
 def _format_size(size_bytes: int) -> str:
     """字节数转可读大小。"""
     size = float(size_bytes)
     for unit in ("B", "KB", "MB", "GB"):
-        if size < 1024 or unit == "GB":
+        if size < _BYTES_PER_UNIT or unit == "GB":
             return f"{size:.1f} {unit}" if unit != "B" else f"{int(size)} B"
-        size /= 1024
+        size /= _BYTES_PER_UNIT
     return f"{size_bytes} B"
 
 
@@ -36,7 +40,7 @@ def _summary_columns(fields: list[dict[str, Any]]) -> list[str]:
 @app.command("files", help="列出全部 DBC 文件")
 def list_files() -> None:
     """列出 DBC 目录下全部文件（名称、记录数、大小、schema 注册状态）。"""
-    result = dbc_reader.list_dbc_files()
+    result = reader.list_dbc_files()
     registered = sum(1 for item in result["items"] if item["schema_registered"])
 
     table = Table(title=f"DBC 文件（共 {result['total']} 个，{registered} 个已注册 schema）")
@@ -66,20 +70,18 @@ def query(
 ) -> None:
     """分页查询指定 DBC 文件的记录。"""
     try:
-        result = dbc_reader.query_records(
+        result = reader.query_records(
             file,
             page=page,
             page_size=page_size,
-            field=field,
-            op=op,
-            value=value,
+            record_filter=RecordFilter(field, value, op) if field is not None else None,
         )
-    except dbc_reader.DbcFileNotFoundError as e:
-        console.print(f"[red]{e}[/red]")
-        raise typer.Exit(1) from e
-    except (dbc_reader.DbcInvalidQueryError, dbc_reader.DbcUnreadableError) as e:
-        console.print(f"[red]{e}[/red]")
-        raise typer.Exit(2) from e
+    except reader.DbcFileNotFoundError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(1) from exc
+    except (DbcInvalidQueryError, reader.DbcUnreadableError) as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(2) from exc
 
     if json_output:
         console.print_json(json.dumps(result, ensure_ascii=False))
@@ -88,7 +90,7 @@ def query(
     columns = _summary_columns(result["fields"])
     annotation_map = {
         item["record_id"]: item["resources"]
-        for item in dbc_annotation.get_annotations(
+        for item in annotation.get_annotations(
             file, [record["_record_id"] for record in result["items"]]
         )
     }
@@ -111,7 +113,8 @@ def query(
     if field:
         console.print(f"[dim]过滤条件：{escape(field)} {escape(op)} {escape(str(value))}[/dim]")
     console.print(
-        f"共 {result['total']} 条，第 {result['page']} 页（每页 {result['page_size']} 条，--page 翻页）"
+        f"共 {result['total']} 条，第 {result['page']} 页"
+        f"（每页 {result['page_size']} 条，--page 翻页）"
     )
 
 
@@ -123,13 +126,13 @@ def get(
 ) -> None:
     """查询单条 DBC 记录的全部字段（名称/类型/值）与来源资源。"""
     try:
-        result = dbc_reader.get_record(file, record_id)
-    except dbc_reader.DbcFileNotFoundError as e:
-        console.print(f"[red]{e}[/red]")
-        raise typer.Exit(1) from e
-    except dbc_reader.DbcUnreadableError as e:
-        console.print(f"[red]{e}[/red]")
-        raise typer.Exit(2) from e
+        result = reader.get_record(file, record_id)
+    except reader.DbcFileNotFoundError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(1) from exc
+    except reader.DbcUnreadableError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(2) from exc
     if result is None:
         console.print(f"[red]记录不存在：{file} #{record_id}[/red]")
         raise typer.Exit(1)
@@ -154,7 +157,7 @@ def get(
         )
     console.print(table)
 
-    resources = dbc_annotation.get_record_annotation(file, record_id)
+    resources = annotation.get_record_annotation(file, record_id)
     if resources:
         names = "、".join(
             f"{r['type']}-{r['id']:04d} {r['name'] or r['model_folder']}" for r in resources
@@ -171,9 +174,9 @@ def icon_id(
     try:
         exact = dbc_query.lookup_spell_icon_ids(name)
         candidates = dbc_query.search_spell_icon_candidates(name)
-    except FileNotFoundError as e:
-        console.print(f"[red]{e}[/red]")
-        raise typer.Exit(1) from e
+    except FileNotFoundError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(1) from exc
 
     if json_output:
         console.print_json(

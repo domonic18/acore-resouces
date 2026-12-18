@@ -1,18 +1,18 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { fetchAllResources, getResourceCount } from "@/shared/resources";
-import { TYPES } from "../lib/resource-list";
-
-const ALL_TYPES = TYPES.slice(1).map((t) => t.key);
+import { ALL_RESOURCE_TYPES, type ResourceTypeFilter } from "@/shared/resourceTypes";
+import { queryKeys } from "@/shared/queryKeys";
+import type { ResourceType } from "@/shared/types";
 
 export function useResourceListData(
-  typeParam: "all" | "mount" | "pet" | "npc",
+  typeParam: ResourceTypeFilter,
   /** 允许发起计数查询的资源类型（无权限的类型不发请求，避免 403 噪音） */
-  allowedTypes: string[] = ALL_TYPES,
+  allowedTypes: readonly ResourceType[] = ALL_RESOURCE_TYPES,
 ) {
   const allowed = new Set(allowedTypes);
   const counts = useQueries({
-    queries: ALL_TYPES.map((key) => ({
-      queryKey: ["count", key],
+    queries: ALL_RESOURCE_TYPES.map((key) => ({
+      queryKey: queryKeys.resources.count(key),
       queryFn: () => getResourceCount(key),
       enabled: allowed.has(key),
     })),
@@ -23,16 +23,21 @@ export function useResourceListData(
     isLoading,
     error,
   } = useQuery({
-    queryKey: ["resources-all", typeParam],
+    queryKey: queryKeys.resources.list(typeParam),
     queryFn: () => fetchAllResources(typeParam),
   });
 
-  const countMap: Record<string, number> = {
-    mount: allowed.has("mount") ? (counts[0].data ?? 0) : 0,
-    pet: allowed.has("pet") ? (counts[1].data ?? 0) : 0,
-    npc: allowed.has("npc") ? (counts[2].data ?? 0) : 0,
+  const countMap: Record<ResourceTypeFilter, number> = {
+    mount: 0,
+    pet: 0,
+    npc: 0,
+    all: 0,
   };
-  countMap.all = countMap.mount + countMap.pet + countMap.npc;
+  ALL_RESOURCE_TYPES.forEach((type, index) => {
+    const value = allowed.has(type) ? (counts[index]?.data ?? 0) : 0;
+    countMap[type] = value;
+    countMap.all += value;
+  });
 
   return { allItems, isLoading, error, countMap };
 }

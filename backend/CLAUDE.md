@@ -18,14 +18,12 @@
 ### 类型提示（必需）
 
 - **始终**为函数参数和返回值使用类型提示。
-- 对复杂类型使用 `from typing import`。
-- 优先使用 `T | None` 语法（Python 3.11+）。
+- 优先使用 `T | None` 语法（Python 3.11+）；容器类型用内建泛型
+  （`list[str]`、`dict[str, int]`），只有 `Any`/`Callable` 等才从 `typing` 导入。
 - 对数据结构使用 Pydantic 模型。
 
 ```python
 # 良好示例
-from typing import Optional, List, Dict, Any
-
 def get_mount_by_id(
     mount_id: int,
     include_dbc: bool = True
@@ -42,7 +40,7 @@ def get_mount_by_id(
 | 函数/方法 | snake_case | `load_resource`, `sync_to_sqlite` |
 | 常量 | UPPER_SNAKE_CASE | `DEFAULT_PAGE_SIZE` |
 | 私有方法 | 前导下划线 | `_validate_input` |
-| Pydantic 模型 | PascalCase | `MountResponse` |
+| Pydantic 模型 | PascalCase（缩写词首字母大写；请求 `*Request`、路由顶层响应 `*Out`） | `DbcPlan`、`LoginOut` |
 | 数据库模型 | PascalCase | `Mount`, `Pet`, `Npc` |
 | API 端点 | snake_case | `get_mount` |
 
@@ -79,6 +77,21 @@ def resolve_texture_files(
 - 使用一致的 JSON 响应格式。
 - 列表端点支持分页。
 
+### 后端包布局
+
+- `core/`：横切基础 —— `config.py`、`json_io.py`、`errors.py`（`AppError` 基类）、`paths.py`（工作区/发布区路径与批次命名单一来源）、`path_display.py`。
+- `dbc/`（叶子）：`registry.py`（DBC 表注册表）、`reader.py`、`query.py`、`record_filter.py`（记录查询单字段过滤）、`annotation.py`、`constants.py`（`CUSTOM_ITEM_MIN_ENTRY`、`DBC_ARCHIVE_DIR`，`Item.dbc` 自定义段下界唯一真相源）。
+- `preview/`：`.m2`/`.blp` 解析与模型/贴图预览（含 `texture_variations.py` 贴图替换槽映射）；不依赖任何业务域。
+- `resources/`：`store.py`（YAML 主存储）、`repository.py`（SQLite 查询缓存）、`update.py`、`validation.py`、`importer.py`、`import_check.py`、`changelog.py`、`asset_closure.py`。
+- `patches/`：补丁域 —— `store.py`（任务/批次索引）、`errors.py`（领域异常）、`context.py`（`JobContext` 与 job 发现）、`constants.py`（`SqlTable` 表名与 DELETE 定位列、正式补丁槽位编号）、`plans.py`、`artifacts.py`、`batches.py`、`lineup.py`、`publisher.py` + `superseded.py` / `preservation.py` / `publish_baseline.py`（旧批次归档 / 行保全校验 / 基线快照收尾）、`dist_site.py`、`workspace_cleaner.py`、`sql_parsing.py`、`build_log.py`、`audit_report.py`、`icon_infra.py`、`mpq_obfuscator.py`；子包 `exporter/`（`templates.py` 字段模板、`dbc_plan.py` / `vehicle_plan.py` / `sql_plan.py` 计划生成、`jobs.py` job CRUD、`assets.py` / `zero_ref.py` 资产快照与除零扫描）、`mount_builder/`（坐骑补丁构建，包内 `_*.py` 只经 `__init__` 门面）、`mpq_inspector/`（`archives.py` / `listing.py` / `extract.py`）、`db_applier/`、`dbc_merge/`、`client_state/`。
+- `audit/`：审计域（只读组合资源与补丁状态）—— 坐骑静态审计 `mount.py` + `issues.py` / `mount_dbc.py` / `mount_textures.py` / `mount_assets.py`、`mount_view.py`、`mount_flow.py`、`patch.py`（审计报告读取）、`compare.py`、`reports.py`（校验报告读取）。
+- `auth/`：`service.py`（自建账号）、`throttle.py`（登录限流）、`security.py`（JWT 中间件）。
+- `ai/`：`service.py`（LLM 配置）。
+- `wowhead/`：单层包（`__init__.py` 门面导出 `search_*`；`browser.py` / `urls.py` / `extractors.py` / `mount.py` / `pet.py` / `npc.py` / `config.py` / `errors.py` / `jobs.py`）；`wago/`：`client.py`、`models.py`。
+- `api/`：薄路由（路由函数名不带 `_endpoint` 后缀）；`get_db` / `get_current_user` / `require_admin` 一律经 `api/deps.py` 再导出，路由禁止直接 import `app.db`。所有 JSON 路由必须声明 `response_model`（响应模型在 `app/schemas/` 按域分文件，命名见 `docs/arch/07` §五），禁止返回 `dict[str, Any]`。
+- `cli/`：Typer 命令（`patch/` 为子包：`lifecycle.py` export/build/publish、`release.py` lineup/status/db-apply、`jobs.py`、`workspace.py`；`openapi.py` 导出契约）；`db/`、`models/`、`schemas/`：会话、ORM、Pydantic 模型（按域分文件，`schemas/` 同时承载全部路由的 `response_model` 响应契约）。
+- 分层依赖单向（`api > audit > patches > resources > 领域叶子 > 基础`），由 `uv run lint-imports` 守卫，全貌见根目录 `docs/arch/07` §1.2。
+
 ### 数据存储分层
 
 - **YAML/JSON 文件**（`data/resources/`）：资源定义主存储，纳入 Git。
@@ -107,6 +120,9 @@ uv run uvicorn app.main:app --reload --port 8000
 # 运行 CLI
 uv run python -m app.cli resource list --type mount
 
+# 导出 OpenAPI 契约（响应模型变更后必跑并提交 backend/openapi.json，CI 检查漂移）
+uv run python -m app.cli openapi export --out openapi.json
+
 # 运行测试
 uv run pytest
 uv run pytest -xvs tests/unit/test_validators.py
@@ -114,9 +130,11 @@ uv run pytest -xvs tests/unit/test_validators.py
 # 类型检查
 uv run mypy app/
 
-# 代码格式化
-uv run ruff check --fix app/
-uv run ruff format app/
+# 代码质量（与 CI 同口径）
+uv run ruff check app tests
+uv run ruff format --check app tests
+uv run ruff check --fix app tests
+uv run ruff format app tests
 
 # 添加依赖
 uv add <package>
@@ -129,6 +147,17 @@ uv add --group dev <package>
 
 测试框架 pytest，用例位于 `backend/tests/`（`unit/` + `integration/`）：
 `uv run pytest`，单个用例 `uv run pytest -xvs tests/unit/test_validators.py`。
+
+- **共享工厂** `tests/factories.py`（纯函数）：资源 `make_mount` / `make_pet` / `make_npc` /
+  `write_resource`，任务 `write_job` / `write_resource_job` / `make_job_context`，批次
+  `make_batch_dir`，二进制夹具 `make_wdbc` / `make_m2_bytes` / `write_m2` / `make_skin_bytes` /
+  `write_skin` / `make_anim_record`。**禁止在测试文件里重复定义同类 helper**：机制相同直接调
+  工厂，只补本场景参数的写薄封装并委托工厂，机制确实不同的才自建（见 `docs/arch/07` §六）。
+- **工作区隔离**：`tests/conftest.py` 的 `workspace_dirs`（补丁工作区）与 `resource_workspace`
+  （再隔离 YAML 真相源、registry 与 SQLite 缓存）把 `settings` 指到 `tmp_path`；需要落 YAML 的
+  用例一律用 `resource_workspace`，不要碰仓库 `data/`。
+- **覆盖率棘轮**：`pyproject.toml` `[tool.coverage.report] fail_under = 74`（按 CI 实测校准），只升不降（下调需
+  用户裁定）；新模块必须带测试。
 
 ## 6. 鉴权与分发（账号中心：自建账号 + 委托验证 + 玩家下载）
 
@@ -155,14 +184,23 @@ uv add --group dev <package>
   委托密钥）；`/accounts` 系列仅 admin（`PUT /accounts/{id}/permissions` 校验
   ⊆ PERMISSION_CODES）；`PUT /api/auth/me/password` 仅需登录
   （在 `WRITE_EXEMPTS` 豁免，bootstrap admin 的首次改密入口）。
-- **中间件**（`app/core/security.py`）：只拦 `/api/*`；放行 `OPTIONS`、公开端点；
+- **中间件**（`app/auth/security.py`）：只拦 `/api/*`；放行 `OPTIONS`、公开端点；
   token 取 `Authorization: Bearer` 头，缺失时兜底 `?token=` 查询参数
   （浏览器 `<a href>`/`<img src>` 下载带不了 Header；权衡：token 会进访问日志，
-  仅用于下载/图片链接）；viewer 走 `_viewer_permitted` 前缀权限路由（见「查看权限」），
+  仅对 `QUERY_TOKEN_PREFIXES` 前缀生效：preview / dist 下载 / 调试补丁下载 /
+  files artifact，其余路径带 `?token=` 不认）；viewer 走 `_viewer_permitted` 前缀权限路由（见「查看权限」），
   未命中一律 403「权限不足：当前账号无权访问该内容」；GET 仅需登录；非 GET 默认 admin
   （豁免清单 `WRITE_EXEMPTS`：wowhead 搜索、AI 连通性测试、改自己密码）。
   **必须在 CORS 之前 `add_middleware`**，让 CORS 保持最外层（Starlette 后加者在最外层）。
-- **补丁分发**（`services/dist_site.py` + `api/dist.py`）：发布即上架——`publish`
+- **令牌与登录防护**：JWT 载荷含 `exp`（`auth_jwt_expire_hours`，缺省 8h）/`iat`/
+  `ver`（账号 `token_version`），中间件校验签名与过期，并按 `sub` 每请求回查账号
+  （`load_account_state`）：账号已删、角色或 `token_version` 变化即 401——登出、
+  改密、改角色、改权限都递增 `token_version`，对已签发令牌立即生效（旧库无该列时
+  `_ensure_local_table()` 自动 ALTER，缺省 0 与无 `ver` 旧令牌一致）。登录限流
+  `app/auth/throttle.py` 按用户名（casefold）计 10 次失败 / 300s 窗口，超限
+  抛 `LoginThrottledError` → 429 + `Retry-After`；用户名不存在时用 `_DUMMY_HASH`
+  做一次等价 bcrypt 校验，不泄露「账号是否存在」的时序信号。
+- **补丁分发**（`patches/dist_site.py` + `api/dist.py`）：发布即上架——`publish`
   把 MPQ 移入 `workspace/dist/{批次}/` 并写 manifest 补丁编号（正式补丁统一
   `patch-zhCN-6.mpq`，严禁 7/8/9；`publish` 只接受 `patch build --release` 产出的
   `mode: production` 批次，调试批次与无 mode 的历史批次一律拒绝；未发布的发布批次
@@ -185,7 +223,7 @@ uv add --group dev <package>
   正式补丁基线 = `workspace/baseline/` publish 滚动快照 + dist 现存批次，
   `client_state` 的 listing/表缓存按标签自动淘汰旧变体（不随发版累积），
   全链路见 `docs/arch/05DBC维护与同步方案.md` §16.2。
-- **调试/发布分层**（`mount_patch_builder`，`docs/arch/06`）：YAML 状态是唯一的门——
+- **调试/发布分层**（`patches/mount_builder`，`docs/arch/06`）：YAML 状态是唯一的门——
   调试构建（`patch build`）只产出 staging 批次，SQL 只落
   `workspace/patch-jobs/<job>/sql/`，经 `patch db-apply --job mount_NNNN --execute`
   直连测试库（`--revert` 回滚）；发布区（模块 `mounts/` SQL、wow-dbc 工作区、阵容）
@@ -204,6 +242,7 @@ uv add --group dev <package>
 
 1. **类型安全**：`uv run mypy app/`
 2. **测试**：`uv run pytest`
-3. **代码质量**：`uv run ruff check --fix app/` + `uv run ruff format app/`
-4. **验证**：API 端点的输入验证和错误处理
-5. **文档**：确保代码注释和文档字符串保持最新
+3. **代码质量**：`uv run ruff check --fix app tests` + `uv run ruff format app tests`
+4. **文件大小棘轮**：仓库根 `python scripts/check_file_sizes.py`（见 `docs/arch/07` §三）
+5. **验证**：API 端点的输入验证和错误处理
+6. **文档**：确保代码注释和文档字符串保持最新

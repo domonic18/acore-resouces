@@ -59,10 +59,7 @@ export function M2MaterialMesh({
 
   if (skeleton) {
     return (
-      <skinnedMesh
-        ref={meshRef as React.RefObject<THREE.SkinnedMesh>}
-        geometry={geometry}
-      >
+      <skinnedMesh ref={meshRef as React.RefObject<THREE.SkinnedMesh>} geometry={geometry}>
         {material}
       </skinnedMesh>
     );

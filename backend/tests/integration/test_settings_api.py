@@ -12,10 +12,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.ai import service
 from app.core.config import settings
 from app.db.session import get_db
 from app.main import app
-from app.services import ai_config_service
 
 
 @pytest.fixture
@@ -143,7 +143,7 @@ def test_test_endpoint_invokes_llm(
     def _post(url: str, **kwargs: Any) -> httpx.Response:
         return httpx.Response(200, json={"choices": [{"message": {"content": "pong"}}]})
 
-    monkeypatch.setattr(ai_config_service.httpx, "post", _post)
+    monkeypatch.setattr(service.httpx, "post", _post)
     resp = client.post("/api/settings/ai-config/test")
     assert resp.status_code == 200
     assert resp.json()["ok"] is True

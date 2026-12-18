@@ -7,15 +7,14 @@ import { useDeleteMpqArchive } from "@/features/mpq/hooks/useDeleteMpqArchive";
 import { useObfuscateMpqArchive } from "@/features/mpq/hooks/useObfuscateMpqArchive";
 import { DeleteArchiveDialog } from "@/features/mpq/components/DeleteArchiveDialog";
 import { ObfuscateArchiveDialog } from "@/features/mpq/components/ObfuscateArchiveDialog";
-import { BatchModeBadge } from "@/components/badges/BatchModeBadge";
+import { BatchModeBadge } from "@/features/mpq/components/BatchModeBadge";
 import type { MpqArchiveItem } from "@/shared/types";
 
-const OBFUSCATION_BADGES: Record<string, { label: string; className: string }> =
-  {
-    none: { label: "none", className: "badge-gray" },
-    basic: { label: "basic", className: "badge-orange" },
-    encrypted: { label: "encrypted", className: "badge-danger" },
-  };
+const OBFUSCATION_BADGES: Record<string, { label: string; className: string }> = {
+  none: { label: "none", className: "badge-gray" },
+  basic: { label: "basic", className: "badge-orange" },
+  encrypted: { label: "encrypted", className: "badge-danger" },
+};
 
 function ObfuscationBadge({ level }: { level: string | null }) {
   if (!level) {
@@ -52,17 +51,10 @@ function obfuscateGateReason(item: MpqArchiveItem): string | null {
   return null;
 }
 
-export function MpqArchiveList({
-  selected,
-  onSelect,
-  onViewChangelog,
-}: MpqArchiveListProps) {
+export function MpqArchiveList({ selected, onSelect, onViewChangelog }: MpqArchiveListProps) {
   const [search, setSearch] = useState("");
-  const [pendingDelete, setPendingDelete] = useState<MpqArchiveItem | null>(
-    null,
-  );
-  const [pendingObfuscate, setPendingObfuscate] =
-    useState<MpqArchiveItem | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<MpqArchiveItem | null>(null);
+  const [pendingObfuscate, setPendingObfuscate] = useState<MpqArchiveItem | null>(null);
   const { data, isLoading, isError } = useMpqArchives();
   const deleteMutation = useDeleteMpqArchive();
   const obfuscateMutation = useObfuscateMpqArchive();
@@ -81,8 +73,7 @@ export function MpqArchiveList({
         <div>
           <div className="card-title">MPQ 档案</div>
           <div className="card-subtitle font-mono text-[11px]">
-            workspace/mpq · workspace/dist（dist
-            下带补丁号的批次已上架「补丁下载」页）
+            workspace/mpq · workspace/dist（dist 下带补丁号的批次已上架「补丁下载」页）
           </div>
         </div>
       </div>
@@ -98,17 +89,11 @@ export function MpqArchiveList({
           />
         </div>
 
-        <div className="mt-3 max-h-[560px] space-y-1.5 overflow-y-auto">
+        <div className="mt-3 max-h-[45vh] space-y-1.5 overflow-y-auto xl:max-h-[560px]">
           {isLoading && (
-            <div className="py-8 text-center text-sm text-text-secondary">
-              加载中...
-            </div>
+            <div className="py-8 text-center text-sm text-text-secondary">加载中...</div>
           )}
-          {isError && (
-            <div className="py-8 text-center text-sm text-danger">
-              档案列表加载失败
-            </div>
-          )}
+          {isError && <div className="py-8 text-center text-sm text-danger">档案列表加载失败</div>}
           {items.map((item: MpqArchiveItem) => (
             <div
               key={item.rel_path}
@@ -126,13 +111,9 @@ export function MpqArchiveList({
               )}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="truncate font-mono text-xs text-text-primary">
-                  {item.name}
-                </span>
+                <span className="truncate font-mono text-xs text-text-primary">{item.name}</span>
                 <span className="flex shrink-0 items-center gap-1">
-                  <span className="text-[10px] text-text-tertiary">
-                    {formatBytes(item.size)}
-                  </span>
+                  <span className="text-[10px] text-text-tertiary">{formatBytes(item.size)}</span>
                   {(() => {
                     const gate = obfuscateGateReason(item);
                     return (
@@ -140,10 +121,7 @@ export function MpqArchiveList({
                         type="button"
                         className="btn btn-sm px-1.5 py-0.5"
                         disabled={gate !== null}
-                        title={
-                          gate ??
-                          "混淆该档案（剥除内容清单，防第三方枚举；游戏加载不受影响）"
-                        }
+                        title={gate ?? "混淆该档案（剥除内容清单，防第三方枚举；游戏加载不受影响）"}
                         onClick={(e) => {
                           e.stopPropagation();
                           setPendingObfuscate(item);
@@ -185,16 +163,12 @@ export function MpqArchiveList({
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                 <ObfuscationBadge level={item.obfuscation} />
                 <BatchModeBadge mode={item.mode} />
-                {item.published && (
-                  <span className="badge badge-success">已上架</span>
-                )}
+                {item.published && <span className="badge badge-success">已上架</span>}
                 <span className="badge badge-gray">
                   {item.source === "dist" ? "dist" : "构建产物"}
                 </span>
                 {item.file_count != null && (
-                  <span className="text-[10px] text-text-tertiary">
-                    {item.file_count} 文件
-                  </span>
+                  <span className="text-[10px] text-text-tertiary">{item.file_count} 文件</span>
                 )}
               </div>
               <div className="mt-1 truncate text-[10px] text-text-tertiary">
@@ -203,9 +177,7 @@ export function MpqArchiveList({
             </div>
           ))}
           {!isLoading && !isError && items.length === 0 && (
-            <div className="py-6 text-center text-xs text-text-tertiary">
-              无匹配档案
-            </div>
+            <div className="py-6 text-center text-xs text-text-tertiary">无匹配档案</div>
           )}
         </div>
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import * as THREE from "three";
+import type * as THREE from "three";
 import { buildAnimationClip, buildAnimFileName } from "@/lib/m2/animation";
 import type { AnimationState } from "@/lib/m2/animationIds";
 import {
@@ -7,11 +7,7 @@ import {
   ANIMATION_RETRO_PORT,
   resolveAnimationId,
 } from "@/lib/m2/animationIds";
-import {
-  ANIM_FILE_EXTENSION,
-  ANIM_ID_PADDING,
-  SUB_ANIM_ID_PADDING,
-} from "@/lib/m2/constants";
+import { ANIM_FILE_EXTENSION, ANIM_ID_PADDING, SUB_ANIM_ID_PADDING } from "@/lib/m2/constants";
 import { fetchAnimBinary } from "@/shared/resources";
 import type { ParsedM2 } from "@/lib/m2/types";
 
@@ -30,8 +26,7 @@ function findAnimFilePath(
   });
   if (fullMatch) return fullMatch;
 
-  const baseName =
-    modelName.replace(/\\/g, "/").split("/").pop()?.replace(/\.m2$/i, "") ?? "";
+  const baseName = modelName.replace(/\\/g, "/").split("/").pop()?.replace(/\.m2$/i, "") ?? "";
   const escapedBaseName = baseName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const variationPattern =
     `${escapedBaseName}${String(animId).padStart(ANIM_ID_PADDING, "0")}-\\d{2}${ANIM_FILE_EXTENSION}`.toLowerCase();
@@ -57,8 +52,7 @@ export function useM2Animation(
   debugAnimId: number | null,
   m2BufferRef: React.MutableRefObject<ArrayBuffer | null>,
 ): THREE.AnimationClip | null {
-  const [animationClip, setAnimationClip] =
-    useState<THREE.AnimationClip | null>(null);
+  const [animationClip, setAnimationClip] = useState<THREE.AnimationClip | null>(null);
 
   useEffect(() => {
     if (!parsed) {
@@ -71,16 +65,11 @@ export function useM2Animation(
 
     async function loadAnimation() {
       const availableIds = new Set<number>();
-      currentParsed.m2.animationLookup.forEach(
-        function (sequenceIndex, animId) {
-          if (
-            sequenceIndex >= 0 &&
-            sequenceIndex < currentParsed.m2.sequences.length
-          ) {
-            availableIds.add(animId);
-          }
-        },
-      );
+      currentParsed.m2.animationLookup.forEach(function (sequenceIndex, animId) {
+        if (sequenceIndex >= 0 && sequenceIndex < currentParsed.m2.sequences.length) {
+          availableIds.add(animId);
+        }
+      });
       currentParsed.m2.sequences.forEach(function (seq) {
         availableIds.add(seq.id);
       });
@@ -118,15 +107,8 @@ export function useM2Animation(
         return;
       }
 
-      async function tryBuildClip(
-        id: number,
-      ): Promise<THREE.AnimationClip | null> {
-        const animPath = findAnimFilePath(
-          animFiles,
-          currentParsed.m2.name,
-          id,
-          0,
-        );
+      async function tryBuildClip(id: number): Promise<THREE.AnimationClip | null> {
+        const animPath = findAnimFilePath(animFiles, currentParsed.m2.name, id, 0);
 
         console.log(
           "[animation] anim path=",
@@ -165,10 +147,7 @@ export function useM2Animation(
         for (const altId of alternateIds) {
           if (!availableIds.has(altId)) continue;
 
-          console.log(
-            "[animation] resolved clip sparse, trying alternate id=",
-            altId,
-          );
+          console.log("[animation] resolved clip sparse, trying alternate id=", altId);
           const altClip = await tryBuildClip(altId);
           if (altClip && altClip.tracks.length > (clip?.tracks.length ?? 0)) {
             clip = altClip;

@@ -56,7 +56,7 @@
 
 ## 坐骑实际取值
 
-管线（`backend/app/services/patch_exporter.py` 的 `SPELL_TYPE_TEMPLATES`）与
+管线（`backend/app/patches/exporter/templates.py` 的 `SPELL_TYPE_TEMPLATES`）与
 3.3.5a 官方坐骑法术采用的取值：
 
 | 场景 | `Attributes` | `AttributesExD` | 说明 |
@@ -94,4 +94,4 @@ has_flag(0, 67108864)         # False - 未设置
 ## 相关文件
 
 - 常量定义：`azerothcore-wotlk/src/server/shared/SharedDefines.h`
-- 管线取值：`backend/app/services/patch_exporter.py`
+- 管线取值：`backend/app/patches/exporter/templates.py`

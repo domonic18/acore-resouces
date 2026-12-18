@@ -1,11 +1,22 @@
+"""资源管理 CLI：列表 / 详情 / 校验 / 导入 / 状态流转 / 字段更新 / 删除。"""
+
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import typer
 from rich.console import Console
 from rich.table import Table
 
+from app.resources import importer, store
+from app.resources.import_check import ImportCheckReport
+from app.resources.importer import ModelImportError
+from app.resources.validation import (
+    check_duplicate_resource_ids,
+    check_resource_relationships,
+    format_duplicate_issue,
+)
 from app.schemas.resource import (
     ADDED_STATUS_LABELS,
     DEBUG_STATUS_LABELS,
@@ -14,14 +25,7 @@ from app.schemas.resource import (
     Mount,
     Npc,
     Pet,
-)
-from app.services import model_import, resource_store
-from app.services.model_import import ModelImportError
-from app.services.model_import_check import ImportCheckReport
-from app.services.resource_validation import (
-    check_duplicate_resource_ids,
-    check_resource_relationships,
-    format_duplicate_issue,
+    Resource,
 )
 
 app = typer.Typer(help="资源管理命令")
@@ -41,7 +45,8 @@ def list_resources(
         None, "--debug-status", help="实测状态：pending/passed/failed"
     ),
 ) -> None:
-    resources = resource_store.list_resources(type)
+    """按类型 / 关键词 / 状态筛选资源并以表格列出。"""
+    resources = store.list_resources(type)
 
     if search:
         search_lower = search.lower()
@@ -84,12 +89,11 @@ def get_resource(
     type: str = typer.Argument(..., help="资源类型：mount/pet/npc"),
     id: int = typer.Argument(..., help="资源 ID"),
 ) -> None:
-    resource = resource_store.load_resource(type, id)
+    """以 JSON 打印单个资源的完整定义。"""
+    resource = store.load_resource(type, id)
     if not resource:
         console.print(f"[red]未找到 {type} ID={id}[/red]")
         raise typer.Exit(1)
-
-    import json
 
     console.print_json(json.dumps(resource.model_dump(), ensure_ascii=False, indent=2))
 
@@ -100,7 +104,8 @@ def update_resource(
     id: int = typer.Argument(..., help="资源 ID"),
     field: str = typer.Argument(..., help="字段路径，如 official_db.name=新名称"),
 ) -> None:
-    resource = resource_store.load_resource(type, id)
+    """按「路径=值」更新单个字段（值按字符串写入）并回存 YAML。"""
+    resource = store.load_resource(type, id)
     if not resource:
         console.print(f"[red]未找到 {type} ID={id}[/red]")
         raise typer.Exit(1)
@@ -119,7 +124,7 @@ def update_resource(
 
     schema_cls = {"mount": Mount, "pet": Pet, "npc": Npc}[type]
     updated = schema_cls(**data)
-    resource_store.save_resource(updated)
+    store.save_resource(updated)
     console.print(f"[green]已更新 {type} ID={id} {key}={value}[/green]")
 
 
@@ -129,12 +134,13 @@ def delete_resource(
     id: int = typer.Argument(..., help="资源 ID"),
     yes: bool = typer.Option(False, "--yes", "-y", help="跳过确认"),
 ) -> None:
+    """删除资源 YAML（需 --yes 或交互确认）。"""
     if not yes:
         confirm = typer.confirm(f"确认删除 {type} ID={id}？")
         if not confirm:
-            raise typer.Abort()
+            raise typer.Abort
 
-    if resource_store.delete_resource(type, id):
+    if store.delete_resource(type, id):
         console.print(f"[green]已删除 {type} ID={id}[/green]")
     else:
         console.print(f"[red]未找到 {type} ID={id}[/red]")
@@ -169,17 +175,18 @@ def import_cmd(
     id: int | None = typer.Option(None, "--id", help="资源 ID（默认自动分配 max+1）"),
     yes: bool = typer.Option(False, "--yes", "-y", help="跳过确认"),
 ) -> None:
+    """导入模型目录 / zip 包：预检通过后生成登记草稿（确认后写入 YAML）。"""
     if type not in TYPE_MAP:
         console.print(f"[red]未知资源类型：{type}（可选 mount/pet/npc）[/red]")
         raise typer.Exit(1)
 
     try:
-        result = model_import.import_resource(
+        result = importer.import_resource(
             source.expanduser(), type, folder=folder, model_name_hint=model_name, rid=id
         )
     except ModelImportError as exc:
         console.print(f"[red]{exc}[/red]")
-        raise typer.Exit(1)
+        raise typer.Exit(1) from exc
 
     _print_check_report(result.report)
     draft = result.resource
@@ -198,10 +205,11 @@ def import_cmd(
     console.print("状态默认 [blue]pending / not_added[/blue]——登记草稿，不是上线")
     if not yes:
         typer.confirm("生成登记草稿 YAML？", abort=True)
-    path = resource_store.save_resource(draft)
+    path = store.save_resource(draft)
     console.print(f"[green]已生成登记草稿：{path}[/green]")
     console.print(
-        "[dim]后续：补全 official_db / 星级 / DBC·DB 字段 → /verify-model 调试 → 通过后再进补丁[/dim]"
+        "[dim]后续：补全 official_db / 星级 / DBC·DB 字段 → /verify-model 调试"
+        " → 通过后再进补丁[/dim]"
     )
 
 
@@ -210,63 +218,86 @@ def validate_resource(
     type: str | None = typer.Option(None, "--type", "-t", help="资源类型：mount/pet/npc"),
     id: int | None = typer.Option(None, "--id", "-i", help="资源 ID"),
 ) -> None:
-    resources = (
-        [resource_store.load_resource(type, id)]
-        if type and id
-        else resource_store.list_resources(type)
-    )
+    """校验资源必填字段、跨表关系与坐骑 ID 唯一性，有问题以退出码 1 结束。"""
+    if type and id:
+        found = store.load_resource(type, id)
+        if found is None:
+            console.print(f"[red]未找到 {type} ID={id}[/red]")
+            raise typer.Exit(1)
+        resources = [found]
+    else:
+        resources = store.list_resources(type)
 
-    errors: list[str] = []
-    relationship_issues: list[str] = []
-    pet_missing_notes: list[str] = []
-    for r in resources:
-        if r is None:
-            continue
-        if not r.model_folder:
-            errors.append(f"ID={r.id} 缺少 model_folder")
-        tags = getattr(r, "tags", None) or []
-        if not r.official_db.name and "no_official_data" not in tags:
-            errors.append(f"ID={r.id} 缺少 official_db.name")
-
-        for check in check_resource_relationships(r):
-            if check.status == "mismatch":
-                values_str = ", ".join(
-                    f"{v.source}.{v.table}.{v.field}={v.value}" for v in check.values
-                )
-                relationship_issues.append(f"ID={r.id} {check.rule.name} 不一致: {values_str}")
-            elif check.status == "missing":
-                missing_fields = [
-                    f"{v.source}.{v.table}.{v.field}"
-                    for v in check.values
-                    if v.value is None or v.value == ""
-                ]
-                if missing_fields:
-                    line = f"ID={r.id} {check.rule.name} 缺失: {', '.join(missing_fields)}"
-                    # 宠物数据补全仍在逐只推进，缺失属常态：提示但不判失败
-                    if r.resource_type == "pet":
-                        pet_missing_notes.append(line)
-                    else:
-                        relationship_issues.append(line)
-
-    if errors:
-        for err in errors:
-            console.print(f"[red]{err}[/red]")
-    if relationship_issues:
-        for issue in relationship_issues:
-            console.print(f"[yellow]{issue}[/yellow]")
-    if pet_missing_notes:
-        for note in pet_missing_notes:
-            console.print(f"[dim]{note}[/dim]")
-
+    errors, relationship_issues, pet_missing_notes = _collect_resource_issues(resources)
     mount_resources = [r for r in resources if isinstance(r, Mount)]
     duplicate_issues = [
         format_duplicate_issue(issue) for issue in check_duplicate_resource_ids(mount_resources)
     ]
-    if duplicate_issues:
-        for issue in duplicate_issues:
-            console.print(f"[red]{issue}[/red]")
+
+    _print_issues(errors, "red")
+    _print_issues(relationship_issues, "yellow")
+    _print_issues(pet_missing_notes, "dim")
+    _print_issues(duplicate_issues, "red")
 
     if errors or relationship_issues or duplicate_issues:
         raise typer.Exit(1)
 
     console.print(f"[green]校验通过，共 {len(resources)} 条资源[/green]")
+
+
+def _print_issues(lines: list[str], style: str) -> None:
+    for line in lines:
+        console.print(f"[{style}]{line}[/{style}]")
+
+
+def _collect_resource_issues(
+    resources: list[Resource],
+) -> tuple[list[str], list[str], list[str]]:
+    """逐资源检查必填字段与跨表关系。
+
+    Returns:
+        (错误, 关系问题, 宠物缺失提示)。宠物数据补全仍在逐只推进，缺失属常态：
+        只提示不判失败。
+    """
+    errors: list[str] = []
+    relationship_issues: list[str] = []
+    pet_missing_notes: list[str] = []
+    for r in resources:
+        if not r.model_folder:
+            errors.append(f"ID={r.id} 缺少 model_folder")
+        tags = getattr(r, "tags", None) or []
+        if not r.official_db.name and "no_official_data" not in tags:
+            errors.append(f"ID={r.id} 缺少 official_db.name")
+        issues, pet_notes = _relationship_issue_lines(r)
+        relationship_issues.extend(issues)
+        pet_missing_notes.extend(pet_notes)
+    return errors, relationship_issues, pet_missing_notes
+
+
+def _relationship_issue_lines(r: Resource) -> tuple[list[str], list[str]]:
+    """把单资源的跨表关系检查结果转成输出行。
+
+    Returns:
+        (关系问题, 宠物缺失提示)。
+    """
+    issues: list[str] = []
+    pet_notes: list[str] = []
+    for check in check_resource_relationships(r):
+        if check.status == "mismatch":
+            values_str = ", ".join(
+                f"{v.source}.{v.table}.{v.field}={v.value}" for v in check.values
+            )
+            issues.append(f"ID={r.id} {check.rule.name} 不一致: {values_str}")
+        elif check.status == "missing":
+            missing_fields = [
+                f"{v.source}.{v.table}.{v.field}"
+                for v in check.values
+                if v.value is None or v.value == ""
+            ]
+            if missing_fields:
+                line = f"ID={r.id} {check.rule.name} 缺失: {', '.join(missing_fields)}"
+                if r.resource_type == "pet":
+                    pet_notes.append(line)
+                else:
+                    issues.append(line)
+    return issues, pet_notes

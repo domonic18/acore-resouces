@@ -23,7 +23,8 @@ export function ImageGallery({
   onSelect,
   variant = "default",
 }: ImageGalleryProps) {
-  if (files.length === 0) {
+  const [firstFile] = files;
+  if (!firstFile) {
     if (variant === "viewer") {
       return (
         <div className="preview-placeholder">
@@ -42,7 +43,7 @@ export function ImageGallery({
     );
   }
 
-  const current = selected ?? files[0];
+  const current = selected ?? firstFile;
 
   const mainImage = (
     <img

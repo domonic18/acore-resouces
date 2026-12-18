@@ -33,7 +33,7 @@ export interface DistFileMeta {
 }
 
 /** admin 视角批次（含未上架目录） */
-export interface DistBatch extends DistBatchMeta {}
+export type DistBatch = DistBatchMeta;
 
 export interface DistAdminBatches {
   batches: DistBatch[];
@@ -44,9 +44,7 @@ export function getDistTree(): Promise<DistTreeNode> {
   return apiGetJson<DistTreeNode>("/api/dist/tree");
 }
 
-export function getDistChangelog(
-  batch: string,
-): Promise<{ batch: string; changelog: string }> {
+export function getDistChangelog(batch: string): Promise<{ batch: string; changelog: string }> {
   return apiGetJson(`/api/dist/changelog/${encodeURIComponent(batch)}`);
 }
 
@@ -82,8 +80,7 @@ export function downloadDistFile(relativePath: string): void {
   const url = `${API_BASE}/api/dist/download/${relativePath}${token ? `?token=${encodeURIComponent(token)}` : ""}`;
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download =
-    decodeURIComponent(relativePath.split("/").pop() ?? "") || "patch.mpq";
+  anchor.download = decodeURIComponent(relativePath.split("/").pop() ?? "") || "patch.mpq";
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();

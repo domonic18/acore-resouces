@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Check, Copy, Search } from "lucide-react";
 import { cn } from "@/shared/utils";
 import { Dialog } from "@/shared/components/ui/Dialog";
+import { COPY_FEEDBACK_MS } from "@/shared/hooks/useClipboard";
 import type { DbcSourceResource } from "@/shared/types";
 import { useDbcRecord } from "@/features/dbc/hooks/useDbcViewer";
 import {
@@ -27,12 +28,7 @@ function resourceLabel(resources: DbcSourceResource[]): string | null {
 }
 
 /** 记录 Diff 对比弹窗：字段 | 类型 | A | B，差异行高亮，仅差异/全部过滤 + 字段搜索 */
-export function DbcCompareDialog({
-  file,
-  recordAId,
-  recordBId,
-  onClose,
-}: DbcCompareDialogProps) {
+export function DbcCompareDialog({ file, recordAId, recordBId, onClose }: DbcCompareDialogProps) {
   const [mode, setMode] = useState<FilterMode>("diff");
   const [search, setSearch] = useState("");
   const [copied, setCopied] = useState(false);
@@ -82,7 +78,7 @@ export function DbcCompareDialog({
       .writeText(text)
       .then(() => {
         setCopied(true);
-        window.setTimeout(() => setCopied(false), 1500);
+        window.setTimeout(() => setCopied(false), COPY_FEEDBACK_MS);
       })
       .catch(() => setCopied(false));
   };
@@ -97,9 +93,7 @@ export function DbcCompareDialog({
       <span className="flex min-w-0 items-baseline gap-1.5">
         <span className="badge badge-blue shrink-0">{label}</span>
         <span className="font-mono text-sm">#{recordId}</span>
-        {name && (
-          <span className="truncate text-xs text-text-tertiary">{name}</span>
-        )}
+        {name && <span className="truncate text-xs text-text-tertiary">{name}</span>}
       </span>
     );
   };
@@ -119,27 +113,19 @@ export function DbcCompareDialog({
       size="lg"
     >
       {loading && (
-        <div className="py-12 text-center text-sm text-text-secondary">
-          加载记录中...
-        </div>
+        <div className="py-12 text-center text-sm text-text-secondary">加载记录中...</div>
       )}
-      {failed && (
-        <div className="py-12 text-center text-sm text-danger">
-          记录详情加载失败
-        </div>
-      )}
+      {failed && <div className="py-12 text-center text-sm text-danger">记录详情加载失败</div>}
 
       {!loading && !failed && (
         <>
           <div className="mb-4 flex flex-wrap items-center gap-2 border-b border-border pb-2.5">
             <span className="text-xs text-text-secondary">
               {rows.length} 字段 ·{" "}
-              <span className="font-medium text-accent">
-                {diffCount} 处不同
-              </span>{" "}
-              · {rows.length - diffCount} 相同
+              <span className="font-medium text-accent">{diffCount} 处不同</span> ·{" "}
+              {rows.length - diffCount} 相同
             </span>
-            <div className="ml-auto flex items-center gap-1.5">
+            <div className="ml-auto flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 className="btn btn-sm"
@@ -180,11 +166,9 @@ export function DbcCompareDialog({
             </div>
           </div>
 
-          <div>
+          <div className="overflow-x-auto overscroll-x-contain">
             {diffCount === 0 ? (
-              <div className="py-10 text-center text-sm text-text-secondary">
-                两条记录完全相同
-              </div>
+              <div className="py-10 text-center text-sm text-text-secondary">两条记录完全相同</div>
             ) : (
               <table className="data-table w-full">
                 <thead>
@@ -201,9 +185,7 @@ export function DbcCompareDialog({
                       <td className="font-mono text-xs" title={row.name}>
                         {row.name}
                       </td>
-                      <td className="text-xs text-text-tertiary">
-                        {row.type}
-                      </td>
+                      <td className="text-xs text-text-tertiary">{row.type}</td>
                       <td
                         className={cn(
                           "max-w-64 truncate font-mono text-xs",
@@ -226,10 +208,7 @@ export function DbcCompareDialog({
                   ))}
                   {visible.length === 0 && (
                     <tr>
-                      <td
-                        colSpan={4}
-                        className="py-8 text-center text-xs text-text-tertiary"
-                      >
+                      <td colSpan={4} className="py-8 text-center text-xs text-text-tertiary">
                         无匹配字段
                       </td>
                     </tr>

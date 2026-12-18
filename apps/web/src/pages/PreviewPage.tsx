@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { useParams, Link } from "react-router-dom";
 import {
   ArrowLeft,
@@ -10,11 +9,9 @@ import {
   Box,
   Image as ImageIcon,
 } from "lucide-react";
-import {
-  getResource,
-  getResourceAssets,
-  getModelPreview,
-} from "@/shared/resources";
+import { useResourceDetail } from "@/features/resources/hooks/useResourceDetail";
+import { useResourceAssets } from "@/features/resources/hooks/useResourceAssets";
+import { useModelPreview } from "@/features/resources/hooks/useModelPreview";
 import { AssetFileTree } from "@/components/viewer/AssetFileTree";
 import { ModelViewer } from "@/components/viewer/ModelViewer";
 import { ModelMetadataPanel } from "@/components/viewer/ModelMetadataPanel";
@@ -31,32 +28,18 @@ export function PreviewPage() {
   }>();
   const resourceId = id ? parseInt(id, 10) : 0;
   const [activeTab, setActiveTab] = useState<PreviewTab>("model");
-  const [selectedTexture, setSelectedTexture] = useState<AssetFile | null>(
-    null,
-  );
+  const [selectedTexture, setSelectedTexture] = useState<AssetFile | null>(null);
   const [selectedImage, setSelectedImage] = useState<AssetFile | null>(null);
 
   const {
     data: resource,
     isLoading,
     error,
-  } = useQuery({
-    queryKey: ["resource", resourceType, resourceId],
-    queryFn: () => getResource(resourceType!, resourceId),
-    enabled: !!resourceType && resourceId > 0,
-  });
+  } = useResourceDetail(resourceType ?? "", resourceId, !!resourceType && resourceId > 0);
 
-  const { data: assets } = useQuery({
-    queryKey: ["assets", resourceType, resourceId],
-    queryFn: () => getResourceAssets(resourceType!, resourceId),
-    enabled: !!resource,
-  });
+  const { data: assets } = useResourceAssets(resourceType ?? "", resourceId, !!resource);
 
-  const { data: modelPreview } = useQuery({
-    queryKey: ["model-preview", resource?.model_folder, resourceType],
-    queryFn: () => getModelPreview(resource!.model_folder, resourceType),
-    enabled: !!resource,
-  });
+  const { data: modelPreview } = useModelPreview(resource?.model_folder, resourceType, !!resource);
 
   if (!resourceType || !id) {
     return (
@@ -88,17 +71,13 @@ export function PreviewPage() {
           <Link to="/resources" className="btn btn-sm btn-ghost mb-4">
             <ArrowLeft className="h-4 w-4" /> 返回列表
           </Link>
-          <p className="text-danger">
-            {error instanceof Error ? error.message : "资源不存在"}
-          </p>
+          <p className="text-danger">{error instanceof Error ? error.message : "资源不存在"}</p>
         </div>
       </div>
     );
   }
 
-  const textures = assets
-    ? [...assets.matched_textures, ...assets.texture_files]
-    : [];
+  const textures = assets ? [...assets.matched_textures, ...assets.texture_files] : [];
   const imageFiles = assets ? assets.image_files : [];
 
   const canShowModel = modelPreview?.status === "available";
@@ -135,15 +114,10 @@ export function PreviewPage() {
     <div className="content">
       <header className="topbar">
         <div className="flex items-center gap-3">
-          <Link
-            to={`/resources/${resourceType}/${resourceId}`}
-            className="btn btn-sm btn-ghost"
-          >
+          <Link to={`/resources/${resourceType}/${resourceId}`} className="btn btn-sm btn-ghost">
             <ArrowLeft className="h-4 w-4" /> 返回编辑
           </Link>
-          <h1 className="page-title">
-            资源预览：{resource.name || resource.model_folder}
-          </h1>
+          <h1 className="page-title">资源预览：{resource.name || resource.model_folder}</h1>
         </div>
         <div className="topbar-actions">
           <Link to={`/resources/${resourceType}/${resourceId}`} className="btn">
@@ -154,7 +128,7 @@ export function PreviewPage() {
 
       <div className="viewer-container">
         {/* Left: File Tree */}
-        <div className="viewer-panel">
+        <div className="viewer-panel max-h-[40vh] lg:max-h-none">
           <div className="panel-header">文件树</div>
           <div className="panel-body">
             {assets ? (
@@ -173,31 +147,25 @@ export function PreviewPage() {
                       : activeTab === "model" && selectedTexture
                         ? selectedTexture.relative_path
                         : activeTab === "model"
-                          ? modelPreview?.main_m2
+                          ? (modelPreview?.main_m2 ?? undefined)
                           : undefined
                   }
                   onSelect={handleFileSelect}
                 />
               </div>
             ) : (
-              <div className="p-4 text-sm text-text-secondary">
-                暂无文件信息
-              </div>
+              <div className="p-4 text-sm text-text-secondary">暂无文件信息</div>
             )}
           </div>
           <div className="panel-footer">
-            <button
-              className="btn btn-sm w-full"
-              disabled
-              title="打开资源目录开发中"
-            >
+            <button className="btn btn-sm w-full" disabled title="打开资源目录开发中">
               <FolderOpen className="h-4 w-4" /> 打开资源目录
             </button>
           </div>
         </div>
 
         {/* Center: Tabbed Viewer */}
-        <div className="viewer-panel">
+        <div className="viewer-panel order-first h-[60vh] lg:order-none lg:h-auto">
           <div className="panel-header flex items-center gap-2">
             {canShowModel && (
               <button
@@ -239,9 +207,7 @@ export function PreviewPage() {
               <div className="preview-placeholder">
                 <AlertCircle className="h-12 w-12 text-text-tertiary" />
                 <p>暂无可用的 3D 模型数据</p>
-                <p className="text-text-tertiary">
-                  状态：{modelPreview?.status || "未知"}
-                </p>
+                <p className="text-text-tertiary">状态：{modelPreview?.status || "未知"}</p>
               </div>
             )}
             {activeTab === "image" && (

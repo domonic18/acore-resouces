@@ -1,33 +1,24 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useState } from "react";
-import {
-  Download,
-  Eye,
-  Search,
-  Compass,
-  PawPrint,
-  Users,
-  Bug,
-  ArrowRight,
-} from "lucide-react";
+import { Eye, Search, Compass, PawPrint, Users, Bug, ArrowRight } from "lucide-react";
 import { ResourceThumb } from "@/components/ResourceThumb";
-import { StatCard } from "@/components/cards/StatCard";
-import { DistributionCard } from "@/components/cards/DistributionCard";
-import { QuickActionCard } from "@/components/cards/QuickActionCard";
-import { ResourceTypeBadge } from "@/components/badges/ResourceTypeBadge";
-import { ResourceStatusBadge } from "@/components/badges/ResourceStatusBadge";
+import { StatCard } from "@/features/dashboard/components/StatCard";
+import { DistributionCard } from "@/features/dashboard/components/DistributionCard";
+import { QuickActionCard } from "@/features/dashboard/components/QuickActionCard";
+import { ResourceTypeBadge } from "@/features/resources/components/badges/ResourceTypeBadge";
+import { ResourceStatusBadge } from "@/features/resources/components/badges/ResourceStatusBadge";
 import { useResourceStats } from "@/features/resources/hooks/useResourceStats";
 import { useRecentResources } from "@/features/resources/hooks/useRecentResources";
 import { useResourceListData } from "@/features/resources/hooks/useResourceListData";
-import { computeMountStats } from "@/features/resources/lib/dashboard-stats";
+import { computeMountStats } from "@/features/resources/lib/dashboardStats";
+import { resourceCategory, resourceTier } from "@/shared/resourceTypes";
 
 export function DashboardPage() {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
   const { data: stats, isLoading: statsLoading } = useResourceStats();
   const recent = useRecentResources();
-  const { allItems: mounts, isLoading: mountsLoading } =
-    useResourceListData("mount");
+  const { allItems: mounts, isLoading: mountsLoading } = useResourceListData("mount");
   const mountStats = computeMountStats(mounts ?? []);
 
   const handleSearch = () => {
@@ -103,9 +94,7 @@ export function DashboardPage() {
 
       <div className="mt-6">
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-text-secondary">
-            坐骑数据统计
-          </h2>
+          <h2 className="text-sm font-semibold text-text-secondary">坐骑数据统计</h2>
           <Link
             to="/resources?type=mount"
             className="flex items-center gap-1 text-xs text-text-tertiary transition-colors hover:text-text-secondary"
@@ -171,62 +160,58 @@ export function DashboardPage() {
             </Link>
           </div>
           <div className="card-body p-0">
-            <table className="data-table w-full">
-              <thead>
-                <tr>
-                  <th>资源</th>
-                  <th>类型</th>
-                  <th>星级/稀有度</th>
-                  <th>状态</th>
-                  <th>更新时间</th>
-                </tr>
-              </thead>
-              <tbody>
-                {recent.map((resource) => (
-                  <tr key={`${resource.resource_type}-${resource.id}`}>
-                    <td>
-                      <Link
-                        to={`/resources/${resource.resource_type}/${resource.id}`}
-                        className="name-cell"
-                      >
-                        <ResourceThumb resource={resource} />
-                        <div>
-                          <div className="resource-name">
-                            {resource.name || resource.model_folder}
-                          </div>
-                          <div className="resource-meta">
-                            id: {String(resource.id).padStart(4, "0")} ·{" "}
-                            {resource.model_folder}
-                          </div>
-                        </div>
-                      </Link>
-                    </td>
-                    <td>
-                      <ResourceTypeBadge resource={resource} />
-                    </td>
-                    <td>{resource.mount_type || resource.rarity || "—"}</td>
-                    <td>
-                      <ResourceStatusBadge resource={resource} verbose />
-                    </td>
-                    <td className="text-text-tertiary">
-                      {resource.updated_at
-                        ? new Date(resource.updated_at).toLocaleString()
-                        : "—"}
-                    </td>
-                  </tr>
-                ))}
-                {recent.length === 0 && (
+            <div className="overflow-x-auto overscroll-x-contain">
+              <table className="data-table w-full">
+                <thead>
                   <tr>
-                    <td
-                      colSpan={5}
-                      className="py-8 text-center text-text-secondary"
-                    >
-                      暂无资源
-                    </td>
+                    <th>资源</th>
+                    <th>类型</th>
+                    <th>星级/稀有度</th>
+                    <th>状态</th>
+                    <th>更新时间</th>
                   </tr>
-                )}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {recent.map((resource) => (
+                    <tr key={`${resource.resource_type}-${resource.id}`}>
+                      <td>
+                        <Link
+                          to={`/resources/${resource.resource_type}/${resource.id}`}
+                          className="name-cell"
+                        >
+                          <ResourceThumb resource={resource} />
+                          <div>
+                            <div className="resource-name">
+                              {resource.name || resource.model_folder}
+                            </div>
+                            <div className="resource-meta">
+                              id: {String(resource.id).padStart(4, "0")} · {resource.model_folder}
+                            </div>
+                          </div>
+                        </Link>
+                      </td>
+                      <td>
+                        <ResourceTypeBadge resource={resource} />
+                      </td>
+                      <td>{resourceCategory(resource) || resourceTier(resource) || "—"}</td>
+                      <td>
+                        <ResourceStatusBadge resource={resource} verbose />
+                      </td>
+                      <td className="text-text-tertiary">
+                        {resource.updated_at ? new Date(resource.updated_at).toLocaleString() : "—"}
+                      </td>
+                    </tr>
+                  ))}
+                  {recent.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="py-8 text-center text-text-secondary">
+                        暂无资源
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
 
@@ -239,13 +224,6 @@ export function DashboardPage() {
           </div>
           <div className="card-body">
             <div className="space-y-3">
-              <QuickActionCard
-                to="/export"
-                icon={<Download className="h-5 w-5" />}
-                title="导出补丁"
-                desc="生成 DBC/SQL 补丁"
-                color="purple"
-              />
               <QuickActionCard
                 to="/resources"
                 icon={<Eye className="h-5 w-5" />}

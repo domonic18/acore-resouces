@@ -1,93 +1,14 @@
 import { useEffect, useState } from "react";
-import { KeyRound, Loader2, Plug, Save, Sparkles } from "lucide-react";
-import { useCanWrite } from "@/features/auth/useAuth";
+import { Sparkles } from "lucide-react";
+import { useCanWrite } from "@/features/auth/hooks/useAuth";
 import {
   useAiConfig,
   useTestAiConfig,
   useUpdateAiConfig,
 } from "@/features/settings/hooks/useAiConfig";
+import { PRESETS } from "@/features/settings/lib/aiPresets";
+import { AiConfigActions } from "@/features/settings/components/AiConfigActions";
 import type { AiConfigUpdateRequest } from "@/shared/types";
-
-type AiProtocol = "openai" | "anthropic";
-
-interface PresetVariant {
-  protocol: AiProtocol;
-  baseUrl: string;
-  model: string;
-}
-
-const PRESETS: { label: string; variants: PresetVariant[] }[] = [
-  {
-    label: "智谱 GLM",
-    variants: [
-      {
-        protocol: "anthropic",
-        baseUrl: "https://open.bigmodel.cn/api/anthropic",
-        model: "glm-5.3",
-      },
-      {
-        protocol: "openai",
-        baseUrl: "https://open.bigmodel.cn/api/paas/v4",
-        model: "glm-5.3",
-      },
-    ],
-  },
-  {
-    label: "Kimi",
-    variants: [
-      {
-        protocol: "anthropic",
-        baseUrl: "https://api.moonshot.cn/anthropic",
-        model: "kimi-k3",
-      },
-      {
-        protocol: "openai",
-        baseUrl: "https://api.moonshot.cn/v1",
-        model: "kimi-k3",
-      },
-    ],
-  },
-  {
-    label: "DeepSeek",
-    variants: [
-      {
-        protocol: "anthropic",
-        baseUrl: "https://api.deepseek.com/anthropic",
-        model: "deepseek-chat",
-      },
-      {
-        protocol: "openai",
-        baseUrl: "https://api.deepseek.com/v1",
-        model: "deepseek-chat",
-      },
-    ],
-  },
-  {
-    label: "MiniMax",
-    variants: [
-      {
-        protocol: "anthropic",
-        baseUrl: "https://api.minimaxi.com/anthropic",
-        model: "MiniMax-M3",
-      },
-      {
-        protocol: "openai",
-        baseUrl: "https://api.minimaxi.com/v1",
-        model: "MiniMax-M3",
-      },
-    ],
-  },
-  {
-    label: "Ollama",
-    variants: [
-      {
-        protocol: "openai",
-        baseUrl: "http://localhost:11434/v1",
-        model: "qwen3:8b",
-      },
-    ],
-  },
-];
 
 export function AiConfigCard() {
   const { data, isLoading, isError } = useAiConfig();
@@ -150,8 +71,8 @@ export function AiConfigCard() {
             <Sparkles className="h-4 w-4" /> AI 服务配置
           </div>
           <div className="card-subtitle">
-            OpenAI 兼容或 Anthropic
-            协议端点，用于补丁构建时 AI 起草 changelog；未配置或生成失败时自动回退代码模板
+            OpenAI 兼容或 Anthropic 协议端点，用于补丁构建时 AI 起草
+            changelog；未配置或生成失败时自动回退代码模板
           </div>
         </div>
         <span className={`badge ${configured ? "badge-success" : "badge-gray"}`}>
@@ -160,11 +81,7 @@ export function AiConfigCard() {
       </div>
 
       <div className="card-body space-y-4">
-        {isLoading && (
-          <div className="py-6 text-center text-sm text-text-secondary">
-            加载中...
-          </div>
-        )}
+        {isLoading && <div className="py-6 text-center text-sm text-text-secondary">加载中...</div>}
         {isError && (
           <div className="rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">
             AI 配置加载失败，请确认后端服务正在运行
@@ -179,13 +96,8 @@ export function AiConfigCard() {
               </div>
               <div className="space-y-1.5">
                 {PRESETS.map((preset) => (
-                  <div
-                    key={preset.label}
-                    className="flex items-center gap-2 text-xs"
-                  >
-                    <span className="w-20 shrink-0 text-text-secondary">
-                      {preset.label}
-                    </span>
+                  <div key={preset.label} className="flex items-center gap-2 text-xs">
+                    <span className="w-20 shrink-0 text-text-secondary">{preset.label}</span>
                     <div className="flex flex-wrap gap-1.5">
                       {preset.variants.map((v) => (
                         <button
@@ -199,9 +111,7 @@ export function AiConfigCard() {
                           }}
                           title={`${v.baseUrl} · ${v.model}`}
                         >
-                          {v.protocol === "anthropic"
-                            ? "Anthropic"
-                            : "OpenAI 兼容"}
+                          {v.protocol === "anthropic" ? "Anthropic" : "OpenAI 兼容"}
                         </button>
                       ))}
                     </div>
@@ -218,16 +128,10 @@ export function AiConfigCard() {
                 <select
                   className="form-select w-full"
                   value={protocol}
-                  onChange={(e) =>
-                    setProtocol(e.target.value as "openai" | "anthropic")
-                  }
+                  onChange={(e) => setProtocol(e.target.value as "openai" | "anthropic")}
                 >
-                  <option value="openai">
-                    OpenAI 兼容（/chat/completions）
-                  </option>
-                  <option value="anthropic">
-                    Anthropic（/v1/messages，Kimi 等）
-                  </option>
+                  <option value="openai">OpenAI 兼容（/chat/completions）</option>
+                  <option value="anthropic">Anthropic（/v1/messages，Kimi 等）</option>
                 </select>
               </div>
               <div>
@@ -267,9 +171,7 @@ export function AiConfigCard() {
                   autoComplete="new-password"
                   className="form-input w-full font-mono text-xs"
                   placeholder={
-                    data.api_key_masked
-                      ? `已保存 ${data.api_key_masked}，留空表示不修改`
-                      : "sk-..."
+                    data.api_key_masked ? `已保存 ${data.api_key_masked}，留空表示不修改` : "sk-..."
                   }
                   value={apiKey}
                   onChange={(e) => setApiKey(e.target.value)}
@@ -286,7 +188,7 @@ export function AiConfigCard() {
                   </label>
                 )}
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-medium text-text-secondary">
                     请求超时（秒）
@@ -300,9 +202,7 @@ export function AiConfigCard() {
                     value={timeoutSeconds}
                     onChange={(e) => setTimeoutSeconds(Number(e.target.value))}
                   />
-                  <div className="mt-1 text-[11px] text-text-tertiary">
-                    10–600，大批次建议 ≥180
-                  </div>
+                  <div className="mt-1 text-[11px] text-text-tertiary">10–600，大批次建议 ≥180</div>
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-medium text-text-secondary">
@@ -333,56 +233,25 @@ export function AiConfigCard() {
               </label>
             </div>
 
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={handleSave}
-                title={canWrite ? undefined : "仅管理员可修改 AI 配置"}
-                disabled={
-                  !canWrite ||
-                  savePending ||
-                  !baseUrl.trim() ||
-                  !model.trim() ||
-                  timeoutSeconds < 10 ||
-                  timeoutSeconds > 600 ||
-                  maxTokens < 256 ||
-                  maxTokens > 32000
-                }
-              >
-                {savePending ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" /> 保存中...
-                  </>
-                ) : (
-                  <>
-                    <Save className="h-4 w-4" /> 保存配置
-                  </>
-                )}
-              </button>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={handleTest}
-                disabled={testPending || !configured}
-                title={configured ? "向端点发送最小请求验证连通性" : "请先保存配置"}
-              >
-                {testPending ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" /> 测试中...
-                  </>
-                ) : (
-                  <>
-                    <Plug className="h-3.5 w-3.5" /> 测试连接
-                  </>
-                )}
-              </button>
-              {data.api_key_masked && (
-                <span className="ml-auto flex items-center gap-1 font-mono text-[11px] text-text-tertiary">
-                  <KeyRound className="h-3 w-3" /> {data.api_key_masked}
-                </span>
-              )}
-            </div>
+            <AiConfigActions
+              canWrite={canWrite}
+              saveDisabled={
+                !canWrite ||
+                savePending ||
+                !baseUrl.trim() ||
+                !model.trim() ||
+                timeoutSeconds < 10 ||
+                timeoutSeconds > 600 ||
+                maxTokens < 256 ||
+                maxTokens > 32000
+              }
+              savePending={savePending}
+              testPending={testPending}
+              configured={configured}
+              apiKeyMasked={data.api_key_masked}
+              onSave={handleSave}
+              onTest={handleTest}
+            />
 
             {update.isError && (
               <div className="rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">
@@ -419,16 +288,12 @@ export function AiConfigCard() {
                 上次测试：
                 <span
                   className={`ml-1 font-medium ${
-                    data.last_test_status === "ok"
-                      ? "text-success"
-                      : "text-danger"
+                    data.last_test_status === "ok" ? "text-success" : "text-danger"
                   }`}
                 >
                   {data.last_test_status === "ok" ? "成功" : "失败"}
                 </span>
-                <span className="ml-2">
-                  {new Date(data.last_tested_at).toLocaleString()}
-                </span>
+                <span className="ml-2">{new Date(data.last_tested_at).toLocaleString()}</span>
                 {data.last_test_status !== "ok" && data.last_test_error && (
                   <div className="mt-1 break-all">{data.last_test_error}</div>
                 )}

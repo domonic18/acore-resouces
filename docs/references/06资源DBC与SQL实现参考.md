@@ -291,7 +291,7 @@
 | `Vehicle.dbc.ID` | 90000+ | 自建多人骑乘载具（官方 312/315 除外） |
 
 **所有自建 ID 必须在资源 YAML 中显式声明**，并由
-`check_duplicate_resource_ids()`（`backend/app/services/resource_validation.py`）
+`check_duplicate_resource_ids()`（`backend/app/resources/validation.py`）
 做全局查重——重复会在预检阶段（流程第 5 步）直接报出来。
 
 `Vehicle.dbc` 的空闲号段可以用 `GET /api/dbc/{file}/next-free-id` 探测，
@@ -306,7 +306,7 @@
 > 现状：坐骑的 DBC/SQL **不需要手工编辑**。真相源是
 > `data/resources/mounts/{id}.yaml`，管线从 YAML 生成全部 DBC 记录与 SQL。
 > 下面是「YAML 字段 → 产出目标」的映射表，字段定义见
-> `backend/app/services/patch_exporter.py`。
+> `backend/app/patches/exporter/`。
 
 #### YAML → 产出目标映射
 

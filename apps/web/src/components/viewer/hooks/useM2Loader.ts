@@ -10,8 +10,7 @@ export function useM2Loader(preview: ModelPreview) {
   const [loading, setLoading] = useState(false);
   const m2BufferRef = useRef<ArrayBuffer | null>(null);
 
-  const canRender =
-    preview.status === "available" && preview.skin_files.length > 0;
+  const canRender = preview.status === "available" && preview.skin_files.length > 0;
 
   useEffect(() => {
     if (!canRender) {
@@ -25,13 +24,17 @@ export function useM2Loader(preview: ModelPreview) {
 
     async function loadModel() {
       try {
+        const mainM2 = preview.main_m2;
+        if (!mainM2) {
+          throw new Error("未找到 .m2 文件");
+        }
         const mainSkin = preview.skin_files[0];
         if (!mainSkin) {
           throw new Error("未找到 skin 文件");
         }
 
         const [m2Buffer, skinBuffer] = await Promise.all([
-          fetchM2Binary(preview.main_m2),
+          fetchM2Binary(mainM2),
           fetchM2Binary(mainSkin),
         ]);
 

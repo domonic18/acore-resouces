@@ -31,25 +31,17 @@ export function ResourceColumnConfig({
   const columns = useMemo(
     () =>
       CONFIGURABLE_COLUMNS.filter(
-        (c) =>
-          availableKeys.includes(c.key) &&
-          c.label.toLowerCase().includes(keyword),
+        (c) => availableKeys.includes(c.key) && c.label.toLowerCase().includes(keyword),
       ),
     [availableKeys, keyword],
   );
   const configurable = availableKeys.length;
-  const visibleCount =
-    configurable - availableKeys.filter((k) => hidden.includes(k)).length;
+  const visibleCount = configurable - availableKeys.filter((k) => hidden.includes(k)).length;
 
   return (
     <div>
-      <button
-        type="button"
-        className="btn btn-sm"
-        onClick={() => setOpen(true)}
-      >
-        <Columns3 className="h-3.5 w-3.5" /> 列设置 {visibleCount} /{" "}
-        {configurable}
+      <button type="button" className="btn btn-sm" onClick={() => setOpen(true)}>
+        <Columns3 className="h-3.5 w-3.5" /> 列设置 {visibleCount} / {configurable}
       </button>
 
       <Dialog
@@ -60,19 +52,11 @@ export function ResourceColumnConfig({
         size="sm"
         footer={
           <div className="flex justify-between gap-2">
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={onReset}
-            >
+            <button type="button" className="btn btn-sm" onClick={onReset}>
               <RotateCcw className="h-3.5 w-3.5" />
               恢复默认列
             </button>
-            <button
-              type="button"
-              className="btn btn-sm btn-primary"
-              onClick={() => setOpen(false)}
-            >
+            <button type="button" className="btn btn-sm btn-primary" onClick={() => setOpen(false)}>
               完成
             </button>
           </div>
@@ -101,7 +85,7 @@ export function ResourceColumnConfig({
                     type="checkbox"
                     checked={checked}
                     onChange={() => onToggle(col.key)}
-                    className="h-3.5 w-3.5 accent-[#eab53c]"
+                    className="h-3.5 w-3.5 accent-accent"
                   />
                   <span
                     className={cn(
@@ -115,9 +99,7 @@ export function ResourceColumnConfig({
               );
             })}
             {columns.length === 0 && (
-              <div className="py-4 text-center text-xs text-text-tertiary">
-                无匹配列
-              </div>
+              <div className="py-4 text-center text-xs text-text-tertiary">无匹配列</div>
             )}
           </div>
         </div>

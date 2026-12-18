@@ -1,0 +1,53 @@
+"""补丁域常量：发布槽位编号与 SQL 表定位信息。
+
+补丁文件命名（``patch-zhCN-N.mpq`` 的前缀 / glob）在 ``app.core.paths``；
+自定义物品边界 ``CUSTOM_ITEM_MIN_ENTRY`` 在 ``app.dbc.constants``。
+"""
+
+from __future__ import annotations
+
+from enum import StrEnum
+
+# 正式补丁统一编号（2026-12-13 定案）：5 号是我们 1 年前自制的旧补丁（玩家
+# 客户端保留），6 号是唯一的正式槽位；7–9 虽在客户端加载名单内，但玩家残留的
+# 高号包会压住后续重发的 6 号（「重下补丁仍崩」即此因），严禁再发。
+PRODUCTION_PATCH_NUMBER = 6
+
+# Wow.exe 12340 的 MPQ 加载名单是硬编码白名单，patch-zhCN-10 起静默不加载
+# （2026-11-24 雷龙事故、2026-11-25 载具座位事故两次实锤）→ 编号硬上限 9。
+MAX_LOADABLE_PATCH_NUMBER = 9
+
+
+class SqlTable(StrEnum):
+    """坐骑补丁 SQL 涉及的 AzerothCore world 库表。"""
+
+    ITEM_TEMPLATE = "item_template"
+    CREATURE_TEMPLATE = "creature_template"
+    CREATURE_MODEL_INFO = "creature_model_info"
+    CREATURE_TEMPLATE_MODEL = "creature_template_model"
+    NPC_SPELLCLICK_SPELLS = "npc_spellclick_spells"
+    VEHICLE_TEMPLATE_ACCESSORY = "vehicle_template_accessory"
+    CREATURE_LOOT_TEMPLATE = "creature_loot_template"
+    GAMEOBJECT_LOOT_TEMPLATE = "gameobject_loot_template"
+    ITEM_LOOT_TEMPLATE = "item_loot_template"
+
+
+# loot 三表：自定义物品按 Item 整体删除，挂点变更不遗留旧行
+LOOT_TABLES: tuple[str, ...] = (
+    SqlTable.CREATURE_LOOT_TEMPLATE,
+    SqlTable.GAMEOBJECT_LOOT_TEMPLATE,
+    SqlTable.ITEM_LOOT_TEMPLATE,
+)
+
+# DELETE 定位列：单列主键表 → 主键列，复合主键表 → 键列组。未登记的表不猜列，
+# 生成 SQL 时直接报错（按 `ID` 猜列会漏删旧行，重放 INSERT 会撞主键）
+TABLE_PRIMARY_KEYS: dict[str, str] = {
+    SqlTable.CREATURE_MODEL_INFO: "DisplayID",
+    SqlTable.CREATURE_TEMPLATE: "entry",
+    SqlTable.ITEM_TEMPLATE: "entry",
+}
+COMPOSITE_KEY_COLUMNS: dict[str, tuple[str, ...]] = {
+    SqlTable.CREATURE_TEMPLATE_MODEL: ("CreatureID", "Idx"),
+    SqlTable.NPC_SPELLCLICK_SPELLS: ("npc_entry", "spell_id"),
+    SqlTable.VEHICLE_TEMPLATE_ACCESSORY: ("entry", "seat_id"),  # AC 主键为 (entry, seat_id)
+}

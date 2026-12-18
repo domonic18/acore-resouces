@@ -1,5 +1,7 @@
 import { API_BASE, apiFetch, apiGetJson } from "@/shared/api";
 import { getAccessToken } from "@/shared/token";
+import { ALL_RESOURCE_TYPES, type ResourceTypeFilter } from "@/shared/resourceTypes";
+import { paginatedResourcesSchema, resourceSchema } from "@/shared/resourceSchema";
 import type {
   AddedStatus,
   DebugStatus,
@@ -36,40 +38,30 @@ export function listResources(
 ): Promise<PaginatedResources> {
   const query = new URLSearchParams();
   if (params.search) query.set("search", params.search);
-  if (params.added_status !== undefined)
-    query.set("added_status", params.added_status);
-  if (params.debug_status !== undefined)
-    query.set("debug_status", params.debug_status);
+  if (params.added_status !== undefined) query.set("added_status", params.added_status);
+  if (params.debug_status !== undefined) query.set("debug_status", params.debug_status);
   if (params.page) query.set("page", String(params.page));
   if (params.page_size) query.set("page_size", String(params.page_size));
   if (params.sort_by) query.set("sort_by", params.sort_by);
   if (params.sort_order) query.set("sort_order", params.sort_order);
-  return apiGetJson(`/api/resources/${resourceType}?${query.toString()}`);
+  return apiGetJson<PaginatedResources>(
+    `/api/resources/${resourceType}?${query.toString()}`,
+    paginatedResourcesSchema,
+  );
 }
 
-export function getResource(
-  resourceType: string,
-  id: number,
-): Promise<Resource> {
-  return apiGetJson(`/api/resources/${resourceType}/${id}`);
+export function getResource(resourceType: string, id: number): Promise<Resource> {
+  return apiGetJson<Resource>(`/api/resources/${resourceType}/${id}`, resourceSchema);
 }
 
-export function getResourceAssets(
-  resourceType: string,
-  id: number,
-): Promise<ResourceAssets> {
+export function getResourceAssets(resourceType: string, id: number): Promise<ResourceAssets> {
   return apiGetJson(`/api/resources/${resourceType}/${id}/assets`);
 }
 
-export function getModelPreview(
-  modelFolder: string,
-  resourceType?: string,
-): Promise<ModelPreview> {
+export function getModelPreview(modelFolder: string, resourceType?: string): Promise<ModelPreview> {
   const query = new URLSearchParams();
   if (resourceType) query.set("resource_type", resourceType);
-  return apiGetJson(
-    `/api/preview/model/${encodeURIComponent(modelFolder)}?${query.toString()}`,
-  );
+  return apiGetJson(`/api/preview/model/${encodeURIComponent(modelFolder)}?${query.toString()}`);
 }
 
 export function getBlpPreviewUrl(path: string, size?: number): string {
@@ -82,9 +74,7 @@ export function getBlpPreviewUrl(path: string, size?: number): string {
 
 export function getIconPreviewUrl(iconName: string, size?: number): string {
   if (size) {
-    return buildPreviewUrl(
-      `/api/preview/icon/${encodeURIComponent(iconName)}?size=${size}`,
-    );
+    return buildPreviewUrl(`/api/preview/icon/${encodeURIComponent(iconName)}?size=${size}`);
   }
   return buildPreviewUrl(`/api/preview/icon/${encodeURIComponent(iconName)}`);
 }
@@ -101,16 +91,12 @@ export function getM2FileUrl(relativePath: string): string {
   return getFilePreviewUrl(relativePath);
 }
 
-export async function fetchM2Binary(
-  relativePath: string,
-): Promise<ArrayBuffer> {
+export async function fetchM2Binary(relativePath: string): Promise<ArrayBuffer> {
   const response = await apiFetch(getM2FileUrl(relativePath));
   return response.arrayBuffer();
 }
 
-export async function fetchAnimBinary(
-  relativePath: string,
-): Promise<ArrayBuffer> {
+export async function fetchAnimBinary(relativePath: string): Promise<ArrayBuffer> {
   const response = await apiFetch(getM2FileUrl(relativePath));
   return response.arrayBuffer();
 }
@@ -120,11 +106,10 @@ export function getResourceCount(resourceType: string): Promise<number> {
 }
 
 export async function fetchAllResources(
-  resourceType: "all" | "mount" | "pet" | "npc",
+  resourceType: ResourceTypeFilter,
   opts?: { addedOnly?: boolean },
 ): Promise<Resource[]> {
-  const types =
-    resourceType === "all" ? ["mount", "pet", "npc"] : [resourceType];
+  const types = resourceType === "all" ? ALL_RESOURCE_TYPES : [resourceType];
   const all: Resource[] = [];
   await Promise.all(
     types.map(async (type) => {
@@ -146,9 +131,7 @@ export async function fetchAllResources(
       all.push(...items);
     }),
   );
-  const filtered = opts?.addedOnly
-    ? all.filter((r) => r.added_status !== "not_added")
-    : all;
+  const filtered = opts?.addedOnly ? all.filter((r) => r.added_status !== "not_added") : all;
   return filtered.sort((a, b) => b.id - a.id);
 }
 
@@ -168,9 +151,7 @@ export async function searchItemDisplayInfo(params: {
   return apiGetJson(`/api/dbc/item-display-info?${query.toString()}`);
 }
 
-export async function getItemDisplayInfo(
-  id: number,
-): Promise<ItemDisplayInfoEntry> {
+export async function getItemDisplayInfo(id: number): Promise<ItemDisplayInfoEntry> {
   return apiGetJson(`/api/dbc/item-display-info/${id}`);
 }
 

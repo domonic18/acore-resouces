@@ -1,32 +1,22 @@
-import { SectionCard } from "@/components/form/SectionCard";
-import { FormGroup } from "@/components/form/FormGroup";
-import { ResourceStageBadge } from "@/components/badges/ResourceStatusBadge";
+import { SectionCard } from "@/features/resources/components/form/SectionCard";
+import { FormGroup } from "@/features/resources/components/form/FormGroup";
+import { ResourceStageBadge } from "@/features/resources/components/badges/ResourceStatusBadge";
 import { cn } from "@/shared/utils";
 import { ExternalLink } from "lucide-react";
-import {
-  ADDED_STATUS_OPTIONS,
-  DEBUG_STATUS_OPTIONS,
-} from "@/shared/resource-status";
+import { ADDED_STATUS_OPTIONS, DEBUG_STATUS_OPTIONS } from "@/shared/resourceStatus";
 import type { AddedStatus, DebugStatus, Resource } from "@/shared/types";
-import { SPECIAL_FEATURE_META } from "../../lib/special-features";
-import { PET_TYPES, NPC_TYPES } from "../../constants";
+import { SPECIAL_FEATURE_META } from "../../lib/specialFeatures";
+import { PET_TYPES, NPC_TYPES } from "../../lib/constants/resourceTypes";
 import type { FormState } from "../../hooks/useResourceForm";
 
 interface BasicInfoSectionProps {
   resource: Resource;
   form: FormState;
   updateField: <K extends keyof FormState>(key: K, value: FormState[K]) => void;
-  isMount: boolean;
   compact?: boolean;
 }
 
-export function BasicInfoSection({
-  resource,
-  form,
-  updateField,
-  isMount,
-  compact,
-}: BasicInfoSectionProps) {
+export function BasicInfoSection({ resource, form, updateField, compact }: BasicInfoSectionProps) {
   const inputCls = cn(compact ? "form-input-compact" : "form-input");
   const selectCls = cn(compact ? "form-select-compact" : "form-select");
 
@@ -34,20 +24,10 @@ export function BasicInfoSection({
     <SectionCard title="基础信息" compact={compact}>
       <div className={cn("form-grid", compact && "form-grid-compact")}>
         <FormGroup label="资源 ID" compact={compact}>
-          <input
-            type="text"
-            className={inputCls}
-            value={resource.id}
-            readOnly
-          />
+          <input type="text" className={inputCls} value={resource.id} readOnly />
         </FormGroup>
         <FormGroup label="模型文件夹" compact={compact}>
-          <input
-            type="text"
-            className={inputCls}
-            value={resource.model_folder}
-            readOnly
-          />
+          <input type="text" className={inputCls} value={resource.model_folder} readOnly />
         </FormGroup>
         <FormGroup label="官方名称" compact={compact}>
           <input
@@ -56,8 +36,7 @@ export function BasicInfoSection({
             value={form.name}
             onChange={(e) => updateField("name", e.target.value)}
           />
-          {(resource.official_db.spell_wowhead_url ||
-            resource.official_db.item_wowhead_url) && (
+          {(resource.official_db.spell_wowhead_url || resource.official_db.item_wowhead_url) && (
             <div className="mt-1 flex flex-wrap items-center gap-2">
               {resource.official_db.spell_wowhead_url && (
                 <a
@@ -92,7 +71,7 @@ export function BasicInfoSection({
             </div>
           )}
         </FormGroup>
-        {isMount && (
+        {resource.resource_type === "mount" && (
           <>
             <FormGroup label="坐骑类型" compact={compact}>
               <select
@@ -144,9 +123,7 @@ export function BasicInfoSection({
                           "special_features",
                           e.target.checked
                             ? [...form.special_features, meta.value]
-                            : form.special_features.filter(
-                                (f) => f !== meta.value,
-                              ),
+                            : form.special_features.filter((f) => f !== meta.value),
                         )
                       }
                     />
@@ -154,9 +131,7 @@ export function BasicInfoSection({
                       <span className="flex flex-wrap items-center gap-1.5">
                         <span className="text-text-primary">{meta.value}</span>
                         {meta.requiresVehicle && (
-                          <span className="badge badge-warning">
-                            需配置载具
-                          </span>
+                          <span className="badge badge-warning">需配置载具</span>
                         )}
                       </span>
                       <span className="mt-0.5 block text-[11px] leading-4 text-text-tertiary">
@@ -169,7 +144,7 @@ export function BasicInfoSection({
             </FormGroup>
           </>
         )}
-        {!isMount && (
+        {resource.resource_type !== "mount" && (
           <>
             {resource.resource_type === "pet" && (
               <>
@@ -238,9 +213,7 @@ export function BasicInfoSection({
             <select
               className={selectCls}
               value={form.debug_status}
-              onChange={(e) =>
-                updateField("debug_status", e.target.value as DebugStatus)
-              }
+              onChange={(e) => updateField("debug_status", e.target.value as DebugStatus)}
               title="客户端实测状态"
             >
               {DEBUG_STATUS_OPTIONS.map((opt) => (
@@ -252,9 +225,7 @@ export function BasicInfoSection({
             <select
               className={selectCls}
               value={form.added_status}
-              onChange={(e) =>
-                updateField("added_status", e.target.value as AddedStatus)
-              }
+              onChange={(e) => updateField("added_status", e.target.value as AddedStatus)}
               title="补丁添加状态"
             >
               {ADDED_STATUS_OPTIONS.map((opt) => (

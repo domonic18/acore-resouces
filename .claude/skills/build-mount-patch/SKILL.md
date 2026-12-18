@@ -156,8 +156,9 @@ cat workspace/reports/YYYYMMDD_HHMMSS/validation-report.json
   - **先跑 `/verify-model`**（层 A 静态审计 + 层 B 落地比对），白模/贴图/落库
     问题在发布前挡住。
   - 落库：本机 `patch db-apply` 不可用，用手工导入
-    `docker exec -i -e MYSQL_PWD=<密码> acore-mysql mysql -h127.0.0.1 -uacore_test acore_world < <sql>`
-    （本机 worldserver 的 SQL 自动更新器是关闭的，重启不会自动加载）。
+    `docker exec -i -e MYSQL_PWD acore-mysql mysql -h127.0.0.1 -uacore_test acore_world < <sql>`
+    （`-e MYSQL_PWD` 不带值 = 从当前环境透传，先 `read -s MYSQL_PWD; export MYSQL_PWD` 读入，
+    密码不进 argv/历史；本机 worldserver 的 SQL 自动更新器是关闭的，重启不会自动加载）。
   - 发布走 `/publish-patch`（先本地 publish 再 distro-push，编号规则见该 skill）。
   - 人工确认 `workspace/reports/YYYYMMDD_HHMMSS/validation-report.json` 中的校验结果。
 

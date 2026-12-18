@@ -11,6 +11,7 @@ from pathlib import Path
 
 from app.core.config import settings
 from app.preview.icon_index import find_icon_path
+from app.preview.texture_variations import TEXTURE_VARIATION_FIELDS
 from app.schemas.resource import Resource
 
 RESOURCE_TYPE_TO_SOURCE_DIR = {
@@ -116,7 +117,7 @@ def _extract_texture_variations(resource: Resource) -> list[str]:
     if display_info is None:
         return variations
 
-    for key in ("texture_variation_1", "texture_variation_2", "texture_variation_3"):
+    for key in TEXTURE_VARIATION_FIELDS:
         value = (
             display_info.get(key)
             if isinstance(display_info, dict)

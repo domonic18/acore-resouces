@@ -9,8 +9,8 @@ from pathlib import Path
 import pytest
 
 from app.core.config import settings
-from app.services import dist_site
-from app.services.dist_site import (
+from app.patches import dist_site
+from app.patches.dist_site import (
     BatchNotFoundError,
     DistSiteError,
     build_dist_tree,
@@ -29,7 +29,7 @@ from app.services.dist_site import (
 def dist_dir(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     d = tmp_path / "dist"
     d.mkdir()
-    monkeypatch.setattr(dist_site, "DIST_DIR", d)
+    monkeypatch.setattr(settings, "workspace_dir", tmp_path)
     return d
 
 
@@ -212,7 +212,7 @@ def test_resolve_download_allows_mpq_inside_dist(dist_dir: Path) -> None:
 def test_resolve_download_rejects_traversal_and_non_mpq(dist_dir: Path) -> None:
     _make_published_batch(dist_dir)
 
-    with pytest.raises(DistSiteError, match="越界|不存在"):
+    with pytest.raises(DistSiteError, match=r"越界|不存在"):
         resolve_download("../secret.mpq")
     with pytest.raises(DistSiteError):
         resolve_download("20261123_040000/readme.txt")

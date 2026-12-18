@@ -33,7 +33,7 @@ def decode_blp_to_image(input_path: Path) -> Image.Image:
             if image.mode in ("RGBA", "P"):
                 return image.convert("RGBA")
             return image.convert("RGB")
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         raise ValueError(f"无法解码 BLP 文件 {input_path}: {exc}") from exc
 
 

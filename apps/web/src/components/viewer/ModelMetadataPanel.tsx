@@ -25,12 +25,10 @@ export function ModelMetadataPanel({
   onSelectTexture,
   modelPreview,
 }: ModelMetadataPanelProps) {
-  const metaEntries = modelPreview?.metadata
-    ? Object.entries(modelPreview.metadata)
-    : [];
+  const metaEntries = modelPreview?.metadata ? Object.entries(modelPreview.metadata) : [];
 
   return (
-    <div className="viewer-panel">
+    <div className="viewer-panel max-h-[50vh] lg:max-h-none">
       <div className="panel-header">贴图变体</div>
       <div className="panel-body">
         {textures.length > 0 ? (
@@ -50,10 +48,10 @@ export function ModelMetadataPanel({
             <div className="px-4 pb-4">
               <div className="text-xs text-text-tertiary">当前贴图</div>
               <div className="mt-1 text-sm font-medium text-text-primary">
-                {selectedTexture?.name || textures[0].name}
+                {selectedTexture?.name || textures.at(0)?.name}
               </div>
-              <div className="mt-1 text-[11px] text-text-tertiary">
-                {selectedTexture?.relative_path || textures[0].relative_path}
+              <div className="mt-1 break-all text-[11px] text-text-tertiary">
+                {selectedTexture?.relative_path || textures.at(0)?.relative_path}
               </div>
             </div>
           </>
@@ -78,9 +76,7 @@ export function ModelMetadataPanel({
             <span className="meta-label">渲染状态</span>
             <span
               className={`meta-value ${
-                modelPreview?.status === "available"
-                  ? "text-success"
-                  : "text-warning"
+                modelPreview?.status === "available" ? "text-success" : "text-warning"
               }`}
             >
               {modelPreview?.status === "available"

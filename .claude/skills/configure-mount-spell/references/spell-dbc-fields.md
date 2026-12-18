@@ -110,4 +110,4 @@ AreaGroupId 指向 AreaGroup.dbc，用于限制特定区域组可用。
 ## 相关文件
 
 - 字段权威定义：`tools/wow-dbc-tool/schemas/Spell.schema.json`
-- 生成模板：`backend/app/services/patch_exporter.py` 的 `SPELL_COMMON_FIELDS` / `SPELL_TYPE_TEMPLATES`
+- 生成模板：`backend/app/patches/exporter/templates.py` 的 `SPELL_COMMON_FIELDS` / `SPELL_TYPE_TEMPLATES`

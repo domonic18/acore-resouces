@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { M2Bone } from "./types";
+import { atOrThrow } from "./access";
 import { convertM2Position } from "./coordinates";
 
 export function buildSkeleton(
@@ -22,7 +23,7 @@ export function buildSkeleton(
     if (bone.parentID >= 0 && bone.parentID < threeBones.length) {
       const parentPivot = pivotMap.get(bone.parentID) ?? new THREE.Vector3();
       threeBone.position.copy(pivot).sub(parentPivot);
-      threeBones[bone.parentID].add(threeBone);
+      atOrThrow(threeBones, bone.parentID).add(threeBone);
     } else {
       threeBone.position.copy(pivot);
     }

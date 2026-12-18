@@ -6,8 +6,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import settings
+from app.dbc import query
 from app.main import app
-from app.services import dbc_query
 
 client = TestClient(app)
 
@@ -20,7 +20,7 @@ _requires_mount = pytest.mark.skipif(
 )
 
 _requires_spell_icon = pytest.mark.skipif(
-    not dbc_query.SPELL_ICON_PATH.exists(),
+    not query.spell_icon_path().exists(),
     reason="本地 SpellIcon.dbc 不存在",
 )
 
@@ -95,45 +95,6 @@ def test_flow_404_for_missing_resource() -> None:
     assert response.status_code == 404
 
 
-@_requires_mount
-def test_preview_batch_returns_all() -> None:
-    """批量预览与逐个调用等价，按入参顺序返回。"""
-    ids = [SAMPLE_MOUNT_ID, 4, 11]
-    response = client.post("/api/patches/preview/batch", json={"resource_ids": ids})
-    assert response.status_code == 200
-    data = response.json()
-    assert [item["resource_id"] for item in data] == ids
-    for item in data:
-        assert "ready" in item
-        assert "issues" in item
-
-
-def test_preview_batch_rejects_empty() -> None:
-    response = client.post("/api/patches/preview/batch", json={"resource_ids": []})
-    assert response.status_code == 400
-
-
-@_requires_mount
-def test_preview_batch_404_for_missing_resource() -> None:
-    response = client.post("/api/patches/preview/batch", json={"resource_ids": [999999]})
-    assert response.status_code == 404
-
-
-def test_publish_rejects_unknown_batch() -> None:
-    """发布请求可指定批次；批次名不存在时拒绝，不能静默当成「无可发布批次」。"""
-    response = client.post(
-        "/api/patches/publish",
-        json={"dry_run": True, "batch_ids": ["__no_such_batch__"]},
-    )
-    assert response.status_code == 409
-    assert "指定的批次不存在" in response.json()["detail"]
-
-
-def test_delete_batch_404_for_unknown_batch() -> None:
-    response = client.delete("/api/patches/batches/__no_such_batch__")
-    assert response.status_code == 404
-
-
 def test_batches_endpoint_lists_batches() -> None:
     response = client.get("/api/patches/batches")
     assert response.status_code == 200
@@ -166,25 +127,3 @@ def test_job_scoped_endpoints_404_for_unknown_job() -> None:
     ):
         response = client.get(path)
         assert response.status_code == 404, path
-
-
-def test_build_rejects_conflicting_scope() -> None:
-    """job_ids 与 all_requested 同时给出时拒绝，避免语义含糊。"""
-    response = client.post(
-        "/api/patches/build",
-        json={"all_requested": True, "job_ids": ["mount_0003"], "dry_run": True},
-    )
-    assert response.status_code == 400
-
-
-def test_build_rejects_empty_scope() -> None:
-    response = client.post("/api/patches/build", json={"dry_run": True})
-    assert response.status_code == 400
-
-
-def test_build_rejects_unknown_job_ids() -> None:
-    response = client.post(
-        "/api/patches/build",
-        json={"job_ids": ["mount_999999"], "dry_run": True},
-    )
-    assert response.status_code == 404

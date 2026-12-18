@@ -6,9 +6,11 @@ import struct
 from pathlib import Path
 
 import pytest
-from wow_dbc_tool import FieldDef, SchemaRegistry
 
-from app.services import dbc_reader
+from app.core.config import settings
+from app.dbc import reader
+from app.dbc.record_filter import DbcInvalidQueryError, RecordFilter
+from wow_dbc_tool import FieldDef, SchemaRegistry
 
 
 def _write_dbc(
@@ -68,16 +70,16 @@ def test_dbc_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         ],
     )
 
-    monkeypatch.setattr(dbc_reader, "WOW_DBC_DIR", dbc_dir)
-    dbc_reader._dbc_cache.clear()
+    monkeypatch.setattr(settings, "wow_dbc_dir", dbc_dir)
+    reader._dbc_cache.clear()
     yield dbc_dir
     SchemaRegistry.clear_custom()
-    dbc_reader._dbc_cache.clear()
+    reader._dbc_cache.clear()
 
 
 def test_list_dbc_files(test_dbc_dir: Path) -> None:
     """文件列表含 header 信息与 schema 注册状态。"""
-    result = dbc_reader.list_dbc_files()
+    result = reader.list_dbc_files()
 
     assert result["total"] == 2
     names = [item["name"] for item in result["items"]]
@@ -100,7 +102,7 @@ def test_list_dbc_files_unregistered_schema(test_dbc_dir: Path) -> None:
         b"\x00",
         record_size=4,
     )
-    result = dbc_reader.list_dbc_files()
+    result = reader.list_dbc_files()
     item = next(i for i in result["items"] if i["name"] == "Unregistered.dbc")
     assert item["schema_registered"] is False
     assert item["record_count"] == 1
@@ -108,7 +110,7 @@ def test_list_dbc_files_unregistered_schema(test_dbc_dir: Path) -> None:
 
 def test_query_records_pagination(test_dbc_dir: Path) -> None:
     """分页查询返回字段元数据与记录标识。"""
-    result = dbc_reader.query_records("Test.dbc", page=2, page_size=2)
+    result = reader.query_records("Test.dbc", page=2, page_size=2)
 
     assert result["total"] == 3
     assert result["page"] == 2
@@ -123,45 +125,55 @@ def test_query_records_pagination(test_dbc_dir: Path) -> None:
 
 def test_query_records_filter_contains(test_dbc_dir: Path) -> None:
     """字符串 contains 过滤。"""
-    result = dbc_reader.query_records("Test.dbc", field="Name", op="contains", value="am")
+    result = reader.query_records(
+        "Test.dbc", record_filter=RecordFilter(field="Name", op="contains", value="am")
+    )
     assert result["total"] == 1
     assert result["items"][0]["Name"] == "gamma"
 
 
 def test_query_records_filter_gt_numeric(test_dbc_dir: Path) -> None:
     """数值 gt 过滤按字段类型转换值。"""
-    result = dbc_reader.query_records("Test.dbc", field="ID", op="gt", value="1")
+    result = reader.query_records(
+        "Test.dbc", record_filter=RecordFilter(field="ID", op="gt", value="1")
+    )
     assert result["total"] == 2
     assert {item["ID"] for item in result["items"]} == {2, 3}
 
 
 def test_query_records_unknown_field(test_dbc_dir: Path) -> None:
     """未知字段抛非法查询异常。"""
-    with pytest.raises(dbc_reader.DbcInvalidQueryError, match="字段不存在"):
-        dbc_reader.query_records("Test.dbc", field="NoSuch", op="eq", value="1")
+    with pytest.raises(DbcInvalidQueryError, match="字段不存在"):
+        reader.query_records(
+            "Test.dbc", record_filter=RecordFilter(field="NoSuch", op="eq", value="1")
+        )
 
 
 def test_query_records_invalid_op(test_dbc_dir: Path) -> None:
     """非法操作符抛非法查询异常。"""
-    with pytest.raises(dbc_reader.DbcInvalidQueryError, match="不支持的操作符"):
-        dbc_reader.query_records("Test.dbc", field="ID", op="gte", value="1")
+    with pytest.raises(DbcInvalidQueryError, match="不支持的操作符"):
+        reader.query_records(
+            "Test.dbc", record_filter=RecordFilter(field="ID", op="gte", value="1")
+        )
 
 
 def test_query_records_value_type_mismatch(test_dbc_dir: Path) -> None:
     """数值字段收到非数值过滤值抛非法查询异常。"""
-    with pytest.raises(dbc_reader.DbcInvalidQueryError, match="不接受值"):
-        dbc_reader.query_records("Test.dbc", field="ID", op="gt", value="abc")
+    with pytest.raises(DbcInvalidQueryError, match="不接受值"):
+        reader.query_records(
+            "Test.dbc", record_filter=RecordFilter(field="ID", op="gt", value="abc")
+        )
 
 
 def test_query_records_missing_value(test_dbc_dir: Path) -> None:
     """有字段无值抛非法查询异常。"""
-    with pytest.raises(dbc_reader.DbcInvalidQueryError, match="不能为空"):
-        dbc_reader.query_records("Test.dbc", field="ID", op="eq", value="")
+    with pytest.raises(DbcInvalidQueryError, match="不能为空"):
+        reader.query_records("Test.dbc", record_filter=RecordFilter(field="ID", op="eq", value=""))
 
 
 def test_get_record_by_id(test_dbc_dir: Path) -> None:
     """按 ID 值取记录，返回全字段名称/类型/值。"""
-    result = dbc_reader.get_record("Test.dbc", 2)
+    result = reader.get_record("Test.dbc", 2)
 
     assert result is not None
     assert result["record_id"] == 2
@@ -175,12 +187,12 @@ def test_get_record_by_id(test_dbc_dir: Path) -> None:
 
 def test_get_record_not_found(test_dbc_dir: Path) -> None:
     """未命中返回 None。"""
-    assert dbc_reader.get_record("Test.dbc", 999) is None
+    assert reader.get_record("Test.dbc", 999) is None
 
 
 def test_get_record_row_number_fallback(test_dbc_dir: Path) -> None:
     """无 ID 字段的表按 1-based 行号取记录。"""
-    result = dbc_reader.get_record("NoId.dbc", 2)
+    result = reader.get_record("NoId.dbc", 2)
 
     assert result is not None
     assert result["index"] == 2
@@ -190,22 +202,22 @@ def test_get_record_row_number_fallback(test_dbc_dir: Path) -> None:
 
 def test_query_records_row_number_fallback(test_dbc_dir: Path) -> None:
     """无 ID 字段的表 _record_id 回退为行号。"""
-    result = dbc_reader.query_records("NoId.dbc", page=1, page_size=10)
+    result = reader.query_records("NoId.dbc", page=1, page_size=10)
     assert [item["_record_id"] for item in result["items"]] == [1, 2]
 
 
 def test_file_name_rejected() -> None:
     """路径穿越/非法文件名抛文件不存在异常。"""
-    with pytest.raises(dbc_reader.DbcFileNotFoundError, match="非法"):
-        dbc_reader.query_records("../evil.dbc")
-    with pytest.raises(dbc_reader.DbcFileNotFoundError, match="非法"):
-        dbc_reader.get_record("sub/Spell.dbc", 1)
+    with pytest.raises(reader.DbcFileNotFoundError, match="非法"):
+        reader.query_records("../evil.dbc")
+    with pytest.raises(reader.DbcFileNotFoundError, match="非法"):
+        reader.get_record("sub/Spell.dbc", 1)
 
 
 def test_file_missing() -> None:
     """合法命名但文件不存在抛文件不存在异常。"""
-    with pytest.raises(dbc_reader.DbcFileNotFoundError, match="不存在"):
-        dbc_reader.get_record("NotOnDisk.dbc", 1)
+    with pytest.raises(reader.DbcFileNotFoundError, match="不存在"):
+        reader.get_record("NotOnDisk.dbc", 1)
 
 
 def test_string_sanitize(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -223,16 +235,16 @@ def test_string_sanitize(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
         "Sanitize.dbc",
         [FieldDef("ID", "uint32", 0), FieldDef("Name", "string", 4)],
     )
-    monkeypatch.setattr(dbc_reader, "WOW_DBC_DIR", dbc_dir)
-    dbc_reader._dbc_cache.clear()
+    monkeypatch.setattr(settings, "wow_dbc_dir", dbc_dir)
+    reader._dbc_cache.clear()
 
-    result = dbc_reader.query_records("Sanitize.dbc")
+    result = reader.query_records("Sanitize.dbc")
     assert result["items"][0]["Name"] == "bad\\x01string"
 
 
 def test_cache_reloads_on_file_change(test_dbc_dir: Path) -> None:
     """文件变化（mtime/size 变更）后缓存自动重载。"""
-    first = dbc_reader.query_records("Test.dbc")
+    first = reader.query_records("Test.dbc")
     assert first["total"] == 3
 
     block, offsets = _make_string_block("alpha", "beta", "gamma", "delta")
@@ -244,5 +256,5 @@ def test_cache_reloads_on_file_change(test_dbc_dir: Path) -> None:
     ]
     _write_dbc(test_dbc_dir / "Test.dbc", records, block, record_size=12)
 
-    second = dbc_reader.query_records("Test.dbc")
+    second = reader.query_records("Test.dbc")
     assert second["total"] == 4

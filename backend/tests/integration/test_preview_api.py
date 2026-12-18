@@ -27,7 +27,7 @@ _requires_model_source = pytest.mark.skipif(
 def test_health() -> None:
     response = client.get("/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+    assert response.json() == {"status": "ok", "app": "acore-resouces"}
 
 
 @_requires_blp_source
@@ -107,5 +107,16 @@ def test_illegal_path() -> None:
     from app.api.preview import _resolve_source_path
 
     with pytest.raises(HTTPException) as exc_info:
-        _resolve_source_path("../etc/passwd")
+        _resolve_source_path("../etc/passwd", suffixes=frozenset({".blp", ".passwd"}))
+    assert exc_info.value.status_code == 403
+
+
+def test_account_database_is_outside_preview_roots() -> None:
+    """评审 P0-2：账号库曾在 project_root 界内可被任一 viewer 读取。"""
+    from fastapi import HTTPException
+
+    from app.api.preview import _resolve_source_path
+
+    with pytest.raises(HTTPException) as exc_info:
+        _resolve_source_path("workspace/data/acore_resource.db", suffixes=frozenset({".db"}))
     assert exc_info.value.status_code == 403

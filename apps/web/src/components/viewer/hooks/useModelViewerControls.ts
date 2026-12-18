@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import * as THREE from "three";
-import { OrbitControls as OrbitControlsImpl } from "three-stdlib";
+import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { ZOOM_IN_FACTOR, ZOOM_OUT_FACTOR } from "../constants";
 import type { CameraPreset } from "../types";
 

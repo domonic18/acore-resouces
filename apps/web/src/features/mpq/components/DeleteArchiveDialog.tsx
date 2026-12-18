@@ -24,11 +24,7 @@ interface DeleteArchiveDialogProps {
  * 删除是不可逆的，必须把「会删什么」「会不会影响玩家」讲清楚——
  * 已发布（上架）的补丁删除后玩家立即下载不到，所以每次都提示。
  */
-export function DeleteArchiveDialog({
-  archive,
-  mutation,
-  onClose,
-}: DeleteArchiveDialogProps) {
+export function DeleteArchiveDialog({ archive, mutation, onClose }: DeleteArchiveDialogProps) {
   const handleConfirm = async () => {
     try {
       await mutation.mutateAsync(archive.rel_path);
@@ -70,12 +66,8 @@ export function DeleteArchiveDialog({
       <div className="space-y-3 text-sm">
         <div className="rounded-md border border-border bg-bg-surface px-3 py-2 text-xs">
           <div className="flex items-center justify-between gap-2">
-            <span className="truncate font-mono text-text-primary">
-              {archive.name}
-            </span>
-            <span className="shrink-0 text-text-tertiary">
-              {formatBytes(archive.size)}
-            </span>
+            <span className="truncate font-mono text-text-primary">{archive.name}</span>
+            <span className="shrink-0 text-text-tertiary">{formatBytes(archive.size)}</span>
           </div>
           <div className="mt-1 text-text-tertiary">{archive.rel_path}</div>
         </div>
@@ -83,8 +75,7 @@ export function DeleteArchiveDialog({
         <div className="text-xs text-text-secondary">
           将删除该补丁文件本体（{formatBytes(archive.size)}）。同批次的
           manifest.json、changelog.md、readme.txt
-          <b>保留</b>供审计；资源定义（YAML）与源 DBC{" "}
-          <b>不受影响</b>，重新构建即可再生成。
+          <b>保留</b>供审计；资源定义（YAML）与源 DBC <b>不受影响</b>，重新构建即可再生成。
         </div>
 
         {archive.published && (
@@ -107,9 +98,7 @@ export function DeleteArchiveDialog({
         {mutation.isError && (
           <div className="rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">
             删除失败：
-            {mutation.error instanceof Error
-              ? mutation.error.message
-              : "未知错误"}
+            {mutation.error instanceof Error ? mutation.error.message : "未知错误"}
           </div>
         )}
       </div>

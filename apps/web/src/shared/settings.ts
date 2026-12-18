@@ -1,17 +1,11 @@
 import { apiFetch, apiGetJson } from "@/shared/api";
-import type {
-  AiConfig,
-  AiConfigTestResult,
-  AiConfigUpdateRequest,
-} from "@/shared/types";
+import type { AiConfig, AiConfigTestResult, AiConfigUpdateRequest } from "@/shared/types";
 
 export function getAiConfig(): Promise<AiConfig> {
   return apiGetJson<AiConfig>("/api/settings/ai-config");
 }
 
-export function updateAiConfig(
-  body: AiConfigUpdateRequest,
-): Promise<AiConfig> {
+export function updateAiConfig(body: AiConfigUpdateRequest): Promise<AiConfig> {
   return apiFetch("/api/settings/ai-config", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },

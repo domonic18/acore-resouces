@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -10,19 +12,25 @@ import pytest
 from typer.testing import CliRunner
 
 from app.cli import patch as patch_cli
+from app.cli.patch import _common, lifecycle, release
+from app.patches.db_applier import DbApplyError, JobApplyReport
+from app.patches.lineup import LineupExclusion, LineupSnapshot
+from app.patches.mount_builder import (
+    BuildOptions,
+    DbcConflictError,
+    MountPatchBuilderError,
+    ReleasePreflightError,
+)
+from app.patches.publisher import PatchPublisherError
 from app.schemas.resource import AddedStatus, DebugStatus, Mount
-from app.services.mount_patch_builder import DBCConflictError, ReleasePreflightError
-from app.services.patch_db_applier import JobApplyReport
-from app.services.patch_lineup import LineupExclusion, LineupSnapshot
-from app.services.patch_publisher import PatchPublisherError
+from tests.factories import make_mount
 
 runner = CliRunner()
 
 
 def _mount(mount_id: int, *, debug: DebugStatus, added: AddedStatus) -> Mount:
-    return Mount(
-        id=mount_id,
-        model_folder=f"m{mount_id}",
+    return make_mount(
+        mount_id,
         debug_status=debug,
         added_status=added,
         official_db={"name": f"坐骑{mount_id}"},
@@ -38,22 +46,23 @@ def _stdout_json(result: Any) -> dict[str, Any]:
 
 
 def test_split_job_ids_accepts_commas_and_repeats() -> None:
-    assert patch_cli._split_job_ids(None) is None
-    assert patch_cli._split_job_ids(["mount_0001,mount_0002", " mount_0003 "]) == [
+    assert _common._split_job_ids(None) is None
+    assert _common._split_job_ids(["mount_0001,mount_0002", " mount_0003 "]) == [
         "mount_0001",
         "mount_0002",
         "mount_0003",
     ]
-    assert patch_cli._split_job_ids(["", ","]) is None
+    assert _common._split_job_ids(["", ","]) is None
 
 
 def test_build_release_dry_run_json_keeps_stdout_pure(monkeypatch: pytest.MonkeyPatch) -> None:
-    """--json：进度 print 转 stderr，stdout 只有结果 JSON；参数原样传到服务层。"""
+    """--json：进度流转 stderr，stdout 只有结果 JSON；参数原样传到服务层。"""
     seen: dict[str, Any] = {}
 
-    def _fake_build(**kwargs: Any) -> dict[str, Any]:
-        seen.update(kwargs)
-        print("进度：计算 DBC 修剪计划...")
+    def _fake_build(options: BuildOptions) -> dict[str, Any]:
+        seen.update(dataclasses.asdict(options))
+        # 模拟服务层 build_log.log 的 stdout 进度流
+        sys.stdout.write("进度：计算 DBC 修剪计划...\n")
         return {
             "jobs": ["mount_0001"],
             "mode": "production",
@@ -62,7 +71,7 @@ def test_build_release_dry_run_json_keeps_stdout_pure(monkeypatch: pytest.Monkey
             "plan": {"lineup_shrink": ["mount_0385"], "dbc_prune": {}, "module_cleanup": {}},
         }
 
-    monkeypatch.setattr(patch_cli, "build_mount_patches", _fake_build)
+    monkeypatch.setattr(lifecycle, "build_mount_patches", _fake_build)
 
     result = runner.invoke(
         patch_cli.app,
@@ -81,10 +90,10 @@ def test_build_release_dry_run_json_keeps_stdout_pure(monkeypatch: pytest.Monkey
 
 
 def test_build_release_preflight_exit_3_with_shrink(monkeypatch: pytest.MonkeyPatch) -> None:
-    def _raise(**_kwargs: Any) -> dict[str, Any]:
+    def _raise(_options: BuildOptions) -> dict[str, Any]:
         raise ReleasePreflightError("现役补丁含非阵容 job：mount_0385", shrink=["mount_0385"])
 
-    monkeypatch.setattr(patch_cli, "build_mount_patches", _raise)
+    monkeypatch.setattr(lifecycle, "build_mount_patches", _raise)
 
     result = runner.invoke(patch_cli.app, ["build", "--release", "--json"])
     assert result.exit_code == 3
@@ -99,18 +108,18 @@ def test_build_release_preflight_exit_3_with_shrink(monkeypatch: pytest.MonkeyPa
 
 
 def test_build_conflict_exit_2_and_generic_exit_1(monkeypatch: pytest.MonkeyPatch) -> None:
-    def _conflict(**_kwargs: Any) -> dict[str, Any]:
-        raise DBCConflictError("存在 DBC ID 冲突，停止构建。", job_ids=["mount_0002"])
+    def _conflict(_options: BuildOptions) -> dict[str, Any]:
+        raise DbcConflictError("存在 DBC ID 冲突，停止构建。", job_ids=["mount_0002"])
 
-    monkeypatch.setattr(patch_cli, "build_mount_patches", _conflict)
+    monkeypatch.setattr(lifecycle, "build_mount_patches", _conflict)
     result = runner.invoke(patch_cli.app, ["build", "--jobs", "mount_0002", "--json"])
     assert result.exit_code == 2
     assert _stdout_json(result)["job_ids"] == ["mount_0002"]
 
-    def _generic(**_kwargs: Any) -> dict[str, Any]:
-        raise patch_cli.MountPatchBuilderError("boom")
+    def _generic(_options: BuildOptions) -> dict[str, Any]:
+        raise MountPatchBuilderError("boom")
 
-    monkeypatch.setattr(patch_cli, "build_mount_patches", _generic)
+    monkeypatch.setattr(lifecycle, "build_mount_patches", _generic)
     result = runner.invoke(patch_cli.app, ["build", "--all-requested", "--json"])
     assert result.exit_code == 1
     assert _stdout_json(result)["error"] == "boom"
@@ -125,10 +134,10 @@ def test_build_requires_scope_or_release() -> None:
 def test_build_passes_split_job_ids(monkeypatch: pytest.MonkeyPatch) -> None:
     seen: dict[str, Any] = {}
 
-    def _fake_build(**kwargs: Any) -> dict[str, Any]:
-        seen.update(kwargs)
+    def _fake_build(options: BuildOptions) -> dict[str, Any]:
+        seen.update(dataclasses.asdict(options))
         return {
-            "jobs": kwargs["job_ids"],
+            "jobs": options.job_ids,
             "sql_files": [],
             "mpq_path": "/x.mpq",
             "report_path": "/r.json",
@@ -137,7 +146,7 @@ def test_build_passes_split_job_ids(monkeypatch: pytest.MonkeyPatch) -> None:
             "mode": "staging",
         }
 
-    monkeypatch.setattr(patch_cli, "build_mount_patches", _fake_build)
+    monkeypatch.setattr(lifecycle, "build_mount_patches", _fake_build)
     result = runner.invoke(patch_cli.app, ["build", "--jobs", "mount_0001,mount_0002", "--json"])
     assert result.exit_code == 0
     assert seen["job_ids"] == ["mount_0001", "mount_0002"]
@@ -153,14 +162,14 @@ def test_publish_refusal_emits_json_error(monkeypatch: pytest.MonkeyPatch) -> No
             "以下批次不是发布构建（mode=staging），拒绝发布：b1。请 patch build --release"
         )
 
-    monkeypatch.setattr(patch_cli, "publish_patches", _raise)
+    monkeypatch.setattr(lifecycle, "publish_patches", _raise)
     result = runner.invoke(patch_cli.app, ["publish", "--batch", "b1", "--json"])
     assert result.exit_code == 1
     payload = _stdout_json(result)
     assert payload["ok"] is False and "patch build --release" in payload["error"]
 
     monkeypatch.setattr(
-        patch_cli,
+        lifecycle,
         "publish_patches",
         lambda **_kwargs: {"archived": [], "published": [], "preview": [], "skipped": []},
     )
@@ -183,7 +192,7 @@ def test_db_apply_job_revert_dry_run_json(monkeypatch: pytest.MonkeyPatch) -> No
             files=[(Path("/jobs/mount_0001/sql/0001_mount_loot.sql"), ["DELETE FROM `x`;"])],
         )
 
-    monkeypatch.setattr(patch_cli, "apply_job_sql", _fake_apply)
+    monkeypatch.setattr(release, "apply_job_sql", _fake_apply)
     result = runner.invoke(patch_cli.app, ["db-apply", "--job", "mount_0001", "--revert", "--json"])
 
     assert result.exit_code == 0
@@ -201,7 +210,7 @@ def test_db_apply_job_revert_dry_run_json(monkeypatch: pytest.MonkeyPatch) -> No
 
 def test_db_apply_job_execute_failure_exits_1(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
-        patch_cli,
+        release,
         "apply_job_sql",
         lambda job_id, *, revert, dry_run: JobApplyReport(
             job_id=job_id,
@@ -222,9 +231,9 @@ def test_db_apply_job_execute_failure_exits_1(monkeypatch: pytest.MonkeyPatch) -
 
 def test_db_apply_job_error_and_option_guards(monkeypatch: pytest.MonkeyPatch) -> None:
     def _raise(job_id: str, *, revert: bool, dry_run: bool) -> JobApplyReport:
-        raise patch_cli.DbApplyError(f"非法任务 ID：{job_id!r}")
+        raise DbApplyError(f"非法任务 ID：{job_id!r}")
 
-    monkeypatch.setattr(patch_cli, "apply_job_sql", _raise)
+    monkeypatch.setattr(release, "apply_job_sql", _raise)
     result = runner.invoke(patch_cli.app, ["db-apply", "--job", "../x", "--json"])
     assert result.exit_code == 1
     assert "非法任务 ID" in _stdout_json(result)["error"]
@@ -253,7 +262,7 @@ def test_lineup_json_and_text(monkeypatch: pytest.MonkeyPatch) -> None:
             ),
         ),
     )
-    monkeypatch.setattr(patch_cli, "derive_lineup", lambda: snapshot)
+    monkeypatch.setattr(release, "derive_lineup", lambda: snapshot)
 
     result = runner.invoke(patch_cli.app, ["lineup", "--json"])
     assert result.exit_code == 0
@@ -271,7 +280,7 @@ def test_lineup_json_and_text(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_status_json_and_missing(monkeypatch: pytest.MonkeyPatch) -> None:
     status = {"resource_id": 467, "job_id": "mount_0467", "in_lineup": True}
-    monkeypatch.setattr(patch_cli, "collect_mount_status", lambda resource_id: status)
+    monkeypatch.setattr(release, "collect_mount_status", lambda resource_id: status)
     result = runner.invoke(patch_cli.app, ["status", "--id", "467", "--json"])
     assert result.exit_code == 0
     assert _stdout_json(result) == {"ok": True, **status}
@@ -279,7 +288,7 @@ def test_status_json_and_missing(monkeypatch: pytest.MonkeyPatch) -> None:
     def _raise(resource_id: int) -> dict[str, Any]:
         raise LookupError(f"未找到 mount ID={resource_id}")
 
-    monkeypatch.setattr(patch_cli, "collect_mount_status", _raise)
+    monkeypatch.setattr(release, "collect_mount_status", _raise)
     result = runner.invoke(patch_cli.app, ["status", "--id", "9999", "--json"])
     assert result.exit_code == 1
     assert "9999" in _stdout_json(result)["error"]

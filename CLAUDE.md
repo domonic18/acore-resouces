@@ -42,7 +42,7 @@ acore-resouces 采用 **Electron 桌面外壳 + Python FastAPI 后端 + React/Vi
 |------|------|------|
 | `backend/` | [CLAUDE.md](backend/CLAUDE.md) | Python 规范、uv 工具链、分层架构 |
 | `apps/web/` | [CLAUDE.md](apps/web/CLAUDE.md) | 前端技术栈、npm 命令、构建流程 |
-| `apps/desktop/` | （待补充） | Electron 主进程、打包配置 |
+| `apps/desktop/` | [CLAUDE.md](apps/desktop/CLAUDE.md) | Electron 主进程、打包配置 |
 
 ## 3. 通用编码规范与 AI 指令
 
@@ -66,6 +66,7 @@ acore-resouces 采用 **Electron 桌面外壳 + Python FastAPI 后端 + React/Vi
 - 默认创建多个小而专注的文件，而不是大而单一的文件。
 - 每个文件应该有单一职责和明确目的。
 - 尽可能保持文件在 350 行以内 — 通过提取工具、常量、类型或逻辑组件到单独模块来拆分大文件。
+- 改动生产代码后运行 `python scripts/check_file_sizes.py`（文件大小棘轮，规则见 `docs/arch/07` §三）。
 - 分离关注点：工具、常量、类型、组件和业务逻辑到不同文件。
 - 优先组合而非继承 — 只在真正的 'is-a' 关系中使用继承，在 'has-a' 或行为混合时优先组合。
 - 遵循现有项目结构和约定 — 将文件放在适当目录。必要时创建新目录并移动文件。

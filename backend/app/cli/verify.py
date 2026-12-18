@@ -15,9 +15,10 @@ from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
 
+from app.audit.mount import audit_mounts, audit_report_to_dict
+from app.patches.db_applier.verify import check_mounts_db
+from app.resources.store import list_resources, load_resource
 from app.schemas.resource import Mount
-from app.services import mount_audit, mount_db_verifier
-from app.services.resource_store import list_resources, load_resource
 
 app = typer.Typer(help="闭环验证（坐骑资源闭包静态审计）")
 console = Console()
@@ -54,10 +55,10 @@ def verify_mounts(
         console.print("[yellow]没有匹配的坐骑资源[/yellow]")
         raise typer.Exit(0)
 
-    report = mount_audit.audit_mounts(mounts)
+    report = audit_mounts(mounts)
 
     if json_output:
-        console.print_json(json.dumps(mount_audit.audit_report_to_dict(report), ensure_ascii=False))
+        console.print_json(json.dumps(audit_report_to_dict(report), ensure_ascii=False))
         raise typer.Exit(1 if report.error_count else 0)
 
     failed = report.failed_mounts
@@ -116,7 +117,7 @@ def verify_db(
         console.print("[yellow]没有匹配的坐骑资源[/yellow]")
         raise typer.Exit(0)
 
-    report = mount_db_verifier.check_mounts_db(mounts)
+    report = check_mounts_db(mounts)
 
     if report.skipped:
         console.print(f"[yellow]跳过数据库校验：{report.skip_reason}[/yellow]")

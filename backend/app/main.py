@@ -1,3 +1,5 @@
+"""FastAPI 应用入口：挂载鉴权/CORS 中间件、各 API 路由与容器部署用的 SPA 静态回退。"""
+
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -17,7 +19,8 @@ from app.api import (
     system,
     wowhead,
 )
-from app.core.security import AuthMiddleware
+from app.auth.security import AuthMiddleware
+from app.schemas.system import HealthOut
 
 app = FastAPI(title="acore-resouces API", version="0.1.0")
 
@@ -48,19 +51,33 @@ app.include_router(wowhead.router)
 
 
 @app.get("/health")
-def health() -> dict[str, str]:
-    return {"status": "ok"}
+def health() -> HealthOut:
+    """存活探针（不经鉴权，桌面端/容器用它确认后端身份）。"""
+    return HealthOut(status="ok")
 
 
 # 生产/容器部署：挂载前端构建产物，并支持 SPA 路由回退
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
 
-if _STATIC_DIR.is_dir():
 
-    @app.get("/{full_path:path}")
+def _register_spa_route(app: FastAPI, static_root: Path) -> None:
+    """注册 SPA 回退路由：静态目录内的文件原样返回，其余回退 index.html。
+
+    该路由不经鉴权中间件，目标路径必须 resolve 后仍在静态目录内：`..` 段及其
+    百分号编码变体一律回退 index.html，防止借此读取容器内任意文件。
+    """
+    static_root = static_root.resolve()
+
+    # SPA 回退不是 API 契约，且只在容器内存在静态目录时注册：
+    # 不入 OpenAPI schema 才能保证本机与 CI 导出一致
+    @app.get("/{full_path:path}", include_in_schema=False)
     def serve_spa(full_path: str) -> FileResponse:
-        """优先返回静态文件，否则回退到 index.html。"""
-        target = _STATIC_DIR / full_path
-        if target.is_file():
+        """优先返回静态目录内的文件，否则回退到 index.html。"""
+        target = (static_root / full_path).resolve()
+        if target != static_root and target.is_relative_to(static_root) and target.is_file():
             return FileResponse(target)
-        return FileResponse(_STATIC_DIR / "index.html")
+        return FileResponse(static_root / "index.html")
+
+
+if _STATIC_DIR.is_dir():
+    _register_spa_route(app, _STATIC_DIR)

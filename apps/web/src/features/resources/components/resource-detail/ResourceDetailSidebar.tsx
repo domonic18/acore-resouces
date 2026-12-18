@@ -1,11 +1,10 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { FolderTree, Layers, Eye, Box, Image as ImageIcon, Maximize2 } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
 import { AssetFileTree } from "@/components/viewer/AssetFileTree";
 import { ImageGallery } from "@/components/media/ImageGallery";
 import { ModelViewer } from "@/components/viewer/ModelViewer";
-import { getModelPreview } from "@/shared/resources";
+import { useModelPreview } from "@/features/resources/hooks/useModelPreview";
 import { uniqueFiles } from "@/shared/utils";
 import type { AssetFile, ModelPreview } from "@/shared/types";
 
@@ -41,11 +40,7 @@ function buildEffectivePreview(
   if (!preview || preview.status !== "available") return preview;
   if (!modelName) return preview;
 
-  const targetBasename = modelName
-    .split(/[\\/]/)
-    .pop()
-    ?.toLowerCase()
-    .replace(/\.m2$/, "");
+  const targetBasename = modelName.split(/[\\/]/).pop()?.toLowerCase().replace(/\.m2$/, "");
   if (!targetBasename) return preview;
 
   const selectedM2 = preview.m2_files.find((path) => {
@@ -82,11 +77,7 @@ export function ResourceDetailSidebar({
 }: ResourceDetailSidebarProps) {
   const [activeTab, setActiveTab] = useState<PreviewTab>("model");
 
-  const { data: modelPreview } = useQuery({
-    queryKey: ["model-preview", assets?.model_folder, resourceType],
-    queryFn: () => getModelPreview(assets!.model_folder, resourceType),
-    enabled: !!assets?.model_folder,
-  });
+  const { data: modelPreview } = useModelPreview(assets?.model_folder, resourceType);
 
   const effectivePreview = useMemo(
     () => buildEffectivePreview(modelPreview, modelName),
@@ -94,11 +85,7 @@ export function ResourceDetailSidebar({
   );
 
   const galleryFiles = assets
-    ? uniqueFiles([
-        ...assets.image_files,
-        ...assets.matched_textures,
-        ...assets.icon_files,
-      ])
+    ? uniqueFiles([...assets.image_files, ...assets.matched_textures, ...assets.icon_files])
     : [];
 
   const canShowModel = effectivePreview?.status === "available";
@@ -200,11 +187,7 @@ export function ResourceDetailSidebar({
                   {assets.model_folder}
                 </div>
               )}
-              <AssetFileTree
-                title=""
-                icon=<Layers className="h-4 w-4" />
-                files={allFiles}
-              />
+              <AssetFileTree title="" icon=<Layers className="h-4 w-4" /> files={allFiles} />
             </>
           ) : (
             <p className="text-sm text-text-secondary">暂无文件信息</p>

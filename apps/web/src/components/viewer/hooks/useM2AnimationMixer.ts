@@ -91,8 +91,7 @@ export function useM2AnimationMixer(
 
       if (now - lastLogTime.current > DIAGNOSTIC_LOG_INTERVAL_SECONDS) {
         lastLogTime.current = now;
-        const bone0 = rootBone?.getObjectByName("bone_0") as
-          THREE.Bone | undefined;
+        const bone0 = rootBone?.getObjectByName("bone_0") as THREE.Bone | undefined;
 
         console.log(
           "[M2Scene] mixer time=",

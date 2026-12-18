@@ -8,9 +8,10 @@ from pathlib import Path
 
 import pytest
 
-from app.core.config import Settings
+from app.audit import patch
+from app.patches import audit_report
 from app.schemas.resource import Mount
-from app.services import patch_audit
+from tests.factories import write_job
 
 
 @dataclasses.dataclass
@@ -22,20 +23,9 @@ class _StubCtx:
 
 
 @pytest.fixture
-def audit_dirs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
-    """把审计服务的报告/MPQ/任务目录与 settings 指向临时目录。"""
-    reports = tmp_path / "reports"
-    mpq = tmp_path / "mpq"
-    reports.mkdir()
-    mpq.mkdir()
-    monkeypatch.setattr(patch_audit, "REPORTS_DIR", reports)
-    monkeypatch.setattr(patch_audit, "MPQ_OUTPUT_DIR", mpq)
-
-    patched = Settings()
-    patched.project_root = tmp_path
-    patched.patch_jobs_dir = tmp_path / "patch-jobs"
-    monkeypatch.setattr(patch_audit, "settings", patched)
-    return tmp_path
+def audit_dirs(workspace_dirs: dict[str, Path]) -> Path:
+    """审计服务的报告/MPQ/任务目录由 workspace_dirs 指向临时目录；返回工作区根。"""
+    return workspace_dirs["root"]
 
 
 def _stub_mount(name: str = "审计测试") -> Mount:
@@ -100,9 +90,7 @@ def test_write_audit_report_shape(audit_dirs: Path) -> None:
         }
     ]
 
-    path = patch_audit.write_audit_report(
-        ctxs, dbc_records, sql_entries, manifest, "20260101_120000"
-    )
+    path = audit_report.write_audit_report(ctxs, dbc_records, sql_entries, manifest)
 
     assert path == audit_dirs / "reports" / "20260101_120000" / "audit-report.json"
     data = json.loads(path.read_text(encoding="utf-8"))
@@ -120,9 +108,7 @@ def test_write_audit_report_shape(audit_dirs: Path) -> None:
 
 def test_write_audit_report_dry_run_no_write(audit_dirs: Path) -> None:
     """dry_run 只返回路径不落盘。"""
-    path = patch_audit.write_audit_report(
-        [], [], [], _sample_manifest(), "20260101_120000", dry_run=True
-    )
+    path = audit_report.write_audit_report([], [], [], _sample_manifest(), dry_run=True)
     assert not path.exists()
 
 
@@ -153,8 +139,8 @@ def test_write_audit_report_diff_vs_previous_batch(audit_dirs: Path) -> None:
             {"path": "creature/x/x.m2", "size_bytes": 20, "sha256": "bbb", "kind": "asset"},
         ],
     }
-    path = patch_audit.write_audit_report(
-        [_StubCtx("mount_0003", _stub_mount())], [], [], manifest, "20260101_120000"
+    path = audit_report.write_audit_report(
+        [_StubCtx("mount_0003", _stub_mount())], [], [], manifest
     )
     data = json.loads(path.read_text(encoding="utf-8"))
     diff = data["mpq"]["diff"]
@@ -234,22 +220,19 @@ def _batch_report() -> dict:
 
 
 def _write_job(audit_dirs: Path, job_id: str, *, with_audit: bool = True) -> Path:
-    job_dir = audit_dirs / "patch-jobs" / job_id
-    job_dir.mkdir(parents=True, exist_ok=True)
+    """落一份 generated 任务记录；``with_audit`` 决定是否登记审计报告路径。"""
     output: dict = {"sql_files": ["data/sql/a.sql"]}  # 列表值：裸读不经 Pydantic
     if with_audit:
         output["audit"] = "reports/20260101_120000/audit-report.json"
-    manifest = {
-        "job_id": job_id,
-        "resource_type": "mount",
-        "resource_id": 3,
-        "resource_name": "审计测试",
-        "resource_model_folder": "audit_test_mount",
-        "status": "generated",
-        "artifacts": {"output": output},
-    }
-    (job_dir / "job.json").write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
-    return job_dir
+    return write_job(
+        audit_dirs / "patch-jobs",
+        job_id,
+        resource_id=3,
+        resource_name="审计测试",
+        resource_model_folder="audit_test_mount",
+        status="generated",
+        output=output,
+    )
 
 
 def test_load_audit_by_job_filters_entries(audit_dirs: Path) -> None:
@@ -257,7 +240,7 @@ def test_load_audit_by_job_filters_entries(audit_dirs: Path) -> None:
     _write_report_file(audit_dirs, "20260101_120000", _batch_report())
     _write_job(audit_dirs, "mount_0003")
 
-    result = patch_audit.load_audit_by_job("mount_0003")
+    result = patch.load_audit_by_job("mount_0003")
 
     assert result["job_id"] == "mount_0003"
     assert result["resource_name"] == "审计测试"
@@ -273,14 +256,14 @@ def test_load_audit_by_batch(audit_dirs: Path) -> None:
     """按批次时间戳直读完整报告；非法 key 与缺失批次报错。"""
     _write_report_file(audit_dirs, "20260101_120000", _batch_report())
 
-    report = patch_audit.load_audit_by_batch("20260101_120000")
+    report = patch.load_audit_by_batch("20260101_120000")
     assert report["batch"] == "20260101_120000"
     assert len(report["dbc"]) == 2
 
     with pytest.raises(FileNotFoundError):
-        patch_audit.load_audit_by_batch("not-a-batch")
+        patch.load_audit_by_batch("not-a-batch")
     with pytest.raises(FileNotFoundError):
-        patch_audit.load_audit_by_batch("20260102_000000")
+        patch.load_audit_by_batch("20260102_000000")
 
 
 @pytest.mark.parametrize(
@@ -303,4 +286,4 @@ def test_load_audit_by_job_missing_raises(
         _write_job(audit_dirs, job_id, with_audit=with_audit)
 
     with pytest.raises(FileNotFoundError):
-        patch_audit.load_audit_by_job(job_id)
+        patch.load_audit_by_job(job_id)

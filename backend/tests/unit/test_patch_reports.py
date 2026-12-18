@@ -7,14 +7,15 @@ from pathlib import Path
 
 import pytest
 
-from app.core.config import Settings
-from app.services import patch_reports
+from app.audit import reports
+from app.patches import store
+from tests.factories import write_job
 
 
 @pytest.fixture
-def fake_reports(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
-    """把 reports 目录指向临时目录，并放一个含单个任务的批次报告。"""
-    reports_dir = tmp_path / "reports"
+def fake_reports(workspace_dirs: dict[str, Path], monkeypatch: pytest.MonkeyPatch) -> Path:
+    """在临时 reports 目录放一个含单个任务的批次报告（目录由 workspace_dirs 指向）。"""
+    reports_dir = workspace_dirs["reports"]
     batch_dir = reports_dir / "20260101_000000"
     batch_dir.mkdir(parents=True)
     (batch_dir / "validation-report.json").write_text(
@@ -46,51 +47,23 @@ def fake_reports(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
         ),
         encoding="utf-8",
     )
-    monkeypatch.setattr(patch_reports, "REPORTS_DIR", reports_dir)
-    monkeypatch.setattr(patch_reports, "_batch_index_cache", None)
-    monkeypatch.setattr(patch_reports, "_batch_index_stamp", None)
+    monkeypatch.setattr(store._batch_index, "index", None)
+    monkeypatch.setattr(store._batch_index, "stamp", None)
     return reports_dir
 
 
-def _write_job(jobs_dir: Path, job_id: str, output: dict) -> None:
-    job_dir = jobs_dir / job_id
-    job_dir.mkdir(parents=True, exist_ok=True)
-    (job_dir / "job.json").write_text(
-        json.dumps(
-            {
-                "job_id": job_id,
-                "resource_type": "mount",
-                "resource_id": int(job_id.split("_")[1]),
-                "status": "requested",
-                "artifacts": {"output": output},
-            },
-            ensure_ascii=False,
-        ),
-        encoding="utf-8",
-    )
-
-
 def test_find_batch_for_job(fake_reports: Path) -> None:
-    assert patch_reports.find_batch_for_job("mount_0003") == "20260101_000000"
-    assert patch_reports.find_batch_for_job("mount_9999") is None
+    assert store.find_batch_for_job("mount_0003") == "20260101_000000"
+    assert store.find_batch_for_job("mount_9999") is None
 
 
 def test_report_falls_back_to_batch_when_registration_lost(
-    fake_reports: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    fake_reports: Path, workspace_dirs: dict[str, Path]
 ) -> None:
     """任务自身登记丢失时，从批次报告反查该任务的记录。"""
-    jobs_dir = tmp_path / "patch-jobs"
-    _write_job(jobs_dir, "mount_0003", {})
+    write_job(workspace_dirs["patch_jobs"], "mount_0003", output={})
 
-    def _patch_settings() -> Settings:
-        s = Settings()
-        s.patch_jobs_dir = jobs_dir
-        s.project_root = tmp_path
-        return s
-
-    monkeypatch.setattr(patch_reports.settings, "patch_jobs_dir", jobs_dir)
-
-    report = patch_reports.load_validation_report_by_job("mount_0003")
+    report = reports.load_validation_report_by_job("mount_0003")
     assert report.batch == "20260101_000000"
     assert len(report.jobs) == 1
     assert report.jobs[0].job_id == "mount_0003"
@@ -98,11 +71,9 @@ def test_report_falls_back_to_batch_when_registration_lost(
 
 
 def test_report_raises_when_no_report_anywhere(
-    fake_reports: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    fake_reports: Path, workspace_dirs: dict[str, Path]
 ) -> None:
-    jobs_dir = tmp_path / "patch-jobs"
-    _write_job(jobs_dir, "mount_8888", {})
-    monkeypatch.setattr(patch_reports.settings, "patch_jobs_dir", jobs_dir)
+    write_job(workspace_dirs["patch_jobs"], "mount_8888", output={})
 
     with pytest.raises(FileNotFoundError):
-        patch_reports.load_validation_report_by_job("mount_8888")
+        reports.load_validation_report_by_job("mount_8888")

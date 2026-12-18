@@ -1,6 +1,6 @@
-"""坐骑补丁涉及的核心 DBC 记录 Pydantic 模型。
+"""坐骑补丁涉及的核心 DBC 记录与 DBC 查询 API 的 Pydantic 模型。
 
-这些模型表示资源 YAML 中存储的 DBC 数据（字段名为 snake_case），
+前者表示资源 YAML 中存储的 DBC 数据（字段名为 snake_case），
 用于替代 `dict[str, Any]`，在 schema 层提供字段类型保证。
 服务层仍可通过 `model_dump()` 转回 dict 以保持兼容性。
 """
@@ -14,10 +14,10 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 def _empty_to_none(value: Any) -> Any:
     """将空字符串或 0 归一化为 None，兼容旧 YAML/Excel 数据。"""
-    return None if value == "" or value == 0 else value
+    return None if value in ("", 0) else value
 
 
-class DBCRecord(BaseModel):
+class DbcRecord(BaseModel):
     """DBC 记录基类，忽略 YAML 中可能存在的未知字段。"""
 
     model_config = ConfigDict(extra="ignore", populate_by_name=True)
@@ -33,16 +33,14 @@ class DBCRecord(BaseModel):
         normalized: dict[str, Any] = {}
         for key, value in data.items():
             hint = hints.get(key)
-            if value == "":
-                normalized[key] = None
-            elif hint == (str | None) and value == 0:
+            if value == "" or (hint == (str | None) and value == 0):
                 normalized[key] = None
             else:
                 normalized[key] = value
         return normalized
 
 
-class CreatureModelData(DBCRecord):
+class CreatureModelData(DbcRecord):
     """CreatureModelData.dbc 记录对应的资源数据。"""
 
     flags: int | None = Field(default=None)
@@ -54,7 +52,7 @@ class CreatureModelData(DBCRecord):
     mount_height: float | None = Field(default=0.0)
 
 
-class CreatureDisplayInfo(DBCRecord):
+class CreatureDisplayInfo(DbcRecord):
     """CreatureDisplayInfo.dbc 记录对应的资源数据。"""
 
     model_id: int | None = Field(default=None)
@@ -74,7 +72,7 @@ class CreatureDisplayInfo(DBCRecord):
     object_effect_package_id: int | None = Field(default=None)
 
 
-class Spell(DBCRecord):
+class Spell(DbcRecord):
     """Spell.dbc 记录对应的资源数据。"""
 
     # 注意：visual_id 沿用历史命名，实际存储坐骑召唤法术 EffectMiscValue_1
@@ -95,7 +93,7 @@ class Spell(DBCRecord):
     swim_speed: int | None = Field(default=None)
 
 
-class Item(DBCRecord):
+class Item(DbcRecord):
     """Item.dbc 记录对应的资源数据。"""
 
     class_: int | None = Field(default=None, alias="class")
@@ -138,3 +136,111 @@ class SpellIconLookupOut(BaseModel):
     icon_name: str
     exact_ids: list[int] = Field(default_factory=list)
     candidates: list[SpellIconCandidate] = Field(default_factory=list)
+
+
+class DbcFileHeader(BaseModel):
+    """WDBC 文件头轻读结果（20 字节）。"""
+
+    magic: str
+    record_count: int
+    field_count: int
+    record_size: int
+    string_block_size: int
+
+
+class DbcFileItem(BaseModel):
+    """DBC 目录下的一个文件条目。"""
+
+    name: str
+    size: int
+    mtime: str
+    record_count: int | None
+    schema_registered: bool
+    header: DbcFileHeader | None
+
+
+class DbcFileListOut(BaseModel):
+    """GET /api/dbc/files。"""
+
+    total: int
+    base_dir: str
+    items: list[DbcFileItem]
+
+
+class DbcNextFreeIdOut(BaseModel):
+    """从 start 起（含）探测到的第一个空闲 ID。"""
+
+    file: str
+    start: int
+    next_free_id: int
+
+
+class DbcFieldMeta(BaseModel):
+    """字段元数据（名称与 wow_dbc_tool 类型名）。"""
+
+    name: str
+    type: str
+
+
+class DbcFieldValue(BaseModel):
+    """单条记录里的一个字段值（解析失败为 None）。"""
+
+    name: str
+    type: str
+    value: Any | None = None
+
+
+class DbcRecordResource(BaseModel):
+    """引用该记录的来源资源摘要（派生自资源 YAML 的 dbc.* 子树）。"""
+
+    id: int
+    type: str
+    name: str
+    model_folder: str
+
+
+class DbcRecordAnnotation(BaseModel):
+    """一条记录的来源资源标注。"""
+
+    record_id: int
+    resources: list[DbcRecordResource]
+
+
+class DbcRecordRow(BaseModel):
+    """分页记录行：随 DBC 表 schema 变化的扁平键值，外加编号信息。"""
+
+    model_config = ConfigDict(extra="allow", populate_by_name=True)
+
+    record_id: int = Field(alias="_record_id")
+    index: int = Field(alias="_index")
+
+
+class DbcRecordPageOut(BaseModel):
+    """分页记录行 + 字段元数据。"""
+
+    total: int
+    page: int
+    page_size: int
+    items: list[DbcRecordRow]
+    fields: list[DbcFieldMeta]
+
+
+class DbcRecordPageAnnotatedOut(DbcRecordPageOut):
+    """分页记录行 + 来源标注（只含命中记录）。"""
+
+    annotations: list[DbcRecordAnnotation]
+
+
+class DbcRecordDetailOut(BaseModel):
+    """单条记录全字段详情。"""
+
+    file: str
+    record_id: int
+    index: int
+    fields: list[DbcFieldValue]
+
+
+class DbcRecordDetailAnnotatedOut(DbcRecordDetailOut):
+    """单条记录详情 + 来源资源列表（无引用为空列表）。"""
+
+    resources: list[DbcRecordResource]

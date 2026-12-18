@@ -17,10 +17,12 @@ import {
   parseStatusTagList,
   parseResourceTagList,
   parseDataOrigin,
-} from "../lib/resource-list";
+} from "../lib/resourceList";
 import type { Resource } from "@/shared/types";
-import type { SortKey, ResourceTagValue } from "../lib/resource-list";
+import { resourceCategory, resourceTier } from "@/shared/resourceTypes";
+import type { SortKey, ResourceTagValue } from "../lib/resourceList";
 import { useDebouncedValue } from "./useItemDisplayInfo";
+import { PAGE_SIZE } from "@/shared/constants";
 
 function parseParamList(value: string | null): string[] {
   if (!value) return [];
@@ -34,15 +36,11 @@ function buildParamList(values: string[]): string {
   return values.join(",");
 }
 
-const PAGE_SIZE = 20;
-
 export function useResourceListFilters(allItems: Resource[] | undefined) {
   const [searchParams, setSearchParams] = useSearchParams();
   const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10));
 
-  const [searchInput, setSearchInput] = useState(
-    searchParams.get("search") || "",
-  );
+  const [searchInput, setSearchInput] = useState(searchParams.get("search") || "");
 
   const sortKey = parseSortKey(searchParams.get("sort"));
   const sortOrder = parseSortOrder(searchParams.get("order"));
@@ -58,20 +56,12 @@ export function useResourceListFilters(allItems: Resource[] | undefined) {
 
     const category = searchParams.get("category") || "";
     if (category) {
-      items = items.filter(
-        (r) =>
-          (r.resource_type === "mount" && r.mount_type === category) ||
-          (r.resource_type === "pet" && r.pet_type === category) ||
-          (r.resource_type === "npc" && r.npc_type === category),
-      );
+      items = items.filter((r) => resourceCategory(r) === category);
     }
 
     const tier = searchParams.get("tier") || "";
     if (tier) {
-      items = items.filter((r) => {
-        if (r.resource_type === "mount") return r.star_rating === tier;
-        return r.rarity === tier;
-      });
+      items = items.filter((r) => resourceTier(r) === tier);
     }
 
     const statuses = parseStatusTagList(searchParams.get("status"));
@@ -101,9 +91,7 @@ export function useResourceListFilters(allItems: Resource[] | undefined) {
     const updatedStart = searchParams.get("updated_start");
     const updatedEnd = searchParams.get("updated_end");
     if (updatedStart || updatedEnd) {
-      items = items.filter((r) =>
-        matchesUpdatedAtFilter(r, updatedStart, updatedEnd),
-      );
+      items = items.filter((r) => matchesUpdatedAtFilter(r, updatedStart, updatedEnd));
     }
 
     return items;
@@ -173,9 +161,8 @@ export function useResourceListFilters(allItems: Resource[] | undefined) {
     if (!allItems) return [];
     const set = new Set<string>();
     allItems.forEach((r) => {
-      if (r.resource_type === "mount" && r.mount_type) set.add(r.mount_type);
-      if (r.resource_type === "pet" && r.pet_type) set.add(r.pet_type);
-      if (r.resource_type === "npc" && r.npc_type) set.add(r.npc_type);
+      const value = resourceCategory(r);
+      if (value) set.add(value);
     });
     return Array.from(set).sort();
   }, [allItems]);
@@ -184,8 +171,8 @@ export function useResourceListFilters(allItems: Resource[] | undefined) {
     if (!allItems) return [];
     const set = new Set<string>();
     allItems.forEach((r) => {
-      const val = r.resource_type === "mount" ? r.star_rating : r.rarity;
-      if (val) set.add(val);
+      const value = resourceTier(r);
+      if (value) set.add(value);
     });
     return Array.from(set).sort();
   }, [allItems]);

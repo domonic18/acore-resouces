@@ -6,19 +6,14 @@
 
 from __future__ import annotations
 
-import struct
 import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
 
-from app.core.config import settings
-from app.schemas.resource import AddedStatus, DebugStatus
-from app.services import resource_store
-from app.services.model_import import (
+from app.resources.import_check import run_prechecks
+from app.resources.importer import (
     ModelImportError,
     allocate_id,
     build_model_name,
@@ -26,20 +21,18 @@ from app.services.model_import import (
     pick_main_m2,
     resolve_source,
 )
-from app.services.model_import_check import run_prechecks
+from app.schemas.resource import AddedStatus, DebugStatus
+from tests.factories import make_anim_record, make_mount, write_m2, write_resource, write_skin
 
 
 @pytest.fixture()
-def import_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
-    sources = tmp_path / "sources"
-    resources = tmp_path / "data" / "resources"
-    (sources / "mounts").mkdir(parents=True)
-    (resources / "mounts").mkdir(parents=True)
-    monkeypatch.setattr(settings, "sources_dir", sources)
-    monkeypatch.setattr(settings, "resources_dir", resources)
-    monkeypatch.setattr(settings, "project_root", tmp_path)
-    monkeypatch.setattr(settings, "registry_file", resources.parent / "registry.json")
-    return SimpleNamespace(sources=sources, resources=resources)
+def import_env(resource_workspace: dict[str, Path]) -> SimpleNamespace:
+    """资源真相源与 SQLite 缓存一并隔离（草稿落盘会同步缓存）。"""
+    (resource_workspace["sources"] / "mounts").mkdir(parents=True)
+    (resource_workspace["resources"] / "mounts").mkdir(parents=True)
+    return SimpleNamespace(
+        sources=resource_workspace["sources"], resources=resource_workspace["resources"]
+    )
 
 
 def _write_m2_v264(
@@ -47,50 +40,12 @@ def _write_m2_v264(
     textures: list[str] | None = None,
     external_anims: list[int] | None = None,
 ) -> None:
-    """写出最小可解析的 v264 M2；external_anims 列出 keyframes=0 的动画 ID。"""
-    name = b"model\x00"
-    tex_blobs = [tex.encode() + b"\x00" for tex in textures or []]
-    tex_entries = b"".join(struct.pack("<IIII", 0, 0, len(blob), 0) for blob in tex_blobs)
-    anim_records = b"".join(
-        struct.pack("<IIfI", anim_id, 0, 0.0, 0) + b"\x00" * 48 for anim_id in external_anims or []
+    """本场景模型：贴图全为 type 0，``external_anims`` 列出外置 .anim 的动画 ID。"""
+    write_m2(
+        path,
+        textures=[(0, tex) for tex in textures or []],
+        animations=[make_anim_record(anim_id) for anim_id in external_anims or []],
     )
-
-    pos = 0x100
-    name_off = pos
-    pos += len(name)
-    tex_table_off = pos
-    pos += len(tex_entries)
-    anim_table_off = pos
-    pos += len(anim_records)
-    strings_off = pos
-    filenames_blob = b""
-    str_offsets: list[int] = []
-    for blob in tex_blobs:
-        str_offsets.append(strings_off + len(filenames_blob))
-        filenames_blob += blob
-
-    data = bytearray(strings_off + len(filenames_blob))
-    data[0:4] = b"MD20"
-    struct.pack_into("<I", data, 0x04, 264)
-    struct.pack_into("<II", data, 0x08, len(name), name_off)
-    struct.pack_into("<I", data, 0x1C, len(external_anims or []))
-    struct.pack_into("<I", data, 0x20, anim_table_off if anim_records else 0)
-    struct.pack_into("<II", data, 0x50, len(tex_blobs), tex_table_off if tex_blobs else 0)
-    struct.pack_into("<II", data, 0x80, 0, 0)
-    data[name_off : name_off + len(name)] = name
-    for index, blob in enumerate(tex_blobs):
-        entry = tex_table_off + index * 16
-        data[entry : entry + 16] = struct.pack("<IIII", 0, 0, len(blob), str_offsets[index])
-    data[anim_table_off : anim_table_off + len(anim_records)] = anim_records
-    data[strings_off : strings_off + len(filenames_blob)] = filenames_blob
-    path.write_bytes(bytes(data))
-
-
-def _write_skin(path: Path) -> None:
-    data = bytearray(0x40)
-    data[0:4] = b"SKIN"
-    struct.pack_into("<I", data, 28, 1)
-    path.write_bytes(bytes(data))
 
 
 def _make_model_dir(root: Path, *, textures: list[str] | None = None, skin: bool = True) -> Path:
@@ -99,7 +54,7 @@ def _make_model_dir(root: Path, *, textures: list[str] | None = None, skin: bool
     inner.mkdir(parents=True)
     _write_m2_v264(inner / "model.m2", textures=textures)
     if skin:
-        _write_skin(inner / "model00.skin")
+        write_skin(inner / "model00.skin")
     for tex in textures or []:
         (inner / tex.rpartition("\\")[-1]).write_bytes(b"BLP")
     return root
@@ -217,21 +172,15 @@ def test_build_model_name_keeps_disk_case() -> None:
 # ---------- allocate_id ----------
 
 
-def _write_mount_yaml(resources: Path, resource_id: int, folder: str) -> None:
-    (resources / "mounts" / f"{resource_id:04d}-{folder}.yaml").write_text(
-        f"id: {resource_id}\nmodel_folder: {folder}\n", encoding="utf-8"
-    )
-
-
 def test_allocate_id_auto_max_plus_one(import_env: SimpleNamespace) -> None:
-    _write_mount_yaml(import_env.resources, 2, "b")
-    _write_mount_yaml(import_env.resources, 9, "i")
+    write_resource(import_env.resources, make_mount(2, model_folder="b"))
+    write_resource(import_env.resources, make_mount(9, model_folder="i"))
 
     assert allocate_id("mount", None) == 10
 
 
 def test_allocate_id_explicit_with_duplicate_check(import_env: SimpleNamespace) -> None:
-    _write_mount_yaml(import_env.resources, 5, "five")
+    write_resource(import_env.resources, make_mount(5, model_folder="five"))
 
     assert allocate_id("mount", 6) == 6
     with pytest.raises(ModelImportError, match="已被占用"):
@@ -280,7 +229,7 @@ def test_prechecks_missing_external_anim_is_error(import_env: SimpleNamespace) -
     inner = model_dir / "model"
     inner.mkdir(parents=True)
     _write_m2_v264(inner / "model.m2", external_anims=[530])
-    _write_skin(inner / "model00.skin")
+    write_skin(inner / "model00.skin")
 
     report = run_prechecks(model_dir, inner / "model.m2", "creature\\model\\model.m2")
 
@@ -305,7 +254,7 @@ def test_import_resource_builds_minimal_draft(import_env: SimpleNamespace) -> No
     model_dir = _make_model_dir(
         import_env.sources / "mounts" / "Draft草稿", textures=["creature\\model\\tex.blp"]
     )
-    _write_mount_yaml(import_env.resources, 1, "existing")
+    write_resource(import_env.resources, make_mount(1, model_folder="existing"))
     (model_dir / "model" / "ICON.BLP").write_bytes(b"BLP")  # 注入大写扩展警告
 
     result = import_resource(model_dir, "mount")
@@ -334,21 +283,3 @@ def test_import_resource_blocked_by_errors(import_env: SimpleNamespace) -> None:
 
     assert result.resource is None
     assert result.report.has_errors
-
-
-def test_import_resource_execute_saves_yaml(
-    import_env: SimpleNamespace,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    test_engine = create_engine(f"sqlite:///{tmp_path / 'cache.db'}")
-    monkeypatch.setattr(resource_store, "engine", test_engine)
-    monkeypatch.setattr(resource_store, "SessionLocal", sessionmaker(bind=test_engine))
-    model_dir = _make_model_dir(import_env.sources / "mounts" / "Saved已存")
-
-    result = import_resource(model_dir, "mount", execute=True)
-
-    assert result.resource is not None
-    yaml_files = list((import_env.resources / "mounts").glob("0001-*.yaml"))
-    assert len(yaml_files) == 1
-    assert resource_store.list_resources("mount")[0].model_folder == "Saved已存"

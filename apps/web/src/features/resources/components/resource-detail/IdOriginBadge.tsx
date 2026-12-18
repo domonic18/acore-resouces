@@ -1,7 +1,7 @@
 import { BadgeCheck } from "lucide-react";
 import { cn } from "@/shared/utils";
-import type { WowheadIdType } from "../../lib/id-origin";
-import { extractWowheadId } from "../../lib/id-origin";
+import type { WowheadIdType } from "../../lib/idOrigin";
+import { extractWowheadId } from "../../lib/idOrigin";
 
 interface IdOriginBadgeProps {
   value: unknown;
@@ -28,9 +28,7 @@ export function IdOriginBadge({ value, type, wowheadUrl }: IdOriginBadgeProps) {
       }
       className={cn(
         "inline-flex shrink-0 items-center gap-0.5 rounded px-1.5 py-px text-[10px] font-semibold leading-3",
-        official
-          ? "bg-success text-white"
-          : "border border-warning/40 bg-warning/10 text-warning",
+        official ? "bg-success text-white" : "border border-warning/40 bg-warning/10 text-warning",
       )}
     >
       {official && <BadgeCheck className="h-3 w-3" />}

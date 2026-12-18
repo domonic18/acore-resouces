@@ -1,24 +1,15 @@
 import { useEffect, useState } from "react";
-import {
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
-  Eye,
-  GitCompare,
-  RotateCcw,
-  Search,
-  X,
-} from "lucide-react";
+import { GitCompare, RotateCcw, Search } from "lucide-react";
 import { cn } from "@/shared/utils";
 import { CopyButton } from "@/shared/components/CopyButton";
 import { useDbcFiles, useDbcRecords } from "@/features/dbc/hooks/useDbcViewer";
 import { DbcColumnConfig } from "@/features/dbc/components/DbcColumnConfig";
 import { DbcTableViewer } from "@/features/dbc/components/DbcTableViewer";
+import { DbcCompareBar } from "@/features/dbc/components/DbcCompareBar";
+import { DbcRecordsPagination } from "@/features/dbc/components/DbcRecordsPagination";
 import { loadColumns, saveColumns } from "@/features/dbc/lib/columns";
 import { formatBytes } from "@/shared/format";
-
-const PAGE_SIZE = 20;
+import { PAGE_SIZE } from "@/shared/constants";
 
 const OP_OPTIONS = [
   { value: "contains", label: "包含" },
@@ -107,9 +98,7 @@ export function DbcRecordsPanel({
 
   const toggleColumn = (column: string) => {
     setVisibleColumns((prev) => {
-      const next = prev.includes(column)
-        ? prev.filter((c) => c !== column)
-        : [...prev, column];
+      const next = prev.includes(column) ? prev.filter((c) => c !== column) : [...prev, column];
       saveColumns(file as string, next);
       return next;
     });
@@ -131,9 +120,7 @@ export function DbcRecordsPanel({
                 >
                   {fileInfo.schema_registered ? "schema 已注册" : "schema 未注册"}
                 </span>
-                {data && (
-                  <span className="badge badge-blue">{data.total} 条记录</span>
-                )}
+                {data && <span className="badge badge-blue">{data.total} 条记录</span>}
               </>
             )}
           </div>
@@ -145,10 +132,7 @@ export function DbcRecordsPanel({
               >
                 {filesQuery.data.base_dir}/{file}
               </code>
-              <CopyButton
-                value={`${filesQuery.data.base_dir}/${file}`}
-                title="复制文件完整路径"
-              />
+              <CopyButton value={`${filesQuery.data.base_dir}/${file}`} title="复制文件完整路径" />
             </div>
           )}
           {fileInfo && (
@@ -161,9 +145,7 @@ export function DbcRecordsPanel({
                   <span>·</span>
                   <span>记录大小 {fileInfo.header.record_size} B</span>
                   <span>·</span>
-                  <span>
-                    字符串块 {formatBytes(fileInfo.header.string_block_size)}
-                  </span>
+                  <span>字符串块 {formatBytes(fileInfo.header.string_block_size)}</span>
                   <span>·</span>
                 </>
               )}
@@ -196,44 +178,12 @@ export function DbcRecordsPanel({
 
       <div className="card-body">
         {compareMode && file && (
-          <div className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-border bg-bg-surface px-3 py-2 text-xs">
-            {compareA == null && compareB == null ? (
-              <span className="text-text-secondary">
-                对比模式：点击两条记录分别设为 A / B，选定后自动对比
-              </span>
-            ) : (
-              <>
-                <span className="badge badge-blue">A</span>
-                <span className="font-mono">
-                  {compareA != null ? `#${compareA}` : "—"}
-                </span>
-                <span className="text-text-tertiary">vs</span>
-                <span className="badge badge-blue">B</span>
-                <span className="font-mono">
-                  {compareB != null ? `#${compareB}` : "—"}
-                </span>
-                <span className="flex items-center gap-2">
-                  {compareA != null && compareB != null && (
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={onOpenCompare}
-                    >
-                      <Eye className="h-3.5 w-3.5" /> 查看对比
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={onClearCompare}
-                    title="清除已指定的对比项"
-                  >
-                    <X className="h-3.5 w-3.5" /> 清除
-                  </button>
-                </span>
-              </>
-            )}
-          </div>
+          <DbcCompareBar
+            compareA={compareA}
+            compareB={compareB}
+            onOpenCompare={onOpenCompare}
+            onClearCompare={onClearCompare}
+          />
         )}
 
         {file && (
@@ -292,9 +242,7 @@ export function DbcRecordsPanel({
         )}
 
         {isLoading ? (
-          <div className="py-12 text-center text-sm text-text-secondary">
-            加载中...
-          </div>
+          <div className="py-12 text-center text-sm text-text-secondary">加载中...</div>
         ) : !file ? (
           <div className="py-12 text-center text-sm text-text-secondary">
             从左侧选择 DBC 文件查看记录
@@ -315,49 +263,13 @@ export function DbcRecordsPanel({
         )}
 
         {data && data.total > 0 && (
-          <div className="mt-3 flex items-center justify-between text-sm">
-            <span className="text-text-tertiary">
-              共 {data.total} 条
-              {applied && `（${applied.field} ${applied.op} ${applied.value}）`}
-            </span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => setPage(1)}
-                disabled={page <= 1}
-              >
-                <ChevronsLeft className="h-4 w-4" /> 第一页
-              </button>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={page <= 1}
-              >
-                <ChevronLeft className="h-4 w-4" /> 上一页
-              </button>
-              <span className="text-xs text-text-secondary">
-                {page} / {totalPages}
-              </span>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                disabled={page >= totalPages}
-              >
-                下一页 <ChevronRight className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => setPage(totalPages)}
-                disabled={page >= totalPages}
-              >
-                最后一页 <ChevronsRight className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
+          <DbcRecordsPagination
+            total={data.total}
+            page={page}
+            totalPages={totalPages}
+            applied={applied}
+            onPageChange={setPage}
+          />
         )}
       </div>
     </div>

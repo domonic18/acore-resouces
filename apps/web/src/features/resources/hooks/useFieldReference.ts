@@ -1,6 +1,8 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { fetchAllResources } from "@/shared/resources";
+import { STALE_TIME } from "@/shared/queryClient";
+import { queryKeys } from "@/shared/queryKeys";
 import type { Resource } from "@/shared/types";
 
 export interface FieldReferenceStat {
@@ -57,9 +59,7 @@ function normalizeValueKey(value: unknown): string | null {
   return String(value);
 }
 
-function computeReferenceStats(
-  resources: Resource[],
-): Map<string, FieldReferenceStat> {
+function computeReferenceStats(resources: Resource[]): Map<string, FieldReferenceStat> {
   const counts = new Map<string, Map<string, number>>();
   for (const path of REFERENCE_FIELD_PATHS) counts.set(path, new Map());
 
@@ -96,15 +96,12 @@ function computeReferenceStats(
 
 export function useFieldReference(resourceType: Resource["resource_type"]) {
   const { data } = useQuery({
-    queryKey: ["field-reference", resourceType],
+    queryKey: queryKeys.resources.fieldReference(resourceType),
     queryFn: () => fetchAllResources(resourceType, { addedOnly: true }),
-    staleTime: 5 * 60 * 1000,
+    staleTime: STALE_TIME.long,
   });
 
-  const stats = useMemo(
-    () => computeReferenceStats(data ?? []),
-    [data],
-  );
+  const stats = useMemo(() => computeReferenceStats(data ?? []), [data]);
 
   return (path: string): FieldReferenceStat | null => stats.get(path) ?? null;
 }

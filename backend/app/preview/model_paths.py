@@ -2,7 +2,7 @@
 
 客户端在 MPQ 内按路径找文件，且**大小写与分隔符都不敏感**；本地文件系统区分
 大小写。「YAML 声明的模型路径 → 源目录里的文件」这条映射必须只有一处实现，
-否则静态审计（mount_audit）与补丁打包（asset_closure）会得出不同结论，
+否则静态审计（audit.mount）与补丁打包（asset_closure）会得出不同结论，
 出现「审计说没问题、打包却漏文件」的情况。
 """
 
@@ -56,7 +56,7 @@ def build_file_index(directory: Path) -> dict[str, str]:
 
 
 def resolve_model_file(model_dir: Path, model_name: str) -> tuple[Path | None, Path]:
-    """定位模型目录内的 .m2 文件。
+    r"""定位模型目录内的 .m2 文件。
 
     Args:
         model_dir: 原始资源目录（sources/mounts/<model_folder>）。

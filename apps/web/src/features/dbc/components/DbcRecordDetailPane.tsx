@@ -79,8 +79,7 @@ export function DbcRecordDetailPane({ file, recordId }: DbcRecordDetailPaneProps
                 to={`/resources/${resource.type}/${resource.id}`}
                 className="badge badge-purple"
               >
-                {String(resource.id).padStart(4, "0")} ·{" "}
-                {resource.name || resource.model_folder} →
+                {String(resource.id).padStart(4, "0")} · {resource.name || resource.model_folder} →
               </Link>
             ))}
           </div>
@@ -100,15 +99,9 @@ export function DbcRecordDetailPane({ file, recordId }: DbcRecordDetailPaneProps
         </div>
 
         {isLoading && (
-          <div className="py-10 text-center text-sm text-text-secondary">
-            加载中...
-          </div>
+          <div className="py-10 text-center text-sm text-text-secondary">加载中...</div>
         )}
-        {isError && (
-          <div className="py-10 text-center text-sm text-danger">
-            记录详情加载失败
-          </div>
-        )}
+        {isError && <div className="py-10 text-center text-sm text-danger">记录详情加载失败</div>}
 
         {data && (
           <div className="mt-3 max-h-[560px] space-y-2 overflow-y-auto">
@@ -122,7 +115,7 @@ export function DbcRecordDetailPane({ file, recordId }: DbcRecordDetailPaneProps
                     <div
                       key={field.name}
                       className={cn(
-                        "flex items-start justify-between gap-3 rounded px-2 py-1.5",
+                        "flex flex-col gap-1 rounded px-2 py-1.5 sm:flex-row sm:items-start sm:justify-between sm:gap-3",
                         "odd:bg-white/[0.02]",
                       )}
                     >
@@ -133,7 +126,7 @@ export function DbcRecordDetailPane({ file, recordId }: DbcRecordDetailPaneProps
                         </span>
                       </span>
                       <span
-                        className="min-w-0 break-all text-right font-mono text-xs text-text-secondary"
+                        className="min-w-0 break-all text-left font-mono text-xs text-text-secondary sm:text-right"
                         title={formatValue(field.value)}
                       >
                         {formatValue(field.value)}
@@ -144,17 +137,14 @@ export function DbcRecordDetailPane({ file, recordId }: DbcRecordDetailPaneProps
               </details>
             ))}
             {filtered.length === 0 && (
-              <div className="py-6 text-center text-xs text-text-tertiary">
-                无匹配字段
-              </div>
+              <div className="py-6 text-center text-xs text-text-tertiary">无匹配字段</div>
             )}
           </div>
         )}
 
         <div className="mt-3 border-t border-border pt-2 text-[10px] leading-4 text-text-tertiary">
           字段名与类型来自 wow-dbc-tool schema（{file.replace(".dbc", "")}
-          .json），分组仅为显示用途，顺序与文件一致。数据修改请经资源编辑 +
-          补丁构建流程。
+          .json），分组仅为显示用途，顺序与文件一致。数据修改请经资源编辑 + 补丁构建流程。
         </div>
       </div>
     </div>

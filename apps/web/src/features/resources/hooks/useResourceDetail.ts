@@ -1,13 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { getResource } from "@/shared/resources";
+import { queryKeys } from "@/shared/queryKeys";
 
-export function useResourceDetail(
-  resourceType: string,
-  resourceId: number,
-  enabled = true,
-) {
+export function useResourceDetail(resourceType: string, resourceId: number, enabled = true) {
   return useQuery({
-    queryKey: ["resource", resourceType, resourceId],
+    queryKey: queryKeys.resources.detail(resourceType, resourceId),
     queryFn: () => getResource(resourceType, resourceId),
     enabled,
   });

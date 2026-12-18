@@ -1,4 +1,5 @@
 import type { Resource } from "@/shared/types";
+import { RESOURCE_TYPE_REGISTRY } from "@/shared/resourceTypes";
 
 export const REQUIRED_FIELD_HINT = "必填：导出时不会自动补默认值";
 
@@ -30,7 +31,7 @@ function getValueAtPath(obj: unknown, path: string): unknown {
 }
 
 export function getMissingRequiredFields(resource: Resource): string[] {
-  if (resource.resource_type !== "mount") return [];
+  if (!RESOURCE_TYPE_REGISTRY[resource.resource_type].hasRequiredFields) return [];
   return REQUIRED_FIELD_DEFS.filter((def) =>
     isRequiredEmpty(getValueAtPath(resource, def.path)),
   ).map((def) => def.label);

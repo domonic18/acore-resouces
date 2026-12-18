@@ -1,7 +1,7 @@
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls, Grid } from "@react-three/drei";
-import { OrbitControls as OrbitControlsImpl } from "three-stdlib";
-import * as THREE from "three";
+import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
+import type * as THREE from "three";
 import { M2Scene } from "./M2Scene";
 import { CameraController } from "./CameraController";
 import {
@@ -12,6 +12,7 @@ import {
   GRID_FADE_DISTANCE,
 } from "./constants";
 import type { ParsedM2 } from "@/lib/m2/types";
+import type { CameraPreset } from "./types";
 
 interface ModelCanvasProps {
   initialCamera: { position: THREE.Vector3; fov: number };
@@ -24,7 +25,7 @@ interface ModelCanvasProps {
   playbackRate: number;
   controlsRef: React.RefObject<OrbitControlsImpl>;
   autoRotate: boolean;
-  cameraPreset: import("./types").CameraPreset | null;
+  cameraPreset: CameraPreset | null;
 }
 
 export function ModelCanvas({

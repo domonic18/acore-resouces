@@ -1,7 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
 import { Compass, Database, FolderCog, PawPrint, Users } from "lucide-react";
 import { AiConfigCard } from "@/features/settings/components/AiConfigCard";
-import { getSystemInfo } from "@/shared/system";
+import { useSystemInfo } from "@/features/settings/hooks/useSystemInfo";
 
 const PATH_LABELS: { key: string; label: string }[] = [
   { key: "project_root", label: "项目根目录" },
@@ -16,10 +15,7 @@ const PATH_LABELS: { key: string; label: string }[] = [
 ];
 
 export function SettingsPage() {
-  const { data, isLoading, isError } = useQuery({
-    queryKey: ["system-info"],
-    queryFn: getSystemInfo,
-  });
+  const { data, isLoading, isError } = useSystemInfo();
 
   const overview = [
     {
@@ -57,31 +53,20 @@ export function SettingsPage() {
         </div>
       )}
 
-      {isLoading && (
-        <div className="py-12 text-center text-sm text-text-tertiary">
-          加载中...
-        </div>
-      )}
+      {isLoading && <div className="py-12 text-center text-sm text-text-tertiary">加载中...</div>}
 
       {data && (
         <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             {overview.map((item) => (
-              <div
-                key={item.label}
-                className="card border-border bg-bg-elevated p-5"
-              >
+              <div key={item.label} className="card border-border bg-bg-elevated p-5">
                 <div
                   className={`mb-3.5 flex h-10 w-10 items-center justify-center rounded-md text-lg ${item.colorClass}`}
                 >
                   {item.icon}
                 </div>
-                <div className="text-[28px] font-extrabold tracking-tight">
-                  {item.value ?? 0}
-                </div>
-                <div className="text-xs font-medium text-text-secondary">
-                  {item.label}
-                </div>
+                <div className="text-[28px] font-extrabold tracking-tight">{item.value ?? 0}</div>
+                <div className="text-xs font-medium text-text-secondary">{item.label}</div>
               </div>
             ))}
           </div>
@@ -103,7 +88,7 @@ export function SettingsPage() {
                   <tbody>
                     {PATH_LABELS.map(({ key, label }) => (
                       <tr key={key}>
-                        <td className="w-64 text-text-secondary">{label}</td>
+                        <td className="w-28 text-text-secondary sm:w-64">{label}</td>
                         <td className="break-all font-mono text-xs">
                           {data.paths[key as keyof typeof data.paths] ?? "未配置"}
                         </td>
@@ -133,9 +118,7 @@ export function SettingsPage() {
                     className="flex items-center justify-between rounded-md border border-border px-3 py-2.5 text-sm"
                   >
                     <span>{item.label}</span>
-                    <span
-                      className={`badge ${item.ok ? "badge-success" : "badge-danger"}`}
-                    >
+                    <span className={`badge ${item.ok ? "badge-success" : "badge-danger"}`}>
                       {item.ok ? "正常" : "缺失"}
                     </span>
                   </div>

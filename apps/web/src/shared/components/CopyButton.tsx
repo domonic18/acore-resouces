@@ -1,5 +1,5 @@
 import { Check, Copy } from "lucide-react";
-import { useClipboard } from "@/shared/useClipboard";
+import { useClipboard } from "@/shared/hooks/useClipboard";
 import { cn } from "@/shared/utils";
 
 interface CopyButtonProps {
@@ -20,11 +20,7 @@ export function CopyButton({ value, className, label, title }: CopyButtonProps) 
       onClick={() => copy(value)}
       title={title ?? "复制到剪贴板"}
     >
-      {copied ? (
-        <Check className="h-3.5 w-3.5 text-success" />
-      ) : (
-        <Copy className="h-3.5 w-3.5" />
-      )}
+      {copied ? <Check className="h-3.5 w-3.5 text-success" /> : <Copy className="h-3.5 w-3.5" />}
       {copied ? "已复制" : (label ?? "复制")}
     </button>
   );

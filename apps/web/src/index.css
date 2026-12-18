@@ -25,12 +25,24 @@
   --shadow: 0 4px 24px rgba(0, 0, 0, 0.55);
   /* 标题/按钮衬线字体（与 dist-wow 一致） */
   --font-display:
-    "Palatino Linotype", "Book Antiqua", Palatino, Georgia, "Songti SC",
-    "STSong", "SimSun", serif;
+    "Palatino Linotype", "Book Antiqua", Palatino, Georgia, "Songti SC", "STSong", "SimSun", serif;
   /* 石面颗粒噪点（feTurbulence 灰噪，低透明度叠加） */
   --noise: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter><rect width="200" height="200" filter="url(%23n)" opacity="0.05"/></svg>');
   --gold-btn-text: #3a2708;
   --gold-btn-border: #5c430f;
+  /* 应用 Logo（LogoIcon）配色 */
+  --logo-wood-light: #a0522d;
+  --logo-wood-dark: #5c2e0d;
+  --logo-outline: #3d1f08;
+  --logo-gold-light: #ffd700;
+  --logo-gold-mid: #daa520;
+  --logo-gold-deep: #8b6914;
+  --logo-gold-outline: #6b4e0a;
+  --logo-glow: #fff8dc;
+  /* 关系校验图边色（ok / mismatch / missing） */
+  --relationship-ok: #4ade80;
+  --relationship-mismatch: #f87171;
+  --relationship-missing: #9ca3af;
 }
 
 * {
@@ -54,8 +66,7 @@ body {
     sans-serif;
   background-color: var(--bg);
   background-image:
-    var(--noise),
-    radial-gradient(ellipse 120% 60% at 50% -10%, #221a10 0%, transparent 60%),
+    var(--noise), radial-gradient(ellipse 120% 60% at 50% -10%, #221a10 0%, transparent 60%),
     radial-gradient(ellipse 90% 50% at 50% 115%, #191207 0%, transparent 65%),
     linear-gradient(180deg, #120d07 0%, var(--bg) 100%);
   background-attachment: fixed;
@@ -143,20 +154,20 @@ input[type="number"] {
     @apply bg-bg-hover;
   }
   .btn-sm {
-    @apply h-[30px] px-3 text-xs;
+    @apply h-9 px-3 text-xs lg:h-[30px];
   }
   .btn-icon {
     @apply h-8 w-8 px-0;
   }
   .btn-icon.btn-sm {
-    @apply h-[30px] w-[30px];
+    @apply h-9 w-9 lg:h-[30px] lg:w-[30px];
   }
 
   .card {
     @apply overflow-hidden rounded-lg border border-border bg-bg-elevated shadow;
   }
   .card-header {
-    @apply flex items-center justify-between border-b border-border px-5 py-4;
+    @apply flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-4;
   }
   .card-title {
     @apply text-sm font-bold text-text-primary;
@@ -166,7 +177,7 @@ input[type="number"] {
     @apply mt-0.5 text-xs text-text-tertiary;
   }
   .card-body {
-    @apply p-5;
+    @apply p-4 lg:p-5;
   }
 
   .form-input,
@@ -207,7 +218,7 @@ input[type="number"] {
 
   /* 查看模式横幅：viewer 登录后全局显示，明确与编辑者身份的区别 */
   .viewer-banner {
-    @apply sticky top-0 z-40 flex items-center gap-2 border-b border-border bg-accent-soft px-6 py-2 text-xs font-medium text-accent;
+    @apply relative z-40 flex items-center gap-2 border-b border-border bg-accent-soft px-4 py-2 text-xs font-medium text-accent lg:sticky lg:top-0 lg:px-6;
   }
 
   /* 只读容器：重置 fieldset 默认样式，并统一弱化被禁用的表单控件与按钮 */
@@ -257,10 +268,10 @@ input[type="number"] {
   }
 
   .data-table th {
-    @apply border-b border-border bg-bg-surface px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider text-text-tertiary;
+    @apply border-b border-border bg-bg-surface px-2.5 py-3 text-left text-[11px] font-bold uppercase tracking-wider text-text-tertiary lg:px-4;
   }
   .data-table td {
-    @apply border-b border-border px-4 py-3.5 align-middle text-sm text-text-secondary;
+    @apply border-b border-border px-2.5 py-3.5 align-middle text-sm text-text-secondary lg:px-4;
   }
   .data-table tr:last-child td {
     @apply border-b-0;

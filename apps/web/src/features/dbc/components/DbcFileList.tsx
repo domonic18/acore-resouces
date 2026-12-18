@@ -14,9 +14,7 @@ export function DbcFileList({ selectedFile, onSelect }: DbcFileListProps) {
   const { data, isLoading, isError } = useDbcFiles();
 
   const keyword = search.trim().toLowerCase();
-  const files = (data?.items ?? []).filter((file) =>
-    file.name.toLowerCase().includes(keyword),
-  );
+  const files = (data?.items ?? []).filter((file) => file.name.toLowerCase().includes(keyword));
   const registeredCount = (data?.items ?? []).filter((f) => f.schema_registered).length;
 
   return (
@@ -41,16 +39,12 @@ export function DbcFileList({ selectedFile, onSelect }: DbcFileListProps) {
           />
         </div>
 
-        <div className="mt-3 max-h-[560px] space-y-0.5 overflow-y-auto">
+        <div className="mt-3 max-h-[45vh] space-y-0.5 overflow-y-auto xl:max-h-[560px]">
           {isLoading && (
-            <div className="py-8 text-center text-sm text-text-secondary">
-              加载中...
-            </div>
+            <div className="py-8 text-center text-sm text-text-secondary">加载中...</div>
           )}
           {isError && (
-            <div className="py-8 text-center text-sm text-danger">
-              DBC 文件列表加载失败
-            </div>
+            <div className="py-8 text-center text-sm text-danger">DBC 文件列表加载失败</div>
           )}
           {files.map((file) => (
             <button
@@ -71,9 +65,7 @@ export function DbcFileList({ selectedFile, onSelect }: DbcFileListProps) {
             </button>
           ))}
           {!isLoading && !isError && files.length === 0 && (
-            <div className="py-6 text-center text-xs text-text-tertiary">
-              无匹配文件
-            </div>
+            <div className="py-6 text-center text-xs text-text-tertiary">无匹配文件</div>
           )}
         </div>
 

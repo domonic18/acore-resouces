@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { FolderOpen, ImageOff, Box } from "lucide-react";
-import { FolderTree } from "@/components/files/FolderTree";
-import { BlpPreviewPanel } from "@/components/files/BlpPreviewPanel";
+import { FolderTree } from "@/features/files/components/FolderTree";
+import { BlpPreviewPanel } from "@/features/files/components/BlpPreviewPanel";
+import { useFileTree } from "@/features/files/hooks/useFileTree";
+import { useFolderModelPreview } from "@/features/files/hooks/useFolderModelPreview";
 import { ModelViewer } from "@/components/viewer/ModelViewer";
-import { getFileTree, parseModelPath } from "@/shared/files";
-import { getModelPreview } from "@/shared/resources";
+import { parseModelPath } from "@/shared/files";
 import type { FileTreeNode } from "@/shared/files";
 
 const ROOT_OPTIONS = [
@@ -42,26 +42,15 @@ export function ResourceFolderPage() {
   const [selectedFile, setSelectedFile] = useState<FileTreeNode | null>(null);
   const [selectedTexture, setSelectedTexture] = useState<string | null>(null);
 
-  const { data, isLoading, error } = useQuery({
-    queryKey: ["file-tree", root, depth],
-    queryFn: () => getFileTree(root, depth),
-  });
+  const { data, isLoading, error } = useFileTree(root, depth);
 
-  const modelInfo =
-    selectedFile && isM2(selectedFile)
-      ? parseModelPath(selectedFile.path)
-      : null;
+  const modelInfo = selectedFile && isM2(selectedFile) ? parseModelPath(selectedFile.path) : null;
 
-  const { data: modelPreview, isLoading: modelLoading } = useQuery({
-    queryKey: [
-      "folder-model-preview",
-      modelInfo?.modelFolder,
-      modelInfo?.resourceType,
-    ],
-    queryFn: () =>
-      getModelPreview(modelInfo!.modelFolder, modelInfo!.resourceType),
-    enabled: !!modelInfo,
-  });
+  const { data: modelPreview, isLoading: modelLoading } = useFolderModelPreview(
+    modelInfo?.modelFolder,
+    modelInfo?.resourceType,
+    !!modelInfo,
+  );
 
   function handleRootChange(value: "sources" | "resources") {
     setRoot(value);
@@ -111,18 +100,14 @@ export function ResourceFolderPage() {
       return (
         <div className="flex h-full flex-col items-center justify-center text-text-tertiary">
           <FolderOpen className="mb-4 h-16 w-16" />
-          <p>在左侧选择一个文件以预览</p>
-          <p className="mt-1 text-sm">
-            支持 .blp/.png/.jpg/.webp/.gif 图片和 .m2 模型
-          </p>
+          <p>选择一个文件以预览</p>
+          <p className="mt-1 text-sm">支持 .blp/.png/.jpg/.webp/.gif 图片和 .m2 模型</p>
         </div>
       );
     }
 
     if (isImage(selectedFile)) {
-      return (
-        <BlpPreviewPanel path={selectedFile.path} name={selectedFile.name} />
-      );
+      return <BlpPreviewPanel path={selectedFile.path} name={selectedFile.name} />;
     }
 
     if (isM2(selectedFile)) {
@@ -188,13 +173,11 @@ export function ResourceFolderPage() {
     <div className="content">
       <header className="topbar">
         <h1 className="page-title">资源目录</h1>
-        <div className="topbar-actions flex items-center gap-3">
+        <div className="topbar-actions">
           <select
             className="h-9 rounded-md border border-border bg-bg-surface px-3 text-sm text-text-primary"
             value={root}
-            onChange={(e) =>
-              handleRootChange(e.target.value as "sources" | "resources")
-            }
+            onChange={(e) => handleRootChange(e.target.value as "sources" | "resources")}
           >
             {ROOT_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -216,20 +199,13 @@ export function ResourceFolderPage() {
         </div>
       </header>
 
-      <div
-        className="grid gap-5 lg:grid-cols-[320px_1fr]"
-        style={{ minHeight: "600px", height: "calc(100vh - 128px)" }}
-      >
-        <div className="viewer-panel flex flex-col overflow-hidden">
-          <div className="panel-header">
-            {root === "sources" ? "资源文件夹" : "数据文件夹"}
-          </div>
+      <div className="grid gap-4 lg:h-[calc(100vh-128px)] lg:min-h-[600px] lg:grid-cols-[320px_1fr] lg:gap-5">
+        <div className="viewer-panel flex max-h-[45vh] flex-col overflow-hidden lg:max-h-none">
+          <div className="panel-header">{root === "sources" ? "资源文件夹" : "数据文件夹"}</div>
           <div className="panel-body overflow-y-auto p-2">
             {isLoading && <p className="text-text-secondary">加载中...</p>}
             {error && (
-              <p className="text-danger">
-                {error instanceof Error ? error.message : "加载失败"}
-              </p>
+              <p className="text-danger">{error instanceof Error ? error.message : "加载失败"}</p>
             )}
             {data && data.children && (
               <FolderTree
@@ -239,13 +215,11 @@ export function ResourceFolderPage() {
                 onSelectFile={handleSelectFile}
               />
             )}
-            {data && !data.children?.length && (
-              <p className="text-text-secondary">暂无文件</p>
-            )}
+            {data && !data.children?.length && <p className="text-text-secondary">暂无文件</p>}
           </div>
         </div>
 
-        <div className="viewer-panel flex flex-col overflow-hidden">
+        <div className="viewer-panel flex h-[55vh] flex-col overflow-hidden lg:h-auto">
           {renderPreview()}
         </div>
       </div>

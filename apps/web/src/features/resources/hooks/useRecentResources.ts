@@ -1,13 +1,14 @@
 import { useMemo } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { listResources } from "@/shared/resources";
+import { queryKeys } from "@/shared/queryKeys";
 import type { Resource } from "@/shared/types";
 
 export function useRecentResources() {
   const results = useQueries({
     queries: [
       {
-        queryKey: ["recent", "mount"],
+        queryKey: queryKeys.resources.recent("mount"),
         queryFn: () =>
           listResources("mount", {
             page_size: 5,
@@ -16,7 +17,7 @@ export function useRecentResources() {
           }),
       },
       {
-        queryKey: ["recent", "pet"],
+        queryKey: queryKeys.resources.recent("pet"),
         queryFn: () =>
           listResources("pet", {
             page_size: 5,
@@ -25,7 +26,7 @@ export function useRecentResources() {
           }),
       },
       {
-        queryKey: ["recent", "npc"],
+        queryKey: queryKeys.resources.recent("npc"),
         queryFn: () =>
           listResources("npc", {
             page_size: 5,
@@ -42,11 +43,7 @@ export function useRecentResources() {
       if (res.data) all.push(...res.data.items);
     }
     return all
-      .sort(
-        (a, b) =>
-          new Date(b.updated_at ?? 0).getTime() -
-          new Date(a.updated_at ?? 0).getTime(),
-      )
+      .sort((a, b) => new Date(b.updated_at ?? 0).getTime() - new Date(a.updated_at ?? 0).getTime())
       .slice(0, 5);
   }, [results]);
 }

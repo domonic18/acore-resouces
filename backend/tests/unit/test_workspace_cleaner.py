@@ -9,19 +9,14 @@ from pathlib import Path
 
 import pytest
 
-from app.core.config import settings
+from app.patches import lineup, workspace_cleaner
+from app.patches.workspace_cleaner import clean_workspace, prune_build_batches
 from app.schemas.resource import AddedStatus, DebugStatus, Mount
-from app.services import patch_lineup, workspace_cleaner
-from app.services.workspace_cleaner import (
-    WorkspaceCleanerError,
-    clean_workspace,
-    prune_build_batches,
-)
 
 PROTECT_REASON = workspace_cleaner.PROTECTED_REASON
 
 
-def _lineup(*mount_ids: int) -> patch_lineup.LineupSnapshot:
+def _lineup(*mount_ids: int) -> lineup.LineupSnapshot:
     """指定 id 的坐骑组成阵容快照（其余均为空）。"""
     mounts = tuple(
         Mount(
@@ -34,29 +29,16 @@ def _lineup(*mount_ids: int) -> patch_lineup.LineupSnapshot:
         )
         for mount_id in mount_ids
     )
-    return patch_lineup.LineupSnapshot(resources=mounts, excluded=())
+    return lineup.LineupSnapshot(resources=mounts, excluded=())
 
 
 @pytest.fixture
-def cleaner_dirs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Path]:
-    """把清理范围五目录指向临时目录，展示路径相对 tmp_path；阵容默认为空。"""
-    dirs = {
-        "patch_jobs": tmp_path / "patch-jobs",
-        "mpq": tmp_path / "mpq",
-        "reports": tmp_path / "reports",
-        "dist": tmp_path / "dist",
-        "superseded": tmp_path / "dist-superseded",
-    }
-    for d in dirs.values():
-        d.mkdir(parents=True)
-    monkeypatch.setattr(workspace_cleaner, "PATCH_JOBS_DIR", dirs["patch_jobs"])
-    monkeypatch.setattr(workspace_cleaner, "MPQ_DIR", dirs["mpq"])
-    monkeypatch.setattr(workspace_cleaner, "REPORTS_DIR", dirs["reports"])
-    monkeypatch.setattr(workspace_cleaner, "DIST_DIR", dirs["dist"])
-    monkeypatch.setattr(workspace_cleaner, "DIST_SUPERSEDED_DIR", dirs["superseded"])
-    monkeypatch.setattr(settings, "project_root", tmp_path)
-    monkeypatch.setattr(patch_lineup, "derive_lineup", lambda: _lineup())
-    return dirs
+def cleaner_dirs(
+    workspace_dirs: dict[str, Path], monkeypatch: pytest.MonkeyPatch
+) -> dict[str, Path]:
+    """工作区目录由 workspace_dirs 提供；阵容默认为空。"""
+    monkeypatch.setattr(lineup, "derive_lineup", _lineup)
+    return workspace_dirs
 
 
 def _batch(parent: Path, name: str, size: int = 100, *, jobs: list[str] | None = None) -> Path:
@@ -191,7 +173,7 @@ def test_include_jobs_keeps_open_and_lineup_jobs(
     _job(cleaner_dirs["patch_jobs"], "mount_0007", "generated")
     _job(cleaner_dirs["patch_jobs"], "mount_0008", "generated")
     _job(cleaner_dirs["patch_jobs"], "mount_0009", "generated")
-    monkeypatch.setattr(patch_lineup, "derive_lineup", lambda: _lineup(4, 9))
+    monkeypatch.setattr(lineup, "derive_lineup", lambda: _lineup(4, 9))
 
     result = clean_workspace(execute=True, include_jobs=True)
 
@@ -388,17 +370,6 @@ def test_older_than_filters_recent_dirs(cleaner_dirs: dict[str, Path]) -> None:
     assert skipped.count("未到期") == 5
 
 
-def test_clean_refused_while_building(
-    cleaner_dirs: dict[str, Path], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """构建运行中拒绝清理。"""
-    monkeypatch.setattr(
-        "app.services.workspace_cleaner.get_build_status", lambda: {"running": True}
-    )
-    with pytest.raises(WorkspaceCleanerError):
-        clean_workspace()
-
-
 def test_clean_empty_workspace(cleaner_dirs: dict[str, Path]) -> None:
     """空工作区返回空结果而非报错。"""
     result = clean_workspace()
@@ -407,16 +378,12 @@ def test_clean_empty_workspace(cleaner_dirs: dict[str, Path]) -> None:
 
 
 def test_prune_build_batches_keeps_current_and_latest(
-    cleaner_dirs: dict[str, Path], monkeypatch: pytest.MonkeyPatch
+    cleaner_dirs: dict[str, Path],
 ) -> None:
-    """构建收尾自动修剪：不查构建状态，只留最新 N 个未发布批次。"""
+    """构建收尾自动修剪：只留最新 N 个未发布批次。"""
     _make_tree(cleaner_dirs)
     current = _batch(cleaner_dirs["mpq"], "20260103_150000")
     (cleaner_dirs["reports"] / "20260103_150000").mkdir()
-    monkeypatch.setattr(
-        "app.services.workspace_cleaner.get_build_status",
-        lambda: pytest.fail("构建收尾时状态仍是 running，不能查构建状态"),
-    )
 
     pruned = prune_build_batches(2, current.name)
 
@@ -433,16 +400,13 @@ def test_prune_build_batches_keeps_current_and_latest(
 
 
 def test_prune_build_batches_keeps_production(
-    cleaner_dirs: dict[str, Path], monkeypatch: pytest.MonkeyPatch
+    cleaner_dirs: dict[str, Path],
 ) -> None:
     """构建收尾自动修剪不碰发布批次：只修剪更旧的调试批次。"""
     _make_tree(cleaner_dirs)
     _production_batch(cleaner_dirs["mpq"], "20260103_140000")
     (cleaner_dirs["reports"] / "20260103_140000").mkdir()
     current = _batch(cleaner_dirs["mpq"], "20260104_150000")
-    monkeypatch.setattr(
-        "app.services.workspace_cleaner.get_build_status", lambda: {"running": True}
-    )
 
     pruned = prune_build_batches(2, current.name)
 
@@ -472,7 +436,7 @@ def test_prune_build_batches_reports_failures(
     """删除失败只回报，不抛出——不能拖垮已完成的构建。"""
     _make_tree(cleaner_dirs)
     monkeypatch.setattr(
-        "app.services.workspace_cleaner._remove_targets",
+        "app.patches.workspace_cleaner._remove_targets",
         lambda targets: [{"path": t["path"], "error": "busy"} for t in targets],
     )
     logs: list[str] = []

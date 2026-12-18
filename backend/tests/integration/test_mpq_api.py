@@ -9,12 +9,16 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+
+from app.core import paths
+from app.core.config import settings
+from app.main import app
+from app.patches import mpq_inspector, mpq_obfuscator
+from tests.factories import make_batch_dir
 from wow_dbc_tool import FieldDef, SchemaRegistry
 
-from app.main import app
-from app.services import mpq_inspector, mpq_obfuscator
-
-MPQCLI = mpq_inspector.MPQCLI
+# 真实 mpqcli 二进制按真实 project_root 定位：本文件的 env fixture 只重定向 workspace_dir
+MPQCLI = paths.mpqcli_path()
 
 
 @pytest.fixture
@@ -24,30 +28,25 @@ def client() -> TestClient:
 
 @pytest.fixture
 def env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Path]:
-    """将服务常量指向临时目录。"""
-    mpq_dir = tmp_path / "mpq"
-    dist_dir = tmp_path / "dist"
-    cache_dir = tmp_path / "mpq-cache"
-    for d in (mpq_dir, dist_dir, cache_dir):
+    """将工作区目录指向临时目录（workspace_dir 整体重定向）。"""
+    ws = tmp_path / "workspace"
+    mpq_dir = ws / "mpq"
+    dist_dir = ws / "dist"
+    cache_dir = ws / "assets" / "mpq-cache"
+    for d in (mpq_dir, dist_dir):
         d.mkdir(parents=True)
-    monkeypatch.setattr(mpq_inspector, "MPQ_OUTPUT_DIR", mpq_dir)
-    monkeypatch.setattr(mpq_inspector, "DIST_DIR", dist_dir)
-    monkeypatch.setattr(mpq_inspector, "MPQ_CACHE_DIR", cache_dir)
-    monkeypatch.setattr(mpq_inspector, "ARCHIVE_ROOTS", {"mpq": mpq_dir, "dist": dist_dir})
+    monkeypatch.setattr(settings, "workspace_dir", ws)
+    monkeypatch.setattr(settings, "mpq_output_dir", mpq_dir)
     return {"mpq": mpq_dir, "dist": dist_dir, "cache": cache_dir}
 
 
-def _make_archive(mpq_dir: Path, batch: str) -> Path:
-    path = mpq_dir / batch / "patch-mounts.mpq"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(b"MPQ\x1a fake")
-    return path
-
-
 def _write_manifest(mpq_dir: Path, batch: str, files: list[dict]) -> None:
-    (mpq_dir / batch / "manifest.json").write_text(
-        json.dumps({"batch": batch, "obfuscation": "basic", "files": files}),
-        encoding="utf-8",
+    """落 basic 混淆批次的 manifest（本文件只看 basic 形态）。"""
+    make_batch_dir(
+        mpq_dir,
+        batch,
+        archive=None,
+        manifest={"batch": batch, "obfuscation": "basic", "files": files},
     )
 
 
@@ -95,7 +94,7 @@ def _register_test_schema():
 
 class TestArchivesEndpoint:
     def test_lists_archives(self, client: TestClient, env: dict[str, Path]) -> None:
-        _make_archive(env["mpq"], "b1")
+        make_batch_dir(env["mpq"], "b1")
         _write_manifest(env["mpq"], "b1", [{"path": "DBFilesClient/Mount.dbc", "kind": "dbc"}])
         resp = client.get("/api/mpq/archives")
         assert resp.status_code == 200
@@ -109,7 +108,7 @@ class TestArchivesEndpoint:
 
 class TestFilesEndpoint:
     def test_manifest_listing(self, client: TestClient, env: dict[str, Path]) -> None:
-        _make_archive(env["mpq"], "b1")
+        make_batch_dir(env["mpq"], "b1")
         _write_manifest(
             env["mpq"],
             "b1",
@@ -136,10 +135,10 @@ class TestFilesEndpoint:
     def test_enumeration_failure_422(
         self, client: TestClient, env: dict[str, Path], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        _make_archive(env["mpq"], "b2")
+        make_batch_dir(env["mpq"], "b2")
         monkeypatch.setattr(
-            mpq_inspector,
-            "_run_mpqcli",
+            mpq_inspector.listing,
+            "run_mpqcli",
             lambda args: subprocess.CompletedProcess([], 0, "", ""),
         )
         resp = client.get("/api/mpq/files", params={"archive": "mpq/b2/patch-mounts.mpq"})
@@ -149,7 +148,7 @@ class TestFilesEndpoint:
 
 class TestObfuscateEndpoint:
     def test_dist_archive_400(self, client: TestClient, env: dict[str, Path]) -> None:
-        _make_archive(env["dist"], "b1").rename(env["dist"] / "b1" / "patch-zhCN-4.mpq")
+        make_batch_dir(env["dist"], "b1", archive="patch-zhCN-4.mpq")
         resp = client.post("/api/mpq/archives/dist/b1/patch-zhCN-4.mpq/obfuscate")
         assert resp.status_code == 400
         assert "下架" in resp.json()["detail"]
@@ -157,7 +156,7 @@ class TestObfuscateEndpoint:
     def test_success_updates_manifest(
         self, client: TestClient, env: dict[str, Path], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        _make_archive(env["mpq"], "b2")
+        make_batch_dir(env["mpq"], "b2")
         (env["mpq"] / "b2" / "manifest.json").write_text(
             json.dumps({"batch": "b2", "obfuscation": "none"}), encoding="utf-8"
         )
@@ -177,7 +176,7 @@ class TestObfuscateEndpoint:
         assert manifest["obfuscated_at"]
 
     def test_already_obfuscated_400(self, client: TestClient, env: dict[str, Path]) -> None:
-        _make_archive(env["mpq"], "b3")
+        make_batch_dir(env["mpq"], "b3")
         (env["mpq"] / "b3" / "manifest.json").write_text(
             json.dumps({"obfuscation": "basic"}), encoding="utf-8"
         )
@@ -194,9 +193,11 @@ class TestFileEndpoint:
     def test_text_preview(
         self, client: TestClient, env: dict[str, Path], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        _make_archive(env["mpq"], "b1")
+        make_batch_dir(env["mpq"], "b1")
         _write_manifest(env["mpq"], "b1", [{"path": "readme.txt", "kind": "asset"}])
-        monkeypatch.setattr(mpq_inspector, "_run_mpqcli", _fake_extract_run(env, {"Mount.dbc"}))
+        monkeypatch.setattr(
+            mpq_inspector.extract, "run_mpqcli", _fake_extract_run(env, {"Mount.dbc"})
+        )
         resp = client.get(
             "/api/mpq/file",
             params={"archive": "mpq/b1/patch-mounts.mpq", "path": "readme.txt"},
@@ -207,7 +208,7 @@ class TestFileEndpoint:
         assert "content of readme.txt" in body["content"]
 
     def test_bad_path_400(self, client: TestClient, env: dict[str, Path]) -> None:
-        _make_archive(env["mpq"], "b1")
+        make_batch_dir(env["mpq"], "b1")
         resp = client.get(
             "/api/mpq/file",
             params={"archive": "mpq/b1/patch-mounts.mpq", "path": "../secret.txt"},
@@ -217,10 +218,10 @@ class TestFileEndpoint:
     def test_missing_inner_404(
         self, client: TestClient, env: dict[str, Path], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        _make_archive(env["mpq"], "b1")
+        make_batch_dir(env["mpq"], "b1")
         monkeypatch.setattr(
-            mpq_inspector,
-            "_run_mpqcli",
+            mpq_inspector.extract,
+            "run_mpqcli",
             lambda args: subprocess.CompletedProcess([], 0, "", ""),
         )
         resp = client.get(
@@ -234,9 +235,11 @@ class TestDbcEndpoints:
     def test_records_pagination(
         self, client: TestClient, env: dict[str, Path], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        _make_archive(env["mpq"], "b1")
+        make_batch_dir(env["mpq"], "b1")
         _write_manifest(env["mpq"], "b1", [{"path": "DBFilesClient/Mount.dbc", "kind": "dbc"}])
-        monkeypatch.setattr(mpq_inspector, "_run_mpqcli", _fake_extract_run(env, {"Mount.dbc"}))
+        monkeypatch.setattr(
+            mpq_inspector.extract, "run_mpqcli", _fake_extract_run(env, {"Mount.dbc"})
+        )
         resp = client.get(
             "/api/mpq/file/records",
             params={
@@ -255,9 +258,11 @@ class TestDbcEndpoints:
     def test_record_detail(
         self, client: TestClient, env: dict[str, Path], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        _make_archive(env["mpq"], "b1")
+        make_batch_dir(env["mpq"], "b1")
         _write_manifest(env["mpq"], "b1", [{"path": "DBFilesClient/Mount.dbc", "kind": "dbc"}])
-        monkeypatch.setattr(mpq_inspector, "_run_mpqcli", _fake_extract_run(env, {"Mount.dbc"}))
+        monkeypatch.setattr(
+            mpq_inspector.extract, "run_mpqcli", _fake_extract_run(env, {"Mount.dbc"})
+        )
         resp = client.get(
             "/api/mpq/file/record",
             params={
@@ -275,9 +280,11 @@ class TestDbcEndpoints:
     def test_record_not_found(
         self, client: TestClient, env: dict[str, Path], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        _make_archive(env["mpq"], "b1")
+        make_batch_dir(env["mpq"], "b1")
         _write_manifest(env["mpq"], "b1", [{"path": "DBFilesClient/Mount.dbc", "kind": "dbc"}])
-        monkeypatch.setattr(mpq_inspector, "_run_mpqcli", _fake_extract_run(env, {"Mount.dbc"}))
+        monkeypatch.setattr(
+            mpq_inspector.extract, "run_mpqcli", _fake_extract_run(env, {"Mount.dbc"})
+        )
         resp = client.get(
             "/api/mpq/file/record",
             params={

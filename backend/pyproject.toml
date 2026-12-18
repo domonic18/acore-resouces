@@ -33,6 +33,7 @@ dependencies = [
     "playwright>=1.61.0",
     "httpx>=0.28.1",
     "wow-dbc-tool",
+    "m2conv",
     "cryptography>=50.0.1",
     "pyjwt>=2.15.1",
     "bcrypt>=5.0.0",
@@ -46,6 +47,7 @@ dev = [
     "httpx>=0.27.0",
     "ruff>=0.4.0",
     "mypy>=1.9.0",
+    "import-linter>=2.0",
 ]
 
 [tool.ruff]
@@ -53,15 +55,49 @@ line-length = 100
 target-version = "py311"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "N", "W", "UP"]
-ignore = ["E501"]
+select = [
+    "E", "F", "I", "N", "W", "UP", "B", "C4", "SIM", "RET", "RSE", "ARG", "PTH",
+    "FURB", "G", "RUF", "PL", "C90", "D", "ANN", "EM", "TRY", "PERF", "PIE", "T20",
+]
+ignore = [
+    "RUF001", "RUF002", "RUF003",  # 中文字符串标点，项目级放行
+    "COM812", "ISC001",            # 与 ruff format 冲突
+    "D415",                        # 中文句号「。」
+    "D107",                        # 构造参数记在类 docstring 的 Args 中（Google 惯例）
+    "EM101", "EM102", "TRY003",    # 领域 *Error 类承载类别，消息允许 f-string
+    "ANN401",                      # 与 mypy 显式 Any 口径一致
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.isort]
+known-first-party = ["app", "m2conv", "wow_dbc_tool"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = [
+    "fastapi.Depends", "fastapi.Body", "fastapi.Query", "fastapi.Path", "fastapi.Header",
+    "typer.Option", "typer.Argument",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D", "ANN", "PLR2004", "SLF001", "ARG", "PLC0415", "C90", "PLR09"]  # fixture/stub 签名镜像生产代码；局部 import 隔离 monkeypatch；测试夹具按用例编排分支
+"app/cli/**" = ["PLR0913"]            # Typer 签名即 CLI 契约，永久
+"app/api/**" = ["PLR0913"]            # FastAPI 路由签名即 HTTP 查询参数契约，永久
 
 [tool.mypy]
 python_version = "3.11"
+mypy_path = "../tools"
 warn_return_any = true
 warn_unused_configs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+warn_unreachable = true
 disallow_untyped_defs = true
-disallow_any_generics = false
+disallow_any_generics = true
 
 [[tool.mypy.overrides]]
 module = ["yaml", "wow_dbc_tool", "wow_dbc_tool.*"]
@@ -81,6 +117,11 @@ omit = [
 ]
 
 [tool.coverage.report]
+# 覆盖率棘轮：只能上调（P5 补测后抬高），下调需用户裁定。
+# 基线按 CI 实测校准：CI 无 sources/ 与 DBC 源（58 个本地语料用例自动跳过），
+# 本地含语料实测高于此值属预期。
+fail_under = 74
+show_missing = true
 exclude_lines = [
     "pragma: no cover",
     "if TYPE_CHECKING:",
@@ -95,6 +136,7 @@ include = ["app*"]
 
 [tool.uv.sources]
 wow-dbc-tool = { path = "../tools/wow-dbc-tool", editable = true }
+m2conv = { path = "../tools/m2conv", editable = true }
 
 [dependency-groups]
 dev = [
@@ -109,3 +151,25 @@ dev = [
 # 入口点配置
 [project.scripts]
 acore-resources = "app.cli.main:app"
+
+[tool.importlinter]
+root_package = "app"
+
+[[tool.importlinter.contracts]]
+name = "分层：api > audit > patches > resources > 领域叶子 > 横切基础"
+type = "layers"
+layers = [
+    "app.api",
+    "app.audit",
+    "app.patches",
+    "app.resources",
+    "app.preview | app.dbc | app.wowhead | app.wago | app.ai | app.auth",
+    "app.models",
+    "app.db | app.schemas",
+    "app.core",
+]
+
+[[tool.importlinter.contracts]]
+name = "auth/ai/wowhead/wago 互不依赖"
+type = "independence"
+modules = ["app.auth", "app.ai", "app.wowhead", "app.wago"]

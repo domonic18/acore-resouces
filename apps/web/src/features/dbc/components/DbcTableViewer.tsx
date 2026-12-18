@@ -1,10 +1,6 @@
 import { Link } from "react-router-dom";
 import { cn } from "@/shared/utils";
-import type {
-  DbcAnnotation,
-  DbcFieldDef,
-  DbcRecordRow,
-} from "@/shared/types";
+import type { DbcAnnotation, DbcFieldDef, DbcRecordRow } from "@/shared/types";
 
 interface DbcTableViewerProps {
   fields: DbcFieldDef[];
@@ -36,16 +32,11 @@ export function DbcTableViewer({
   compareB,
   onCompareRecord,
 }: DbcTableViewerProps) {
-  const fieldType = (name: string) =>
-    fields.find((f) => f.name === name)?.type ?? "";
-  const annotationMap = new Map(
-    annotations.map((a) => [a.record_id, a.resources]),
-  );
+  const fieldType = (name: string) => fields.find((f) => f.name === name)?.type ?? "";
+  const annotationMap = new Map(annotations.map((a) => [a.record_id, a.resources]));
 
   const isHighlighted = (recordId: number) =>
-    compareMode
-      ? recordId === compareA || recordId === compareB
-      : recordId === selectedRecordId;
+    compareMode ? recordId === compareA || recordId === compareB : recordId === selectedRecordId;
 
   return (
     <div className="overflow-x-auto">

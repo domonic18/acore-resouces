@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { KeyRound } from "lucide-react";
 import { Dialog } from "@/shared/components/ui/Dialog";
 import { changeMyPassword } from "@/shared/auth";
+import { useAuth } from "@/features/auth/hooks/useAuth";
 
 interface ChangePasswordDialogProps {
   open: boolean;
@@ -11,6 +12,7 @@ interface ChangePasswordDialogProps {
 
 export function ChangePasswordDialog({ open, onClose }: ChangePasswordDialogProps) {
   const navigate = useNavigate();
+  const { signOut } = useAuth();
   const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -40,9 +42,10 @@ export function ChangePasswordDialog({ open, onClose }: ChangePasswordDialogProp
     setSubmitting(true);
     changeMyPassword(oldPassword, newPassword)
       .then(() => {
-        // 改密后旧令牌仍有效（JWT 无状态），重新登录换取新会话更稳妥
+        // 后端已吊销本账号全部令牌（含当前会话），只清本地状态后回登录页重新登录
         resetForm();
         onClose();
+        signOut({ remote: false });
         navigate("/login", { replace: true });
       })
       .catch((err: unknown) => {
@@ -52,10 +55,18 @@ export function ChangePasswordDialog({ open, onClose }: ChangePasswordDialogProp
   }
 
   return (
-    <Dialog open={open} onClose={handleClose} title="修改密码" subtitle="修改成功后需重新登录" size="sm">
+    <Dialog
+      open={open}
+      onClose={handleClose}
+      title="修改密码"
+      subtitle="修改成功后需重新登录"
+      size="sm"
+    >
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
-          <label className="form-label" htmlFor="old-password">旧密码</label>
+          <label className="form-label" htmlFor="old-password">
+            旧密码
+          </label>
           <input
             id="old-password"
             className="form-input"
@@ -68,7 +79,9 @@ export function ChangePasswordDialog({ open, onClose }: ChangePasswordDialogProp
           />
         </div>
         <div className="flex flex-col gap-1.5">
-          <label className="form-label" htmlFor="new-password">新密码</label>
+          <label className="form-label" htmlFor="new-password">
+            新密码
+          </label>
           <input
             id="new-password"
             className="form-input"
@@ -81,7 +94,9 @@ export function ChangePasswordDialog({ open, onClose }: ChangePasswordDialogProp
           />
         </div>
         <div className="flex flex-col gap-1.5">
-          <label className="form-label" htmlFor="confirm-password">确认新密码</label>
+          <label className="form-label" htmlFor="confirm-password">
+            确认新密码
+          </label>
           <input
             id="confirm-password"
             className="form-input"

@@ -15,22 +15,17 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+
+import app.patches.mount_builder as mpb
+from app.core.config import settings
+from app.patches.dbc_merge import RetiredRows
+from app.patches.mount_builder import _builder, _prune, _release, _reports, _sql
+from app.resources import changelog, store
+from app.schemas.resource import AddedStatus, DebugStatus, Mount
+from tests.factories import write_resource_job
+from tests.unit.test_patch_prune import _mount
 from wow_dbc_tool import DBCFile
 from wow_dbc_tool.schema.registry import SchemaRegistry
-
-import app.services.mount_patch_builder as mpb
-from app.core.config import settings
-from app.schemas.resource import AddedStatus, DebugStatus, Mount
-from app.services import (
-    changelog_writer,
-    dbc_merge,
-    patch_audit,
-    patch_exporter,
-    patch_publisher,
-    resource_store,
-)
-from app.services.mount_patch_builder import _builder, _prune, _release
-from tests.unit.test_patch_prune import _mount
 
 _TABLES = ("CreatureModelData.dbc", "CreatureDisplayInfo.dbc", "Spell.dbc", "Item.dbc")
 
@@ -87,15 +82,11 @@ def _snapshot(root: Path) -> dict[str, bytes]:
 
 def _fake_build_mpq(env: _Env):
     def _build(
-        contexts: list[mpb.JobContext],
-        sql_files: list[Path],
-        dry_run: bool = False,
-        resources: Any = None,
-        obfuscation: str = "none",
-        client_state: Any = None,
-        mode: str = "staging",
-        manifest_extra: dict[str, Any] | None = None,
+        request: mpb.MpqBuildRequest, *, dry_run: bool = False
     ) -> tuple[Path, dict[str, list[Path]], dict[str, Any]]:
+        contexts, sql_files = request.contexts, request.sql_files
+        mode, obfuscation = request.mode, request.obfuscation
+        manifest_extra, retired_auto = request.manifest_extra, request.retired_auto
         batch = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
         batch_dir = env.mpq_dir / batch
         batch_dir.mkdir(parents=True, exist_ok=True)
@@ -108,7 +99,9 @@ def _fake_build_mpq(env: _Env):
                 "sql_files": list(sql_files),
             }
         )
-        env.retired_seen = {table: sorted(dbc_merge.retired_ids(table)) for table in _TABLES}
+        env.retired_seen = {
+            table: sorted(RetiredRows.load(auto=retired_auto).for_table(table)) for table in _TABLES
+        }
         manifest = {
             "batch": batch,
             "mpq": "patch-mounts.mpq",
@@ -124,23 +117,6 @@ def _fake_build_mpq(env: _Env):
         return batch_dir / "patch-mounts.mpq", {ctx.job_id: [] for ctx in contexts}, manifest
 
     return _build
-
-
-def _write_job_json(job_dir: Path, resource: Mount) -> None:
-    job_dir.mkdir(parents=True, exist_ok=True)
-    (job_dir / "job.json").write_text(
-        json.dumps(
-            {
-                "job_id": job_dir.name,
-                "resource_type": resource.resource_type,
-                "resource_id": resource.id,
-                "resource_name": resource.official_db.name,
-                "status": "requested",
-            },
-            ensure_ascii=False,
-        ),
-        encoding="utf-8",
-    )
 
 
 @pytest.fixture
@@ -175,31 +151,31 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _Env:
         ),
     ]
     by_id = {mount.id: mount for mount in env.mounts}
-    monkeypatch.setattr(resource_store, "list_resources", lambda kind: list(env.mounts))
-    monkeypatch.setattr(resource_store, "load_resource", lambda kind, rid: by_id.get(rid))
-    monkeypatch.setattr(patch_exporter, "load_resource", lambda kind, rid: by_id.get(rid))
+    monkeypatch.setattr(store, "list_resources", lambda kind: list(env.mounts))
+    monkeypatch.setattr(store, "load_resource", lambda kind, rid: by_id.get(rid))
+    monkeypatch.setattr("app.patches.exporter.jobs.load_resource", lambda kind, rid: by_id.get(rid))
 
     monkeypatch.setattr(settings, "project_root", tmp_path)
+    monkeypatch.setattr(settings, "workspace_dir", tmp_path / "workspace")
     monkeypatch.setattr(settings, "patch_jobs_dir", env.jobs_dir)
+    monkeypatch.setattr(settings, "mpq_output_dir", env.mpq_dir)
+    monkeypatch.setattr(settings, "reports_dir", env.reports_dir)
     monkeypatch.setattr(settings, "acore_deploy_dir", tmp_path / "deploy")
     monkeypatch.setattr(settings, "dbc_retired_file", tmp_path / "none" / "dbc-retired.yaml")
-    monkeypatch.setattr(mpb, "WOW_DBC_DIR", env.dbc_dir)
-    monkeypatch.setattr(mpb, "SQL_LINK_DIR", env.sql_mounts.parent)
-    monkeypatch.setattr(mpb, "SQL_MOUNTS_DIR", env.sql_mounts)
-    monkeypatch.setattr(mpb, "MPQ_OUTPUT_DIR", env.mpq_dir)
-    monkeypatch.setattr(mpb, "REPORTS_DIR", env.reports_dir)
-    monkeypatch.setattr(mpb, "ensure_sql_symlink", lambda: None)
+    monkeypatch.setattr(settings, "wow_dbc_dir", env.dbc_dir)
+    monkeypatch.setattr(settings, "sql_updates_link_dir", env.sql_mounts.parent)
+    monkeypatch.setattr(settings, "sql_mounts_dir", env.sql_mounts)
+    monkeypatch.setattr(_release, "ensure_sql_symlink", lambda: None)
+    monkeypatch.setattr(_sql, "ensure_sql_symlink", lambda: None)
     monkeypatch.setattr(_prune, "get_client_state", _NoPublisherArchives)
-    monkeypatch.setattr(patch_audit, "REPORTS_DIR", env.reports_dir)
-    monkeypatch.setattr(patch_audit, "MPQ_OUTPUT_DIR", env.mpq_dir)
-    monkeypatch.setattr(patch_publisher, "DIST_DIR", env.dist_dir)
-    monkeypatch.setattr(_builder, "_prune_old_builds", env.pruned_batches.append)
+    monkeypatch.setattr(_builder, "prune_old_builds", env.pruned_batches.append)
+    monkeypatch.setattr(_release, "prune_old_builds", env.pruned_batches.append)
 
     def _fake_changelog(mpq_dir: Path, ctx: dict[str, Any]) -> str:
         (mpq_dir / "changelog.md").write_text("# changelog\n", encoding="utf-8")
         return "template"
 
-    monkeypatch.setattr(changelog_writer, "write_changelog", _fake_changelog)
+    monkeypatch.setattr(changelog, "write_changelog", _fake_changelog)
     fake_mpq = _fake_build_mpq(env)
     monkeypatch.setattr(_release, "build_mpq", fake_mpq)
     monkeypatch.setattr(_builder, "build_mpq", fake_mpq)
@@ -227,7 +203,7 @@ def test_release_dry_run_writes_plan_without_touching_anything(env: _Env) -> Non
     """dry-run 只落结构化计划：阵容、修剪、模块目录、SQL 比对，其余文件字节不变。"""
     before = _snapshot(env.root)
 
-    result = mpb.build_mount_patches(release=True, dry_run=True)
+    result = mpb.build_mount_patches(mpb.BuildOptions(release=True, dry_run=True))
 
     assert result["mode"] == "production" and result["dry_run"] is True
     assert result["jobs"] == ["mount_0001", "mount_0002"]
@@ -270,13 +246,15 @@ def test_release_preflight_blocks_on_lineup_shrink(env: _Env) -> None:
     )
 
     with pytest.raises(mpb.ReleasePreflightError) as exc_info:
-        mpb.build_mount_patches(release=True, dry_run=True)
+        mpb.build_mount_patches(mpb.BuildOptions(release=True, dry_run=True))
     assert exc_info.value.shrink == ["mount_0003"]
     assert "mount_0003" in str(exc_info.value)
     assert not env.reports_dir.exists()
     assert not env.jobs_dir.exists()
 
-    result = mpb.build_mount_patches(release=True, dry_run=True, accept_lineup_shrink=True)
+    result = mpb.build_mount_patches(
+        mpb.BuildOptions(release=True, dry_run=True, accept_lineup_shrink=True)
+    )
     plan = json.loads(Path(result["release_plan_path"]).read_text(encoding="utf-8"))
     assert plan["lineup_shrink"] == ["mount_0003"]
 
@@ -284,7 +262,7 @@ def test_release_preflight_blocks_on_lineup_shrink(env: _Env) -> None:
 def test_release_rebuilds_release_area_from_lineup(env: _Env) -> None:
     """实跑后：DBC 只剩阵容行且升序、模块目录 == 阵容、MPQ 为 production
     且缺省 basic 混淆、SQL 落模块。"""
-    result = mpb.build_mount_patches(release=True)
+    result = mpb.build_mount_patches(mpb.BuildOptions(release=True))
 
     assert result["mode"] == "production" and result["dry_run"] is False
     assert result["obfuscation"] == "basic"
@@ -327,12 +305,13 @@ def test_release_rebuilds_release_area_from_lineup(env: _Env) -> None:
     assert "-- Date:" not in text and "-- Job:" not in text
     assert not (env.jobs_dir / "mount_0001" / "sql").exists()
 
-    # MPQ 以 production 打包，自动退役集合在打包作用域内生效、退出后恢复
+    # MPQ 以 production 打包；退役集合随 retired_auto 显式传给打包（并写进 manifest 供
+    # publish 行保全校验），不设进程状态
     assert len(env.mpq_calls) == 1
     call = env.mpq_calls[0]
     assert call["mode"] == "production" and call["obfuscation"] == "basic"
     retired_auto = call["manifest_extra"]["retired_auto"]
-    # 作用域 = 本次删除 ∪ 源表本就没有的非阵容行（140004/80004/…），重跑发布不并回
+    # 退役 = 本次删除 ∪ 源表本就没有的非阵容行（140004/80004/…），重跑发布不并回
     assert retired_auto == {
         "CreatureModelData.dbc": [104003, 104004],
         "CreatureDisplayInfo.dbc": [140003, 140004],
@@ -341,13 +320,15 @@ def test_release_rebuilds_release_area_from_lineup(env: _Env) -> None:
     }
     assert call["manifest_extra"]["lineup_shrink"] == []
     assert set(env.retired_seen["CreatureModelData.dbc"]) >= {104003, 104004}
-    assert 104003 not in dbc_merge.retired_ids("CreatureModelData.dbc")
+    # 名单文件未被改动：不传 auto 的调用看不到这些行
+    assert 104003 not in RetiredRows.load().for_table("CreatureModelData.dbc")
     assert set(call["sql_files"]) == {add_sql, env.sql_mounts / "0002_beta" / "0002_mount_add.sql"}
 
     # 任务状态、报告与发布报告
     for job_id in ("mount_0001", "mount_0002"):
         job = json.loads((env.jobs_dir / job_id / "job.json").read_text(encoding="utf-8"))
         assert job["status"] == "generated"
+        assert job["summary"] == "处理 2 个坐骑"
     batch_dir = Path(result["mpq_path"]).parent
     assert (batch_dir / "manifest.json").is_file()
     assert (batch_dir / "changelog.md").is_file()
@@ -379,12 +360,12 @@ def test_release_conflict_aborts_before_touching_release_area(env: _Env) -> None
     dbc_before = _snapshot(env.dbc_dir)
     sql_before = _snapshot(env.sql_mounts)
 
-    with pytest.raises(mpb.DBCConflictError) as exc_info:
-        mpb.build_mount_patches(release=True, dry_run=True)
+    with pytest.raises(mpb.DbcConflictError) as exc_info:
+        mpb.build_mount_patches(mpb.BuildOptions(release=True, dry_run=True))
     assert exc_info.value.job_ids == ["mount_0002"]
     assert not env.reports_dir.exists()
-    with pytest.raises(mpb.DBCConflictError):
-        mpb.build_mount_patches(release=True)
+    with pytest.raises(mpb.DbcConflictError):
+        mpb.build_mount_patches(mpb.BuildOptions(release=True))
     assert _snapshot(env.dbc_dir) == dbc_before
     assert _snapshot(env.sql_mounts) == sql_before
     assert env.mpq_calls == []
@@ -392,8 +373,8 @@ def test_release_conflict_aborts_before_touching_release_area(env: _Env) -> None
 
 def test_release_second_run_is_stable(env: _Env) -> None:
     """发布区已是阵容纯函数时再跑一次：零修剪、SQL 全 unchanged、模块目录不再变动。"""
-    mpb.build_mount_patches(release=True)
-    result = mpb.build_mount_patches(release=True)
+    mpb.build_mount_patches(mpb.BuildOptions(release=True))
+    result = mpb.build_mount_patches(mpb.BuildOptions(release=True))
 
     report = json.loads(Path(result["release_report_path"]).read_text(encoding="utf-8"))
     assert report["dbc"]["pruned"] == {}
@@ -410,9 +391,9 @@ def test_release_second_run_is_stable(env: _Env) -> None:
 def test_debug_build_keeps_sql_in_job_dir_and_marks_staging(env: _Env) -> None:
     """调试构建：SQL 只写任务目录 sql/，批次 mode=staging，不碰模块目录与非阵容行。"""
     for mount in env.mounts[:2]:
-        _write_job_json(env.jobs_dir / f"mount_{mount.id:04d}", mount)
+        write_resource_job(env.jobs_dir / f"mount_{mount.id:04d}", mount)
 
-    result = mpb.build_mount_patches(job_ids=["mount_0001", "mount_0002"])
+    result = mpb.build_mount_patches(mpb.BuildOptions(job_ids=["mount_0001", "mount_0002"]))
 
     assert result["mode"] == "staging"
     assert result["obfuscation"] == "none"
@@ -432,7 +413,18 @@ def test_debug_build_keeps_sql_in_job_dir_and_marks_staging(env: _Env) -> None:
     assert (env.jobs_dir / "mount_0001" / "job.json").is_file()
 
 
+def test_job_summary_uses_resource_type_label() -> None:
+    """摘要文案按 job 的资源类型区分，宠物 job 不再写成坐骑。"""
+    from types import SimpleNamespace
+
+    mount = SimpleNamespace(resource=SimpleNamespace(resource_type="mount"))
+    pet = SimpleNamespace(resource=SimpleNamespace(resource_type="pet"))
+    assert _reports._contexts_summary([mount, mount]) == "处理 2 个坐骑"
+    assert _reports._contexts_summary([pet]) == "处理 1 个小宠物"
+    assert _reports._contexts_summary([mount, pet]) == "处理 2 个资源（坐骑 1、小宠物 1）"
+
+
 def test_build_rejects_unknown_obfuscation_level(env: _Env) -> None:
     """混淆等级只认 none/basic——非法值不能静默当成不混淆放过去。"""
     with pytest.raises(mpb.MountPatchBuilderError, match="混淆等级"):
-        mpb.build_mount_patches(release=True, obfuscation="encrypted")
+        mpb.build_mount_patches(mpb.BuildOptions(release=True, obfuscation="encrypted"))

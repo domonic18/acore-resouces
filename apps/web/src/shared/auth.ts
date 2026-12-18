@@ -1,9 +1,5 @@
 import { apiFetch, apiGetJson } from "@/shared/api";
-import {
-  clearAccessToken,
-  getAccessToken,
-  setAccessToken,
-} from "@/shared/token";
+import { clearAccessToken, getAccessToken, setAccessToken } from "@/shared/token";
 
 export interface AuthUser {
   account_id: number;
@@ -43,10 +39,7 @@ export interface AccountCreateInput {
 
 export { clearAccessToken, getAccessToken, setAccessToken };
 
-export async function login(
-  username: string,
-  password: string,
-): Promise<LoginResponse> {
+export async function login(username: string, password: string): Promise<LoginResponse> {
   const response = await apiFetch("/api/auth/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -57,6 +50,11 @@ export async function login(
 
 export async function fetchMe(): Promise<AuthUser> {
   return apiGetJson<AuthUser>("/api/auth/me");
+}
+
+/** 登出：后端吊销该账号全部令牌（含其他设备）。失败不阻断本地登出，由调用方清令牌。 */
+export async function logout(): Promise<void> {
+  await apiFetch("/api/auth/logout", { method: "POST" });
 }
 
 export async function listAccounts(search = "", limit = 50): Promise<LocalAccount[]> {
@@ -113,10 +111,7 @@ export async function deleteAccount(accountId: number): Promise<void> {
   await apiFetch(`/api/auth/accounts/${accountId}`, { method: "DELETE" });
 }
 
-export async function changeMyPassword(
-  oldPassword: string,
-  newPassword: string,
-): Promise<void> {
+export async function changeMyPassword(oldPassword: string, newPassword: string): Promise<void> {
   await apiFetch("/api/auth/me/password", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },

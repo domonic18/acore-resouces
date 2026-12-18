@@ -7,10 +7,11 @@ from pathlib import Path
 
 import pytest
 
+from app.core import paths
 from app.core.config import settings
-from app.services.client_state import MPQCLI, ArchiveRole, ClientState
-from app.services.mount_patch_builder._baseline import stage_patch5_baseline
-from app.services.mount_patch_builder._errors import MountPatchBuilderError
+from app.patches.client_state import ArchiveRole, ClientState
+from app.patches.errors import MountPatchBuilderError
+from app.patches.mount_builder._baseline import stage_patch5_baseline
 
 
 def _make_baseline_mpq(tmp_path: Path) -> Path:
@@ -22,7 +23,15 @@ def _make_baseline_mpq(tmp_path: Path) -> Path:
     (src / "Interface" / "icons" / "inv_x.blp").write_bytes(b"blp")
     mpq = tmp_path / "patch-zhCN-5.mpq"
     subprocess.run(
-        [str(MPQCLI), "create", str(src), "--output", str(mpq), "--game", "wow-wotlk"],
+        [
+            str(paths.mpqcli_path()),
+            "create",
+            str(src),
+            "--output",
+            str(mpq),
+            "--game",
+            "wow-wotlk",
+        ],
         check=True,
         capture_output=True,
     )

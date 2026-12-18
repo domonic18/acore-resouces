@@ -1,0 +1,68 @@
+/* ---------- 响应式 ---------- */
+
+@media (max-width: 680px) {
+  .dist-wow {
+    padding: 1.4rem 1rem 1.8rem;
+  }
+
+  .dist-wow .patch-card {
+    grid-template-columns: auto 1fr;
+    gap: 0.9rem;
+  }
+
+  .dist-wow .patch-actions {
+    grid-column: 1 / -1;
+    flex-direction: row;
+  }
+
+  .dist-wow .patch-actions > * {
+    flex: 1;
+  }
+
+  .dist-wow .patch-medal {
+    width: 62px;
+    height: 62px;
+  }
+
+  .dist-wow .medal-number {
+    font-size: 1.2rem;
+  }
+
+  .dist-wow .history-row {
+    grid-template-columns: 2.4rem 1fr;
+    row-gap: 0.3rem;
+  }
+
+  .dist-wow .hist-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+
+  .dist-wow .page-title {
+    font-size: 1.55rem;
+  }
+
+  .dist-wow .changelog-dialog {
+    padding: 1.3rem 1.1rem 1.4rem;
+  }
+
+  .dist-wow .md-body {
+    font-size: 0.95rem;
+  }
+
+  .dist-wow .md-body code {
+    word-break: break-all;
+  }
+
+  .dist-wow .md5-chip {
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  .dist-wow .md5-chip code {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

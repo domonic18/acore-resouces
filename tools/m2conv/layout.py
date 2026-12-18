@@ -1,7 +1,10 @@
-"""M2 v264 (WotLK 3.3.5a) binary layout constants and low-level readers.
+"""M2 v264（WotLK 3.3.5a）二进制布局常量与底层读取函数。
 
-All offsets/strides validated against the live mount corpus (612 files, 2026-12-10).
+全部偏移/步长均用实机坐骑语料（612 个文件，2026-12-10）验证过。
 """
+
+from __future__ import annotations
+
 import struct
 
 M2_MAGIC = 0x3032444D  # 'MD20' little-endian
@@ -13,8 +16,11 @@ M2_VERSION_WOTLK = 264
 # "No entry" sentinel: empty M2Array slot, unused lookup slot, track globalSeq.
 NONE = 0xFFFF
 
+
 # Header table fields: (count_offset, ofs_offset). All counts/offsets are u32 pairs.
 class Header:
+    """MD20 头部各表的 (count_offset, ofs_offset) 字段偏移；所有 count/offset 均为 u32 对。"""
+
     NAME = 0x08
     GLOBAL_FLAGS = 0x10
     GLOBAL_SEQUENCES = 0x14
@@ -55,7 +61,9 @@ class Header:
 
 # Record strides (bytes)
 STRIDE_VERTEX = 48  # pos 3f + weights 4B + bone_idx 4B + normal 3f + uv1 2f + uv2 2f
-STRIDE_BONE = 88  # key i32 + flags u32 + parent i16 + submesh u16 + crc u32 + 3x track(20B) + pivot 3f
+STRIDE_BONE = (
+    88  # key i32 + flags u32 + parent i16 + submesh u16 + crc u32 + 3x track(20B) + pivot 3f
+)
 STRIDE_ATTACHMENT = 40  # id u32 + bone u16 + unk u16 + pos 3f + animate_attached track 20B
 STRIDE_MATERIAL = 4  # flags u16 + blending_mode u16
 STRIDE_TEXTURE = 16  # type i32 + flags i32 + filename M2Array
@@ -79,6 +87,17 @@ ATT_UNKNOWN = 0x06
 ATT_POS = 0x08
 ATT_ANIMATE_TRACK = 0x14  # 20 bytes, copied verbatim on write-back
 
+# Animation sequence record (64B) internal offsets
+ANIM_ID = 0x00  # u16
+ANIM_VARIATION = 0x02  # u16
+ANIM_LENGTH = 0x04  # u32, milliseconds
+ANIM_MOVING_SPEED = 0x08  # f32
+ANIM_FLAGS = 0x0C  # u32
+
+# Sequence flags: the client reads external <stem><id:04d>-<variation:02d>.anim
+# when none of bits 0x10/0x20/0x100 are set.
+SEQUENCE_EXTERNAL_ANIM_MASK = 0x130
+
 # Skin file header offsets (00.skin)
 SKIN_VERTICES = 0x04
 SKIN_INDICES = 0x0C
@@ -98,36 +117,59 @@ STRIDE_BATCH = 24
 STRIDE_TRACK = 20
 
 
-def u16(data, off):
-    return struct.unpack_from("<H", data, off)[0]
+def u16(data: bytes | bytearray, off: int) -> int:
+    """读取 u16。"""
+    return int(struct.unpack_from("<H", data, off)[0])
 
 
-def i16(data, off):
-    return struct.unpack_from("<h", data, off)[0]
+def i16(data: bytes | bytearray, off: int) -> int:
+    """读取 i16。"""
+    return int(struct.unpack_from("<h", data, off)[0])
 
 
-def u32(data, off):
-    return struct.unpack_from("<I", data, off)[0]
+def u32(data: bytes | bytearray, off: int) -> int:
+    """读取 u32。"""
+    return int(struct.unpack_from("<I", data, off)[0])
 
 
-def i32(data, off):
-    return struct.unpack_from("<i", data, off)[0]
+def i32(data: bytes | bytearray, off: int) -> int:
+    """读取 i32。"""
+    return int(struct.unpack_from("<i", data, off)[0])
 
 
-def f32(data, off):
-    return struct.unpack_from("<f", data, off)[0]
+def f32(data: bytes | bytearray, off: int) -> float:
+    """读取 f32。"""
+    return float(struct.unpack_from("<f", data, off)[0])
 
 
-def f32x3(data, off):
-    return struct.unpack_from("<3f", data, off)
+def f32x3(data: bytes | bytearray, off: int) -> tuple[float, float, float]:
+    """读取 3 个 f32（三维向量）。"""
+    x, y, z = struct.unpack_from("<3f", data, off)
+    return float(x), float(y), float(z)
 
 
-def arr(data, off):
-    """Read an M2Array field: (count, offset) u32 pair."""
+def arr(data: bytes | bytearray, off: int) -> tuple[int, int]:
+    """读取 M2Array 字段：(count, offset) 的 u32 对。"""
     return u32(data, off), u32(data, off + 4)
 
 
-def read_nulstr(data, off, count):
-    """Read a NUL-terminated string stored with explicit byte count."""
-    raw = data[off:off + count]
+def sequence_record(data: bytes | bytearray, base: int) -> tuple[int, int, int, float, int]:
+    """解码一条动画序列记录：(id, variation, length_ms, moving_speed, flags)。"""
+    return (
+        u16(data, base + ANIM_ID),
+        u16(data, base + ANIM_VARIATION),
+        u32(data, base + ANIM_LENGTH),
+        f32(data, base + ANIM_MOVING_SPEED),
+        u32(data, base + ANIM_FLAGS),
+    )
+
+
+def is_external_sequence(flags: int) -> bool:
+    """客户端是否从外部 .anim 文件加载该序列的轨道数据。"""
+    return flags & SEQUENCE_EXTERNAL_ANIM_MASK == 0
+
+
+def read_nulstr(data: bytes | bytearray, off: int, count: int) -> str:
+    """读取一个带显式字节数的 NUL 结尾字符串。"""
+    raw = data[off : off + count]
     return raw.split(b"\x00", 1)[0].decode("utf-8", "replace")

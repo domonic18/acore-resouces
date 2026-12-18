@@ -1,0 +1,13 @@
+{
+  "files": {
+    "apps/web/src/features/resources/components/resource-detail/CreatureDisplayInfoSection.tsx": 331,
+    "apps/web/src/features/resources/lib/resourceList.ts": 339,
+    "apps/web/src/features/settings/components/AiConfigCard.tsx": 307,
+    "backend/app/patches/mount_builder/_release.py": 364,
+    "backend/app/patches/mount_builder/_sql.py": 363,
+    "backend/app/patches/workspace_cleaner.py": 391,
+    "backend/app/preview/m2_reader.py": 405,
+    "backend/app/resources/asset_closure.py": 458,
+    "backend/app/resources/validation.py": 454
+  }
+}

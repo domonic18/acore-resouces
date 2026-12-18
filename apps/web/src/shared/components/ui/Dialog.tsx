@@ -52,7 +52,7 @@ export function Dialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-4"
       onClick={onClose}
       role="presentation"
     >
@@ -61,7 +61,7 @@ export function Dialog({
         aria-modal="true"
         aria-label={title}
         className={cn(
-          "flex max-h-[90vh] w-full flex-col overflow-hidden rounded-lg border border-border bg-bg-elevated shadow-xl",
+          "flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-lg border border-border bg-bg-elevated shadow-xl",
           SIZE_CLASS[size],
         )}
         onClick={(event) => event.stopPropagation()}
@@ -69,9 +69,7 @@ export function Dialog({
         <header className="flex items-start justify-between gap-4 border-b border-border px-4 py-3">
           <div className="min-w-0">
             <h2 className="text-sm font-semibold text-text-primary">{title}</h2>
-            {subtitle && (
-              <div className="mt-0.5 text-xs text-text-tertiary">{subtitle}</div>
-            )}
+            {subtitle && <div className="mt-0.5 text-xs text-text-tertiary">{subtitle}</div>}
           </div>
           <button
             type="button"
@@ -83,9 +81,7 @@ export function Dialog({
           </button>
         </header>
         <div className="flex-1 overflow-auto p-4">{children}</div>
-        {footer && (
-          <footer className="border-t border-border px-4 py-3">{footer}</footer>
-        )}
+        {footer && <footer className="border-t border-border px-4 py-3">{footer}</footer>}
       </div>
     </div>
   );
