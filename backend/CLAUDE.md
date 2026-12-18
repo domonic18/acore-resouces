@@ -88,8 +88,8 @@ def resolve_texture_files(
 - `auth/`：`service.py`（自建账号）、`throttle.py`（登录限流）、`security.py`（JWT 中间件）。
 - `ai/`：`service.py`（LLM 配置）。
 - `wowhead/`：`wowhead/`（包：`browser.py` / `urls.py` / `extractors.py` / `mount.py` / `pet.py` / `npc.py`）、`jobs.py`；`wago/`：`client.py`、`models.py`。
-- `api/`：薄路由；`get_db` / `get_current_user` / `require_admin` 一律经 `api/deps.py` 再导出，路由禁止直接 import `app.db`。
-- `cli/`：Typer 命令（`patch/` 为子包：`lifecycle.py` export/build/publish、`release.py` lineup/status/db-apply、`jobs.py`、`workspace.py`）；`db/`、`models/`、`schemas/`：会话、ORM、Pydantic 模型。
+- `api/`：薄路由；`get_db` / `get_current_user` / `require_admin` 一律经 `api/deps.py` 再导出，路由禁止直接 import `app.db`。所有 JSON 路由必须声明 `response_model`（响应模型在 `app/schemas/` 按域分文件），禁止返回 `dict[str, Any]`。
+- `cli/`：Typer 命令（`patch/` 为子包：`lifecycle.py` export/build/publish、`release.py` lineup/status/db-apply、`jobs.py`、`workspace.py`；`openapi.py` 导出契约）；`db/`、`models/`、`schemas/`：会话、ORM、Pydantic 模型（按域分文件，`schemas/` 同时承载全部路由的 `response_model` 响应契约）。
 - 分层依赖单向（`api > audit > patches > resources > 领域叶子 > 基础`），由 `uv run lint-imports` 守卫，全貌见根目录 `docs/arch/07` §1.2。
 
 ### 数据存储分层
@@ -119,6 +119,9 @@ uv run uvicorn app.main:app --reload --port 8000
 
 # 运行 CLI
 uv run python -m app.cli resource list --type mount
+
+# 导出 OpenAPI 契约（响应模型变更后必跑并提交 backend/openapi.json，CI 检查漂移）
+uv run python -m app.cli openapi export --out openapi.json
 
 # 运行测试
 uv run pytest

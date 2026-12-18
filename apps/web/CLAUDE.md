@@ -32,7 +32,8 @@ apps/web/src/
 │   └── mpq/              # MPQ 查看器
 ├── shared/
 │   ├── components/ui/    # 通用原语（Dialog / Badge / LogoIcon）
-│   ├── types.ts          # 后端模型的 TS 镜像（手工维护）
+│   ├── api-schema.d.ts   # OpenAPI 生成的 TS 类型（生成物，勿手改，eslint/prettier 忽略）
+│   ├── types.ts          # 生成类型的语义别名薄映射（Serialized<T> 还原必选字段）
 │   ├── api.ts            # fetch 封装
 │   └── utils.ts          # cn / uniqueFiles
 ├── components/           # 跨 feature 的通用组件（badges / form / table / cards）
@@ -49,6 +50,7 @@ npm run build        # tsc && vite build
 npm run type-check   # tsc --noEmit
 npm run lint         # eslint（9 flat config：eslint.config.js），--max-warnings 0
 npm run format       # prettier --write（.prettierrc：printWidth 100）
+npm run gen:api      # 由 ../../backend/openapi.json 重生成 src/shared/api-schema.d.ts（契约变更后必跑）
 ```
 
 > **没有 `npm run test`**——前端尚未引入 vitest，UI 行为依赖人工与桌面端实测。
@@ -69,9 +71,14 @@ npm run format       # prettier --write（.prettierrc：printWidth 100）
 ### 类型安全
 
 - 所有 props、state、API 响应使用 TypeScript 类型，优先 `interface`。
-- **不使用 `any`**（ESLint `no-explicit-any: error` 强制）。后端模型在
-  `src/shared/types.ts` 手工镜像，字段名保持后端的 snake_case
-  （如 `common_value`），不要在前端改成 camelCase。
+- **不使用 `any`**（ESLint `no-explicit-any: error` 强制）。后端契约类型链：
+  `backend/openapi.json` → `npm run gen:api` → `src/shared/api-schema.d.ts`（生成物，提交仓库，
+  勿手改）→ `src/shared/types.ts` 只做语义别名，**禁止手写后端字段**；响应类型经
+  `Serialized<T>` 还原 FastAPI 全量序列化语义（`response_model_exclude_unset` 路由与
+  `extra="allow"` 模型除外）。字段名保持后端的 snake_case（如 `common_value`），
+  不要在前端改成 camelCase。
+- `src/shared/resource-schema.ts` 的 zod 输出类型显式标注为生成类型的子集
+  （`z.ZodType<ResourceWire>`），后端字段改名/改型时类型检查即报错。
 - tsconfig 开启 `noUncheckedIndexedAccess`：下标读取是 `T | undefined`。
   `src/lib/m2/*` 统一用 `src/lib/m2/access.ts` 的 `atOrThrow`（已做边界检查的
   普通数组，越界即数据损坏）或 `typedAt`（TypedArray 回落 NaN，由既有的
