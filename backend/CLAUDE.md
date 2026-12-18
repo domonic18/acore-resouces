@@ -112,9 +112,11 @@ uv run pytest -xvs tests/unit/test_validators.py
 # 类型检查
 uv run mypy app/
 
-# 代码格式化
-uv run ruff check --fix app/
-uv run ruff format app/
+# 代码质量（与 CI 同口径）
+uv run ruff check app tests
+uv run ruff format --check app tests
+uv run ruff check --fix app tests
+uv run ruff format app tests
 
 # 添加依赖
 uv add <package>
@@ -211,6 +213,7 @@ uv add --group dev <package>
 
 1. **类型安全**：`uv run mypy app/`
 2. **测试**：`uv run pytest`
-3. **代码质量**：`uv run ruff check --fix app/` + `uv run ruff format app/`
-4. **验证**：API 端点的输入验证和错误处理
-5. **文档**：确保代码注释和文档字符串保持最新
+3. **代码质量**：`uv run ruff check --fix app tests` + `uv run ruff format app tests`
+4. **文件大小棘轮**：仓库根 `python scripts/check_file_sizes.py`（见 `docs/arch/07` §三）
+5. **验证**：API 端点的输入验证和错误处理
+6. **文档**：确保代码注释和文档字符串保持最新
