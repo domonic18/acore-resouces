@@ -9,10 +9,10 @@ from typing import Any
 
 import pytest
 
+from app.ai.service import EffectiveAiConfig
 from app.core.config import settings
+from app.resources import changelog
 from app.schemas.resource import DropInfo, Mount, OfficialDbInfo
-from app.services import changelog_writer
-from app.services.ai_config_service import EffectiveAiConfig
 
 
 def _mount_ctx(
@@ -70,7 +70,7 @@ def test_build_context_collects_materials(env: Path) -> None:
     sql = env / "data/sql/mounts/0146_Hippogryph2/0146_mount_add.sql"
     ctx_obj = _mount_ctx(drop=DropInfo(instance="旋云之巅", boss="阿尔泰鲁斯", rate=0.05))
 
-    ctx = changelog_writer.build_context([ctx_obj], [sql], _manifest(), _report(env))
+    ctx = changelog.build_context([ctx_obj], [sql], _manifest(), _report(env))
 
     assert ctx["batch"] == "20260908_023938"
     assert ctx["mount_count"] == 1
@@ -85,9 +85,9 @@ def test_build_context_collects_materials(env: Path) -> None:
 
 def test_render_template_two_sections(env: Path) -> None:
     sql = env / "data/sql/mounts/0146_Hippogryph2/0146_mount_add.sql"
-    ctx = changelog_writer.build_context([_mount_ctx()], [sql], _manifest(), _report(env))
+    ctx = changelog.build_context([_mount_ctx()], [sql], _manifest(), _report(env))
 
-    text = changelog_writer.render_template(ctx)
+    text = changelog.render_template(ctx)
 
     assert "## 玩家公告" in text
     assert "## 维护摘要" in text
@@ -100,13 +100,11 @@ def test_render_template_two_sections(env: Path) -> None:
 
 
 def test_write_changelog_template_fallback(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(changelog_writer, "load_effective_config", lambda: None)
-    ctx = changelog_writer.build_context(
-        [_mount_ctx()], [], _manifest(), _report(env, all_passed=False)
-    )
+    monkeypatch.setattr(changelog, "load_effective_config", lambda: None)
+    ctx = changelog.build_context([_mount_ctx()], [], _manifest(), _report(env, all_passed=False))
     out = env / "batch"
 
-    source = changelog_writer.write_changelog(out, ctx)
+    source = changelog.write_changelog(out, ctx)
 
     assert source == "template"
     content = (out / "changelog.md").read_text(encoding="utf-8")
@@ -116,14 +114,14 @@ def test_write_changelog_template_fallback(env: Path, monkeypatch: pytest.Monkey
 
 def test_write_changelog_ai_success(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
-        changelog_writer,
+        changelog,
         "load_effective_config",
         lambda: EffectiveAiConfig(base_url="https://x", api_key="sk", model="m", enabled=True),
     )
-    monkeypatch.setattr(changelog_writer, "generate_ai", lambda ctx, cfg: "# AI 公告\n\n内容")
-    ctx = changelog_writer.build_context([_mount_ctx()], [], _manifest(), _report(env))
+    monkeypatch.setattr(changelog, "generate_ai", lambda ctx, cfg: "# AI 公告\n\n内容")
+    ctx = changelog.build_context([_mount_ctx()], [], _manifest(), _report(env))
 
-    source = changelog_writer.write_changelog(env / "batch", ctx)
+    source = changelog.write_changelog(env / "batch", ctx)
 
     assert source == "ai"
     assert (env / "batch" / "changelog.md").read_text(encoding="utf-8") == "# AI 公告\n\n内容"
@@ -145,7 +143,7 @@ def test_generate_ai_uses_configured_params(monkeypatch: pytest.MonkeyPatch) -> 
         captured["max_tokens"] = max_tokens
         return "ok"
 
-    monkeypatch.setattr(changelog_writer, "chat_completions", _fake_chat)
+    monkeypatch.setattr(changelog, "chat_completions", _fake_chat)
     cfg = EffectiveAiConfig(
         base_url="https://x",
         api_key="sk",
@@ -154,14 +152,14 @@ def test_generate_ai_uses_configured_params(monkeypatch: pytest.MonkeyPatch) -> 
         max_tokens=8000,
         enabled=True,
     )
-    changelog_writer.generate_ai({"batch": "b"}, cfg)
+    changelog.generate_ai({"batch": "b"}, cfg)
     assert captured["timeout"] == 300.0
     assert captured["max_tokens"] == 8000
 
 
 def test_write_changelog_ai_failure_falls_back(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
-        changelog_writer,
+        changelog,
         "load_effective_config",
         lambda: EffectiveAiConfig(base_url="https://x", api_key="sk", model="m", enabled=True),
     )
@@ -169,10 +167,10 @@ def test_write_changelog_ai_failure_falls_back(env: Path, monkeypatch: pytest.Mo
     def _boom(ctx: dict[str, Any], cfg: EffectiveAiConfig) -> str:
         raise RuntimeError("endpoint down")
 
-    monkeypatch.setattr(changelog_writer, "generate_ai", _boom)
-    ctx = changelog_writer.build_context([_mount_ctx()], [], _manifest(), _report(env))
+    monkeypatch.setattr(changelog, "generate_ai", _boom)
+    ctx = changelog.build_context([_mount_ctx()], [], _manifest(), _report(env))
 
-    source = changelog_writer.write_changelog(env / "batch", ctx)
+    source = changelog.write_changelog(env / "batch", ctx)
 
     assert source == "template"
     content = (env / "batch" / "changelog.md").read_text(encoding="utf-8")

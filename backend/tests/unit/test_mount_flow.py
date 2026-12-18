@@ -7,9 +7,9 @@ from typing import Any
 
 import pytest
 
+from app.resources import mount_flow
 from app.schemas.flow import FLOW_STEP_IDS
 from app.schemas.resource import AddedStatus, DebugStatus, Mount
-from app.services import mount_flow
 
 
 def _mount(

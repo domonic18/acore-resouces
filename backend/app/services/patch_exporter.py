@@ -18,7 +18,18 @@ from pathlib import Path
 from typing import Any
 
 from app.core.config import settings
+from app.dbc.registry import (
+    CREATURE_DISPLAY_INFO,
+    CREATURE_MODEL_DATA,
+    ITEM,
+    SPELL,
+    VEHICLE,
+    VEHICLE_SEAT,
+)
 from app.preview.asset_resolver import resolve_resource_assets
+from app.preview.texture_variations import TEXTURE_VARIATION_DBC_FIELDS, TEXTURE_VARIATION_FIELDS
+from app.resources.asset_closure import compute_closure
+from app.resources.store import load_resource
 from app.schemas.patch import (
     DBCPlan,
     DBCPlanFile,
@@ -29,20 +40,8 @@ from app.schemas.patch import (
 )
 from app.schemas.resource import Mount, Resource
 from app.schemas.vehicle import OFFICIAL_MULTI_SEAT_VEHICLE_IDS
-from app.services.asset_closure import compute_closure
-from app.services.dbc_registry import (
-    CREATURE_DISPLAY_INFO,
-    CREATURE_MODEL_DATA,
-    ITEM,
-    SPELL,
-    TEXTURE_VARIATION_DBC_FIELDS,
-    TEXTURE_VARIATION_FIELDS,
-    VEHICLE,
-    VEHICLE_SEAT,
-)
 from app.services.patch_reports import find_batch_for_job
 from app.services.patch_store import is_job_id, normalize_job_status, read_job, write_job
-from app.services.resource_store import load_resource
 
 # 掉落来源（DropInfo.source）→ AzerothCore 掉落表；新增来源必须在此登记，不再 else 兜底
 LOOT_TABLE_BY_SOURCE: dict[str, str] = {

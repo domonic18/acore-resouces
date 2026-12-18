@@ -13,8 +13,8 @@ import pytest
 import yaml
 
 from app.core.config import settings
-from app.services import resource_repository as repo
-from app.services.resource_store import _update_registry
+from app.resources import repository as repo
+from app.resources.store import _update_registry
 
 
 @pytest.fixture()

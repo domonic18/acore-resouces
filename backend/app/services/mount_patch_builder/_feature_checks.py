@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.core.paths import wow_dbc_dir
 from app.schemas.resource import Mount
 from app.schemas.vehicle import (
     OFFICIAL_AUCTIONEER_NPCS,
@@ -20,7 +21,6 @@ from app.schemas.vehicle import (
 
 from ._checks import ValidationResult, find_sql_record
 from ._dbc import record_by_id
-from ._paths import wow_dbc_dir
 
 # Spell.dbc 效果 / 光环编号；与 patch_exporter 注入模板（WATER_WALK_EFFECT_FIELDS /
 # SWIM_SPEED_EFFECT_FIELDS）一致

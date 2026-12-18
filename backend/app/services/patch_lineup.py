@@ -16,7 +16,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from app.core import paths
 from app.core.config import settings
+from app.dbc.reader import load_dbc_record_ids
+from app.resources import store
 from app.schemas.patch import BatchMode
 from app.schemas.resource import (
     ADDED_STATUS_LABELS,
@@ -24,8 +27,7 @@ from app.schemas.resource import (
     DebugStatus,
     Resource,
 )
-from app.services import patch_db_applier, patch_paths, patch_store, resource_store
-from app.services.dbc_reader import load_dbc_record_ids
+from app.services import patch_db_applier, patch_store
 from app.services.patch_exporter import build_dbc_plan
 from wow_dbc_tool import DBCFile
 
@@ -36,11 +38,7 @@ RELEASE_RESOURCE_TYPES: tuple[str, ...] = ("mount",)
 def load_release_resources(resource_types: Sequence[str] | None = None) -> list[Resource]:
     """读取发布范围内的全部资源 YAML（按类型名过滤，不按模型类写死）。"""
     types = tuple(resource_types) if resource_types is not None else RELEASE_RESOURCE_TYPES
-    return [
-        resource
-        for resource_type in types
-        for resource in resource_store.list_resources(resource_type)
-    ]
+    return [resource for resource_type in types for resource in store.list_resources(resource_type)]
 
 
 def lineup_job_id(resource: Resource) -> str:
@@ -84,7 +82,7 @@ def derive_lineup(resources: Sequence[Resource] | None = None) -> LineupSnapshot
     """按 YAML 状态推导发布阵容（资源类型无关，范围由加载处的类型列表决定）。
 
     Args:
-        resources: 资源列表；缺省时从 resource_store 读取 ``RELEASE_RESOURCE_TYPES``。
+        resources: 资源列表；缺省时从 `app.resources.store` 读取 ``RELEASE_RESOURCE_TYPES``。
 
     Returns:
         阵容快照（在阵容 / 不在阵容及原因）。
@@ -119,9 +117,7 @@ def batch_obfuscation(batch_dir: Path) -> str | None:
 
 def _published_batches(dist_dir: Path) -> list[Path]:
     return [
-        d
-        for d in patch_paths.batch_dirs(dist_dir)
-        if patch_paths.batch_has_mpq(d, patch_paths.PUBLISHED_PATCH_GLOB)
+        d for d in paths.batch_dirs(dist_dir) if paths.batch_has_mpq(d, paths.PUBLISHED_PATCH_GLOB)
     ]
 
 
@@ -135,7 +131,7 @@ def current_dist_jobs(dist_dir: Path | None = None) -> frozenset[str]:
 
     dist-superseded 里的归档批次不算现役。
     """
-    root = dist_dir if dist_dir is not None else patch_paths.dist_dir()
+    root = dist_dir if dist_dir is not None else paths.dist_dir()
     jobs: set[str] = set()
     for batch_dir in _published_batches(root):
         jobs |= batch_job_ids(batch_dir)
@@ -151,7 +147,7 @@ def compute_lineup_shrink(
 
 def _batches_containing(job_id: str, root: Path) -> list[dict[str, Any]]:
     found: list[dict[str, Any]] = []
-    for batch_dir in patch_paths.batch_dirs(root):
+    for batch_dir in paths.batch_dirs(root):
         manifest = patch_store.load_batch_manifest(batch_dir)
         if job_id in manifest.job_ids:
             found.append({"batch_id": batch_dir.name, "mode": manifest.mode})
@@ -229,7 +225,7 @@ def collect_mount_status(resource_id: int, *, resource_type: str = "mount") -> d
     Raises:
         LookupError: 资源不存在。
     """
-    resource = resource_store.load_resource(resource_type, resource_id)
+    resource = store.load_resource(resource_type, resource_id)
     if resource is None:
         raise LookupError(f"未找到 {resource_type} ID={resource_id}")
     job_id = lineup_job_id(resource)
@@ -244,8 +240,8 @@ def collect_mount_status(resource_id: int, *, resource_type: str = "mount") -> d
         "stage_label": resource.stage_label,
         "in_lineup": resource.in_lineup,
         "job": {"status": patch_store.normalize_job_status(job.get("status"))} if job else None,
-        "staging_batches": _batches_containing(job_id, patch_paths.mpq_dir()),
-        "production_batches": _batches_containing(job_id, patch_paths.dist_dir()),
+        "staging_batches": _batches_containing(job_id, paths.mpq_dir()),
+        "production_batches": _batches_containing(job_id, paths.dist_dir()),
         "in_production_batch": job_id in current_dist_jobs(),
         "test_db": _test_db_item_state(resource.db.item_template.entry),
         "dbc_rows": _dbc_row_state(resource),

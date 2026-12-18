@@ -23,7 +23,6 @@ generate_sql / is_custom_item / job_item_entry / update_job_records /
 validate_job / write_validation_report；构建入口 build_mount_patches。
 
 包结构：
-- `_paths`           路径常量（MPQ_FILENAME 等共用常量在 app.services.patch_paths）
 - `_logging`         构建进度日志与回调注册
 - `_context`         job 发现 / 通用 IO 助手（JobContext 在 app.services.patch_context）
 - `_dbc`             DBC 计划汇总、冲突检查与源 DBC 编辑
@@ -41,8 +40,9 @@ validate_job / write_validation_report；构建入口 build_mount_patches。
 from __future__ import annotations
 
 from app.core.json_io import load_json, save_json
-from app.services.dbc_reader import load_dbc_record_ids
-from app.services.dbc_registry import REQUIRED_DBC_FILES
+from app.core.paths import sql_link_dir, sql_mounts_dir, wow_dbc_dir
+from app.dbc.reader import load_dbc_record_ids
+from app.dbc.registry import REQUIRED_DBC_FILES
 from app.services.patch_context import JobContext
 from app.services.patch_errors import (
     DBCConflictError,
@@ -68,7 +68,6 @@ from ._dbc import (
     record_by_id,
 )
 from ._mpq import build_mpq
-from ._paths import sql_link_dir, sql_mounts_dir, wow_dbc_dir
 from ._reports import clear_plans, dump_plans, update_job_records, write_validation_report
 from ._sql import (
     CUSTOM_ITEM_MIN_ENTRY,

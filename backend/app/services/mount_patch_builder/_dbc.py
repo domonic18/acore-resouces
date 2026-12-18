@@ -1,6 +1,6 @@
 """DBC 计划汇总、冲突检查与源 DBC 编辑。
 
-schema 注册与只读 ID 集合加载在 ``app.services.dbc_reader``（包加载即完成）。
+schema 注册与只读 ID 集合加载在 ``app.dbc.reader``（包加载即完成）。
 """
 
 from __future__ import annotations
@@ -8,16 +8,15 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, cast
 
+from app.core.paths import wow_dbc_dir
+from app.dbc.reader import load_dbc_record_ids
+from app.dbc.registry import DBC_TABLES
 from app.schemas.patch import DBCPlan
 from app.services.dbc_merge import sort_records_by_id
-from app.services.dbc_reader import load_dbc_record_ids
-from app.services.dbc_registry import DBC_TABLES
 from app.services.patch_context import JobContext
 from app.services.patch_errors import MountPatchBuilderError
 from wow_dbc_tool import DBCFile
 from wow_dbc_tool.core.dbc_record import DBCRecord
-
-from ._paths import wow_dbc_dir
 
 
 def _normalize_field_value(key: str, value: Any) -> str:
@@ -57,7 +56,7 @@ def collect_dbc_operations(
             dbc_file = plan_file.dbc_file
             if dbc_file not in DBC_TABLES:
                 raise MountPatchBuilderError(
-                    f"DBC 计划引用了未登记的表 {dbc_file}：请先在 dbc_registry 登记"
+                    f"DBC 计划引用了未登记的表 {dbc_file}：请先在 app.dbc.registry 登记"
                 )
             grouped.setdefault(dbc_file, [])
             for op in plan_file.operations:

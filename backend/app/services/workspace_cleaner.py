@@ -31,11 +31,12 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from app.core import paths
 from app.core.config import settings
+from app.core.path_display import project_abs, project_rel
 from app.schemas.patch import PatchJobStatus
-from app.services import patch_lineup, patch_paths, patch_store
+from app.services import patch_lineup, patch_store
 from app.services.patch_publisher import SUPERSEDED_RETAIN, is_batch_published
-from app.services.path_display import project_abs, project_rel
 
 logger = logging.getLogger(__name__)
 
@@ -86,8 +87,8 @@ def _is_production_batch(batch_dir: Path) -> bool:
     """
     candidates = (
         batch_dir,
-        patch_paths.mpq_dir() / batch_dir.name,
-        patch_paths.dist_dir() / batch_dir.name,
+        paths.mpq_dir() / batch_dir.name,
+        paths.dist_dir() / batch_dir.name,
     )
     return any(patch_lineup.batch_mode(candidate) == "production" for candidate in candidates)
 
@@ -102,8 +103,8 @@ def _protected_latest(keep_latest: int) -> set[str]:
         return set()
     pending = [
         d
-        for d in patch_paths.batch_dirs(patch_paths.mpq_dir())
-        if not is_batch_published(d, patch_paths.dist_dir()) and not _is_production_batch(d)
+        for d in paths.batch_dirs(paths.mpq_dir())
+        if not is_batch_published(d, paths.dist_dir()) and not _is_production_batch(d)
     ]
     return {d.name for d in pending[-keep_latest:]}
 
@@ -114,7 +115,7 @@ def _archived_report_guard() -> dict[str, bool]:
     归档相关的删除只由 ``patch clean`` 按留存数执行。构建收尾修剪若把
     回滚保留批次的报告当「未发布批次」删掉，回滚点就失去校验依据。
     """
-    return {d.name: True for d in patch_paths.batch_dirs(patch_paths.dist_superseded_dir())}
+    return {d.name: True for d in paths.batch_dirs(paths.dist_superseded_dir())}
 
 
 def _job_status(job_dir: Path) -> PatchJobStatus | None:
@@ -129,7 +130,7 @@ def _jobs_in_batches(batch_names: set[str]) -> set[str]:
     """mpq/ 下给定批次 manifest 声明的 job id 并集。"""
     jobs: set[str] = set()
     for name in batch_names:
-        jobs |= patch_lineup.batch_job_ids(patch_paths.mpq_dir() / name)
+        jobs |= patch_lineup.batch_job_ids(paths.mpq_dir() / name)
     return jobs
 
 
@@ -154,7 +155,7 @@ def _batch_skip_reason(
     """未归档批次的跳过原因；None 表示可清理。"""
     if _is_production_batch(batch_dir):
         return PRODUCTION_REASON
-    if not include_published and is_batch_published(batch_dir, patch_paths.dist_dir()):
+    if not include_published and is_batch_published(batch_dir, paths.dist_dir()):
         return "已发布批次"
     if not _expired(batch_dir, older_than_cutoff):
         return "未到期"
@@ -186,7 +187,7 @@ def _collect_batch_targets(
     for batch_dir in sorted(parent.iterdir()):
         if not batch_dir.is_dir():
             continue
-        if not patch_paths.is_batch_name(batch_dir.name):
+        if not paths.is_batch_name(batch_dir.name):
             skipped.append({"path": project_rel(batch_dir), "reason": "非批次目录"})
             continue
         if batch_dir.name in protected:
@@ -220,9 +221,7 @@ def _superseded_targets(
     targets: list[dict[str, Any]] = []
     skipped: list[dict[str, Any]] = []
     retention: dict[str, bool] = {}
-    for index, batch_dir in enumerate(
-        patch_paths.batch_dirs(patch_paths.dist_superseded_dir(), reverse=True)
-    ):
+    for index, batch_dir in enumerate(paths.batch_dirs(paths.dist_superseded_dir(), reverse=True)):
         kept = index < retain
         retention[batch_dir.name] = kept
         if kept:
@@ -338,8 +337,8 @@ def clean_workspace(
 
     # 3) 批次产物与报告（最新未发布批次受保护，已发布批次默认跳过）
     for parent, superseded in (
-        (patch_paths.reports_dir(), retention),
-        (patch_paths.mpq_dir(), None),
+        (paths.reports_dir(), retention),
+        (paths.mpq_dir(), None),
     ):
         batch_targets, batch_skipped = _collect_batch_targets(
             parent, cutoff, include_published, protected, superseded=superseded
@@ -380,8 +379,8 @@ def prune_build_batches(
     guard = _archived_report_guard()
     targets: list[dict[str, Any]] = []
     for parent, superseded in (
-        (patch_paths.reports_dir(), guard),
-        (patch_paths.mpq_dir(), None),
+        (paths.reports_dir(), guard),
+        (paths.mpq_dir(), None),
     ):
         batch_targets, _ = _collect_batch_targets(
             parent, None, False, protected, superseded=superseded

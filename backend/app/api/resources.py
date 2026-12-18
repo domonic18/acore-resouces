@@ -7,17 +7,14 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException, Query
 
 from app.preview.asset_resolver import resolve_resource_assets
-from app.schemas.flow import ResourceFlowState, ResourceRelationshipReport
-from app.schemas.resource import AddedStatus, DebugStatus, Resource
-from app.schemas.resource_update import IconUpdateRequest, ResourceUpdateRequest
-from app.services.mount_flow import get_mount_flow_state
-from app.services.resource_store import list_resources, load_resource, save_resource
-from app.services.resource_update import (
+from app.resources.mount_flow import get_mount_flow_state
+from app.resources.store import list_resources, load_resource, save_resource
+from app.resources.update import (
     DuplicateResourceIdError,
     ResourceNotFoundError,
     update_resource_fields,
 )
-from app.services.resource_validation import (
+from app.resources.validation import (
     build_duplicate_issue_map,
     check_duplicate_resource_ids,
     check_resource_relationships,
@@ -26,6 +23,9 @@ from app.services.resource_validation import (
     relationship_checks_to_out,
     resource_key,
 )
+from app.schemas.flow import ResourceFlowState, ResourceRelationshipReport
+from app.schemas.resource import AddedStatus, DebugStatus, Resource
+from app.schemas.resource_update import IconUpdateRequest, ResourceUpdateRequest
 
 router = APIRouter(prefix="/api/resources", tags=["resources"])
 

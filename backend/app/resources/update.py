@@ -9,12 +9,12 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.resources.store import list_resources, load_resource, save_resource
+from app.resources.validation import check_duplicate_resource_ids
 from app.schemas.dbc import CreatureDisplayInfo, CreatureModelData, Item, Spell
 from app.schemas.resource import AddedStatus, DebugStatus, Resource
 from app.schemas.resource_update import ResourceUpdateRequest
 from app.schemas.sql import CreatureTemplate, ItemTemplate
-from app.services.resource_store import list_resources, load_resource, save_resource
-from app.services.resource_validation import check_duplicate_resource_ids
 
 
 class ResourceNotFoundError(Exception):

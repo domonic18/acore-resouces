@@ -11,9 +11,9 @@ import yaml
 from pydantic import ValidationError
 
 from app.core.config import settings
+from app.dbc import query
 from app.schemas.resource import AddedStatus, DebugStatus, DropInfo, Mount
 from app.schemas.vehicle import VehicleAccessory, VehicleConfig
-from app.services import dbc_query
 from app.services import mount_patch_builder as mpb
 from app.services.mount_patch_builder import _feature_checks, _sql, _validation
 from app.services.patch_exporter import (
@@ -975,7 +975,7 @@ def _make_job_context(
 ) -> mpb.JobContext:
     """构造测试用 patch job 目录并现场构建 JobContext。"""
     _write_job_json(job_dir, resource)
-    monkeypatch.setattr("app.services.resource_store.load_resource", lambda t, i: resource)
+    monkeypatch.setattr("app.resources.store.load_resource", lambda t, i: resource)
     return mpb.build_job_context(job_dir)
 
 
@@ -1266,7 +1266,7 @@ def test_build_job_context_reads_latest_values(
     assert mpb.job_item_entry(ctx1) == 91000
 
     sample_mount.db.item_template.entry = 91999
-    monkeypatch.setattr("app.services.resource_store.load_resource", lambda t, i: sample_mount)
+    monkeypatch.setattr("app.resources.store.load_resource", lambda t, i: sample_mount)
     ctx2 = mpb.build_job_context(job_dir)
     assert mpb.job_item_entry(ctx2) == 91999
 
@@ -1279,7 +1279,7 @@ def test_build_job_context_missing_resource_raises(
     """job.json 引用的资源不存在时抛出 MountPatchBuilderError。"""
     job_dir = tmp_path / "patch-jobs" / "mount_0003"
     _write_job_json(job_dir, sample_mount)
-    monkeypatch.setattr("app.services.resource_store.load_resource", lambda t, i: None)
+    monkeypatch.setattr("app.resources.store.load_resource", lambda t, i: None)
 
     with pytest.raises(mpb.MountPatchBuilderError):
         mpb.build_job_context(job_dir)
@@ -1910,15 +1910,15 @@ def test_validate_job_accessory_untagged_warns(
 def test_next_free_id_vehicle() -> None:
     """next_free_id 跳过 DBC 已占用 ID 与 YAML 预留 ID。"""
     # 312 被官方占用，结果必须大于 312
-    free = dbc_query.next_free_id("Vehicle", 312)
+    free = query.next_free_id("Vehicle", 312)
     assert free > 312
     # 明显空闲的起点直接返回
-    assert dbc_query.next_free_id("Vehicle", 999999) == 999999
+    assert query.next_free_id("Vehicle", 999999) == 999999
     # reserved 合并占用
-    assert dbc_query.next_free_id("Vehicle", 999999, reserved={999999, 1000000}) == 1000001
+    assert query.next_free_id("Vehicle", 999999, reserved={999999, 1000000}) == 1000001
     # 缺文件报错
     with pytest.raises(FileNotFoundError):
-        dbc_query.next_free_id("NoSuchFile", 1)
+        query.next_free_id("NoSuchFile", 1)
 
 
 @_requires_dbc_source

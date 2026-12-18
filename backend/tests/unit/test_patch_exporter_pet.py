@@ -204,7 +204,7 @@ def test_generate_sql_writes_to_pet_subdir(
 
     job_dir = tmp_path / "patch-jobs" / "pet_0001"
     _write_pet_job_json(job_dir, sample_pet)
-    monkeypatch.setattr("app.services.resource_store.load_resource", lambda t, i: sample_pet)
+    monkeypatch.setattr("app.resources.store.load_resource", lambda t, i: sample_pet)
     ctx = mpb.build_job_context(job_dir)
 
     result = mpb.generate_sql(ctx)

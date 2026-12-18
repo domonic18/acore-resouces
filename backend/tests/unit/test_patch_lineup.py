@@ -109,9 +109,9 @@ def test_batch_mode_reads_manifest_and_defaults_none(tmp_path: Path) -> None:
 
 
 def test_collect_mount_status_layers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from app.services import resource_store
+    from app.resources import store
 
-    monkeypatch.setattr(resource_store, "load_resource", lambda _t, _i: _mount(7, item_entry=90007))
+    monkeypatch.setattr(store, "load_resource", lambda _t, _i: _mount(7, item_entry=90007))
     monkeypatch.setattr(settings, "patch_jobs_dir", tmp_path / "jobs")
     monkeypatch.setattr(settings, "workspace_dir", tmp_path)
     monkeypatch.setattr(settings, "mpq_output_dir", tmp_path / "mpq")
@@ -148,9 +148,9 @@ def test_collect_mount_status_layers(tmp_path: Path, monkeypatch: pytest.MonkeyP
 
 
 def test_collect_mount_status_rejects_unknown(monkeypatch: pytest.MonkeyPatch) -> None:
-    from app.services import resource_store
+    from app.resources import store
 
-    monkeypatch.setattr(resource_store, "load_resource", lambda _t, _i: None)
+    monkeypatch.setattr(store, "load_resource", lambda _t, _i: None)
     with pytest.raises(LookupError):
         patch_lineup.collect_mount_status(9999)
 

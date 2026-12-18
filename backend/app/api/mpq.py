@@ -6,7 +6,8 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app.services import dbc_reader, mpq_inspector, mpq_obfuscator
+from app.dbc import reader
+from app.services import mpq_inspector, mpq_obfuscator
 
 router = APIRouter(prefix="/api/mpq", tags=["mpq"])
 
@@ -116,7 +117,7 @@ def query_mpq_dbc_records_endpoint(
     """分页查询档案内 DBC 文件的记录（复用 dbc_reader，无来源标注）。"""
     try:
         target = mpq_inspector.extract_file(archive, path)
-        return dbc_reader.query_records(
+        return reader.query_records(
             target.name,
             page=page,
             page_size=page_size,
@@ -133,11 +134,11 @@ def query_mpq_dbc_records_endpoint(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except mpq_inspector.MpqInspectionError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except dbc_reader.DbcFileNotFoundError as exc:
+    except reader.DbcFileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-    except dbc_reader.DbcUnreadableError as exc:
+    except reader.DbcUnreadableError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except dbc_reader.DbcInvalidQueryError as exc:
+    except reader.DbcInvalidQueryError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
@@ -150,7 +151,7 @@ def get_mpq_dbc_record_endpoint(
     """查询单条 DBC 记录全字段详情（复用 dbc_reader，无来源标注）。"""
     try:
         target = mpq_inspector.extract_file(archive, path)
-        result = dbc_reader.get_record(target.name, record_id, base_dir=target.parent)
+        result = reader.get_record(target.name, record_id, base_dir=target.parent)
     except mpq_inspector.MpqArchiveNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except mpq_inspector.MpqFileNotFoundError as exc:
@@ -159,9 +160,9 @@ def get_mpq_dbc_record_endpoint(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except mpq_inspector.MpqInspectionError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except dbc_reader.DbcFileNotFoundError as exc:
+    except reader.DbcFileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-    except dbc_reader.DbcUnreadableError as exc:
+    except reader.DbcUnreadableError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     if result is None:
         raise HTTPException(status_code=404, detail=f"记录不存在：{path} #{record_id}")

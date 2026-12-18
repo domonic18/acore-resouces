@@ -11,7 +11,7 @@ from urllib.parse import unquote
 
 import httpx
 
-from app.services.wago_tools.models import WagoBuildInfo, WagoFileInfo
+from app.wago.models import WagoBuildInfo, WagoFileInfo
 
 logger = logging.getLogger(__name__)
 

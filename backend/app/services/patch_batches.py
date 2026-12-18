@@ -12,8 +12,10 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+from app.core import paths
 from app.core.config import settings
 from app.core.json_io import load_json
+from app.core.paths import MPQ_FILENAME
 from app.schemas.patch import (
     BatchMode,
     PatchBatch,
@@ -21,9 +23,8 @@ from app.schemas.patch import (
     PatchBatchJobAudit,
     PatchJobStatus,
 )
-from app.services import patch_paths, patch_store
+from app.services import patch_store
 from app.services.patch_lineup import batch_mode
-from app.services.patch_paths import MPQ_FILENAME
 from app.services.patch_reports import find_batch_for_job
 
 PENDING_BATCH_ID = "pending"
@@ -53,7 +54,7 @@ def _batch_key(job: dict[str, Any]) -> str:
 def _batch_created_at(key: str, jobs: list[dict[str, Any]]) -> str | None:
     """批次创建时间：优先 mpq manifest.json 的 generated_at，回退 job 时间戳最大值。"""
     if key != PENDING_BATCH_ID:
-        generated = patch_store.load_batch_manifest(patch_paths.mpq_dir() / key).generated_at
+        generated = patch_store.load_batch_manifest(paths.mpq_dir() / key).generated_at
         if generated:
             return generated
     stamps = [
@@ -80,7 +81,7 @@ def _batch_mode(key: str) -> BatchMode | None:
 
     分层上线前的历史批次无 mode → None（按 staging 对待）。
     """
-    for root in (patch_paths.mpq_dir(), patch_paths.dist_dir()):
+    for root in (paths.mpq_dir(), paths.dist_dir()):
         mode = batch_mode(root / key)
         if mode is not None:
             return mode
@@ -116,7 +117,7 @@ def _batch_output(key: str, jobs: list[dict[str, Any]]) -> dict[str, Any]:
         output["audit"] = None
         return output
 
-    mpq_dir = patch_paths.mpq_dir() / key
+    mpq_dir = paths.mpq_dir() / key
     output["mpq"] = str(mpq_dir / MPQ_FILENAME)
     output["manifest"] = str(mpq_dir / "manifest.json")
     output["changelog"] = str(mpq_dir / "changelog.md")
@@ -128,7 +129,7 @@ def _job_audit_summaries(key: str, jobs: list[dict[str, Any]]) -> dict[str, Patc
     """按批次审计报告（每批次一次文件读）生成 per-job 文件/表级摘要。"""
     if key == PENDING_BATCH_ID:
         return {}
-    report_path = patch_paths.reports_dir() / key / "audit-report.json"
+    report_path = paths.reports_dir() / key / "audit-report.json"
     if not report_path.exists():
         return {}
     try:

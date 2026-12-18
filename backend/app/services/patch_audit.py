@@ -12,11 +12,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from app.core import paths
 from app.core.json_io import load_json, save_json
-from app.services import patch_paths, patch_store
+from app.core.path_display import project_abs
+from app.core.paths import MPQ_FILENAME
+from app.services import patch_store
 from app.services.patch_context import JobContext
-from app.services.patch_paths import MPQ_FILENAME
-from app.services.path_display import project_abs
 
 
 def _diff_against_previous(manifest: dict[str, Any], batch: str) -> dict[str, list[str]] | None:
@@ -27,7 +28,7 @@ def _diff_against_previous(manifest: dict[str, Any], batch: str) -> dict[str, li
     """
     candidates = [
         d
-        for d in patch_paths.batch_dirs(patch_paths.mpq_dir())
+        for d in paths.batch_dirs(paths.mpq_dir())
         if d.name < batch and (d / "manifest.json").exists()
     ]
     if not candidates:
@@ -69,7 +70,7 @@ def write_audit_report(
     Returns:
         审计报告路径。
     """
-    report_path = patch_paths.reports_dir() / batch / "audit-report.json"
+    report_path = paths.reports_dir() / batch / "audit-report.json"
     if dry_run:
         return report_path
 
@@ -109,9 +110,9 @@ def load_audit_by_batch(batch: str) -> dict[str, Any]:
     Raises:
         FileNotFoundError: 批次不存在或无审计报告。
     """
-    if not patch_paths.is_batch_name(batch):
+    if not paths.is_batch_name(batch):
         raise FileNotFoundError(f"批次 {batch} 无审计报告")
-    report_path = patch_paths.reports_dir() / batch / "audit-report.json"
+    report_path = paths.reports_dir() / batch / "audit-report.json"
     if not report_path.exists():
         raise FileNotFoundError(f"批次 {batch} 无审计报告")
     return load_json(report_path)

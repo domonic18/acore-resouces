@@ -11,7 +11,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from app.services import wowhead_jobs
+from app.wowhead import jobs
 
 router = APIRouter(prefix="/api/wowhead", tags=["wowhead"])
 
@@ -20,14 +20,14 @@ class WowheadSearchRequest(BaseModel):
     """Wowhead 查询请求。"""
 
     query: str = Field(..., min_length=1, max_length=100, description="中文或英文名称")
-    kind: wowhead_jobs.QueryKind = "mount"
+    kind: jobs.QueryKind = "mount"
 
 
 class WowheadSearchAccepted(BaseModel):
     """已受理的查询任务。"""
 
     query_id: str
-    status: wowhead_jobs.QueryStatus
+    status: jobs.QueryStatus
     started_at: str
 
 
@@ -37,7 +37,7 @@ class WowheadSearchStatus(BaseModel):
     query_id: str
     kind: str
     query: str
-    status: wowhead_jobs.QueryStatus
+    status: jobs.QueryStatus
     result: dict[str, Any] | None = None
     error: str | None = None
     started_at: str
@@ -51,7 +51,7 @@ def submit_search(body: WowheadSearchRequest) -> WowheadSearchAccepted:
 
     查询在后台线程执行，用 GET /api/wowhead/search/{query_id} 轮询结果。
     """
-    job = wowhead_jobs.submit(body.kind, body.query)
+    job = jobs.submit(body.kind, body.query)
     return WowheadSearchAccepted(
         query_id=job.query_id,
         status=job.status,
@@ -62,7 +62,7 @@ def submit_search(body: WowheadSearchRequest) -> WowheadSearchAccepted:
 @router.get("/search/{query_id}", response_model=WowheadSearchStatus)
 def get_search(query_id: str) -> WowheadSearchStatus:
     """查询 Wowhead 异步任务的状态与结果。"""
-    job = wowhead_jobs.get(query_id)
+    job = jobs.get(query_id)
     if job is None:
         raise HTTPException(404, f"查询任务 {query_id} 不存在或已过期")
     return WowheadSearchStatus(**job.to_dict())

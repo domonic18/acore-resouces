@@ -365,7 +365,7 @@ uv run --project backend python -m app.cli resource validate --type mount
 或在 Python 中：
 
 ```python
-from app.services.resource_store import load_resource, save_resource
+from app.resources.store import load_resource, save_resource
 
 resource = load_resource("mount", 3)
 resource.official_db.name = "新名称"

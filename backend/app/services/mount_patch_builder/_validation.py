@@ -9,6 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from app.core.paths import wow_dbc_dir
 from app.schemas.resource import Mount, Resource
 from app.services.patch_context import JobContext
 from app.services.patch_exporter import scan_zero_ref_warnings
@@ -27,7 +28,6 @@ from ._feature_checks import (
     check_spell_feature_effects,
     check_vehicle_consistency,
 )
-from ._paths import wow_dbc_dir
 
 
 def validate_job(ctx: JobContext, mpq_assets: list[Path]) -> JobValidation:

@@ -291,7 +291,7 @@
 | `Vehicle.dbc.ID` | 90000+ | 自建多人骑乘载具（官方 312/315 除外） |
 
 **所有自建 ID 必须在资源 YAML 中显式声明**，并由
-`check_duplicate_resource_ids()`（`backend/app/services/resource_validation.py`）
+`check_duplicate_resource_ids()`（`backend/app/resources/validation.py`）
 做全局查重——重复会在预检阶段（流程第 5 步）直接报出来。
 
 `Vehicle.dbc` 的空闲号段可以用 `GET /api/dbc/{file}/next-free-id` 探测，

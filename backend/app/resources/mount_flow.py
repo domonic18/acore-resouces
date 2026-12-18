@@ -9,13 +9,13 @@
 
 from __future__ import annotations
 
+from app.resources.validation import compute_required_fields
 from app.schemas.flow import FLOW_STEP_IDS, FlowStepState, ResourceFlowState
 from app.schemas.patch import MountPatchPreview, PatchJobManifest
 from app.schemas.resource import ADDED_STATUS_LABELS, DEBUG_STATUS_LABELS, AddedStatus, Mount
 from app.services.mount_preview import build_patch_preview
 from app.services.patch_exporter import get_patch_job
 from app.services.patch_reports import load_validation_report_by_job
-from app.services.resource_validation import compute_required_fields
 
 # 「无官方数据」的豁免标签：补全步骤可显式跳过。
 NO_OFFICIAL_DATA_TAG = "no_official_data"

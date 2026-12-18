@@ -9,11 +9,12 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from app.core import paths
+from app.core.path_display import project_abs, project_rel
 from app.schemas.patch import ArtifactEntry, JobArtifactsOut
-from app.services import patch_paths, patch_store
+from app.services import patch_store
 from app.services.patch_batches import list_patch_batches
 from app.services.patch_reports import find_batch_for_job
-from app.services.path_display import project_abs, project_rel
 
 # 批次目录内随包分发的说明文件
 BATCH_META_FILES: tuple[tuple[str, str], ...] = (
@@ -55,7 +56,7 @@ def load_job_artifacts(job_id: str) -> JobArtifactsOut:
     entries.extend(_report_entries(output))
     if batch:
         for name, label in BATCH_META_FILES:
-            candidate = patch_paths.mpq_dir() / batch / name
+            candidate = paths.mpq_dir() / batch / name
             entries.append(_file_entry("batch_meta", label, project_rel(candidate)))
 
     return JobArtifactsOut(job_id=job_id, batch=batch, entries=entries)
@@ -152,14 +153,14 @@ def _batch_of(mpq_path: Any) -> str | None:
     if not mpq_path:
         return None
     name = Path(str(mpq_path)).parent.name
-    return name if patch_paths.is_batch_name(name) else None
+    return name if paths.is_batch_name(name) else None
 
 
 def _published_mpq(batch: str) -> str | None:
     """查找该批次已发布的补丁包（发布后构建侧目录会被清理）。"""
-    dist_dir = patch_paths.dist_dir() / batch
+    dist_dir = paths.dist_dir() / batch
     if not dist_dir.exists():
         return None
-    for mpq in sorted(dist_dir.glob(patch_paths.PUBLISHED_PATCH_GLOB)):
+    for mpq in sorted(dist_dir.glob(paths.PUBLISHED_PATCH_GLOB)):
         return project_rel(mpq)
     return None

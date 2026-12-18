@@ -18,8 +18,8 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from app.core import paths
 from app.core.config import settings
-from app.services import patch_paths
 from app.services.client_state import MPQCLI_TIMEOUT
 from app.services.patch_errors import MountPatchBuilderError
 
@@ -48,7 +48,7 @@ def stage_patch5_baseline(staging: Path) -> dict[str, Any]:
     try:
         subprocess.run(
             [
-                str(patch_paths.mpqcli_path()),
+                str(paths.mpqcli_path()),
                 "extract",
                 str(mpq),
                 "--output",

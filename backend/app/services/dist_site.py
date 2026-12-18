@@ -12,7 +12,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-from app.services import patch_paths
+from app.core import paths
 from app.services.patch_store import PatchStoreError, load_batch_manifest
 
 # PATCH-able 元数据字段（changelog 真相源是 changelog.md 文件）
@@ -47,7 +47,7 @@ def _batch_meta(batch_dir: Path) -> dict[str, Any]:
         "md5": data.get("patch_md5"),
         "sha256": data.get("patch_sha256"),
     }
-    mpq = next(batch_dir.glob(patch_paths.PUBLISHED_PATCH_GLOB), None)
+    mpq = next(batch_dir.glob(paths.PUBLISHED_PATCH_GLOB), None)
     meta["has_mpq"] = mpq is not None
     meta["has_changelog"] = (batch_dir / "changelog.md").is_file()
     return meta
@@ -65,7 +65,7 @@ def _is_listed(batch_dir: Path) -> bool:
 def list_batches(listed_only: bool = True) -> list[dict[str, Any]]:
     """列出 dist 下全部批次摘要（按批次名升序）。"""
     items: list[dict[str, Any]] = []
-    for batch_dir in patch_paths.batch_dirs(patch_paths.dist_dir()):
+    for batch_dir in paths.batch_dirs(paths.dist_dir()):
         meta = _batch_meta(batch_dir)
         if listed_only and not _is_listed(batch_dir):
             continue
@@ -76,7 +76,7 @@ def list_batches(listed_only: bool = True) -> list[dict[str, Any]]:
 def list_admin_batches() -> dict[str, Any]:
     """Admin 视角批次清单：全部批次 + 孤儿目录（无合法批次名）。"""
     batches = list_batches(listed_only=False)
-    dist_dir = patch_paths.dist_dir()
+    dist_dir = paths.dist_dir()
     if not dist_dir.exists():
         return {"batches": batches, "orphans": []}
     known = {b["batch"] for b in batches}
@@ -95,7 +95,7 @@ def get_batch(batch: str) -> dict[str, Any]:
         BatchNotFoundError: 批次名非法或目录不存在。
     """
     _validate_batch_name(batch)
-    batch_dir = patch_paths.dist_dir() / batch
+    batch_dir = paths.dist_dir() / batch
     if not batch_dir.is_dir():
         raise BatchNotFoundError(f"批次 {batch} 不存在")
     return _batch_meta(batch_dir)
@@ -108,7 +108,7 @@ def read_changelog(batch: str) -> str:
         BatchNotFoundError: 批次不存在或没有 changelog。
     """
     _validate_batch_name(batch)
-    path = patch_paths.dist_dir() / batch / "changelog.md"
+    path = paths.dist_dir() / batch / "changelog.md"
     if not path.is_file():
         raise BatchNotFoundError(f"批次 {batch} 没有 changelog")
     return path.read_text(encoding="utf-8")
@@ -132,7 +132,7 @@ def update_batch_meta(batch: str, updates: dict[str, Any]) -> dict[str, Any]:
     if not updates:
         raise DistSiteError("没有要更新的字段")
 
-    batch_dir = patch_paths.dist_dir() / batch
+    batch_dir = paths.dist_dir() / batch
     if "changelog" in updates:
         changelog_path = batch_dir / "changelog.md"
         changelog_path.write_text(str(updates["changelog"]), encoding="utf-8")
@@ -161,7 +161,7 @@ def delete_batch(batch: str) -> dict[str, Any]:
         {batch, existed, freed_bytes}。
     """
     _validate_batch_name(batch)
-    batch_dir = patch_paths.dist_dir() / batch
+    batch_dir = paths.dist_dir() / batch
     if not batch_dir.is_dir():
         return {"batch": batch, "existed": False, "freed_bytes": 0}
     freed = sum(f.stat().st_size for f in batch_dir.rglob("*") if f.is_file())
@@ -182,7 +182,7 @@ def build_dist_tree() -> dict[str, Any]:
         "meta": None,
         "children": [],
     }
-    dist_dir = patch_paths.dist_dir()
+    dist_dir = paths.dist_dir()
 
     for meta in list_batches(listed_only=True):
         batch = str(meta["batch"])
@@ -236,7 +236,7 @@ def resolve_download(path: str) -> Path:
     """
     if "\x00" in path:
         raise DistSiteError("非法路径")
-    dist_root = patch_paths.dist_dir().resolve()
+    dist_root = paths.dist_dir().resolve()
     target = (dist_root / path).resolve()
     if not target.is_relative_to(dist_root):
         raise DistSiteError("路径越界")
@@ -265,7 +265,7 @@ def list_debug_batches() -> list[dict[str, Any]]:
     按调试批次对待。
     """
     items: list[dict[str, Any]] = []
-    for batch_dir in patch_paths.batch_dirs(patch_paths.mpq_dir()):
+    for batch_dir in paths.batch_dirs(paths.mpq_dir()):
         mpq = batch_dir / DEBUG_MPQ_FILENAME
         if not mpq.is_file():
             continue
@@ -300,7 +300,7 @@ def resolve_debug_download(batch: str, filename: str | None = None) -> tuple[Pat
         DistSiteError: 调试 MPQ 不存在或保存名不合法。
     """
     _validate_batch_name(batch)
-    mpq = patch_paths.mpq_dir() / batch / DEBUG_MPQ_FILENAME
+    mpq = paths.mpq_dir() / batch / DEBUG_MPQ_FILENAME
     if not mpq.is_file():
         raise BatchNotFoundError(f"调试批次 {batch} 没有 {DEBUG_MPQ_FILENAME}")
     if filename is not None and not DEBUG_SAVE_NAME_RE.match(filename):
@@ -309,5 +309,5 @@ def resolve_debug_download(batch: str, filename: str | None = None) -> tuple[Pat
 
 
 def _validate_batch_name(batch: str) -> None:
-    if not patch_paths.is_batch_name(batch):
+    if not paths.is_batch_name(batch):
         raise BatchNotFoundError(f"非法批次名：{batch}")

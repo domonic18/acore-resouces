@@ -1,9 +1,9 @@
-"""补丁工作区路径与批次命名的单一来源。
+"""工作区路径与批次命名的单一来源。
 
-DIST_DIR / MPQCLI / 批次名正则 / 批次目录发现此前在五六个服务里各写一份，
-且都在导入期按 settings 快照——测试得逐个模块 monkeypatch。这里全部改为
-**调用时**从 settings 读取：服务经本模块取路径，测试只改 settings 就能把
-整个补丁工作区重定向到临时目录。
+补丁工作区（mpq / reports / dist / baseline）与发布区（wow-dbc 源目录、
+SQL 模块目录）的路径此前在五六个服务里各写一份，且都在导入期按 settings
+快照——测试得逐个模块 monkeypatch。这里全部改为**调用时**从 settings 读取：
+服务经本模块取路径，测试只改 settings 就能把整个补丁工作区重定向到临时目录。
 """
 
 from __future__ import annotations
@@ -73,3 +73,18 @@ def batch_dirs(parent: Path, *, reverse: bool = False) -> list[Path]:
 def batch_has_mpq(batch_dir: Path, pattern: str = BUILD_PATCH_GLOB) -> bool:
     """批次目录是否含匹配 ``pattern`` 的 MPQ。"""
     return any(batch_dir.glob(pattern))
+
+
+def wow_dbc_dir() -> Path:
+    """源 DBC 目录（wow-dbc 子模块工作区）。"""
+    return settings.wow_dbc_dir
+
+
+def sql_link_dir() -> Path:
+    """指向 AzerothCore updates 目录的软链接。"""
+    return settings.sql_updates_link_dir
+
+
+def sql_mounts_dir() -> Path:
+    """发布区坐骑模块 SQL 目录（updates 目录下的 mounts 子目录）。"""
+    return settings.sql_mounts_dir

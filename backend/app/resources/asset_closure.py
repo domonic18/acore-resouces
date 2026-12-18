@@ -44,8 +44,8 @@ from app.preview.model_paths import (
     resolve_model_file,
     split_mpq_path,
 )
+from app.preview.texture_variations import TEXTURE_VARIATION_FIELDS, TEXTURE_VARIATION_SLOTS
 from app.schemas.resource import Resource
-from app.services.dbc_registry import TEXTURE_VARIATION_FIELDS, TEXTURE_VARIATION_SLOTS
 from m2conv import layout as m2_layout
 
 # 客户端只加载这两个皮肤文件（由 model_name 推导）

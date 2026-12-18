@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from app.core import paths
 from app.core.config import settings
-from app.services import patch_paths
 from app.services.client_state import ArchiveRole, ClientState
 from app.services.mount_patch_builder._baseline import stage_patch5_baseline
 from app.services.patch_errors import MountPatchBuilderError
@@ -24,7 +24,7 @@ def _make_baseline_mpq(tmp_path: Path) -> Path:
     mpq = tmp_path / "patch-zhCN-5.mpq"
     subprocess.run(
         [
-            str(patch_paths.mpqcli_path()),
+            str(paths.mpqcli_path()),
             "create",
             str(src),
             "--output",

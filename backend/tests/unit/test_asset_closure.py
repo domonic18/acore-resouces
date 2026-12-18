@@ -12,9 +12,9 @@ from pathlib import Path
 import pytest
 
 from app.core.config import settings
+from app.resources.asset_closure import compute_closure
 from app.schemas.dbc import CreatureDisplayInfo, CreatureModelData
 from app.schemas.resource import DbcInfo, Mount, OfficialDbInfo
-from app.services.asset_closure import compute_closure
 
 
 def _anim_record(

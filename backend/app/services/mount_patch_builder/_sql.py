@@ -19,13 +19,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
+from app.core.paths import sql_link_dir, sql_mounts_dir
 from app.services.patch_context import JobContext
 from app.services.patch_errors import MountPatchBuilderError
 from app.services.sql_parsing import CUSTOM_ITEM_MIN_ENTRY, INSERT_RE, split_sql_values
 
 from ._context import ensure_sql_symlink, sanitize_model_folder
 from ._logging import log
-from ._paths import sql_link_dir, sql_mounts_dir
 
 # SQL 生成文案：子目录名 / 文件名后缀 / 标题标签按资源类型区分。
 # mount 沿用历史「mounts/0001_x/0001_mount_add.sql」命名，不破坏幂等扫描。

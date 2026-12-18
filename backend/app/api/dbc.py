@@ -6,14 +6,14 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query
 
+from app.dbc import annotation, query, reader
+from app.resources.store import list_resources
 from app.schemas.dbc import (
     ItemDisplayInfoEntry,
     ItemDisplayInfoPage,
     SpellIconCandidate,
     SpellIconLookupOut,
 )
-from app.services import dbc_annotation, dbc_query, dbc_reader
-from app.services.resource_store import list_resources
 
 router = APIRouter(prefix="/api/dbc", tags=["dbc"])
 
@@ -27,14 +27,14 @@ def search_item_display_info_endpoint(
     offset: int = Query(0, ge=0, description="偏移量"),
 ) -> ItemDisplayInfoPage:
     """分页搜索 ItemDisplayInfo.dbc 记录（供 Display ID 选择器使用）。"""
-    items, total = dbc_query.search_item_display_info(search, limit=limit, offset=offset)
+    items, total = query.search_item_display_info(search, limit=limit, offset=offset)
     return ItemDisplayInfoPage(items=items, total=total)
 
 
 @router.get("/item-display-info/{record_id}")
 def get_item_display_info_endpoint(record_id: int) -> ItemDisplayInfoEntry:
     """按 ID 精确查询单条 ItemDisplayInfo 记录。"""
-    entry = dbc_query.get_item_display_info(record_id)
+    entry = query.get_item_display_info(record_id)
     if entry is None:
         raise HTTPException(
             status_code=404,
@@ -47,7 +47,7 @@ def get_item_display_info_endpoint(record_id: int) -> ItemDisplayInfoEntry:
 def list_dbc_files_endpoint() -> dict[str, Any]:
     """列出全部 DBC 文件（名称、大小、记录数、schema 注册状态、文件头信息）。"""
     try:
-        return dbc_reader.list_dbc_files()
+        return reader.list_dbc_files()
     except OSError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
@@ -65,8 +65,8 @@ def lookup_spell_icon_endpoint(
     模糊候选用于图标名拼写有出入时给出备选。
     """
     try:
-        exact_ids = dbc_query.lookup_spell_icon_ids(name)
-        candidates = dbc_query.search_spell_icon_candidates(name, limit=limit)
+        exact_ids = query.lookup_spell_icon_ids(name)
+        candidates = query.search_spell_icon_candidates(name, limit=limit)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
@@ -97,7 +97,7 @@ def next_free_id_endpoint(
             if mount.resource_type == "mount" and mount.vehicle is not None:
                 reserved.add(mount.vehicle.vehicle_id)
     try:
-        free_id = dbc_query.next_free_id(file, start, reserved=reserved)
+        free_id = query.next_free_id(file, start, reserved=reserved)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     return {"file": file, "start": start, "next_free_id": free_id}
@@ -114,18 +114,18 @@ def query_dbc_records_endpoint(
 ) -> dict[str, Any]:
     """分页查询指定 DBC 文件的记录（可选单字段过滤），附字段元数据与来源资源标注。"""
     try:
-        result = dbc_reader.query_records(
+        result = reader.query_records(
             file, page=page, page_size=page_size, field=field, op=op, value=value
         )
-    except dbc_reader.DbcFileNotFoundError as exc:
+    except reader.DbcFileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-    except dbc_reader.DbcUnreadableError as exc:
+    except reader.DbcUnreadableError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except dbc_reader.DbcInvalidQueryError as exc:
+    except reader.DbcInvalidQueryError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     record_ids = [item["_record_id"] for item in result["items"]]
-    result["annotations"] = dbc_annotation.get_annotations(file, record_ids)
+    result["annotations"] = annotation.get_annotations(file, record_ids)
     return result
 
 
@@ -133,13 +133,13 @@ def query_dbc_records_endpoint(
 def get_dbc_record_endpoint(file: str, record_id: int) -> dict[str, Any]:
     """查询单条 DBC 记录的全字段详情（名称/类型/值 + 来源资源标注）。"""
     try:
-        result = dbc_reader.get_record(file, record_id)
-    except dbc_reader.DbcFileNotFoundError as exc:
+        result = reader.get_record(file, record_id)
+    except reader.DbcFileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-    except dbc_reader.DbcUnreadableError as exc:
+    except reader.DbcUnreadableError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     if result is None:
         raise HTTPException(status_code=404, detail=f"记录不存在：{file} #{record_id}")
 
-    result["resources"] = dbc_annotation.get_record_annotation(file, record_id)
+    result["resources"] = annotation.get_record_annotation(file, record_id)
     return result

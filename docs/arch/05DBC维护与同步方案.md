@@ -240,7 +240,7 @@ DBC 同步到部署侧沿用 `acore-update-dbc.sh --local-path data/wow-dbc/src/
 | `backend/app/schemas/patch.py` | `PatchJob` 等 Pydantic 模型（任务读模型；写请求模型已随 HTTP 写入口移除） |
 | `backend/app/services/patch_distro_client.py` | 分发端推送 / 状态 / 下线 / 改号（见 §十六） |
 | `backend/app/services/patch_reports.py` | 批次校验报告（`validation-report.json`） |
-| `backend/app/services/changelog_writer.py` | 批次变更日志生成（AI 起草 + 模板回退，dry-run 跳过） |
+| `backend/app/resources/changelog.py` | 批次变更日志生成（AI 起草 + 模板回退，dry-run 跳过） |
 | `.claude/skills/build-mount-patch/SKILL.md` | Claude Skill：读取补丁任务（job.json + 真相源 YAML）生成最终 DBC/SQL/MPQ |
 | `docs/arch/05DBC维护与同步方案.md` | 本方案文档 |
 
@@ -397,13 +397,13 @@ HTTP 与 Web 无删除入口（2026-12-18 起 `DELETE /api/patches/{job_id}` 随
 
 > 对应需求 v1.3 §3.10。目标：在系统内**只读**查看 / 搜索 `data/wow-dbc/src/dbc/` 的 DBC 记录，便于数据排查与对照。查看器不提供任何写入口——数据修改统一经资源编辑 + `patch build`（YAML 真相源单向数据流）。
 >
-> **实现落点**：`services/dbc_reader.py`（20B header 轻读 + DBCFile LRU mtime 缓存 + 单字段过滤分页）、`services/dbc_annotation.py`（registry mtime 缓存的来源映射）、`api/dbc.py` 三个通用端点与既有 ItemDisplayInfo 端点并存、CLI `dbc files/query/get`、Web `/dbc` 三栏页（`pages/DbcPage.tsx` + `features/dbc/`）。记录标识：schema 含 `ID` 字段用其值，否则回退 1-based 行号。增量：记录 Diff 对比（对比模式指定 A/B 两条记录 → 宽弹窗字段级对比，仅差异/全部过滤 + 字段搜索，可复制为纯文本供外部 AI 分析；纯前端计算，复用 records/{id} 端点）。
+> **实现落点**：`app/dbc/reader.py`（20B header 轻读 + DBCFile LRU mtime 缓存 + 单字段过滤分页）、`app/dbc/annotation.py`（registry mtime 缓存的来源映射）、`api/dbc.py` 三个通用端点与既有 ItemDisplayInfo 端点并存、CLI `dbc files/query/get`、Web `/dbc` 三栏页（`pages/DbcPage.tsx` + `features/dbc/`）。记录标识：schema 含 `ID` 字段用其值，否则回退 1-based 行号。增量：记录 Diff 对比（对比模式指定 A/B 两条记录 → 宽弹窗字段级对比，仅差异/全部过滤 + 字段搜索，可复制为纯文本供外部 AI 分析；纯前端计算，复用 records/{id} 端点）。
 
 ### 15.1 能力与数据源
 
 | 能力 | 可行性 | 现状依据 |
 |------|--------|---------|
-| 查看 / 搜索 | ✅ 能力现成 | `wow_dbc_tool` 的 `DBCFile.query` 支持按字段过滤（`ID__gt`、`Name__contains` 等后缀语法，`dbc_file.py:86, 18-26`）；`schemas/` 目录 245 个 JSON schema 与 245 个 DBC 一一对应（`schema/registry.py:95-113`）；后端已有 mtime 进程缓存模式可泛化（`services/dbc_query.py:28-62`） |
+| 查看 / 搜索 | ✅ 能力现成 | `wow_dbc_tool` 的 `DBCFile.query` 支持按字段过滤（`ID__gt`、`Name__contains` 等后缀语法，`dbc_file.py:86, 18-26`）；`schemas/` 目录 245 个 JSON schema 与 245 个 DBC 一一对应（`schema/registry.py:95-113`）；后端已有 mtime 进程缓存模式可泛化（`app/dbc/query.py:28-62`） |
 
 规模约束：`data/wow-dbc/src/dbc/` 共 **245 个文件约 93MB**（Spell.dbc 最大）→ 记录读取必须分页 + mtime 缓存，禁止全量载入响应。
 
@@ -430,7 +430,7 @@ HTTP 与 Web 无删除入口（2026-12-18 起 `DELETE /api/patches/{job_id}` 随
 | `GET /api/dbc/{file}/records` | 记录分页列表（`page/page_size` + 字段过滤，字段名来自 schema） |
 | `GET /api/dbc/{file}/records/{id}` | 单记录详情（含来源资源标注） |
 
-**服务模块布局**：通用读取落 `services/dbc_reader.py`（文件列表 20B header 轻读；记录读取 `DBCFile` LRU 缓存，键 `(mtime_ns, size)`）；来源资源标注落 `services/dbc_annotation.py`（registry.json mtime 缓存）；`api/dbc.py` 仅做薄路由。过滤参数显式三段 `?field=&op=&value=`（op ∈ eq/contains/gt/lt），字段不在 schema 或值类型不匹配返回 400。
+**服务模块布局**：通用读取落 `app/dbc/reader.py`（文件列表 20B header 轻读；记录读取 `DBCFile` LRU 缓存，键 `(mtime_ns, size)`）；来源资源标注落 `app/dbc/annotation.py`（registry.json mtime 缓存）；`api/dbc.py` 仅做薄路由。过滤参数显式三段 `?field=&op=&value=`（op ∈ eq/contains/gt/lt），字段不在 schema 或值类型不匹配返回 400。
 
 **CLI**：`backend/app/cli/dbc.py` 提供 `dbc files` / `dbc query FILE` / `dbc get FILE ID`（均支持 `--json`；§6.1 子模块管理命令另行规划）。
 

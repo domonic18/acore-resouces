@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.core.config import settings
+from app.dbc.reader import DbcFileNotFoundError, DbcUnreadableError, query_records
 from app.preview.asset_resolver import resolve_resource_dir
 from app.preview.m2_reader import M2Metadata, read_m2_metadata, read_skin_texture_usage
 from app.preview.model_paths import (
@@ -40,13 +41,12 @@ from app.preview.model_paths import (
 from app.preview.model_paths import (
     split_mpq_path as _split_mpq_path,
 )
-from app.schemas.resource import Mount
-from app.services.dbc_reader import DbcFileNotFoundError, DbcUnreadableError, query_records
-from app.services.dbc_registry import (
+from app.preview.texture_variations import (
     TEXTURE_VARIATION_DBC_FIELDS,
     TEXTURE_VARIATION_FIELDS,
     TEXTURE_VARIATION_SLOTS,
 )
+from app.schemas.resource import Mount
 
 logger = logging.getLogger(__name__)
 

@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from app.core.config import Settings
-from app.services import dbc_annotation
+from app.dbc import annotation
 
 
 @pytest.fixture
@@ -23,9 +23,9 @@ def annotation_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     patched = Settings()
     patched.resources_dir = resources_dir
     patched.registry_file = registry_file
-    monkeypatch.setattr(dbc_annotation, "settings", patched)
-    monkeypatch.setattr(dbc_annotation._cache, "key", None)
-    monkeypatch.setattr(dbc_annotation._cache, "annotation_map", {})
+    monkeypatch.setattr(annotation, "settings", patched)
+    monkeypatch.setattr(annotation._cache, "key", None)
+    monkeypatch.setattr(annotation._cache, "annotation_map", {})
     return resources_dir
 
 
@@ -61,7 +61,7 @@ def test_annotation_map_covers_all_mappings(annotation_env: Path) -> None:
         },
     )
 
-    annotation_map = dbc_annotation.get_annotation_map()
+    annotation_map = annotation.get_annotation_map()
 
     assert annotation_map[("CreatureModelData.dbc", 4004)][0]["name"] == "洛希恩徘徊者"
     assert annotation_map[("CreatureDisplayInfo.dbc", 140004)][0]["type"] == "mount"
@@ -77,7 +77,7 @@ def test_multiple_resources_same_record(annotation_env: Path) -> None:
     _write_mount(annotation_env / "mounts", 1, "mount_a", "甲", {"spell": {"id": 80001}})
     _write_mount(annotation_env / "mounts", 2, "mount_b", "乙", {"spell": {"id": 80001}})
 
-    resources = dbc_annotation.get_annotation_map()[("Spell.dbc", 80001)]
+    resources = annotation.get_annotation_map()[("Spell.dbc", 80001)]
     assert [r["id"] for r in resources] == [1, 2]
 
 
@@ -86,7 +86,7 @@ def test_resource_without_dbc_tree_skipped(annotation_env: Path) -> None:
     _write_mount(annotation_env / "mounts", 3, "no_dbc", "无DBC", {})
     _write_mount(annotation_env / "mounts", 4, "str_id", "字符串ID", {"spell": {"id": "80004"}})
 
-    annotation_map = dbc_annotation.get_annotation_map()
+    annotation_map = annotation.get_annotation_map()
     assert ("Spell.dbc", 80004) not in annotation_map
 
 
@@ -94,12 +94,12 @@ def test_cache_invalidated_by_registry_change(annotation_env: Path) -> None:
     """registry.json 变化（mtime/size）后映射重建。"""
     registry_file = annotation_env.parent / "registry.json"
     _write_mount(annotation_env / "mounts", 5, "first", "首个", {"spell": {"id": 80005}})
-    assert ("Spell.dbc", 80005) in dbc_annotation.get_annotation_map()
+    assert ("Spell.dbc", 80005) in annotation.get_annotation_map()
 
     _write_mount(annotation_env / "mounts", 6, "second", "第二个", {"spell": {"id": 80006}})
     # 模拟资源 CRUD 后 registry.json 重新生成（内容/大小变化）
     registry_file.write_text(json.dumps({"counts": {"mounts": 2}}), encoding="utf-8")
-    annotation_map = dbc_annotation.get_annotation_map()
+    annotation_map = annotation.get_annotation_map()
     assert ("Spell.dbc", 80006) in annotation_map
 
 
@@ -107,7 +107,7 @@ def test_get_annotations_filters_requested_ids(annotation_env: Path) -> None:
     """批量标注只返回命中记录。"""
     _write_mount(annotation_env / "mounts", 8, "annotated", "有标注", {"spell": {"id": 80008}})
 
-    result = dbc_annotation.get_annotations("Spell.dbc", [80008, 99999])
+    result = annotation.get_annotations("Spell.dbc", [80008, 99999])
     assert result == [
         {
             "record_id": 80008,
@@ -121,4 +121,4 @@ def test_get_annotations_filters_requested_ids(annotation_env: Path) -> None:
             ],
         }
     ]
-    assert dbc_annotation.get_record_annotation("Spell.dbc", 99999) == []
+    assert annotation.get_record_annotation("Spell.dbc", 99999) == []

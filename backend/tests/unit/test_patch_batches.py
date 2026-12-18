@@ -8,7 +8,8 @@ from typing import Any
 
 import pytest
 
-from app.services import patch_batches, patch_paths
+from app.core import paths
+from app.services import patch_batches
 
 BATCH_TS = "20260906_011935"
 MPQ_REL = f"workspace/mpq/{BATCH_TS}/patch-mounts.mpq"
@@ -56,8 +57,8 @@ def _write_job(
 
 def _write_batch_artifacts() -> None:
     """在临时 mpq/reports 目录落盘 manifest 与审计报告。"""
-    mpq_dir = patch_paths.mpq_dir() / BATCH_TS
-    reports_dir = patch_paths.reports_dir() / BATCH_TS
+    mpq_dir = paths.mpq_dir() / BATCH_TS
+    reports_dir = paths.reports_dir() / BATCH_TS
     mpq_dir.mkdir(parents=True, exist_ok=True)
     reports_dir.mkdir(parents=True, exist_ok=True)
     (mpq_dir / "manifest.json").write_text(
@@ -124,7 +125,7 @@ def test_groups_jobs_by_mpq_batch(batch_dirs: Path) -> None:
     # sql_files 并集去重
     assert real.output["sql_files"] == ["data/sql/a.sql", "data/sql/b.sql"]
     # 产物路径由配置的 mpq 目录推导（fixture 指向临时目录）
-    batch_dir = str(patch_paths.mpq_dir() / BATCH_TS)
+    batch_dir = str(paths.mpq_dir() / BATCH_TS)
     assert real.output["mpq"] == f"{batch_dir}/patch-mounts.mpq"
     assert real.output["manifest"] == f"{batch_dir}/manifest.json"
     assert real.output["changelog"] == f"{batch_dir}/changelog.md"
@@ -143,8 +144,8 @@ def test_batch_mode_reads_dist_fallback_and_legacy_is_none(batch_dirs: Path) -> 
     分层上线前的历史批次（无 mode）→ None，按 staging 对待。"""
     _write_job(batch_dirs, "mount_0003", mpq=f"workspace/dist/{BATCH_TS}/patch-zhCN-6.mpq")
     _write_batch_artifacts()
-    (patch_paths.mpq_dir() / BATCH_TS / "manifest.json").unlink()
-    dist_manifest = patch_paths.dist_dir() / BATCH_TS / "manifest.json"
+    (paths.mpq_dir() / BATCH_TS / "manifest.json").unlink()
+    dist_manifest = paths.dist_dir() / BATCH_TS / "manifest.json"
     dist_manifest.parent.mkdir(parents=True)
     dist_manifest.write_text(
         json.dumps({"batch": BATCH_TS, "mode": "production"}), encoding="utf-8"

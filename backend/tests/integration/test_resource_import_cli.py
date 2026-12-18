@@ -13,7 +13,7 @@ from typer.testing import CliRunner
 
 from app.cli.resource import app
 from app.core.config import settings
-from app.services import resource_store
+from app.resources import store
 
 runner = CliRunner()
 
@@ -30,8 +30,8 @@ def import_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(settings, "registry_file", resources.parent / "registry.json")
     # save_resource 会同步 SQLite；不隔离会把测试数据写进真实缓存库
     test_engine = create_engine(f"sqlite:///{tmp_path / 'cache.db'}")
-    monkeypatch.setattr(resource_store, "engine", test_engine)
-    monkeypatch.setattr(resource_store, "SessionLocal", sessionmaker(bind=test_engine))
+    monkeypatch.setattr(store, "engine", test_engine)
+    monkeypatch.setattr(store, "SessionLocal", sessionmaker(bind=test_engine))
     return sources
 
 
@@ -79,7 +79,7 @@ def test_import_inplace_full_flow(import_env: Path) -> None:
     assert "已生成登记草稿" in result.output
     yaml_files = list((settings.resources_dir / "mounts").glob("0001-*.yaml"))
     assert len(yaml_files) == 1
-    saved = resource_store.list_resources("mount")[0]
+    saved = store.list_resources("mount")[0]
     assert saved.model_folder == "Flow鱼人"
     assert saved.debug_status.value == "pending"
     assert saved.added_status.value == "not_added"
@@ -131,7 +131,7 @@ def test_import_multi_m2_with_model_name_and_id(import_env: Path) -> None:
     )
 
     assert result.exit_code == 0, result.output
-    saved = resource_store.list_resources("mount")[0]
+    saved = store.list_resources("mount")[0]
     assert saved.id == 42
     assert saved.dbc.creature_model_data.model_name == "creature\\model\\CamelMountWhite.m2"
     assert "个 .m2" in (saved.notes or "")
@@ -150,4 +150,4 @@ def test_import_zip_with_folder(import_env: Path) -> None:
 
     assert result.exit_code == 0, result.output
     assert (import_env / "mounts" / "Zipped打包" / "model" / "model.m2").is_file()
-    assert resource_store.list_resources("mount")[0].model_folder == "Zipped打包"
+    assert store.list_resources("mount")[0].model_folder == "Zipped打包"

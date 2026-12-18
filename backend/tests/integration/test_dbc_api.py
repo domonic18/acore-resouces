@@ -6,13 +6,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import settings
+from app.dbc import query
 from app.main import app
-from app.services import dbc_query
 
 client = TestClient(app)
 
 _requires_dbc = pytest.mark.skipif(
-    not dbc_query.item_display_info_path().exists(),
+    not query.item_display_info_path().exists(),
     reason="本地 ItemDisplayInfo.dbc 不存在",
 )
 

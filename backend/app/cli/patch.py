@@ -22,9 +22,9 @@ from app.cli.patch_views import (
     print_mount_status,
     print_release_result,
 )
+from app.core import paths
 from app.schemas.patch import PatchJobStatus
 from app.schemas.resource import Resource
-from app.services import patch_paths
 from app.services.mount_patch_builder import (
     DBCConflictError,
     MountPatchBuilderError,
@@ -360,7 +360,7 @@ def audit_patch(
 ) -> None:
     """查看字段级审计报告（DBC before→after / SQL / MPQ 清单）。"""
     try:
-        if patch_paths.is_batch_name(key):
+        if paths.is_batch_name(key):
             report: dict[str, Any] = load_audit_by_batch(key)
             console.print(
                 f"[bold]批次审计 · {escape(key)} · {len(report.get('job_ids', []))} 个任务[/bold]\n"

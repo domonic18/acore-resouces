@@ -15,9 +15,9 @@ from fastapi.testclient import TestClient
 
 from app.api.files import _resolve_artifact_path
 from app.api.preview import _resolve_source_path
-from app.core import security
+from app.auth import security
+from app.auth.security import AuthMiddleware, create_token
 from app.core.config import settings
-from app.core.security import AuthMiddleware, create_token
 from app.main import _register_spa_route
 
 

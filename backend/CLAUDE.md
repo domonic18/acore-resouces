@@ -77,6 +77,19 @@ def resolve_texture_files(
 - 使用一致的 JSON 响应格式。
 - 列表端点支持分页。
 
+### 后端包布局
+
+- `core/`：横切基础 —— `config.py`、`json_io.py`、`errors.py`（`AppError` 基类）、`paths.py`（工作区/发布区路径与批次命名单一来源）、`path_display.py`。
+- `dbc/`（叶子）：`registry.py`（DBC 表注册表）、`reader.py`、`query.py`、`annotation.py`、`constants.py`（`CUSTOM_ITEM_MIN_ENTRY` 等，`Item.dbc` 自定义段下界唯一真相源）。
+- `preview/`：`.m2`/`.blp` 解析与模型/贴图预览（含 `texture_variations.py` 贴图替换槽映射）；不依赖任何业务域。
+- `resources/`：`store.py`（YAML 主存储）、`repository.py`（SQLite 查询缓存）、`update.py`、`validation.py`、`importer.py`、`import_check.py`、`mount_flow.py`、`changelog.py`、`asset_closure.py`。
+- `auth/`：`service.py`（自建账号）、`throttle.py`（登录限流）、`security.py`（JWT 中间件）。
+- `ai/`：`service.py`（LLM 配置）。
+- `wowhead/`：`wowhead.py`、`jobs.py`；`wago/`：`client.py`、`models.py`。
+- `api/`：薄路由；`get_db` / `get_current_user` / `require_admin` 一律经 `api/deps.py` 再导出，路由禁止直接 import `app.db`。
+- `cli/`：Typer 命令；`db/`、`models/`、`schemas/`：会话、ORM、Pydantic 模型。
+- `services/`：仍承载补丁构建（`mount_patch_builder/`）、导出/发布、审计与客户端状态等模块（P3b 迁出到 `patches/`、`audit/`）。
+
 ### 数据存储分层
 
 - **YAML/JSON 文件**（`data/resources/`）：资源定义主存储，纳入 Git。
@@ -155,7 +168,7 @@ uv add --group dev <package>
   委托密钥）；`/accounts` 系列仅 admin（`PUT /accounts/{id}/permissions` 校验
   ⊆ PERMISSION_CODES）；`PUT /api/auth/me/password` 仅需登录
   （在 `WRITE_EXEMPTS` 豁免，bootstrap admin 的首次改密入口）。
-- **中间件**（`app/core/security.py`）：只拦 `/api/*`；放行 `OPTIONS`、公开端点；
+- **中间件**（`app/auth/security.py`）：只拦 `/api/*`；放行 `OPTIONS`、公开端点；
   token 取 `Authorization: Bearer` 头，缺失时兜底 `?token=` 查询参数
   （浏览器 `<a href>`/`<img src>` 下载带不了 Header；权衡：token 会进访问日志，
   仅对 `QUERY_TOKEN_PREFIXES` 前缀生效：preview / dist 下载 / 调试补丁下载 /
@@ -168,7 +181,7 @@ uv add --group dev <package>
   （`load_account_state`）：账号已删、角色或 `token_version` 变化即 401——登出、
   改密、改角色、改权限都递增 `token_version`，对已签发令牌立即生效（旧库无该列时
   `_ensure_local_table()` 自动 ALTER，缺省 0 与无 `ver` 旧令牌一致）。登录限流
-  `services/login_throttle.py` 按用户名（casefold）计 10 次失败 / 300s 窗口，超限
+  `app/auth/throttle.py` 按用户名（casefold）计 10 次失败 / 300s 窗口，超限
   抛 `LoginThrottledError` → 429 + `Retry-After`；用户名不存在时用 `_DUMMY_HASH`
   做一次等价 bcrypt 校验，不泄露「账号是否存在」的时序信号。
 - **补丁分发**（`services/dist_site.py` + `api/dist.py`）：发布即上架——`publish`

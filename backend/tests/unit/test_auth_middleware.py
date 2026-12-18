@@ -6,9 +6,9 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.core import security
+from app.auth import security
+from app.auth.security import AuthMiddleware, create_token
 from app.core.config import settings
-from app.core.security import AuthMiddleware, create_token
 
 # 测试账号 id：1 = admin，2 = viewer
 ADMIN_ID = 1

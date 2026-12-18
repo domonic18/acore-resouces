@@ -10,7 +10,7 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
-from app.services.wago_tools import WagoToolsClient
+from app.wago import WagoToolsClient
 
 app = typer.Typer(help="wago.tools 资源查询与下载")
 console = Console()
