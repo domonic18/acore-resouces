@@ -68,7 +68,9 @@ def _register_spa_route(app: FastAPI, static_root: Path) -> None:
     """
     static_root = static_root.resolve()
 
-    @app.get("/{full_path:path}")
+    # SPA 回退不是 API 契约，且只在容器内存在静态目录时注册：
+    # 不入 OpenAPI schema 才能保证本机与 CI 导出一致
+    @app.get("/{full_path:path}", include_in_schema=False)
     def serve_spa(full_path: str) -> FileResponse:
         """优先返回静态目录内的文件，否则回退到 index.html。"""
         target = (static_root / full_path).resolve()
