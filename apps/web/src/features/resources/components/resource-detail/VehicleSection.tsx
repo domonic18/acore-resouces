@@ -10,6 +10,7 @@ import {
   isOfficialVehicleId,
   OFFICIAL_VEHICLE_OPTIONS,
 } from "../../lib/vehicle";
+import { AccessoryRow, SeatRow } from "./VehicleRows";
 
 interface VehicleSectionProps {
   vehicle: VehicleConfig | null;
@@ -79,6 +80,14 @@ export function VehicleSection({
     const seatIds = [...vehicle.seat_ids];
     seatIds[index] = Number(value) || 0;
     patchVehicle({ seat_ids: seatIds });
+  };
+
+  const removeSeat = (index: number) => {
+    patchVehicle({ seat_ids: vehicle.seat_ids.filter((_, i) => i !== index) });
+  };
+
+  const removeAccessory = (index: number) => {
+    patchVehicle({ accessories: vehicle.accessories.filter((_, i) => i !== index) });
   };
 
   return (
@@ -156,26 +165,14 @@ export function VehicleSection({
           >
             <div className="space-y-1.5">
               {vehicle.seat_ids.map((seatId, index) => (
-                <div key={index} className="flex items-center gap-2">
-                  <span className="w-16 text-[11px] text-text-secondary">SeatID_{index + 1}</span>
-                  <input
-                    type="number"
-                    className={inputCls}
-                    value={seatId || ""}
-                    onChange={(e) => updateSeat(index, e.target.value)}
-                  />
-                  <button
-                    type="button"
-                    className="btn-icon text-text-secondary hover:text-red-500"
-                    onClick={() =>
-                      patchVehicle({
-                        seat_ids: vehicle.seat_ids.filter((_, i) => i !== index),
-                      })
-                    }
-                  >
-                    ×
-                  </button>
-                </div>
+                <SeatRow
+                  key={index}
+                  index={index}
+                  seatId={seatId}
+                  inputCls={inputCls}
+                  onValueChange={updateSeat}
+                  onRemove={removeSeat}
+                />
               ))}
               {vehicle.seat_ids.length < 8 && (
                 <button
@@ -193,67 +190,14 @@ export function VehicleSection({
         <FormGroup label="挂件（vehicle_template_accessory）" compact={compact}>
           <div className="space-y-1.5">
             {vehicle.accessories.map((acc, index) => (
-              <div key={index} className="flex flex-wrap items-center gap-2">
-                <input
-                  type="number"
-                  className={cn(inputCls, "w-28")}
-                  value={acc.accessory_entry || ""}
-                  placeholder="NPC entry"
-                  title="挂件 NPC 的 creature_template.entry"
-                  onChange={(e) =>
-                    patchAccessory(index, {
-                      accessory_entry: Number(e.target.value) || 0,
-                    })
-                  }
-                />
-                <input
-                  type="number"
-                  className={cn(inputCls, "w-20")}
-                  value={acc.seat_id}
-                  placeholder="seat"
-                  title="座位槽位下标（0 起 = SeatID_1）"
-                  min={0}
-                  max={7}
-                  onChange={(e) =>
-                    patchAccessory(index, {
-                      seat_id: Math.min(7, Math.max(0, Number(e.target.value) || 0)),
-                    })
-                  }
-                />
-                <input
-                  type="number"
-                  className={cn(inputCls, "w-20")}
-                  value={acc.summontype}
-                  title="summontype（默认 6）"
-                  onChange={(e) =>
-                    patchAccessory(index, {
-                      summontype: Number(e.target.value) || 0,
-                    })
-                  }
-                />
-                <input
-                  type="number"
-                  className={cn(inputCls, "w-24")}
-                  value={acc.summontimer}
-                  title="summontimer（毫秒，默认 30000）"
-                  onChange={(e) =>
-                    patchAccessory(index, {
-                      summontimer: Number(e.target.value) || 0,
-                    })
-                  }
-                />
-                <button
-                  type="button"
-                  className="btn-icon text-text-secondary hover:text-red-500"
-                  onClick={() =>
-                    patchVehicle({
-                      accessories: vehicle.accessories.filter((_, i) => i !== index),
-                    })
-                  }
-                >
-                  ×
-                </button>
-              </div>
+              <AccessoryRow
+                key={index}
+                index={index}
+                accessory={acc}
+                inputCls={inputCls}
+                onChange={patchAccessory}
+                onRemove={removeAccessory}
+              />
             ))}
             <button
               type="button"

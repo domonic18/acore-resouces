@@ -73,7 +73,7 @@ export function DisplayInfoPickerDialog({
           {total > 0 ? `共 ${total} 条匹配` : "输入关键词搜索 ItemDisplayInfo 记录"}
         </p>
       </div>
-      <div className="grid grid-cols-6 gap-2 sm:grid-cols-8">
+      <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-8">
         {isLoading ? (
           <div className="col-span-full flex flex-col items-center justify-center py-12 text-text-secondary">
             <RefreshCw className="mb-3 h-8 w-8 animate-spin" />

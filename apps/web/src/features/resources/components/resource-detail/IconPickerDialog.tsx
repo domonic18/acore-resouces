@@ -68,7 +68,7 @@ export function IconPickerDialog({
         />
         <p className="mt-2 text-xs text-text-secondary">共 {filtered.length} 个图标</p>
       </div>
-      <div className="grid grid-cols-6 gap-2 sm:grid-cols-8">
+      <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-8">
         {isLoading ? (
           <div className="col-span-full flex flex-col items-center justify-center py-12 text-text-secondary">
             <RefreshCw className="mb-3 h-8 w-8 animate-spin" />

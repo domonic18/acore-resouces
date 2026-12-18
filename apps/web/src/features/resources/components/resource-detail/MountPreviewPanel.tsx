@@ -137,7 +137,7 @@ export function MountPreviewPanel({ resourceId }: MountPreviewPanelProps) {
                       <span className="badge badge-gray">{op.action}</span>
                       <span className="text-text-secondary">{op.reason}</span>
                     </div>
-                    <dl className="mt-1 grid grid-cols-[minmax(0,10rem)_1fr] gap-x-2 font-mono text-[11px] text-text-tertiary">
+                    <dl className="mt-1 grid grid-cols-1 gap-x-2 font-mono text-[11px] text-text-tertiary sm:grid-cols-[minmax(0,10rem)_1fr]">
                       {Object.entries(op.fields ?? {}).map(([key, value]) => (
                         <div key={key} className="contents">
                           <dt className="truncate">{key}</dt>

@@ -72,7 +72,7 @@ function TreeNode({
           isDirectory && "hover:bg-bg-hover",
           isSelected && "bg-accent-soft text-accent",
         )}
-        style={{ paddingLeft: `${12 + depth * 16}px` }}
+        style={{ paddingLeft: `calc(12px + ${depth} * var(--tree-indent))` }}
         onClick={handleClick}
       >
         {showChevron ? (
@@ -93,7 +93,7 @@ function TreeNode({
           {isLoading && (
             <div
               className="flex items-center gap-2 py-2 text-sm text-text-tertiary"
-              style={{ paddingLeft: `${28 + depth * 16}px` }}
+              style={{ paddingLeft: `calc(28px + ${depth} * var(--tree-indent))` }}
             >
               <Loader2 className="h-4 w-4 animate-spin" />
               加载中...
@@ -102,7 +102,7 @@ function TreeNode({
           {error && (
             <div
               className="flex items-center gap-2 py-2 text-sm text-danger"
-              style={{ paddingLeft: `${28 + depth * 16}px` }}
+              style={{ paddingLeft: `calc(28px + ${depth} * var(--tree-indent))` }}
             >
               <AlertCircle className="h-4 w-4" />
               加载失败
@@ -131,7 +131,7 @@ function TreeNode({
           {!isLoading && !error && initialEmpty && (
             <div
               className="py-2 text-sm text-text-tertiary"
-              style={{ paddingLeft: `${28 + depth * 16}px` }}
+              style={{ paddingLeft: `calc(28px + ${depth} * var(--tree-indent))` }}
             >
               空文件夹
             </div>

@@ -1,148 +1,40 @@
 import { useMemo, useState } from "react";
 import { cn } from "@/shared/utils";
 import type { RelationshipCheckOut } from "@/shared/types";
+import {
+  NODE_HEIGHT,
+  NODE_WIDTH,
+  STATUS_DASH,
+  STATUS_STROKE,
+  buildGraphData,
+  getEdgeMidpoint,
+  getEdgePath,
+  getNodeStatus,
+  getNodeValueLabel,
+} from "./relationshipGraphLayout";
 
 interface RelationshipGraphProps {
   results: RelationshipCheckOut[];
   onSelectTab?: (tab: string) => void;
 }
 
-const NODE_WIDTH = 140;
-const NODE_HEIGHT = 64;
-const COLUMN_WIDTH = 200;
-const ROW_HEIGHT = 90;
-
-const NODE_LAYOUT: Record<string, { x: number; y: number; tab: string }> = {
-  "dbc:creature_model_data": { x: 0, y: 0, tab: "creature_model_data" },
-  "dbc:spell": { x: 0, y: 2, tab: "spell" },
-  "dbc:item": { x: 1, y: 3, tab: "item" },
-  "dbc:creature_display_info": { x: 1, y: 1, tab: "creature_display_info" },
-  "db:creature_template": { x: 2, y: 0, tab: "creature_template" },
-  "db:creature_model_info": { x: 2, y: 2, tab: "creature_model_info" },
-  "db:item_template": { x: 2, y: 3, tab: "item_template" },
-};
-
-function getNodePosition(nodeId: string) {
-  const layout = NODE_LAYOUT[nodeId];
-  if (!layout) return { x: 0, y: 0 };
-  return {
-    x: 40 + layout.x * COLUMN_WIDTH,
-    y: 30 + layout.y * ROW_HEIGHT,
-  };
-}
-
-const STATUS_STROKE = {
-  ok: "var(--relationship-ok)",
-  mismatch: "var(--relationship-mismatch)",
-  missing: "var(--relationship-missing)",
-};
-
-const STATUS_DASH = {
-  ok: "0",
-  mismatch: "4 4",
-  missing: "4 4",
-};
-
-function formatEdgeLabel(fromField: string, toField: string, value: unknown): string {
-  const valueText = value === null || value === undefined ? "—" : String(value);
-  return `${fromField} → ${toField}: ${valueText}`;
-}
-
-function getNodeValueLabel(
-  node: { id: string; source: "dbc" | "db"; table: string },
-  results: RelationshipCheckOut[],
-): string {
-  for (const ruleResult of results) {
-    const field = ruleResult.values.find(
-      (valueItem) => `${valueItem.source}:${valueItem.table}` === node.id,
-    );
-    if (field) {
-      const valueText =
-        field.value === null || field.value === undefined ? "—" : String(field.value);
-      return `${field.field}: ${valueText}`;
-    }
-  }
-  return "—";
-}
-
 export function RelationshipGraph({ results, onSelectTab }: RelationshipGraphProps) {
   const [hoveredNode, setHoveredNode] = useState<string | null>(null);
   const [hoveredEdge, setHoveredEdge] = useState<string | null>(null);
+  // 触屏点击固定高亮，避免与鼠标悬停（iOS 点击前会先触发 mouseenter）互相干扰
+  const [pinnedEdge, setPinnedEdge] = useState<string | null>(null);
 
-  const { nodes, edges, width, height } = useMemo(() => {
-    const nodeIds = new Set<string>();
-    const edgesData: {
-      id: string;
-      from: string;
-      to: string;
-      fromField: string;
-      toField: string;
-      status: "ok" | "mismatch" | "missing";
-      value: unknown;
-      label: string;
-    }[] = [];
+  const { nodes, edges, width, height } = useMemo(() => buildGraphData(results), [results]);
 
-    results.forEach((result) => {
-      result.values.forEach((field) => nodeIds.add(`${field.source}:${field.table}`));
-      for (let i = 0; i < result.values.length - 1; i++) {
-        const from = result.values[i];
-        const to = result.values[i + 1];
-        if (!from || !to) continue;
-        edgesData.push({
-          id: `${result.rule.key}-${i}`,
-          from: `${from.source}:${from.table}`,
-          to: `${to.source}:${to.table}`,
-          fromField: from.field,
-          toField: to.field,
-          status: result.status,
-          value: result.common_value,
-          label: formatEdgeLabel(from.field, to.field, result.common_value),
-        });
-      }
-    });
-
-    const nodesData = Array.from(nodeIds).map((id) => {
-      const layout = NODE_LAYOUT[id];
-      const pos = getNodePosition(id);
-      const [source = "", table = ""] = id.split(":");
-      return {
-        id,
-        source: source as "dbc" | "db",
-        table,
-        pos,
-        tab: layout?.tab ?? "",
-      };
-    });
-
-    const maxX = Math.max(...nodesData.map((n) => n.pos.x));
-    const maxY = Math.max(...nodesData.map((n) => n.pos.y));
-
-    return {
-      nodes: nodesData,
-      edges: edgesData,
-      width: maxX + NODE_WIDTH + 40,
-      height: maxY + NODE_HEIGHT + 40,
-    };
-  }, [results]);
-
-  const getEdgePath = (from: string, to: string) => {
-    const fromPos = getNodePosition(from);
-    const toPos = getNodePosition(to);
-    const x1 = fromPos.x + NODE_WIDTH;
-    const y1 = fromPos.y + NODE_HEIGHT / 2;
-    const x2 = toPos.x;
-    const y2 = toPos.y + NODE_HEIGHT / 2;
-    const cx = (x1 + x2) / 2;
-    return `M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}`;
-  };
+  const activeEdge = hoveredEdge ?? pinnedEdge;
 
   const isEdgeHighlighted = (edge: { from: string; to: string }) =>
-    hoveredEdge === `${edge.from}-${edge.to}` ||
+    activeEdge === `${edge.from}-${edge.to}` ||
     (hoveredNode !== null && (edge.from === hoveredNode || edge.to === hoveredNode));
 
   return (
-    <div className="relative overflow-x-auto rounded-md border border-border bg-bg-surface">
-      <svg width={width} height={height} className="min-w-full">
+    <div className="relative overflow-x-auto overscroll-x-contain rounded-md border border-border bg-bg-surface">
+      <svg width={width} height={height} className="min-w-full" onClick={() => setPinnedEdge(null)}>
         <defs>
           <marker
             id="arrowhead-ok"
@@ -177,50 +69,59 @@ export function RelationshipGraph({ results, onSelectTab }: RelationshipGraphPro
         </defs>
 
         {edges.map((edge) => {
+          const edgeKey = `${edge.from}-${edge.to}`;
           const highlighted = isEdgeHighlighted(edge);
+          const path = getEdgePath(edge.from, edge.to);
+          const midpoint = getEdgeMidpoint(edge.from, edge.to);
           return (
             <g key={edge.id}>
               <path
-                d={getEdgePath(edge.from, edge.to)}
+                d={path}
                 fill="none"
                 stroke={STATUS_STROKE[edge.status]}
                 strokeWidth={highlighted ? 3 : 2}
                 strokeDasharray={STATUS_DASH[edge.status]}
                 markerEnd={`url(#arrowhead-${edge.status})`}
-                opacity={hoveredEdge && !highlighted ? 0.3 : 1}
-                onMouseEnter={() => setHoveredEdge(`${edge.from}-${edge.to}`)}
-                onMouseLeave={() => setHoveredEdge(null)}
-                className="cursor-pointer transition-all"
+                opacity={activeEdge && !highlighted ? 0.3 : 1}
+                className="pointer-events-none transition-all"
               />
-              {hoveredEdge === `${edge.from}-${edge.to}` && (
-                <g>
-                  {(() => {
-                    const fromPos = getNodePosition(edge.from);
-                    const toPos = getNodePosition(edge.to);
-                    const midX = (fromPos.x + NODE_WIDTH + toPos.x) / 2;
-                    const midY = (fromPos.y + NODE_HEIGHT / 2 + toPos.y + NODE_HEIGHT / 2) / 2;
-                    return (
-                      <>
-                        <rect
-                          x={midX - 60}
-                          y={midY - 22}
-                          width={120}
-                          height={24}
-                          rx={4}
-                          fill="var(--bg-elevated)"
-                          stroke="var(--border)"
-                        />
-                        <text
-                          x={midX}
-                          y={midY - 6}
-                          textAnchor="middle"
-                          className="fill-text-secondary text-[10px]"
-                        >
-                          {edge.label}
-                        </text>
-                      </>
-                    );
-                  })()}
+              <path
+                d={path}
+                fill="none"
+                stroke="transparent"
+                strokeWidth={14}
+                aria-label={edge.label}
+                className="cursor-pointer"
+                onPointerEnter={(event) => {
+                  if (event.pointerType === "mouse") setHoveredEdge(edgeKey);
+                }}
+                onPointerLeave={(event) => {
+                  if (event.pointerType === "mouse") setHoveredEdge(null);
+                }}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setPinnedEdge((prev) => (prev === edgeKey ? null : edgeKey));
+                }}
+              />
+              {activeEdge === edgeKey && (
+                <g className="pointer-events-none">
+                  <rect
+                    x={midpoint.x - 60}
+                    y={midpoint.y - 22}
+                    width={120}
+                    height={24}
+                    rx={4}
+                    fill="var(--bg-elevated)"
+                    stroke="var(--border)"
+                  />
+                  <text
+                    x={midpoint.x}
+                    y={midpoint.y - 6}
+                    textAnchor="middle"
+                    className="fill-text-secondary text-[10px]"
+                  >
+                    {edge.label}
+                  </text>
                 </g>
               )}
             </g>
@@ -236,20 +137,18 @@ export function RelationshipGraph({ results, onSelectTab }: RelationshipGraphPro
                   (e.from === hoveredNode && e.to === node.id) ||
                   (e.to === hoveredNode && e.from === node.id),
               ));
-          const status = (() => {
-            const relatedEdges = edges.filter((e) => e.from === node.id || e.to === node.id);
-            if (relatedEdges.some((e) => e.status === "mismatch")) return "mismatch";
-            if (relatedEdges.some((e) => e.status === "missing")) return "missing";
-            if (relatedEdges.every((e) => e.status === "ok")) return "ok";
-            return "missing";
-          })();
+          const status = getNodeStatus(node.id, edges);
 
           return (
             <g
               key={node.id}
               transform={`translate(${node.pos.x}, ${node.pos.y})`}
-              onMouseEnter={() => setHoveredNode(node.id)}
-              onMouseLeave={() => setHoveredNode(null)}
+              onPointerEnter={(event) => {
+                if (event.pointerType === "mouse") setHoveredNode(node.id);
+              }}
+              onPointerLeave={(event) => {
+                if (event.pointerType === "mouse") setHoveredNode(null);
+              }}
               onClick={() => {
                 if (node.tab && onSelectTab) onSelectTab(node.tab);
               }}

@@ -28,7 +28,7 @@ export function ModelMetadataPanel({
   const metaEntries = modelPreview?.metadata ? Object.entries(modelPreview.metadata) : [];
 
   return (
-    <div className="viewer-panel">
+    <div className="viewer-panel max-h-[50vh] lg:max-h-none">
       <div className="panel-header">贴图变体</div>
       <div className="panel-body">
         {textures.length > 0 ? (
@@ -50,7 +50,7 @@ export function ModelMetadataPanel({
               <div className="mt-1 text-sm font-medium text-text-primary">
                 {selectedTexture?.name || textures.at(0)?.name}
               </div>
-              <div className="mt-1 text-[11px] text-text-tertiary">
+              <div className="mt-1 break-all text-[11px] text-text-tertiary">
                 {selectedTexture?.relative_path || textures.at(0)?.relative_path}
               </div>
             </div>

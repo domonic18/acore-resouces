@@ -81,7 +81,7 @@ export function DateRangeFilter({ start, end, onChange }: DateRangeFilterProps) 
       </button>
 
       {open && (
-        <div className="absolute left-0 top-full z-50 mt-2 w-[280px] rounded-lg border border-border bg-bg-surface p-3 shadow">
+        <div className="absolute left-0 top-full z-50 mt-2 w-[280px] max-w-[calc(100vw-1rem)] rounded-lg border border-border bg-bg-surface p-3 shadow">
           <div className="mb-3 flex flex-wrap gap-1.5">
             {DATE_PRESETS.map((preset) => (
               <button
