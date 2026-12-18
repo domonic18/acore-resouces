@@ -8,9 +8,9 @@ from pathlib import Path
 import pytest
 
 from app.core.config import settings
+from app.patches import lineup
+from app.patches.db_applier import DbApplyError
 from app.schemas.resource import AddedStatus, DebugStatus, Mount, Pet
-from app.services import patch_lineup
-from app.services.patch_db_applier import DbApplyError
 
 
 def _mount(
@@ -44,7 +44,7 @@ def _write_batch(
 
 
 def test_derive_lineup_splits_by_gate_and_explains() -> None:
-    lineup = patch_lineup.derive_lineup(
+    result = lineup.derive_lineup(
         [
             _mount(1),
             _mount(2, added=AddedStatus.OFFICIAL),
@@ -54,13 +54,13 @@ def test_derive_lineup_splits_by_gate_and_explains() -> None:
             _mount(6, debug=DebugStatus.PENDING, added=AddedStatus.TESTING),
         ]
     )
-    assert sorted(r.id for r in lineup.resources) == [1, 2]
-    assert lineup.job_ids == frozenset({"mount_0001", "mount_0002"})
-    reasons = {e.resource_id: e.reason for e in lineup.excluded}
+    assert sorted(r.id for r in result.resources) == [1, 2]
+    assert result.job_ids == frozenset({"mount_0001", "mount_0002"})
+    reasons = {e.resource_id: e.reason for e in result.excluded}
     assert reasons[3] == "调试通过但未添加（added_status=not_added）"
     assert reasons[4] == "待调试 / 未添加"
     assert reasons[6] == "待调试 / 测试添加"
-    assert {e.stage for e in lineup.excluded} == {"retired", "candidate", "eliminated", "testing"}
+    assert {e.stage for e in result.excluded} == {"retired", "candidate", "eliminated", "testing"}
 
 
 def test_derive_lineup_accepts_any_resource_type() -> None:
@@ -73,7 +73,7 @@ def test_derive_lineup_accepts_any_resource_type() -> None:
         official_db={"name": "小宠物9"},
     )
     pending = Pet(id=10, model_folder="p10", official_db={"name": "小宠物10"})
-    snapshot = patch_lineup.derive_lineup([pet, pending])
+    snapshot = lineup.derive_lineup([pet, pending])
     assert snapshot.job_ids == frozenset({"pet_0009"})
     assert [r.id for r in snapshot.resources] == [9]
     assert [e.job_id for e in snapshot.excluded] == ["pet_0010"]
@@ -84,28 +84,25 @@ def test_dist_jobs_only_count_published_batches(tmp_path: Path) -> None:
     _write_batch(tmp_path, "20260101_000002", ["mount_0003"], mpq=False)
     _write_batch(tmp_path, "20260101_000003", [], mpq=True)
     (tmp_path / "20260101_000003" / "manifest.json").unlink()
-    assert patch_lineup.current_dist_jobs(tmp_path) == frozenset({"mount_0001", "mount_0002"})
-    assert patch_lineup.current_dist_jobs(tmp_path / "missing") == frozenset()
+    assert lineup.current_dist_jobs(tmp_path) == frozenset({"mount_0001", "mount_0002"})
+    assert lineup.current_dist_jobs(tmp_path / "missing") == frozenset()
 
 
 def test_shrink_is_dist_minus_lineup(tmp_path: Path) -> None:
     _write_batch(tmp_path, "20260101_000001", ["mount_0001", "mount_0385", "mount_0013"])
-    assert patch_lineup.compute_lineup_shrink({"mount_0001"}, tmp_path) == [
+    assert lineup.compute_lineup_shrink({"mount_0001"}, tmp_path) == [
         "mount_0013",
         "mount_0385",
     ]
-    assert (
-        patch_lineup.compute_lineup_shrink({"mount_0001", "mount_0385", "mount_0013"}, tmp_path)
-        == []
-    )
+    assert lineup.compute_lineup_shrink({"mount_0001", "mount_0385", "mount_0013"}, tmp_path) == []
 
 
 def test_batch_mode_reads_manifest_and_defaults_none(tmp_path: Path) -> None:
     prod = _write_batch(tmp_path, "20260101_000001", [], mode="production")
     legacy = _write_batch(tmp_path, "20260101_000002", [])
-    assert patch_lineup.batch_mode(prod) == "production"
-    assert patch_lineup.batch_mode(legacy) is None
-    assert patch_lineup.batch_mode(tmp_path / "missing") is None
+    assert lineup.batch_mode(prod) == "production"
+    assert lineup.batch_mode(legacy) is None
+    assert lineup.batch_mode(tmp_path / "missing") is None
 
 
 def test_collect_mount_status_layers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -121,13 +118,13 @@ def test_collect_mount_status_layers(tmp_path: Path, monkeypatch: pytest.MonkeyP
     _write_batch(tmp_path / "mpq", "20260101_000001", ["mount_0007"], mode="staging")
     _write_batch(tmp_path / "dist", "20260101_000002", ["mount_0007"], mode="production")
     monkeypatch.setattr(
-        patch_lineup, "_dbc_row_state", lambda _m: {"Item.dbc": {"worktree": True, "head": False}}
+        lineup, "_dbc_row_state", lambda _m: {"Item.dbc": {"worktree": True, "head": False}}
     )
 
-    from app.services import patch_db_applier
+    from app.patches import db_applier
 
-    monkeypatch.setattr(patch_db_applier, "run_mysql", lambda _sql: "1\n")
-    status = patch_lineup.collect_mount_status(7)
+    monkeypatch.setattr(db_applier, "run_mysql", lambda _sql: "1\n")
+    status = lineup.collect_mount_status(7)
     assert status["in_lineup"] is True
     assert status["stage"] == "testing"
     assert status["job"] == {"status": "generated"}
@@ -140,8 +137,8 @@ def test_collect_mount_status_layers(tmp_path: Path, monkeypatch: pytest.MonkeyP
     def _boom(_sql: str) -> str:
         raise DbApplyError("docker 不可用")
 
-    monkeypatch.setattr(patch_db_applier, "run_mysql", _boom)
-    assert patch_lineup.collect_mount_status(7)["test_db"] == {
+    monkeypatch.setattr(db_applier, "run_mysql", _boom)
+    assert lineup.collect_mount_status(7)["test_db"] == {
         "imported": None,
         "error": "docker 不可用",
     }
@@ -152,7 +149,7 @@ def test_collect_mount_status_rejects_unknown(monkeypatch: pytest.MonkeyPatch) -
 
     monkeypatch.setattr(store, "load_resource", lambda _t, _i: None)
     with pytest.raises(LookupError):
-        patch_lineup.collect_mount_status(9999)
+        lineup.collect_mount_status(9999)
 
 
 def test_head_record_ids_keeps_table_name_for_schema(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -184,14 +181,14 @@ def test_head_record_ids_keeps_table_name_for_schema(monkeypatch: pytest.MonkeyP
         blob = path.read_bytes()
 
     monkeypatch.setattr(
-        patch_lineup.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess([], 0, blob, "")
+        lineup.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess([], 0, blob, "")
     )
-    ids = patch_lineup._head_record_ids(Path("/repo"), Path("src/dbc/CreatureModelData.dbc"))
+    ids = lineup._head_record_ids(Path("/repo"), Path("src/dbc/CreatureModelData.dbc"))
     assert ids == {104001}
 
     monkeypatch.setattr(
-        patch_lineup.subprocess,
+        lineup.subprocess,
         "run",
         lambda *a, **k: subprocess.CompletedProcess([], 128, b"", "fatal: bad revision"),
     )
-    assert patch_lineup._head_record_ids(Path("/repo"), Path("src/dbc/Item.dbc")) is None
+    assert lineup._head_record_ids(Path("/repo"), Path("src/dbc/Item.dbc")) is None

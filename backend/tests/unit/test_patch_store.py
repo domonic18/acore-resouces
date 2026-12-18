@@ -1,4 +1,4 @@
-"""patch_store：job.json / manifest.json 读写收口的单元测试。"""
+"""app.patches.store：job.json / manifest.json 读写收口的单元测试。"""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from app.core.config import settings
-from app.services import patch_store
+from app.patches import store
 
 
 @pytest.fixture
@@ -20,74 +20,72 @@ def jobs_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 class TestJobId:
     def test_accepts_resource_type_and_four_digits(self) -> None:
-        assert patch_store.is_job_id("mount_0001")
-        assert patch_store.is_job_id("pet_0012")
+        assert store.is_job_id("mount_0001")
+        assert store.is_job_id("pet_0012")
 
     @pytest.mark.parametrize(
         "value", ["../x", "Mount_0001", "mount_1", "mount_00001", "mount_0001/x", ""]
     )
     def test_rejects_everything_else(self, value: str) -> None:
-        assert not patch_store.is_job_id(value)
+        assert not store.is_job_id(value)
 
 
 class TestNormalizeJobStatus:
     def test_missing_is_requested(self) -> None:
-        assert patch_store.normalize_job_status(None) == "requested"
-        assert patch_store.normalize_job_status("") == "requested"
+        assert store.normalize_job_status(None) == "requested"
+        assert store.normalize_job_status("") == "requested"
 
     def test_unknown_is_failed(self) -> None:
-        assert patch_store.normalize_job_status("cancelled") == "failed"
-        assert patch_store.normalize_job_status("GENERATED") == "failed"
+        assert store.normalize_job_status("cancelled") == "failed"
+        assert store.normalize_job_status("GENERATED") == "failed"
 
     def test_valid_passthrough(self) -> None:
         for status in ("requested", "generated", "applied", "failed"):
-            assert patch_store.normalize_job_status(status) == status
+            assert store.normalize_job_status(status) == status
 
 
 class TestJobJson:
     def test_strict_read_distinguishes_missing_and_corrupt(self, jobs_dir: Path) -> None:
-        with pytest.raises(patch_store.PatchStoreError) as missing:
-            patch_store.load_job(jobs_dir / "mount_0001")
+        with pytest.raises(store.PatchStoreError) as missing:
+            store.load_job(jobs_dir / "mount_0001")
         assert missing.value.missing is True
 
         corrupt = jobs_dir / "mount_0002"
         corrupt.mkdir(parents=True)
         (corrupt / "job.json").write_text("{broken", encoding="utf-8")
-        with pytest.raises(patch_store.PatchStoreError) as broken:
-            patch_store.load_job(corrupt)
+        with pytest.raises(store.PatchStoreError) as broken:
+            store.load_job(corrupt)
         assert broken.value.missing is False and broken.value.path == corrupt / "job.json"
 
         (corrupt / "job.json").write_text("[1, 2]", encoding="utf-8")
-        with pytest.raises(patch_store.PatchStoreError) as non_dict:
-            patch_store.load_job(corrupt)
+        with pytest.raises(store.PatchStoreError) as non_dict:
+            store.load_job(corrupt)
         assert non_dict.value.missing is False
 
     def test_lenient_read_returns_none_on_missing_and_corrupt(self, jobs_dir: Path) -> None:
         corrupt = jobs_dir / "mount_0002"
         corrupt.mkdir(parents=True)
         (corrupt / "job.json").write_text("not json", encoding="utf-8")
-        assert patch_store.read_job(jobs_dir / "mount_0001") is None
-        assert patch_store.read_job(corrupt) is None
-        assert patch_store.read_job_by_id("mount_0001") is None
+        assert store.read_job(jobs_dir / "mount_0001") is None
+        assert store.read_job(corrupt) is None
+        assert store.read_job_by_id("mount_0001") is None
 
     def test_write_then_read_roundtrip_keeps_format_and_unknown_fields(
         self, jobs_dir: Path
     ) -> None:
         job_dir = jobs_dir / "mount_0003"
-        patch_store.write_job(
-            job_dir, {"job_id": "mount_0003", "status": "generated", "note": "中文"}
-        )
+        store.write_job(job_dir, {"job_id": "mount_0003", "status": "generated", "note": "中文"})
 
         raw = (job_dir / "job.json").read_text(encoding="utf-8")
         assert raw == '{\n  "job_id": "mount_0003",\n  "status": "generated",\n  "note": "中文"\n}'
-        assert patch_store.read_job_by_id("mount_0003") == {
+        assert store.read_job_by_id("mount_0003") == {
             "job_id": "mount_0003",
             "status": "generated",
             "note": "中文",
         }
 
     def test_read_by_id_uses_configured_jobs_dir(self, jobs_dir: Path) -> None:
-        assert patch_store.job_dir_for("mount_0004") == jobs_dir / "mount_0004"
+        assert store.job_dir_for("mount_0004") == jobs_dir / "mount_0004"
 
 
 class TestBatchManifest:
@@ -108,7 +106,7 @@ class TestBatchManifest:
             encoding="utf-8",
         )
 
-        manifest = patch_store.load_batch_manifest(tmp_path)
+        manifest = store.load_batch_manifest(tmp_path)
 
         assert manifest.jobs == ["mount_0001", "mount_0002"]
         assert manifest.job_ids == frozenset({"mount_0001", "mount_0002"})
@@ -139,7 +137,7 @@ class TestBatchManifest:
             encoding="utf-8",
         )
 
-        manifest = patch_store.load_batch_manifest(tmp_path)
+        manifest = store.load_batch_manifest(tmp_path)
 
         assert manifest.jobs == []
         assert manifest.mode is None
@@ -152,7 +150,7 @@ class TestBatchManifest:
 
     def test_string_patch_number_is_rejected(self, tmp_path: Path) -> None:
         (tmp_path / "manifest.json").write_text('{"patch_number": "6"}', encoding="utf-8")
-        assert patch_store.load_batch_manifest(tmp_path).patch_number is None
+        assert store.load_batch_manifest(tmp_path).patch_number is None
 
     def test_lenient_load_is_empty_on_missing_and_corrupt(self, tmp_path: Path) -> None:
         (tmp_path / "bad").mkdir()
@@ -161,17 +159,17 @@ class TestBatchManifest:
         (tmp_path / "list" / "manifest.json").write_text("[]", encoding="utf-8")
 
         for batch in (tmp_path / "missing", tmp_path / "bad", tmp_path / "list"):
-            manifest = patch_store.load_batch_manifest(batch)
+            manifest = store.load_batch_manifest(batch)
             assert manifest.empty and manifest.jobs == [] and manifest.mode is None
 
     def test_strict_load_raises_with_missing_flag(self, tmp_path: Path) -> None:
-        with pytest.raises(patch_store.PatchStoreError) as missing:
-            patch_store.load_batch_manifest(tmp_path, strict=True)
+        with pytest.raises(store.PatchStoreError) as missing:
+            store.load_batch_manifest(tmp_path, strict=True)
         assert missing.value.missing is True
 
         (tmp_path / "manifest.json").write_text("{broken", encoding="utf-8")
-        with pytest.raises(patch_store.PatchStoreError) as corrupt:
-            patch_store.load_batch_manifest(tmp_path, strict=True)
+        with pytest.raises(store.PatchStoreError) as corrupt:
+            store.load_batch_manifest(tmp_path, strict=True)
         assert corrupt.value.missing is False
 
     def test_save_preserves_unknown_fields_and_format(self, tmp_path: Path) -> None:
@@ -179,7 +177,7 @@ class TestBatchManifest:
             json.dumps({"batch": "b", "custom_field": {"a": 1}}), encoding="utf-8"
         )
 
-        manifest = patch_store.load_batch_manifest(tmp_path, strict=True)
+        manifest = store.load_batch_manifest(tmp_path, strict=True)
         manifest.data["patch_number"] = 6
         manifest.save()
 

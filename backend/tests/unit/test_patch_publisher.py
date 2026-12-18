@@ -1,4 +1,4 @@
-"""patch_publisher 发布移动语义单元测试。"""
+"""app.patches.publisher 发布移动语义单元测试。"""
 
 from __future__ import annotations
 
@@ -9,9 +9,9 @@ from pathlib import Path
 import pytest
 
 from app.core.config import settings
-from app.services import patch_publisher
-from app.services.dbc_merge import RetiredRows
-from app.services.patch_publisher import (
+from app.patches import publisher
+from app.patches.dbc_merge import RetiredRows
+from app.patches.publisher import (
     PatchPublisherError,
     check_client_preservation,
     publish_batch,
@@ -32,7 +32,7 @@ def pub_dirs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Path]
     monkeypatch.setattr(settings, "mpq_output_dir", mpq_dir)
     # 行保全校验需要真实客户端与真实 MPQ，单独由 TestClientPreservation 覆盖；
     # 这里只测发布机制本身。
-    monkeypatch.setattr(patch_publisher, "check_client_preservation", lambda *a, **k: [])
+    monkeypatch.setattr(publisher, "check_client_preservation", lambda *a, **k: [])
     return {"mpq": mpq_dir, "dist": dist_dir, "superseded": superseded_dir}
 
 
@@ -103,9 +103,9 @@ def test_publish_batch_marks_jobs_applied(
     )
 
     marked: list[tuple[str, str, dict | None]] = []
-    monkeypatch.setattr("app.services.patch_exporter.get_patch_job", lambda job_id: None)
+    monkeypatch.setattr("app.patches.exporter.get_patch_job", lambda job_id: None)
     monkeypatch.setattr(
-        "app.services.patch_exporter.update_patch_job_status",
+        "app.patches.exporter.update_patch_job_status",
         lambda job_id, status, output_artifacts=None, summary=None: marked.append(
             (job_id, status, output_artifacts)
         ),
@@ -350,7 +350,7 @@ def test_preservation_failure_leaves_dist_untouched(
     def _fail(*_a: object, **_k: object) -> list[str]:
         raise PatchPublisherError("补丁会让客户端丢失内容")
 
-    monkeypatch.setattr(patch_publisher, "check_client_preservation", _fail)
+    monkeypatch.setattr(publisher, "check_client_preservation", _fail)
 
     with pytest.raises(PatchPublisherError, match="丢失内容"):
         publish_patches(start_number=6)
@@ -389,7 +389,7 @@ def test_collect_source_batches_ignores_empty_batch(pub_dirs: dict[str, Path]) -
     empty.mkdir()
     (empty / "readme.txt").write_text("x", encoding="utf-8")
 
-    assert patch_publisher.collect_source_batches() == []
+    assert publisher.collect_source_batches() == []
 
 
 def test_publish_dry_run_reports_preview(pub_dirs: dict[str, Path]) -> None:
@@ -457,8 +457,8 @@ def test_dist_batch_number_takes_max(pub_dirs: dict[str, Path]) -> None:
     (leftover / "patch-zhCN-6.mpq").write_bytes(b"z")
     (leftover / "patch-zhCN-8.mpq").write_bytes(b"z")
 
-    assert patch_publisher.dist_batch_number(leftover) == 8
-    assert [b.name for b in patch_publisher.superseded_conflicts(pub_dirs["dist"], 7)] == [
+    assert publisher.dist_batch_number(leftover) == 8
+    assert [b.name for b in publisher.superseded_conflicts(pub_dirs["dist"], 7)] == [
         "20260903_010709"
     ]
 
@@ -475,7 +475,7 @@ def test_publish_failure_rolls_back_archived_batches(
     def _boom(*_a: object, **_k: object) -> Path:
         raise OSError("磁盘写满")
 
-    monkeypatch.setattr(patch_publisher, "publish_batch", _boom)
+    monkeypatch.setattr(publisher, "publish_batch", _boom)
 
     with pytest.raises(OSError, match="磁盘写满"):
         publish_patches(start_number=6)
@@ -504,11 +504,11 @@ def test_publish_batch_updates_mpq_path_registration(
         status="generated",
         artifacts={"output": {"mpq": "workspace/mpq/old/patch-mounts.mpq"}},
     )
-    monkeypatch.setattr("app.services.patch_exporter.get_patch_job", lambda job_id: manifest)
+    monkeypatch.setattr("app.patches.exporter.get_patch_job", lambda job_id: manifest)
 
     captured: list[dict | None] = []
     monkeypatch.setattr(
-        "app.services.patch_exporter.update_patch_job_status",
+        "app.patches.exporter.update_patch_job_status",
         lambda job_id, status, output_artifacts=None, summary=None: captured.append(
             output_artifacts
         ),
@@ -540,7 +540,7 @@ class TestClientPreservation:
         self, monkeypatch: pytest.MonkeyPatch, pub_dirs: dict[str, Path]
     ) -> None:
         monkeypatch.setattr(
-            "app.services.client_state.get_client_state",
+            "app.patches.client_state.get_client_state",
             lambda: _FakeClientState(available=False),
         )
         batch = _make_batch(pub_dirs["mpq"])
@@ -553,11 +553,11 @@ class TestClientPreservation:
         # patch-5 发行方基线缺失但有正式补丁基线（publish 滚动快照 /
         # dist 现存批次）→ 校验仍有依据，不放行豁免也能过
         monkeypatch.setattr(
-            "app.services.client_state.get_client_state",
+            "app.patches.client_state.get_client_state",
             lambda: _FakeClientState(available=False, has_baseline=True),
         )
         monkeypatch.setattr(
-            "app.services.dbc_merge.verify_mpq_preserves_client_rows",
+            "app.patches.dbc_merge.verify_mpq_preserves_client_rows",
             lambda _mpq, _state, tables=None, retired=None: [],
         )
         batch = _make_batch(pub_dirs["mpq"])
@@ -568,7 +568,7 @@ class TestClientPreservation:
     ) -> None:
         # 混淆包无法从 MPQ 清单枚举表名，发布侧须把构建 manifest 的
         # DBFilesClient 清单显式传给行保全校验
-        monkeypatch.setattr("app.services.client_state.get_client_state", _FakeClientState)
+        monkeypatch.setattr("app.patches.client_state.get_client_state", _FakeClientState)
         captured: dict[str, object] = {}
 
         def fake_verify(
@@ -581,7 +581,7 @@ class TestClientPreservation:
             captured["tables"] = tables
             return []
 
-        monkeypatch.setattr("app.services.dbc_merge.verify_mpq_preserves_client_rows", fake_verify)
+        monkeypatch.setattr("app.patches.dbc_merge.verify_mpq_preserves_client_rows", fake_verify)
         batch = _make_batch(pub_dirs["mpq"])
         (batch / "manifest.json").write_text(
             json.dumps(
@@ -602,7 +602,7 @@ class TestClientPreservation:
         self, monkeypatch: pytest.MonkeyPatch, pub_dirs: dict[str, Path]
     ) -> None:
         monkeypatch.setattr(
-            "app.services.client_state.get_client_state", lambda: _FakeClientState(available=False)
+            "app.patches.client_state.get_client_state", lambda: _FakeClientState(available=False)
         )
         batch = _make_batch(pub_dirs["mpq"])
         assert check_client_preservation(batch, allow_missing_client_state=True) == []
@@ -610,9 +610,9 @@ class TestClientPreservation:
     def test_blocks_when_patch_drops_client_rows(
         self, monkeypatch: pytest.MonkeyPatch, pub_dirs: dict[str, Path]
     ) -> None:
-        monkeypatch.setattr("app.services.client_state.get_client_state", _FakeClientState)
+        monkeypatch.setattr("app.patches.client_state.get_client_state", _FakeClientState)
         monkeypatch.setattr(
-            "app.services.dbc_merge.verify_mpq_preserves_client_rows",
+            "app.patches.dbc_merge.verify_mpq_preserves_client_rows",
             lambda _mpq, _state, tables=None, retired=None: [
                 "Item.dbc 缺少客户端的 19 行（前 10 条：[90007]）"
             ],
@@ -624,9 +624,9 @@ class TestClientPreservation:
     def test_passes_when_patch_keeps_client_rows(
         self, monkeypatch: pytest.MonkeyPatch, pub_dirs: dict[str, Path]
     ) -> None:
-        monkeypatch.setattr("app.services.client_state.get_client_state", _FakeClientState)
+        monkeypatch.setattr("app.patches.client_state.get_client_state", _FakeClientState)
         monkeypatch.setattr(
-            "app.services.dbc_merge.verify_mpq_preserves_client_rows",
+            "app.patches.dbc_merge.verify_mpq_preserves_client_rows",
             lambda _mpq, _state, tables=None, retired=None: [],
         )
         batch = _make_batch(pub_dirs["mpq"])
@@ -642,7 +642,7 @@ class TestClientPreservation:
         调用方（如不读 manifest 的校验）不会被它影响。
         """
         monkeypatch.setattr(settings, "dbc_retired_file", pub_dirs["mpq"] / "no-retired.yaml")
-        monkeypatch.setattr("app.services.client_state.get_client_state", _FakeClientState)
+        monkeypatch.setattr("app.patches.client_state.get_client_state", _FakeClientState)
         seen: dict[str, frozenset[int]] = {}
 
         def fake_verify(
@@ -656,7 +656,7 @@ class TestClientPreservation:
             seen["during"] = retired.for_table("Item.dbc")
             return []
 
-        monkeypatch.setattr("app.services.dbc_merge.verify_mpq_preserves_client_rows", fake_verify)
+        monkeypatch.setattr("app.patches.dbc_merge.verify_mpq_preserves_client_rows", fake_verify)
         batch = _make_batch(pub_dirs["mpq"])
         (batch / "manifest.json").write_text(
             json.dumps({"mode": "production", "retired_auto": {"Item.dbc": [91003, 91004]}}),
@@ -670,7 +670,7 @@ class TestClientPreservation:
     def test_without_retired_auto_the_check_gets_file_retired_only(
         self, monkeypatch: pytest.MonkeyPatch, pub_dirs: dict[str, Path]
     ) -> None:
-        monkeypatch.setattr("app.services.client_state.get_client_state", _FakeClientState)
+        monkeypatch.setattr("app.patches.client_state.get_client_state", _FakeClientState)
         monkeypatch.setattr(settings, "dbc_retired_file", pub_dirs["mpq"] / "no-retired.yaml")
         seen: dict[str, RetiredRows] = {}
 
@@ -685,7 +685,7 @@ class TestClientPreservation:
             seen["during"] = retired
             return []
 
-        monkeypatch.setattr("app.services.dbc_merge.verify_mpq_preserves_client_rows", fake_verify)
+        monkeypatch.setattr("app.patches.dbc_merge.verify_mpq_preserves_client_rows", fake_verify)
         batch = _make_batch(pub_dirs["mpq"])
         (batch / "manifest.json").write_text(json.dumps({"mode": "production"}), encoding="utf-8")
 

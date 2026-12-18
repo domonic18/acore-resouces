@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 
 from app.core import paths
-from app.services import patch_batches
+from app.patches import batches as patch_batches
 
 BATCH_TS = "20260906_011935"
 MPQ_REL = f"workspace/mpq/{BATCH_TS}/patch-mounts.mpq"

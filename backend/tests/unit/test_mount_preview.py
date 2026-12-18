@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from app.audit.mount_view import build_patch_preview
 from app.preview.asset_resolver import _extract_texture_variations, _match_texture_files
 from app.schemas.flow import FLOW_STEP_IDS
 from app.schemas.resource import CreatureDisplayInfo, DbcInfo, Mount, OfficialDbInfo
-from app.services.mount_preview import build_patch_preview
 
 
 def _mount(**kwargs) -> Mount:

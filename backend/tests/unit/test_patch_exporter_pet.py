@@ -11,12 +11,12 @@ from pathlib import Path
 
 import pytest
 
+from app.audit.mount_view import build_patch_preview
 from app.core.config import settings
+from app.patches import mount_builder as mpb
+from app.patches.exporter import build_dbc_plan, build_sql_plan, scan_zero_ref_warnings
+from app.patches.mount_builder import _sql
 from app.schemas.resource import Pet
-from app.services import mount_patch_builder as mpb
-from app.services.mount_patch_builder import _sql
-from app.services.mount_preview import build_patch_preview
-from app.services.patch_exporter import build_dbc_plan, build_sql_plan, scan_zero_ref_warnings
 
 
 @pytest.fixture

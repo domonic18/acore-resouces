@@ -9,14 +9,14 @@ from pathlib import Path
 
 import pytest
 
+from app.patches import lineup, workspace_cleaner
+from app.patches.workspace_cleaner import clean_workspace, prune_build_batches
 from app.schemas.resource import AddedStatus, DebugStatus, Mount
-from app.services import patch_lineup, workspace_cleaner
-from app.services.workspace_cleaner import clean_workspace, prune_build_batches
 
 PROTECT_REASON = workspace_cleaner.PROTECTED_REASON
 
 
-def _lineup(*mount_ids: int) -> patch_lineup.LineupSnapshot:
+def _lineup(*mount_ids: int) -> lineup.LineupSnapshot:
     """指定 id 的坐骑组成阵容快照（其余均为空）。"""
     mounts = tuple(
         Mount(
@@ -29,7 +29,7 @@ def _lineup(*mount_ids: int) -> patch_lineup.LineupSnapshot:
         )
         for mount_id in mount_ids
     )
-    return patch_lineup.LineupSnapshot(resources=mounts, excluded=())
+    return lineup.LineupSnapshot(resources=mounts, excluded=())
 
 
 @pytest.fixture
@@ -37,7 +37,7 @@ def cleaner_dirs(
     workspace_dirs: dict[str, Path], monkeypatch: pytest.MonkeyPatch
 ) -> dict[str, Path]:
     """工作区目录由 workspace_dirs 提供；阵容默认为空。"""
-    monkeypatch.setattr(patch_lineup, "derive_lineup", _lineup)
+    monkeypatch.setattr(lineup, "derive_lineup", _lineup)
     return workspace_dirs
 
 
@@ -173,7 +173,7 @@ def test_include_jobs_keeps_open_and_lineup_jobs(
     _job(cleaner_dirs["patch_jobs"], "mount_0007", "generated")
     _job(cleaner_dirs["patch_jobs"], "mount_0008", "generated")
     _job(cleaner_dirs["patch_jobs"], "mount_0009", "generated")
-    monkeypatch.setattr(patch_lineup, "derive_lineup", lambda: _lineup(4, 9))
+    monkeypatch.setattr(lineup, "derive_lineup", lambda: _lineup(4, 9))
 
     result = clean_workspace(execute=True, include_jobs=True)
 
@@ -436,7 +436,7 @@ def test_prune_build_batches_reports_failures(
     """删除失败只回报，不抛出——不能拖垮已完成的构建。"""
     _make_tree(cleaner_dirs)
     monkeypatch.setattr(
-        "app.services.workspace_cleaner._remove_targets",
+        "app.patches.workspace_cleaner._remove_targets",
         lambda targets: [{"path": t["path"], "error": "busy"} for t in targets],
     )
     logs: list[str] = []

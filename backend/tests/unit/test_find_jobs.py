@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from app.services.mount_patch_builder import find_jobs
+from app.patches.mount_builder import find_jobs
 
 # 真实存在的坐骑资源 ID（build_job_context 要按 ID 回读 YAML 真相源）
 RESOURCE_IDS = (3, 4, 11, 46)

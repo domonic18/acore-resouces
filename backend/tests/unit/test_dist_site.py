@@ -9,8 +9,8 @@ from pathlib import Path
 import pytest
 
 from app.core.config import settings
-from app.services import dist_site
-from app.services.dist_site import (
+from app.patches import dist_site
+from app.patches.dist_site import (
     BatchNotFoundError,
     DistSiteError,
     build_dist_tree,

@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 
+from app.patches.errors import MountPatchBuilderError
+from app.patches.mount_builder import _prune
 from app.schemas.resource import AddedStatus, DebugStatus, Mount
-from app.services.mount_patch_builder import _prune
-from app.services.patch_errors import MountPatchBuilderError
 from wow_dbc_tool import DBCFile
 from wow_dbc_tool.schema.field_def import FieldDef
 

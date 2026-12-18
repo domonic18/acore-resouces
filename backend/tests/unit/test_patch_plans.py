@@ -12,16 +12,16 @@ from pydantic import ValidationError
 
 from app.core.config import settings
 from app.dbc import query
-from app.schemas.resource import AddedStatus, DebugStatus, DropInfo, Mount
-from app.schemas.vehicle import VehicleAccessory, VehicleConfig
-from app.services import mount_patch_builder as mpb
-from app.services.mount_patch_builder import _feature_checks, _sql, _validation
-from app.services.patch_exporter import (
+from app.patches import mount_builder as mpb
+from app.patches.exporter import (
     LOOT_TABLE_BY_SOURCE,
     build_assets_json,
     build_dbc_plan,
     build_sql_plan,
 )
+from app.patches.mount_builder import _feature_checks, _sql, _validation
+from app.schemas.resource import AddedStatus, DebugStatus, DropInfo, Mount
+from app.schemas.vehicle import VehicleAccessory, VehicleConfig
 
 _real_cmd = settings.wow_dbc_dir / "CreatureModelData.dbc"
 _real_vehicle = settings.wow_dbc_dir / "Vehicle.dbc"
@@ -573,7 +573,7 @@ def _patch_spell_record(
     record: dict[str, Any] | None,
     extra: dict[tuple[str, int], dict[str, Any]] | None = None,
 ) -> None:
-    """把 mount_patch_builder 的 DBC 记录查询指向给定桩记录（其余返回 None）。"""
+    """把 app.patches.mount_builder 的 DBC 记录查询指向给定桩记录（其余返回 None）。"""
     stubs: dict[tuple[str, int], dict[str, Any]] = {("Spell.dbc", spell_id): record}
     stubs.update(extra or {})
 
@@ -980,7 +980,7 @@ def _make_job_context(
 
 
 def _patch_sql_dirs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]:
-    """把 mount_patch_builder 的 SQL 输出目录指向 tmp_path（模块侧与任务侧都隔离）。"""
+    """把 app.patches.mount_builder 的 SQL 输出目录指向 tmp_path（模块侧与任务侧都隔离）。"""
     sql_link_dir = tmp_path / "sql" / "azerothcore-updates"
     sql_mounts_dir = sql_link_dir / "mounts"
     sql_link_dir.mkdir(parents=True, exist_ok=True)

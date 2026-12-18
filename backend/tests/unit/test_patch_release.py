@@ -16,13 +16,13 @@ from typing import Any
 
 import pytest
 
-import app.services.mount_patch_builder as mpb
+import app.patches.mount_builder as mpb
 from app.core.config import settings
+from app.patches import exporter
+from app.patches.dbc_merge import RetiredRows
+from app.patches.mount_builder import _builder, _prune, _release, _reports, _sql
 from app.resources import changelog, store
 from app.schemas.resource import AddedStatus, DebugStatus, Mount
-from app.services import patch_exporter
-from app.services.dbc_merge import RetiredRows
-from app.services.mount_patch_builder import _builder, _prune, _release, _reports, _sql
 from tests.unit.test_patch_prune import _mount
 from wow_dbc_tool import DBCFile
 from wow_dbc_tool.schema.registry import SchemaRegistry
@@ -175,7 +175,7 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _Env:
     by_id = {mount.id: mount for mount in env.mounts}
     monkeypatch.setattr(store, "list_resources", lambda kind: list(env.mounts))
     monkeypatch.setattr(store, "load_resource", lambda kind, rid: by_id.get(rid))
-    monkeypatch.setattr(patch_exporter, "load_resource", lambda kind, rid: by_id.get(rid))
+    monkeypatch.setattr(exporter, "load_resource", lambda kind, rid: by_id.get(rid))
 
     monkeypatch.setattr(settings, "project_root", tmp_path)
     monkeypatch.setattr(settings, "workspace_dir", tmp_path / "workspace")
@@ -380,11 +380,11 @@ def test_release_conflict_aborts_before_touching_release_area(env: _Env) -> None
     dbc_before = _snapshot(env.dbc_dir)
     sql_before = _snapshot(env.sql_mounts)
 
-    with pytest.raises(mpb.DBCConflictError) as exc_info:
+    with pytest.raises(mpb.DbcConflictError) as exc_info:
         mpb.build_mount_patches(release=True, dry_run=True)
     assert exc_info.value.job_ids == ["mount_0002"]
     assert not env.reports_dir.exists()
-    with pytest.raises(mpb.DBCConflictError):
+    with pytest.raises(mpb.DbcConflictError):
         mpb.build_mount_patches(release=True)
     assert _snapshot(env.dbc_dir) == dbc_before
     assert _snapshot(env.sql_mounts) == sql_before
