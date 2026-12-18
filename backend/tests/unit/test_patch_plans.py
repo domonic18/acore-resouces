@@ -797,6 +797,19 @@ def test_build_sql_plan_item_template_batch1_fields(sample_mount: Mount) -> None
     assert record["description"] == " 教你学会召唤这种坐骑。这是一种非常快速的坐骑。"
 
 
+def test_build_sql_plan_item_template_flags_passthrough(sample_mount: Mount) -> None:
+    """item_template.Flags 仅在 YAML 显式设置时输出（传家宝 0x08000000 同账号可邮寄）。"""
+    default_plan = build_sql_plan(sample_mount)
+    default_record = next(t for t in default_plan.tables if t.name == "item_template").records[0]
+    assert "Flags" not in default_record
+
+    sample_mount.db.item_template.Flags = 0x08000000
+    plan = build_sql_plan(sample_mount)
+    record = next(t for t in plan.tables if t.name == "item_template").records[0]
+    assert record["Flags"] == 134217728
+    assert record["bonding"] == 1
+
+
 def test_build_sql_plan_respects_yaml_overrides_for_new_fields(sample_mount: Mount) -> None:
     """YAML 中显式设置的新字段应保留用户值，而非使用默认。"""
     sample_mount.db.creature_template.speed_run = 1.0  # 慢速坐骑

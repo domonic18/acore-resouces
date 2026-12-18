@@ -190,6 +190,7 @@ db:
     RequiredSkill: 762
     RequiredSkillRank: 150
     bonding: 1
+    Flags: 134217728
     Material: 4
     sheath: 0
     stackable: 1
