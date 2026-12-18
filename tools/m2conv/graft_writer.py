@@ -53,12 +53,12 @@ def copy_track(ap: Appender, raw: bytes, ofs: int, value_size: int, nseq: int) -
     return struct.pack("<HHIIII", interp, gseq, tn, times_ofs, vn, vals_ofs)
 
 
-def aux_value(weights: bytes, bones: bytes, combo_base: int, combo_index: dict[int, int]) -> int:
-    """Skin aux entry: boneLookupTable slot of each non-zero influence packed as u8x4 in array order."""
+def aux_value(weights: bytes, bones: bytes, combo_index: dict[int, int]) -> int:
+    """Skin aux entry: bone-window-relative index of each non-zero influence packed as u8x4 in array order."""
     value = 0
     for i in range(4):
         if weights[i]:
-            value |= (combo_base + combo_index[bones[i]]) << (8 * i)
+            value |= combo_index[bones[i]] << (8 * i)
     return value
 
 

@@ -19,19 +19,24 @@
   model_name 推导；`*_lod01.skin` 之类永不加载。
 - **贴图**：type 0 是硬编码路径，type 11/12/13 是替换槽，实际贴图取自
   CreatureDisplayInfo 的 TextureVariation_1/2/3，在**模型所在目录**找同名 .blp。
-- **外部动画**：动画记录 count == 0 表示数据不在 M2 内，客户端改读
-  `<模型名><animID:04d>-00.anim`；缺这个文件是安全的（客户端不加载），
-  但把**越界**的 .anim 发进补丁会让客户端读越界崩溃——那种要排除掉。
+- **外部动画**：序列记录的 ``(flags & 0x130) == 0`` 表示数据不在 M2 内，客户端
+  改读 `<模型名><animID:04d>-<variation:02d>.anim`；缺这个文件是安全的
+  （客户端不加载），但把**轨道偏移越界**的 .anim 发进补丁会让客户端读越界
+  崩溃——那种要排除掉。
 """
 
 from __future__ import annotations
 
+import struct
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from m2conv import layout as m2_layout
 
 from app.preview.asset_resolver import resolve_resource_dir
 from app.preview.m2_reader import (
     M2Metadata,
+    external_anim_filename,
     read_animations,
     read_m2_metadata,
     read_skin_texture_usage,
@@ -42,15 +47,26 @@ from app.preview.model_paths import (
     split_mpq_path,
 )
 from app.schemas.resource import Resource
-
-# M2 贴图类型 → CreatureDisplayInfo 的 TextureVariation 槽位序号
-TEXTURE_VARIATION_SLOTS: dict[int, int] = {11: 1, 12: 2, 13: 3}
+from app.services.dbc_registry import TEXTURE_VARIATION_FIELDS, TEXTURE_VARIATION_SLOTS
 
 # 客户端只加载这两个皮肤文件（由 model_name 推导）
 CLIENT_SKIN_SUFFIXES = ("00.skin", "01.skin")
 
 # 物理文件：文件名以模型名开头即视为该模型的附属（鱼尾、马尾、球体等）
 PHYS_EXT = ".phys"
+
+# 外部 .anim 文件格式魔数
+ANIM_FILE_MAGIC = b"AFM2"
+ANIM_MODERN_MAGIC = b"MAOF"
+ANIM_FILE_HEADER_SIZE = 8
+MAX_TRACK_ENTRY_COUNT = 100_000
+
+# 骨骼轨道 → 单键值字节数（时间戳固定 u32×count）
+BONE_TRACK_VALUE_SIZES: dict[int, int] = {
+    m2_layout.BONE_TRACK_TRANSLATION: 12,
+    m2_layout.BONE_TRACK_ROTATION: 8,
+    m2_layout.BONE_TRACK_SCALE: 12,
+}
 
 
 @dataclass(frozen=True)
@@ -120,8 +136,8 @@ def _texture_variations(resource: Resource) -> list[str]:
     if display_info is None:
         return []
     variations: list[str] = []
-    for slot in (1, 2, 3):
-        value = getattr(display_info, f"texture_variation_{slot}", None)
+    for yaml_field in TEXTURE_VARIATION_FIELDS:
+        value = getattr(display_info, yaml_field, None)
         variations.append(value if isinstance(value, str) else "")
     return variations
 
@@ -263,15 +279,72 @@ def _collect_textures(
     return files, missing, unused_missing, external
 
 
+def _track_access_out_of_range(
+    data: bytes,
+    seq_index: int,
+    anim_size: int,
+    base: int,
+    count_in_table: int,
+    table_offset: int,
+    element_size: int,
+) -> bool:
+    """判断某条轨道在外部 .anim 里的键块是否越过文件末尾。"""
+    if seq_index >= count_in_table or table_offset == 0:
+        return False
+    pair_offset = table_offset + 8 * seq_index
+    if pair_offset + 8 > len(data):
+        return False
+    count = m2_layout.u32(data, pair_offset)
+    offset = m2_layout.u32(data, pair_offset + 4)
+    if count == 0 or offset == 0:
+        return False
+    if count > MAX_TRACK_ENTRY_COUNT:
+        return True
+    return base + offset + count * element_size > anim_size
+
+
+def _sequence_tracks_out_of_range(data: bytes, seq_index: int, anim_data: bytes) -> bool:
+    """判断外部序列 seq_index 的骨骼轨道是否在 .anim 里越界。
+
+    客户端按逐序列轨道对表读骨骼 translate/rotate/scale；任一非零键块越过
+    .anim 末尾即越界。现代（MAOF）格式不走 M2 轨道偏移，无从校验，视为不越界。
+    """
+    if anim_data[:4] == ANIM_MODERN_MAGIC:
+        return False
+    if len(data) < m2_layout.Header.HEADER_SIZE:
+        return False
+    n_bones, ofs_bones = m2_layout.arr(data, m2_layout.Header.BONES)
+    if n_bones == 0 or ofs_bones == 0:
+        return False
+    base = ANIM_FILE_HEADER_SIZE if anim_data[:4] == ANIM_FILE_MAGIC else 0
+    anim_size = len(anim_data)
+    for bone in range(n_bones):
+        bone_base = ofs_bones + bone * m2_layout.STRIDE_BONE
+        if bone_base + m2_layout.STRIDE_BONE > len(data):
+            break
+        for track_offset, value_size in BONE_TRACK_VALUE_SIZES.items():
+            interp, _gseq, n_times, ofs_times, n_values, ofs_values = struct.unpack_from(
+                "<HHIIII", data, bone_base + track_offset
+            )
+            del interp  # 仅消费轨道头，不关心插值模式
+            if _track_access_out_of_range(data, seq_index, anim_size, base, n_times, ofs_times, 4):
+                return True
+            if _track_access_out_of_range(
+                data, seq_index, anim_size, base, n_values, ofs_values, value_size
+            ):
+                return True
+    return False
+
+
 def _collect_animations(
     model_file: Path,
     source_dir: Path,
     model_subdir: str,
     index: dict[str, str],
 ) -> tuple[list[ClosureFile], list[dict[str, str]]]:
-    """收集客户端会读的外部 .anim，并排除越界的那几个。
+    """收集客户端会读的外部 .anim，并排除轨道偏移越界的那几个。
 
-    越界的 .anim 进了补丁会让客户端按越界偏移读动画块 → 崩溃（0397 实锤）。
+    轨道偏移越过 .anim 末尾的 .anim 进了补丁会让客户端读动画块越界 → 崩溃。
     缺这个文件反而安全（客户端不加载），所以直接排除。
     """
     files: list[ClosureFile] = []
@@ -285,20 +358,20 @@ def _collect_animations(
         return files, excluded
 
     stem = model_file.stem
-    for animation in animations:
+    for seq_index, animation in enumerate(animations):
         if not animation.external:
             continue
-        name = f"{stem}{animation.anim_id:04d}-00.anim"
+        name = external_anim_filename(stem, animation)
         relative = f"{model_subdir}/{name}" if model_subdir else name
         actual = index.get(relative.lower())
         if actual is None:
             continue
         path = source_dir / actual
-        if animation.offset >= path.stat().st_size:
+        if _sequence_tracks_out_of_range(data, seq_index, path.read_bytes()):
             excluded.append(
                 {
                     "path": f"{MPQ_CREATURE_ROOT}/{actual}",
-                    "reason": "外部动画偏移越界，发进补丁会导致客户端崩溃",
+                    "reason": "外部动画轨道偏移越界，发进补丁会导致客户端崩溃",
                 }
             )
             continue

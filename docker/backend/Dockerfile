@@ -17,6 +17,7 @@ WORKDIR /app
 # 复制后端项目文件与本地路径依赖
 COPY backend/pyproject.toml backend/uv.lock ./
 COPY tools/wow-dbc-tool /tools/wow-dbc-tool
+COPY tools/m2conv /tools/m2conv
 
 # 创建虚拟环境并安装依赖（含 dev 依赖，便于在容器内跑测试）
 RUN uv venv --python 3.11 .venv
@@ -32,6 +33,12 @@ WORKDIR /app
 # 复制虚拟环境
 COPY --from=backend-builder /app/.venv /app/.venv
 ENV PATH="/app/.venv/bin:$PATH"
+
+# 复制 wow-dbc-tool 与 m2conv（editable 安装回链项目根）
+COPY tools/wow-dbc-tool/pyproject.toml /tools/wow-dbc-tool/
+COPY tools/wow-dbc-tool/src /tools/wow-dbc-tool/src
+COPY tools/wow-dbc-tool/schemas /tools/wow-dbc-tool/schemas
+COPY tools/m2conv /tools/m2conv
 
 # 复制后端代码
 COPY backend/app ./app

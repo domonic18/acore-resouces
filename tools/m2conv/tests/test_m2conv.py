@@ -21,10 +21,12 @@ from m2conv.flyseq import (  # noqa: E402
     FlySpec, FlyseqError, Repurpose, copy_pair_entries, rebuild_lookup, repurpose_records,
 )
 from m2conv.flyseq import run as run_flyseq  # noqa: E402
+from m2conv.graft import GraftSpec, run as run_graft  # noqa: E402
 from m2conv.graft_anim import (  # noqa: E402
     GraftAnimError, apply_bone_animation, build_rotation_track, donor_index, half_cycle,
     read_block, retime, sequence_table,
 )
+from m2conv.graft_skin import SkinTables, submesh_fields  # noqa: E402
 from m2conv.graft_writer import Appender  # noqa: E402
 from m2conv.m2i import (  # noqa: E402
     M2IAttachment, M2IBone, M2IMesh, M2IFile, M2IVertex, read_m2i, write_m2i,
@@ -426,6 +428,100 @@ class GraftAnimTest(unittest.TestCase):
         self.assertEqual((interp, gseq, tn, vn), (1, L.NONE, 3, 3))
         self.assertEqual(blocks[0][0], [0, 250, 500, 501, 750, 1000])
         self.assertEqual(blocks[2], ([], []))  # external host sequence stays empty
+
+
+class GraftChainTest(unittest.TestCase):
+    """End-to-end graft.run: skin aux entries stay relative to the submesh bone window."""
+
+    @staticmethod
+    def _vertex(pos, weights, bones):
+        rec = bytearray(L.STRIDE_VERTEX)
+        struct.pack_into("<3f", rec, 0, *pos)
+        rec[12:16] = bytes(weights)
+        rec[16:20] = bytes(bones)
+        return bytes(rec)
+
+    @staticmethod
+    def _donor_skin():
+        batch = [0] * 12
+        batch[4] = L.NONE
+        batch[7] = 1
+        batch[10] = L.NONE
+        submesh = struct.pack(
+            "<10H7f", 0, 0, 0, 3, 0, 3, 2, 0, 2, 0, 0, 0, 0, 0, 0, 0, 1.0
+        )
+        return SkinTables(
+            lookup=[0, 1, 2],
+            indices=[0, 1, 2],
+            aux=[0, 0, 0],
+            submeshes=[submesh],
+            batches=[struct.pack("<12H", *batch)],
+            trail=[b"\x00" * 12],
+            head_0x2C=b"\x00" * 4,
+            head_0x38=b"\x00" * 8,
+        )
+
+    def test_aux_is_bone_window_relative(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            host, donor = root / "host.m2", root / "donor.m2"
+            host_buf = _host_m2([], bones=1, n_lut=8)
+            struct.pack_into("<I", host_buf, L.Header.NUM_VIEWS, 1)
+            host.write_bytes(bytes(host_buf))
+            empty_skin = SkinTables(
+                lookup=[], indices=[], aux=[], submeshes=[], batches=[], trail=[],
+                head_0x2C=b"\x00" * 4, head_0x38=b"\x00" * 8,
+            )
+            (root / "host00.skin").write_bytes(empty_skin.serialize())
+
+            donor_buf = _host_m2([], bones=2, n_lut=4)
+            _, dob = L.arr(donor_buf, L.Header.BONES)
+            struct.pack_into("<h", donor_buf, dob + 8, -1)
+            struct.pack_into("<h", donor_buf, dob + L.STRIDE_BONE + 8, 0)
+            verts = b"".join([
+                self._vertex((1.0, 0.0, 0.0), (128, 127, 0, 0), (0, 1, 0, 0)),
+                self._vertex((2.0, 0.0, 0.0), (255, 0, 0, 0), (1, 0, 0, 0)),
+                self._vertex((0.0, 1.0, 0.0), (255, 0, 0, 0), (0, 0, 0, 0)),
+            ])
+            _append_table(donor_buf, L.Header.VERTICES, verts, L.STRIDE_VERTEX)
+            name = b"wing.blp\x00"
+            name_ofs = _append(donor_buf, name)
+            tex_rec = struct.pack("<iiII", 0, 0, len(name), name_ofs)
+            _append_table(donor_buf, L.Header.TEXTURES, tex_rec, L.STRIDE_TEXTURE)
+            _append_table(donor_buf, L.Header.TEXTURE_LOOKUP, struct.pack("<H", 0), 2)
+            _append_table(donor_buf, L.Header.MATERIALS, bytes(L.STRIDE_MATERIAL), L.STRIDE_MATERIAL)
+            donor.write_bytes(bytes(donor_buf))
+            (root / "donor00.skin").write_bytes(self._donor_skin().serialize())
+
+            spec = GraftSpec(
+                host_m2=host, donor_m2=donor, out_dir=root / "out",
+                host_parent_bone=0, donor_bones=[0, 1], donor_submeshes=[0],
+                scale=1.0, target_point=[0.0, 0.0, 0.0], root_point=[0.0, 0.0, 0.0],
+                combo_start=5,
+            )
+            report = run_graft(spec)
+            out_raw = (root / "out" / "host.m2").read_bytes()
+            out_skin = SkinTables.parse((root / "out" / "host00.skin").read_bytes())
+
+        self.assertEqual(report["groups"][0]["combo"], [1, 2])
+        self.assertEqual(report["groups"][0]["combo_base"], 5)
+        sub = submesh_fields(out_skin.submeshes[-1])
+        bone_count, combo_idx = sub[6], sub[7]
+        self.assertEqual((bone_count, combo_idx), (2, 5))
+        self.assertEqual(out_skin.aux, [0x100, 1, 0])
+        nl, ol = L.arr(out_raw, L.Header.BONE_LOOKUP)
+        table = [L.u16(out_raw, ol + 2 * i) for i in range(nl)]
+        _, vofs = L.arr(out_raw, L.Header.VERTICES)
+        for i, aux in enumerate(out_skin.aux):
+            base = vofs + L.STRIDE_VERTEX * i
+            weights = out_raw[base + 12:base + 16]
+            bones = out_raw[base + 16:base + 20]
+            for slot in range(4):
+                if not weights[slot]:
+                    continue
+                rel = (aux >> (8 * slot)) & 0xFF
+                self.assertLess(rel, bone_count)
+                self.assertEqual(table[combo_idx + rel], bones[slot])
 
 
 class FlyseqTest(unittest.TestCase):

@@ -293,7 +293,7 @@ def build_skin(skin: SkinTables, groups: list[Group], center_bone: int) -> bytes
         batch[2], batch[4], batch[5], batch[8], batch[10] = sect, g.color, g.material, g.tex_combo, g.tex_weight
         skin.add_group(
             lookup=[g.vstart + i for i in range(n)],
-            aux=[aux_value(g.vbytes[i][12:16], g.vbytes[i][16:20], g.combo_base, combo_index) for i in range(n)],
+            aux=[aux_value(g.vbytes[i][12:16], g.vbytes[i][16:20], combo_index) for i in range(n)],
             indices=[vstart + i for i in g.tris],
             submesh=struct.pack(
                 "<10H3f3ff", 0, 0, vstart, n, len(skin.indices), len(g.tris),
