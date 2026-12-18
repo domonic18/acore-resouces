@@ -135,8 +135,17 @@ npm test             # vitest run（纯函数层测试，同目录 *.test.ts）
   空态用 `.empty-state`，错误用 `.badge-danger` 风格的边框条。
 - **流程步骤条**：资源详情页 `MountFlowStepper` 的步骤从 `patchFlow.ts` 的
   `PATCH_FLOW_STEPS` **单一常量**取，不要在组件里硬编码步骤数组。
+- **响应式（移动优先）**：断点沿用 Tailwind 默认（`sm 640 / md 768 / lg 1024 / xl 1280`），
+  桌面样式用 `lg:` 还原。`< lg` 侧栏改为抽屉 + 顶部移动栏（`AppLayout` 汉堡按钮），
+  多栏布局单列堆叠，3D 画布面板给出确定高度（如 `h-[60vh]`）。`.topbar` / `.content` /
+  `.tabs` / `.pagination` / `.viewer-container` 等语义类已内置响应式变体，新页面直接复用，
+  固定宽高需带 `sm:` / `lg:` 前缀。
+- **宽表与弹层**：表格外层一律 `overflow-x-auto overscroll-x-contain`（保留列配置与横向
+  滚动语义）；弹层宽度用 `max-w-[calc(100vw-1rem)]` 兜底。
+- **触控等价**：悬停专属交互必须提供点击等价物（如 `RelationshipGraph` 点击固定连线）；
+  触控目标 `< lg` 高度不低于 36px，悬停处理用 `pointerType === "mouse"` 限定避免触屏卡死。
 - **文案硬编码中文**，项目没有 i18n 框架；不要引入。
-- 图标统一用 lucide-react，不要混用字符图标。
+- **图标统一用 lucide-react**，不要混用字符图标。
 
 ### 3D 渲染
 
