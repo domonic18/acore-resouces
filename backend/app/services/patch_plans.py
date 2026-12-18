@@ -8,20 +8,18 @@ dry-run 会把 DBC/SQL 计划写进 workspace/patch-jobs/{job_id}/plans/，
 
 from __future__ import annotations
 
-import json
-import re
 from typing import Any
 
 import yaml
 
 from app.core.config import settings
+from app.core.json_io import load_json
 from app.schemas.patch import DBCPlan, JobPlansOut, SQLPlan
+from app.services import patch_store
 from app.services.mount_patch_builder import (
     MountPatchBuilderError,
     build_job_context,
 )
-
-_SAFE_KEY_PATTERN = re.compile(r"^[A-Za-z0-9_\-]+$")
 
 
 def load_stored_plans(job_id: str) -> JobPlansOut:
@@ -84,7 +82,7 @@ def build_live_plans(job_id: str) -> JobPlansOut:
 
 def _check_job_id(job_id: str) -> None:
     """校验任务 ID 合法性，防止路径穿越。"""
-    if not _SAFE_KEY_PATTERN.match(job_id):
+    if not patch_store.is_job_id(job_id):
         raise FileNotFoundError(f"任务 {job_id} 不存在")
 
 
@@ -95,7 +93,7 @@ def _read_yaml(path: Any) -> dict[str, Any]:
 
 def _read_json(path: Any) -> dict[str, Any]:
     """读取 JSON 文件为字典。"""
-    return json.loads(path.read_text(encoding="utf-8")) or {}
+    return load_json(path) or {}
 
 
 __all__ = ["MountPatchBuilderError", "build_live_plans", "load_stored_plans"]

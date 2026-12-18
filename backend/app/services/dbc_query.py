@@ -18,9 +18,16 @@ from app.schemas.dbc import ItemDisplayInfoEntry
 
 logger = logging.getLogger(__name__)
 
-WOW_DBC_DIR = settings.wow_dbc_dir
-ITEM_DISPLAY_INFO_PATH = WOW_DBC_DIR / "ItemDisplayInfo.dbc"
-SPELL_ICON_PATH = WOW_DBC_DIR / "SpellIcon.dbc"
+
+def item_display_info_path() -> Path:
+    """ItemDisplayInfo.dbc 路径（调用时读 settings）。"""
+    return settings.wow_dbc_dir / "ItemDisplayInfo.dbc"
+
+
+def spell_icon_path() -> Path:
+    """SpellIcon.dbc 路径（调用时读 settings）。"""
+    return settings.wow_dbc_dir / "SpellIcon.dbc"
+
 
 # 仅读取选择器需要的两个字段：ID（col0）、InventoryIcon（col5，字符串）
 _ITEM_DISPLAY_INFO_FIELDS = [
@@ -50,17 +57,18 @@ def _load_index() -> dict[int, str | None]:
     Raises:
         FileNotFoundError: DBC 文件缺失。
     """
+    path = item_display_info_path()
     try:
-        stat = ITEM_DISPLAY_INFO_PATH.stat()
+        stat = path.stat()
     except OSError as exc:
-        raise FileNotFoundError(f"未找到 DBC 文件：{ITEM_DISPLAY_INFO_PATH}") from exc
+        raise FileNotFoundError(f"未找到 DBC 文件：{path}") from exc
 
     cache_key = (stat.st_mtime_ns, stat.st_size)
     cached = _cache.get(cache_key)
     if cached is not None:
         return cached
 
-    dbc = DBCFile(ITEM_DISPLAY_INFO_PATH, _ITEM_DISPLAY_INFO_FIELDS).load()
+    dbc = DBCFile(item_display_info_path(), _ITEM_DISPLAY_INFO_FIELDS).load()
     index: dict[int, str | None] = {}
     for record in dbc.all():
         icon = record.get("InventoryIcon")
@@ -165,7 +173,7 @@ def next_free_id(
         FileNotFoundError: DBC 文件缺失。
     """
     filename = file if file.endswith(".dbc") else f"{file}.dbc"
-    path = WOW_DBC_DIR / filename
+    path = settings.wow_dbc_dir / filename
     if not path.exists():
         raise FileNotFoundError(f"未找到 DBC 文件：{path}")
 
@@ -191,17 +199,18 @@ def _load_spell_icon_index() -> dict[str, list[int]]:
     Raises:
         FileNotFoundError: DBC 文件缺失。
     """
+    path = spell_icon_path()
     try:
-        stat = SPELL_ICON_PATH.stat()
+        stat = path.stat()
     except OSError as exc:
-        raise FileNotFoundError(f"未找到 DBC 文件：{SPELL_ICON_PATH}") from exc
+        raise FileNotFoundError(f"未找到 DBC 文件：{path}") from exc
 
     cache_key = (stat.st_mtime_ns, stat.st_size)
     cached = _spell_icon_cache.get(cache_key)
     if cached is not None:
         return cached
 
-    dbc = DBCFile(SPELL_ICON_PATH, _SPELL_ICON_FIELDS).load()
+    dbc = DBCFile(spell_icon_path(), _SPELL_ICON_FIELDS).load()
     index: dict[str, list[int]] = {}
     for record in dbc.all():
         name = record.get("Name")
@@ -243,7 +252,7 @@ def load_spell_icon_names() -> dict[int, str]:
     Raises:
         FileNotFoundError: DBC 文件缺失。
     """
-    dbc = DBCFile(SPELL_ICON_PATH, _SPELL_ICON_FIELDS).load()
+    dbc = DBCFile(spell_icon_path(), _SPELL_ICON_FIELDS).load()
     names: dict[int, str] = {}
     for record in dbc.all():
         record_id = record.get("ID")

@@ -19,9 +19,9 @@ from pathlib import Path
 from typing import Any
 
 from app.core.config import settings
-from app.services.client_state import MPQCLI, MPQCLI_TIMEOUT
-
-from ._errors import MountPatchBuilderError
+from app.services import patch_paths
+from app.services.client_state import MPQCLI_TIMEOUT
+from app.services.patch_errors import MountPatchBuilderError
 
 # MPQ 内部文件不进补丁：mpqcli create 会生成自己的清单/属性文件。
 _MPQ_INTERNAL_FILES = ("(listfile)", "(attributes)")
@@ -47,7 +47,14 @@ def stage_patch5_baseline(staging: Path) -> dict[str, Any]:
         )
     try:
         subprocess.run(  # noqa: S603 - 固定二进制路径 + 参数化输出目录
-            [str(MPQCLI), "extract", str(mpq), "--output", str(staging), "--keep"],
+            [
+                str(patch_paths.mpqcli_path()),
+                "extract",
+                str(mpq),
+                "--output",
+                str(staging),
+                "--keep",
+            ],
             check=True,
             capture_output=True,
             timeout=max(MPQCLI_TIMEOUT, 600),

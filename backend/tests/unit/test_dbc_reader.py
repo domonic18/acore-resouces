@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 from wow_dbc_tool import FieldDef, SchemaRegistry
 
+from app.core.config import settings
 from app.services import dbc_reader
 
 
@@ -68,7 +69,7 @@ def test_dbc_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         ],
     )
 
-    monkeypatch.setattr(dbc_reader, "WOW_DBC_DIR", dbc_dir)
+    monkeypatch.setattr(settings, "wow_dbc_dir", dbc_dir)
     dbc_reader._dbc_cache.clear()
     yield dbc_dir
     SchemaRegistry.clear_custom()
@@ -223,7 +224,7 @@ def test_string_sanitize(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
         "Sanitize.dbc",
         [FieldDef("ID", "uint32", 0), FieldDef("Name", "string", 4)],
     )
-    monkeypatch.setattr(dbc_reader, "WOW_DBC_DIR", dbc_dir)
+    monkeypatch.setattr(settings, "wow_dbc_dir", dbc_dir)
     dbc_reader._dbc_cache.clear()
 
     result = dbc_reader.query_records("Sanitize.dbc")

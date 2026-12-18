@@ -1,28 +1,27 @@
 """补丁构建的路径与文件名常量。
 
-全部由 app.core.config.settings 派生。包内各子模块不直接 import 本模块的
-常量值，而是经包 facade（``app.services.mount_patch_builder``）动态读取，
-保证测试通过 monkeypatch 包属性替换目录指向时行为与拆分前一致。
+全部路径在**调用时**从 app.core.config.settings 读取（测试只改 settings
+即可重定向目录）。工作区目录（mpq/ reports/ dist/ 等）与 mpqcli 路径统一走
+``app.services.patch_paths`` 的函数，不在这里重复。
 """
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from app.core.config import settings
 
-WOW_DBC_DIR = settings.wow_dbc_dir
-MPQCLI = settings.project_root / "tools" / "wow-mpq-cli" / "build" / "bin" / "mpqcli"
-MPQ_OUTPUT_DIR = settings.mpq_output_dir
-REPORTS_DIR = settings.reports_dir
-SQL_LINK_DIR = settings.project_root / "data" / "sql" / "azerothcore-updates"
-SQL_MOUNTS_DIR = SQL_LINK_DIR / settings.acore_sql_mounts_subdir
 
-# 构建产物 MPQ 文件名：manifest / readme / 批次清单 / 审计共用同一约定。
-MPQ_FILENAME = "patch-mounts.mpq"
+def wow_dbc_dir() -> Path:
+    """源 DBC 目录（wow-dbc 子模块工作区）。"""
+    return settings.wow_dbc_dir
 
-REQUIRED_DBC_FILES = [
-    "CreatureModelData.dbc",
-    "CreatureDisplayInfo.dbc",
-    "Spell.dbc",
-    "Item.dbc",
-    "ItemExtendedCost.dbc",
-]
+
+def sql_link_dir() -> Path:
+    """指向 AzerothCore updates 目录的软链接。"""
+    return settings.sql_updates_link_dir
+
+
+def sql_mounts_dir() -> Path:
+    """发布区坐骑模块 SQL 目录（updates 目录下的 mounts 子目录）。"""
+    return settings.sql_mounts_dir

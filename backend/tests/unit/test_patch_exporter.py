@@ -114,7 +114,7 @@ def test_delete_patch_job_refused_while_building(
 ) -> None:
     """构建运行中拒绝删除。"""
     _write_job(patch_jobs_dir, "mount_0003")
-    monkeypatch.setattr("app.services.patch_exporter.get_build_status", lambda: {"running": True})
+    monkeypatch.setattr("app.services.patch_exporter.is_build_running", lambda: True)
 
     with pytest.raises(BuildAlreadyRunningError):
         patch_exporter.delete_patch_job("mount_0003")

@@ -1,46 +1,24 @@
 """DBC 计划汇总、冲突检查与源 DBC 编辑。
 
-包加载时通过 `_load_wow_dbc_schemas()` 从项目本地 tools/wow-dbc-tool/schemas/
-注册 DBC 字段定义（wow-dbc-tool 作为 uv 路径依赖安装时可能无法自动定位
-schema 目录）。
+schema 注册与只读 ID 集合加载在 ``app.services.dbc_reader``（包加载即完成）。
 """
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any, cast
 
 from wow_dbc_tool import DBCFile
 from wow_dbc_tool.core.dbc_record import DBCRecord
-from wow_dbc_tool.core.exceptions import DBCSchemaError
-from wow_dbc_tool.schema.registry import SchemaRegistry
 
-import app.services.mount_patch_builder as _facade
-from app.core.config import settings
 from app.schemas.patch import DBCPlan
+from app.services.dbc_merge import sort_records_by_id
+from app.services.dbc_reader import load_dbc_record_ids
+from app.services.dbc_registry import DBC_TABLES
+from app.services.patch_context import JobContext
+from app.services.patch_errors import MountPatchBuilderError
 
-from ._context import JobContext
-from ._errors import MountPatchBuilderError
-
-
-def _load_wow_dbc_schemas() -> None:
-    """从项目本地 tools/wow-dbc-tool/schemas/ 加载 DBC 字段定义。
-
-    wow-dbc-tool 作为 uv 路径依赖安装时，可能无法自动定位 schema 目录，
-    因此手动注册项目内的 schema 文件。
-    """
-    schemas_dir = settings.project_root / "tools" / "wow-dbc-tool" / "schemas"
-    if not schemas_dir.exists():
-        return
-    for schema_path in schemas_dir.glob("*.schema.json"):
-        try:
-            SchemaRegistry.load_from_file(schema_path)
-        except (json.JSONDecodeError, OSError):
-            continue
-
-
-_load_wow_dbc_schemas()
+from ._paths import wow_dbc_dir
 
 
 def _normalize_field_value(key: str, value: Any) -> str:
@@ -78,6 +56,10 @@ def collect_dbc_operations(
     for ctx in contexts:
         for plan_file in ctx.dbc_plan.plans:
             dbc_file = plan_file.dbc_file
+            if dbc_file not in DBC_TABLES:
+                raise MountPatchBuilderError(
+                    f"DBC 计划引用了未登记的表 {dbc_file}：请先在 dbc_registry 登记"
+                )
             grouped.setdefault(dbc_file, [])
             for op in plan_file.operations:
                 grouped[dbc_file].append((ctx, op.model_dump()))
@@ -114,27 +96,6 @@ def check_conflicts(
     return conflicts
 
 
-def _sort_records_by_id(dbc: DBCFile) -> None:
-    """按 ID 升序排列记录（稳定排序）。
-
-    WoW 客户端按 ID 列二分查找 DBC 行。新增记录若追加在文件末尾，会破坏
-    ID 升序——官方 DBC 全部按 ID 升序存放，我们追加的行落在升序区间之外，
-    客户端二分查找会查不到自定义行：坐骑的 CreatureDisplayInfo /
-    CreatureModelData 解析为空，客户端随即加载无效模型而崩溃。
-    写出前统一排序，保证每条记录都可达。
-
-    Args:
-        dbc: 待写出的 DBC 文件对象（就地排序其记录列表）。
-    """
-    if not dbc.records:
-        return
-    try:
-        dbc.records.sort(key=lambda record: int(record.get("ID")))
-    except DBCSchemaError:
-        # schema 无 ID 列（如无索引列的辅助表）：保持原顺序。
-        return
-
-
 def apply_dbc_operations(
     grouped_ops: dict[str, list[tuple[JobContext, dict[str, Any]]]],
     dry_run: bool = False,
@@ -151,7 +112,7 @@ def apply_dbc_operations(
     """
     audit_records: list[dict[str, Any]] = []
     for dbc_file, operations in grouped_ops.items():
-        dbc_path = _facade.WOW_DBC_DIR / dbc_file
+        dbc_path = wow_dbc_dir() / dbc_file
         dbc = DBCFile(dbc_path)
         dbc.load()
 
@@ -201,12 +162,12 @@ def apply_dbc_operations(
             )
 
         if not dry_run:
-            _sort_records_by_id(dbc)
+            sort_records_by_id(dbc)
             dbc.save(dbc_path)
     return audit_records
 
 
-def _record_by_id(dbc_path: Path, record_id: int | None) -> dict[str, Any] | None:
+def record_by_id(dbc_path: Path, record_id: int | None) -> dict[str, Any] | None:
     """按 ID 查询 DBC 记录。"""
     if record_id is None or not dbc_path.exists():
         return None
@@ -214,25 +175,6 @@ def _record_by_id(dbc_path: Path, record_id: int | None) -> dict[str, Any] | Non
     dbc.load()
     record = dbc.get(ID=record_id)
     return cast(dict[str, Any], record) if record is not None else None
-
-
-def load_dbc_record_ids(dbc_path: Path) -> set[int]:
-    """加载 DBC 文件中全部记录的 ID。
-
-    用于批量判断「某条记录是否已被占用」——加载一次即可复用，
-    避免为每个坐骑重复读取整个 DBC 文件。
-
-    Args:
-        dbc_path: DBC 文件路径。
-
-    Returns:
-        该文件中已存在的记录 ID 集合；文件不存在时返回空集。
-    """
-    if not dbc_path.exists():
-        return set()
-    dbc = DBCFile(dbc_path)
-    dbc.load()
-    return {int(record.get("ID")) for record in dbc.records if record.get("ID")}
 
 
 def find_existing_dbc_records(
@@ -256,9 +198,7 @@ def find_existing_dbc_records(
     cache = id_cache if id_cache is not None else {}
     for plan_file in dbc_plan.plans:
         if plan_file.dbc_file not in cache:
-            cache[plan_file.dbc_file] = load_dbc_record_ids(
-                _facade.WOW_DBC_DIR / plan_file.dbc_file
-            )
+            cache[plan_file.dbc_file] = load_dbc_record_ids(wow_dbc_dir() / plan_file.dbc_file)
         occupied = cache[plan_file.dbc_file]
         for op in plan_file.operations:
             result.append(

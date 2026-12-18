@@ -7,14 +7,13 @@ from pathlib import Path
 
 import pytest
 
-from app.core.config import Settings
 from app.services import patch_reports
 
 
 @pytest.fixture
-def fake_reports(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
-    """把 reports 目录指向临时目录，并放一个含单个任务的批次报告。"""
-    reports_dir = tmp_path / "reports"
+def fake_reports(workspace_dirs: dict[str, Path], monkeypatch: pytest.MonkeyPatch) -> Path:
+    """在临时 reports 目录放一个含单个任务的批次报告（目录由 workspace_dirs 指向）。"""
+    reports_dir = workspace_dirs["reports"]
     batch_dir = reports_dir / "20260101_000000"
     batch_dir.mkdir(parents=True)
     (batch_dir / "validation-report.json").write_text(
@@ -46,7 +45,6 @@ def fake_reports(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
         ),
         encoding="utf-8",
     )
-    monkeypatch.setattr(patch_reports, "REPORTS_DIR", reports_dir)
     monkeypatch.setattr(patch_reports, "_batch_index_cache", None)
     monkeypatch.setattr(patch_reports, "_batch_index_stamp", None)
     return reports_dir
@@ -76,19 +74,10 @@ def test_find_batch_for_job(fake_reports: Path) -> None:
 
 
 def test_report_falls_back_to_batch_when_registration_lost(
-    fake_reports: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    fake_reports: Path, workspace_dirs: dict[str, Path]
 ) -> None:
     """任务自身登记丢失时，从批次报告反查该任务的记录。"""
-    jobs_dir = tmp_path / "patch-jobs"
-    _write_job(jobs_dir, "mount_0003", {})
-
-    def _patch_settings() -> Settings:
-        s = Settings()
-        s.patch_jobs_dir = jobs_dir
-        s.project_root = tmp_path
-        return s
-
-    monkeypatch.setattr(patch_reports.settings, "patch_jobs_dir", jobs_dir)
+    _write_job(workspace_dirs["patch_jobs"], "mount_0003", {})
 
     report = patch_reports.load_validation_report_by_job("mount_0003")
     assert report.batch == "20260101_000000"
@@ -98,11 +87,9 @@ def test_report_falls_back_to_batch_when_registration_lost(
 
 
 def test_report_raises_when_no_report_anywhere(
-    fake_reports: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    fake_reports: Path, workspace_dirs: dict[str, Path]
 ) -> None:
-    jobs_dir = tmp_path / "patch-jobs"
-    _write_job(jobs_dir, "mount_8888", {})
-    monkeypatch.setattr(patch_reports.settings, "patch_jobs_dir", jobs_dir)
+    _write_job(workspace_dirs["patch_jobs"], "mount_8888", {})
 
     with pytest.raises(FileNotFoundError):
         patch_reports.load_validation_report_by_job("mount_8888")

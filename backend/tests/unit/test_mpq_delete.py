@@ -7,35 +7,23 @@ from pathlib import Path
 
 import pytest
 
+from app.core.config import settings
 from app.services import mpq_inspector
 
 
 @pytest.fixture
 def fake_roots(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Path]:
-    """把档案根目录指向临时目录，并隔离补丁任务目录。"""
+    """把工作区目录指向临时目录，并隔离补丁任务目录。"""
     mpq_root = tmp_path / "workspace" / "mpq"
     dist_root = tmp_path / "workspace" / "dist"
     jobs_dir = tmp_path / "workspace" / "patch-jobs"
     for d in (mpq_root, dist_root, jobs_dir):
         d.mkdir(parents=True, exist_ok=True)
 
-    monkeypatch.setattr(
-        mpq_inspector,
-        "ARCHIVE_ROOTS",
-        {"mpq": mpq_root, "dist": dist_root},
-    )
-    monkeypatch.setattr(
-        mpq_inspector,
-        "settings",
-        type(
-            "S",
-            (),
-            {
-                "patch_jobs_dir": jobs_dir,
-                "project_root": tmp_path,
-            },
-        )(),
-    )
+    monkeypatch.setattr(settings, "project_root", tmp_path)
+    monkeypatch.setattr(settings, "workspace_dir", tmp_path / "workspace")
+    monkeypatch.setattr(settings, "mpq_output_dir", mpq_root)
+    monkeypatch.setattr(settings, "patch_jobs_dir", jobs_dir)
     return {"mpq": mpq_root, "dist": dist_root, "jobs": jobs_dir}
 
 
@@ -100,11 +88,9 @@ def test_delete_archive_rejects_non_mpq(fake_roots: dict[str, Path]) -> None:
 
 
 def test_delete_archive_resets_referencing_jobs(
-    fake_roots: dict[str, Path], monkeypatch: pytest.MonkeyPatch
+    fake_roots: dict[str, Path],
 ) -> None:
     """删除批次后，引用它的补丁任务要退回「待构建」并清掉失效登记。"""
-    from app.services import patch_exporter
-
     _make_batch(fake_roots["dist"], "20261121_013605")
 
     job_dir = fake_roots["jobs"] / "mount_0003"
@@ -131,7 +117,6 @@ def test_delete_archive_resets_referencing_jobs(
         ),
         encoding="utf-8",
     )
-    monkeypatch.setattr(patch_exporter.settings, "patch_jobs_dir", fake_roots["jobs"])
 
     result = mpq_inspector.delete_archive("dist/20261121_013605/patch-zhCN-7.mpq")
 

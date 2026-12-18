@@ -10,9 +10,10 @@ from __future__ import annotations
 import json
 from collections import Counter
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 from app.core.config import settings
+from app.core.json_io import load_json
 from app.schemas.patch import (
     BatchMode,
     PatchBatch,
@@ -20,37 +21,12 @@ from app.schemas.patch import (
     PatchBatchJobAudit,
     PatchJobStatus,
 )
-from app.services.mount_patch_builder import (
-    MPQ_FILENAME,
-    MPQ_OUTPUT_DIR,
-    REPORTS_DIR,
-    load_json,
-)
+from app.services import patch_paths, patch_store
 from app.services.patch_lineup import batch_mode
-from app.services.patch_publisher import DIST_DIR
+from app.services.patch_paths import MPQ_FILENAME
 from app.services.patch_reports import find_batch_for_job
 
 PENDING_BATCH_ID = "pending"
-
-_JOB_STATUSES: frozenset[str] = frozenset({"requested", "generated", "applied", "failed"})
-
-
-def _job_status(job: dict[str, Any]) -> PatchJobStatus:
-    """任务状态归一化。
-
-    job.json 由 builder/外部脚本裸写，可能出现枚举外的状态（如 cancelled），
-    直接透传会让 Pydantic 校验失败、整个批次列表接口 500。未知状态按 failed 处理。
-
-    Args:
-        job: 裸读的任务字典。
-
-    Returns:
-        合法的任务状态。
-    """
-    raw = str(job.get("status") or "requested")
-    if raw in _JOB_STATUSES:
-        return cast(PatchJobStatus, raw)
-    return "failed"
 
 
 def _job_has_validation_report(job: dict[str, Any]) -> bool:
@@ -65,18 +41,6 @@ def _job_has_validation_report(job: dict[str, Any]) -> bool:
     return find_batch_for_job(str(job.get("job_id") or "")) is not None
 
 
-def _load_job_raw(job_dir: Path) -> dict[str, Any] | None:
-    """裸读 job.json（匹配 builder 裸写风格，不经 Pydantic 校验）。"""
-    path = job_dir / "job.json"
-    if not path.exists():
-        return None
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError):
-        return None
-    return data if isinstance(data, dict) else None
-
-
 def _batch_key(job: dict[str, Any]) -> str:
     """批次键：mpq 相对路径的父目录名；无 mpq（未构建）归入 pending。"""
     output = (job.get("artifacts") or {}).get("output") or {}
@@ -89,14 +53,9 @@ def _batch_key(job: dict[str, Any]) -> str:
 def _batch_created_at(key: str, jobs: list[dict[str, Any]]) -> str | None:
     """批次创建时间：优先 mpq manifest.json 的 generated_at，回退 job 时间戳最大值。"""
     if key != PENDING_BATCH_ID:
-        manifest_path = MPQ_OUTPUT_DIR / key / "manifest.json"
-        if manifest_path.exists():
-            try:
-                generated = load_json(manifest_path).get("generated_at")
-            except (json.JSONDecodeError, OSError):
-                generated = None
-            if generated:
-                return str(generated)
+        generated = patch_store.load_batch_manifest(patch_paths.mpq_dir() / key).generated_at
+        if generated:
+            return generated
     stamps = [
         str(s)
         for j in jobs
@@ -108,7 +67,7 @@ def _batch_created_at(key: str, jobs: list[dict[str, Any]]) -> str | None:
 
 def _aggregate_status(jobs: list[dict[str, Any]]) -> PatchJobStatus:
     """聚合批次状态：含 failed 优先 failed；全部 generated/applied 才算 generated。"""
-    statuses = {_job_status(j) for j in jobs}
+    statuses = {patch_store.normalize_job_status(j.get("status")) for j in jobs}
     if "failed" in statuses:
         return "failed"
     if statuses and statuses <= {"generated", "applied"}:
@@ -119,7 +78,7 @@ def _aggregate_status(jobs: list[dict[str, Any]]) -> PatchJobStatus:
 def _batch_mode(key: str) -> BatchMode | None:
     """批次身份：构建侧 mpq/ 优先，发布后目录已清理则读 dist/ 的副本；
     分层上线前的历史批次无 mode → None（按 staging 对待）。"""
-    for root in (MPQ_OUTPUT_DIR, DIST_DIR):
+    for root in (patch_paths.mpq_dir(), patch_paths.dist_dir()):
         mode = batch_mode(root / key)
         if mode is not None:
             return mode
@@ -155,7 +114,7 @@ def _batch_output(key: str, jobs: list[dict[str, Any]]) -> dict[str, Any]:
         output["audit"] = None
         return output
 
-    mpq_dir = MPQ_OUTPUT_DIR / key
+    mpq_dir = patch_paths.mpq_dir() / key
     output["mpq"] = str(mpq_dir / MPQ_FILENAME)
     output["manifest"] = str(mpq_dir / "manifest.json")
     output["changelog"] = str(mpq_dir / "changelog.md")
@@ -167,7 +126,7 @@ def _job_audit_summaries(key: str, jobs: list[dict[str, Any]]) -> dict[str, Patc
     """按批次审计报告（每批次一次文件读）生成 per-job 文件/表级摘要。"""
     if key == PENDING_BATCH_ID:
         return {}
-    report_path = REPORTS_DIR / key / "audit-report.json"
+    report_path = patch_paths.reports_dir() / key / "audit-report.json"
     if not report_path.exists():
         return {}
     try:
@@ -217,7 +176,7 @@ def list_patch_batches(status: PatchJobStatus | None = None) -> list[PatchBatch]
         for job_dir in sorted(jobs_dir.iterdir()):
             if not job_dir.is_dir():
                 continue
-            job = _load_job_raw(job_dir)
+            job = patch_store.read_job(job_dir)
             if job is None:
                 continue
             groups.setdefault(_batch_key(job), []).append(job)
@@ -233,7 +192,7 @@ def list_patch_batches(status: PatchJobStatus | None = None) -> list[PatchBatch]
                 job_id=str(j.get("job_id") or "?"),
                 resource_id=int(j.get("resource_id") or 0),
                 resource_name=str(j.get("resource_name") or j.get("resource_model_folder") or "?"),
-                status=_job_status(j),
+                status=patch_store.normalize_job_status(j.get("status")),
                 completed_at=j.get("completed_at"),
                 summary=j.get("summary"),
                 audit=audits.get(str(j.get("job_id"))),

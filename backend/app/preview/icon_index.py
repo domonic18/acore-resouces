@@ -13,9 +13,18 @@ from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
-ICON_BASE_DIR = settings.sources_dir / "icons" / "interface" / "icons"
-ICON_INV_FILE = settings.sources_dir / "icons" / "interface" / "icon_inv.txt"
-ICON_SPELL_FILE = settings.sources_dir / "icons" / "interface" / "icon_spell.txt"
+
+def icon_base_dir() -> Path:
+    """图标 .blp 目录（调用时读 settings）。"""
+    return settings.sources_dir / "icons" / "interface" / "icons"
+
+
+def _icon_inv_file() -> Path:
+    return settings.sources_dir / "icons" / "interface" / "icon_inv.txt"
+
+
+def _icon_spell_file() -> Path:
+    return settings.sources_dir / "icons" / "interface" / "icon_spell.txt"
 
 
 class IconIndex:
@@ -26,8 +35,9 @@ class IconIndex:
 
     def _build(self) -> dict[str, Path]:
         index: dict[str, Path] = {}
+        base_dir = icon_base_dir()
 
-        for txt_file in (ICON_INV_FILE, ICON_SPELL_FILE):
+        for txt_file in (_icon_inv_file(), _icon_spell_file()):
             if not txt_file.exists():
                 continue
             try:
@@ -39,24 +49,24 @@ class IconIndex:
                         # icon_spell.txt 行格式为 INTERFACE\ICONS\name
                         if "\\" in name or "/" in name:
                             name = Path(name.replace("\\", "/")).name
-                        index[name] = ICON_BASE_DIR / f"{name}.blp"
+                        index[name] = base_dir / f"{name}.blp"
             except OSError:
                 continue
 
         # 回退：扫描图标目录，确保即使 txt 索引缺失也能列出所有 .blp
-        if ICON_BASE_DIR.exists():
-            blp_files = list(ICON_BASE_DIR.glob("*.blp"))
+        if base_dir.exists():
+            blp_files = list(base_dir.glob("*.blp"))
             for blp_file in blp_files:
                 name = blp_file.stem
                 if name not in index:
                     index[name] = blp_file
         else:
-            logger.warning("图标目录不存在: %s", ICON_BASE_DIR)
+            logger.warning("图标目录不存在: %s", base_dir)
 
         logger.info(
             "图标索引构建完成: sources_dir=%s, icon_base_dir=%s, count=%d",
             settings.sources_dir,
-            ICON_BASE_DIR,
+            base_dir,
             len(index),
         )
         return index
@@ -88,7 +98,7 @@ class IconIndex:
             return path
 
         # 回退：直接拼接路径
-        fallback = ICON_BASE_DIR / f"{icon_name}.blp"
+        fallback = icon_base_dir() / f"{icon_name}.blp"
         if fallback.exists():
             return fallback
 
@@ -140,16 +150,18 @@ def append_icon_name(icon_name: str) -> None:
         except OSError:
             return False
 
-    if ICON_INV_FILE.exists() and not _exists(ICON_INV_FILE):
+    inv_file = _icon_inv_file()
+    if inv_file.exists() and not _exists(inv_file):
         try:
-            with ICON_INV_FILE.open("a", encoding="utf-8") as f:
+            with inv_file.open("a", encoding="utf-8") as f:
                 f.write(f"\n{icon_name}")
         except OSError:
             pass
 
-    if ICON_SPELL_FILE.exists() and not _exists(ICON_SPELL_FILE):
+    spell_file = _icon_spell_file()
+    if spell_file.exists() and not _exists(spell_file):
         try:
-            with ICON_SPELL_FILE.open("a", encoding="utf-8") as f:
+            with spell_file.open("a", encoding="utf-8") as f:
                 f.write(f"\nINTERFACE\\ICONS\\{icon_name}")
         except OSError:
             pass

@@ -6,16 +6,14 @@
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 from typing import Any
 
-from app.core.config import settings
 from app.schemas.patch import ArtifactEntry, JobArtifactsOut
-from app.services.mount_patch_builder import load_json
-
-_SAFE_KEY_PATTERN = re.compile(r"^[A-Za-z0-9_\-]+$")
-DIST_DIR = settings.project_root / "workspace" / "dist"
+from app.services import patch_paths, patch_store
+from app.services.patch_batches import list_patch_batches
+from app.services.patch_reports import find_batch_for_job
+from app.services.path_display import project_abs, project_rel
 
 
 def load_job_artifacts(job_id: str) -> JobArtifactsOut:
@@ -30,13 +28,12 @@ def load_job_artifacts(job_id: str) -> JobArtifactsOut:
     Raises:
         FileNotFoundError: 任务不存在。
     """
-    if not _SAFE_KEY_PATTERN.match(job_id):
+    if not patch_store.is_job_id(job_id):
         raise FileNotFoundError(f"任务 {job_id} 不存在")
-    job_path = settings.patch_jobs_dir / job_id / "job.json"
-    if not job_path.exists():
+    manifest = patch_store.read_job_by_id(job_id)
+    if manifest is None:
         raise FileNotFoundError(f"任务 {job_id} 不存在")
 
-    manifest = load_json(job_path)
     output = (manifest.get("artifacts") or {}).get("output") or {}
     resource_id = manifest.get("resource_id")
 
@@ -81,7 +78,7 @@ def load_job_artifacts(job_id: str) -> JobArtifactsOut:
                 label="DBC 源目录",
                 path=str(dbc_dir),
                 url=None,
-                exists=(settings.project_root / str(dbc_dir)).exists(),
+                exists=project_abs(str(dbc_dir)).exists(),
                 is_dir=True,
             )
         )
@@ -92,19 +89,14 @@ def load_job_artifacts(job_id: str) -> JobArtifactsOut:
             ("changelog.md", "变更日志"),
             ("readme.txt", "说明文件"),
         ):
-            candidate = settings.project_root / "workspace" / "mpq" / batch / name
-            entries.append(
-                _file_entry("batch_meta", label, str(candidate.relative_to(settings.project_root)))
-            )
+            candidate = patch_paths.mpq_dir() / batch / name
+            entries.append(_file_entry("batch_meta", label, project_rel(candidate)))
 
     return JobArtifactsOut(job_id=job_id, batch=batch, entries=entries)
 
 
 def _batch_output_for_job(job_id: str) -> dict[str, Any]:
     """取任务所属批次的产物清单（任务自身登记丢失时的回退）。"""
-    from app.services.patch_batches import list_patch_batches
-    from app.services.patch_reports import find_batch_for_job
-
     batch = find_batch_for_job(job_id)
     if batch is None:
         return {}
@@ -116,7 +108,7 @@ def _batch_output_for_job(job_id: str) -> dict[str, Any]:
 
 def _file_entry(kind: str, label: str, path: str) -> ArtifactEntry:
     """构造单个产物条目。"""
-    absolute = settings.project_root / path
+    absolute = project_abs(path)
     exists = absolute.exists()
     return ArtifactEntry(
         kind=kind,
@@ -142,14 +134,14 @@ def _batch_of(mpq_path: Any) -> str | None:
     if not mpq_path:
         return None
     name = Path(str(mpq_path)).parent.name
-    return name if re.match(r"^\d{8}_\d{6}$", name) else None
+    return name if patch_paths.is_batch_name(name) else None
 
 
 def _published_mpq(batch: str) -> str | None:
     """查找该批次已发布的补丁包（发布后构建侧目录会被清理）。"""
-    dist_dir = DIST_DIR / batch
+    dist_dir = patch_paths.dist_dir() / batch
     if not dist_dir.exists():
         return None
-    for mpq in sorted(dist_dir.glob("patch-zhCN-*.mpq")):
-        return str(mpq.relative_to(settings.project_root))
+    for mpq in sorted(dist_dir.glob(patch_paths.PUBLISHED_PATCH_GLOB)):
+        return project_rel(mpq)
     return None

@@ -8,7 +8,6 @@ from pathlib import Path
 
 import pytest
 
-from app.core.config import Settings
 from app.schemas.resource import Mount
 from app.services import patch_audit
 
@@ -22,20 +21,9 @@ class _StubCtx:
 
 
 @pytest.fixture
-def audit_dirs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
-    """把审计服务的报告/MPQ/任务目录与 settings 指向临时目录。"""
-    reports = tmp_path / "reports"
-    mpq = tmp_path / "mpq"
-    reports.mkdir()
-    mpq.mkdir()
-    monkeypatch.setattr(patch_audit, "REPORTS_DIR", reports)
-    monkeypatch.setattr(patch_audit, "MPQ_OUTPUT_DIR", mpq)
-
-    patched = Settings()
-    patched.project_root = tmp_path
-    patched.patch_jobs_dir = tmp_path / "patch-jobs"
-    monkeypatch.setattr(patch_audit, "settings", patched)
-    return tmp_path
+def audit_dirs(workspace_dirs: dict[str, Path]) -> Path:
+    """审计服务的报告/MPQ/任务目录由 workspace_dirs 指向临时目录；返回工作区根。"""
+    return workspace_dirs["root"]
 
 
 def _stub_mount(name: str = "审计测试") -> Mount:

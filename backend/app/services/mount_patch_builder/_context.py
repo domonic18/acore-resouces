@@ -1,27 +1,26 @@
 """任务上下文与通用 IO 助手。
 
 负责 JobContext 的现场构建（按 job.json 引用的资源 ID 回读真相源 YAML）、
-patch job 的发现与筛选，以及 YAML/JSON 读写、SQL 软链接、模型目录名清理
-等通用助手。
+patch job 的发现与筛选，以及 YAML 读写（JSON 走 ``app.core.json_io``）、
+SQL 软链接、模型目录名清理等通用助手。
 """
 
 from __future__ import annotations
 
-import dataclasses
-import json
 import re
 from pathlib import Path
 from typing import Any, cast
 
 import yaml
 
-import app.services.mount_patch_builder as _facade
 from app.core.config import settings
-from app.schemas.patch import DBCPlan, SQLPlan
 from app.schemas.resource import Resource
+from app.services import patch_exporter, patch_store, resource_store
+from app.services.patch_context import JobContext
+from app.services.patch_errors import MountPatchBuilderError
 
-from ._errors import MountPatchBuilderError
-from ._logging import _log
+from ._logging import log
+from ._paths import sql_link_dir
 
 
 def load_yaml(path: Path) -> dict[str, Any]:
@@ -30,38 +29,18 @@ def load_yaml(path: Path) -> dict[str, Any]:
         return cast(dict[str, Any], yaml.safe_load(f) or {})
 
 
-def load_json(path: Path) -> dict[str, Any]:
-    """读取 JSON 文件。"""
-    with path.open("r", encoding="utf-8") as f:
-        return cast(dict[str, Any], json.load(f))
-
-
-def save_json(path: Path, data: dict[str, Any]) -> None:
-    """写入 JSON 文件。"""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
-
-
-def _write_yaml(path: Path, data: dict[str, Any]) -> None:
-    """写入 YAML 文件。"""
+def write_yaml(path: Path, data: dict[str, Any]) -> None:
+    """写入 YAML 文件（保留键序与非 ASCII 字符）。"""
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8") as f:
         yaml.safe_dump(data, f, allow_unicode=True, sort_keys=False)
 
 
-def _write_json(path: Path, data: dict[str, Any]) -> None:
-    """写入 JSON 文件。"""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
-
-
 def ensure_sql_symlink() -> None:
     """确保指向 AzerothCore updates 目录的软链接存在。"""
-    sql_link_dir = _facade.SQL_LINK_DIR
-    sql_link_dir.parent.mkdir(parents=True, exist_ok=True)
-    if sql_link_dir.exists() or sql_link_dir.is_symlink():
+    link_dir = sql_link_dir()
+    link_dir.parent.mkdir(parents=True, exist_ok=True)
+    if link_dir.exists() or link_dir.is_symlink():
         return
 
     real_dir = settings.acore_sql_updates_dir
@@ -73,8 +52,8 @@ def ensure_sql_symlink() -> None:
     if not real_dir.exists():
         raise FileNotFoundError(f"AzerothCore updates 目录不存在: {real_dir}")
 
-    sql_link_dir.symlink_to(real_dir, target_is_directory=True)
-    _log(f"创建软链接: {sql_link_dir} -> {real_dir}")
+    link_dir.symlink_to(real_dir, target_is_directory=True)
+    log(f"创建软链接: {link_dir} -> {real_dir}")
 
 
 def sanitize_model_folder(name: str) -> str:
@@ -92,23 +71,6 @@ def sanitize_model_folder(name: str) -> str:
     return cleaned or "model"
 
 
-@dataclasses.dataclass
-class JobContext:
-    """单个补丁任务的运行时上下文。
-
-    资源与计划均在构建开始时从真相源现场读取/生成，
-    任务目录中不落盘任何快照（dry-run 计划除外）。
-    """
-
-    job_dir: Path
-    job_id: str
-    manifest: dict[str, Any]
-    resource: Resource
-    dbc_plan: DBCPlan
-    sql_plan: SQLPlan
-    assets: dict[str, Any]
-
-
 def build_job_context(job_dir: Path) -> JobContext:
     """从任务目录现场构建 JobContext。
 
@@ -118,22 +80,18 @@ def build_job_context(job_dir: Path) -> JobContext:
     Raises:
         MountPatchBuilderError: job.json 缺失、损坏或资源 YAML 不存在。
     """
-    job_json = job_dir / "job.json"
-    if not job_json.exists():
-        raise MountPatchBuilderError(f"任务缺少 job.json: {job_dir}")
+    job_json = job_dir / patch_store.JOB_JSON
     try:
-        manifest = load_json(job_json)
-    except json.JSONDecodeError as exc:
-        raise MountPatchBuilderError(f"job.json 损坏: {job_json}") from exc
+        manifest = patch_store.load_job(job_dir)
+    except patch_store.PatchStoreError as exc:
+        reason = "缺少" if exc.missing else "损坏"
+        raise MountPatchBuilderError(f"job.json {reason}: {job_json}") from exc
 
     job_id = str(manifest.get("job_id") or job_dir.name)
     resource_type = str(manifest.get("resource_type") or "mount")
     resource_id = int(manifest.get("resource_id") or 0)
 
-    from app.services.patch_exporter import build_assets_json, build_dbc_plan, build_sql_plan
-    from app.services.resource_store import load_resource
-
-    resource = load_resource(resource_type, resource_id)
+    resource = resource_store.load_resource(resource_type, resource_id)
     if resource is None:
         raise MountPatchBuilderError(
             f"{job_id} 引用的资源已不存在: {resource_type} ID={resource_id}"
@@ -148,9 +106,9 @@ def build_job_context(job_dir: Path) -> JobContext:
         job_id=job_id,
         manifest=manifest,
         resource=resource,
-        dbc_plan=build_dbc_plan(resource),
-        sql_plan=build_sql_plan(resource),
-        assets=build_assets_json(resource),
+        dbc_plan=patch_exporter.build_dbc_plan(resource),
+        sql_plan=patch_exporter.build_sql_plan(resource),
+        assets=patch_exporter.build_assets_json(resource),
     )
 
 
@@ -164,15 +122,12 @@ def context_from_resource(resource: Resource, job_dir: Path) -> JobContext:
     Raises:
         MountPatchBuilderError: job.json 损坏。
     """
-    from app.services.patch_exporter import build_assets_json, build_dbc_plan, build_sql_plan
-
-    job_json = job_dir / "job.json"
     manifest: dict[str, Any] = {"job_id": job_dir.name, "status": "requested"}
-    if job_json.exists():
-        try:
-            manifest.update(load_json(job_json))
-        except json.JSONDecodeError as exc:
-            raise MountPatchBuilderError(f"job.json 损坏: {job_json}") from exc
+    try:
+        manifest.update(patch_store.load_job(job_dir))
+    except patch_store.PatchStoreError as exc:
+        if not exc.missing:
+            raise MountPatchBuilderError(f"job.json 损坏: {exc.path}") from exc
     manifest.setdefault("job_id", job_dir.name)
 
     return JobContext(
@@ -180,9 +135,9 @@ def context_from_resource(resource: Resource, job_dir: Path) -> JobContext:
         job_id=str(manifest["job_id"]),
         manifest=manifest,
         resource=resource,
-        dbc_plan=build_dbc_plan(resource),
-        sql_plan=build_sql_plan(resource),
-        assets=build_assets_json(resource),
+        dbc_plan=patch_exporter.build_dbc_plan(resource),
+        sql_plan=patch_exporter.build_sql_plan(resource),
+        assets=patch_exporter.build_assets_json(resource),
     )
 
 
@@ -216,10 +171,11 @@ def find_jobs(
     contexts: list[JobContext] = []
     rebuild: set[str] = set()
     for d in dirs:
-        job_json = d / "job.json"
-        if not job_json.exists():
+        data = patch_store.read_job(d)
+        if data is None:
+            if (d / patch_store.JOB_JSON).exists():
+                log(f"  警告：跳过任务 {d.name}: job.json 损坏")
             continue
-        data = load_json(job_json)
         status = data.get("status")
         # 显式指定任务时不过滤状态——用户点名要构建哪个任务就是覆盖意图，
         # 已发布（applied）的任务也允许重建。all_requested 模式才排除 applied，
@@ -231,7 +187,7 @@ def find_jobs(
         try:
             contexts.append(build_job_context(d))
         except MountPatchBuilderError as exc:
-            _log(f"  警告：跳过任务 {d.name}: {exc}")
+            log(f"  警告：跳过任务 {d.name}: {exc}")
 
     if not contexts:
         raise MountPatchBuilderError(

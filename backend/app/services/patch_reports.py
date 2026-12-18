@@ -7,20 +7,17 @@
 from __future__ import annotations
 
 import json
-import re
 from pathlib import Path
 from typing import Any
 
-from app.core.config import settings
+from app.core.json_io import load_json
 from app.schemas.patch import ValidationReportOut
-from app.services.mount_patch_builder import REPORTS_DIR, load_json
+from app.services import patch_paths, patch_store
+from app.services.path_display import project_abs
 
-_BATCH_PATTERN = re.compile(r"^\d{8}_\d{6}$")
-_SAFE_KEY_PATTERN = re.compile(r"^[A-Za-z0-9_\-]+$")
-
-# 「任务 ID → 批次号」索引缓存（按 reports 目录 mtime 失效）
+# 「任务 ID → 批次号」索引缓存（按 reports 目录路径与 mtime 失效）
 _batch_index_cache: dict[str, str] | None = None
-_batch_index_stamp: float | None = None
+_batch_index_stamp: tuple[str, float] | None = None
 
 
 def load_validation_report_by_batch(batch: str) -> ValidationReportOut:
@@ -35,9 +32,9 @@ def load_validation_report_by_batch(batch: str) -> ValidationReportOut:
     Raises:
         FileNotFoundError: 批次格式非法或报告不存在。
     """
-    if not _BATCH_PATTERN.match(batch):
+    if not patch_paths.is_batch_name(batch):
         raise FileNotFoundError(f"批次 {batch} 无校验报告")
-    report_path = REPORTS_DIR / batch / "validation-report.json"
+    report_path = patch_paths.reports_dir() / batch / "validation-report.json"
     if not report_path.exists():
         raise FileNotFoundError(f"批次 {batch} 无校验报告")
     return _to_report(load_json(report_path), batch=batch, path=report_path)
@@ -60,17 +57,18 @@ def find_batch_for_job(job_id: str) -> str | None:
 
 
 def _job_batch_index() -> dict[str, str]:
-    """构建「任务 ID → 批次号」索引（按 reports 目录 mtime 缓存）。"""
+    """构建「任务 ID → 批次号」索引（按 reports 目录路径与 mtime 缓存）。"""
     global _batch_index_cache, _batch_index_stamp
-    if not REPORTS_DIR.exists():
+    reports_dir = patch_paths.reports_dir()
+    if not reports_dir.exists():
         return {}
 
-    stamp = REPORTS_DIR.stat().st_mtime
+    stamp = (str(reports_dir), reports_dir.stat().st_mtime)
     if _batch_index_cache is not None and _batch_index_stamp == stamp:
         return _batch_index_cache
 
     index: dict[str, str] = {}
-    for batch_dir in sorted(REPORTS_DIR.iterdir()):
+    for batch_dir in sorted(reports_dir.iterdir()):
         if not batch_dir.is_dir():
             continue
         report_path = batch_dir / "validation-report.json"
@@ -106,18 +104,17 @@ def load_validation_report_by_job(job_id: str) -> ValidationReportOut:
     Raises:
         FileNotFoundError: 任务不存在，或任何批次报告里都找不到该任务。
     """
-    if not _SAFE_KEY_PATTERN.match(job_id):
+    if not patch_store.is_job_id(job_id):
         raise FileNotFoundError(f"任务 {job_id} 不存在")
-    job_path = settings.patch_jobs_dir / job_id / "job.json"
-    if not job_path.exists():
+    manifest = patch_store.read_job_by_id(job_id)
+    if manifest is None:
         raise FileNotFoundError(f"任务 {job_id} 不存在")
 
-    manifest = load_json(job_path)
     output = (manifest.get("artifacts") or {}).get("output") or {}
     report_rel = output.get("validation_report")
 
     if report_rel:
-        report_path = settings.project_root / str(report_rel)
+        report_path = project_abs(str(report_rel))
         if report_path.exists():
             report = load_json(report_path)
             job_entry = next(

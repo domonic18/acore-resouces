@@ -7,28 +7,13 @@
 
 from __future__ import annotations
 
-import json
 import re
 import shutil
 from pathlib import Path
 from typing import Any
 
-from app.core.config import settings
-from app.services.patch_lineup import load_batch_manifest
-
-DIST_DIR = settings.workspace_dir / "dist"
-BATCH_NAME_RE = re.compile(r"^\d{8}_\d{6}$")
-
-# manifest 中发布时回写的字段；对外暴露时 patch_* 前缀去掉，
-# 与旧分发站 meta.json 的对外字段名（size_bytes/md5）保持兼容
-_PATCH_FIELDS = ("patch_number", "patch_file", "patch_size_bytes", "patch_sha256", "patch_md5")
-_PATCH_FIELD_MAP = {
-    "patch_number": "patch_number",
-    "patch_file": "patch_file",
-    "patch_size_bytes": "size_bytes",
-    "patch_md5": "md5",
-    "patch_sha256": "sha256",
-}
+from app.services import patch_paths
+from app.services.patch_store import PatchStoreError, load_batch_manifest
 
 # PATCH-able 元数据字段（changelog 真相源是 changelog.md 文件）
 EDITABLE_META_FIELDS = ("changelog", "mount_count", "file_count", "generated_at")
@@ -43,34 +28,26 @@ class BatchNotFoundError(DistSiteError):
 
 
 def _batch_meta(batch_dir: Path) -> dict[str, Any]:
-    """读取批次 manifest 的对外字段（含发布信息映射），manifest 缺失/损坏时仅报基本盘。"""
+    """读取批次 manifest 的对外字段，manifest 缺失/损坏时仅报基本盘。
+
+    对外字段名与旧分发站 meta.json 保持兼容（size_bytes/md5 来自
+    manifest 的 patch_* 字段）。
+    """
+    manifest = load_batch_manifest(batch_dir)
+    data = manifest.data
     meta: dict[str, Any] = {
-        "batch": batch_dir.name,
-        "obfuscation": None,
-        "generated_at": None,
-        "mount_count": None,
-        "file_count": None,
-        "patch_number": None,
-        "patch_file": None,
-        "size_bytes": None,
-        "md5": None,
-        "sha256": None,
+        "batch": data.get("batch") or batch_dir.name,
+        "obfuscation": manifest.obfuscation,
+        "generated_at": manifest.generated_at,
+        "mount_count": data.get("mount_count"),
+        "file_count": data.get("file_count"),
+        "patch_number": manifest.patch_number,
+        "patch_file": manifest.patch_file,
+        "size_bytes": data.get("patch_size_bytes"),
+        "md5": data.get("patch_md5"),
+        "sha256": data.get("patch_sha256"),
     }
-    manifest = batch_dir / "manifest.json"
-    if manifest.is_file():
-        try:
-            data = json.loads(manifest.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            data = None
-        if isinstance(data, dict):
-            meta["batch"] = data.get("batch") or batch_dir.name
-            meta["obfuscation"] = data.get("obfuscation")
-            meta["generated_at"] = data.get("generated_at")
-            meta["mount_count"] = data.get("mount_count")
-            meta["file_count"] = data.get("file_count")
-            for field, out_name in _PATCH_FIELD_MAP.items():
-                meta[out_name] = data.get(field)
-    mpq = next(batch_dir.glob("patch-zhCN-*.mpq"), None)
+    mpq = next(batch_dir.glob(patch_paths.PUBLISHED_PATCH_GLOB), None)
     meta["has_mpq"] = mpq is not None
     meta["has_changelog"] = (batch_dir / "changelog.md").is_file()
     return meta
@@ -82,17 +59,13 @@ def _is_listed(batch_dir: Path) -> bool:
     构建产物落在 workspace/mpq/，只有发布到 dist 才会写 patch_number，
     以此区分「已上架」与「临时/失败目录」。
     """
-    return _batch_meta(batch_dir).get("patch_number") is not None
+    return load_batch_manifest(batch_dir).patch_number is not None
 
 
 def list_batches(listed_only: bool = True) -> list[dict[str, Any]]:
     """列出 dist 下全部批次摘要（按批次名升序）。"""
-    if not DIST_DIR.exists():
-        return []
     items: list[dict[str, Any]] = []
-    for batch_dir in sorted(DIST_DIR.iterdir()):
-        if not batch_dir.is_dir() or not BATCH_NAME_RE.match(batch_dir.name):
-            continue
+    for batch_dir in patch_paths.batch_dirs(patch_paths.dist_dir()):
         meta = _batch_meta(batch_dir)
         if listed_only and not _is_listed(batch_dir):
             continue
@@ -104,9 +77,10 @@ def list_admin_batches() -> dict[str, Any]:
     """admin 视角批次清单：全部批次 + 孤儿目录（无合法批次名）。"""
     batches = list_batches(listed_only=False)
     orphans: list[str] = []
-    if DIST_DIR.exists():
+    dist_dir = patch_paths.dist_dir()
+    if dist_dir.exists():
         known = {b["batch"] for b in batches}
-        for entry in sorted(DIST_DIR.iterdir()):
+        for entry in sorted(dist_dir.iterdir()):
             if entry.is_dir() and entry.name not in known:
                 orphans.append(entry.name)
     return {"batches": batches, "orphans": orphans}
@@ -119,7 +93,7 @@ def get_batch(batch: str) -> dict[str, Any]:
         BatchNotFoundError: 批次名非法或目录不存在。
     """
     _validate_batch_name(batch)
-    batch_dir = DIST_DIR / batch
+    batch_dir = patch_paths.dist_dir() / batch
     if not batch_dir.is_dir():
         raise BatchNotFoundError(f"批次 {batch} 不存在")
     return _batch_meta(batch_dir)
@@ -132,7 +106,7 @@ def read_changelog(batch: str) -> str:
         BatchNotFoundError: 批次不存在或没有 changelog。
     """
     _validate_batch_name(batch)
-    path = DIST_DIR / batch / "changelog.md"
+    path = patch_paths.dist_dir() / batch / "changelog.md"
     if not path.is_file():
         raise BatchNotFoundError(f"批次 {batch} 没有 changelog")
     return path.read_text(encoding="utf-8")
@@ -156,27 +130,24 @@ def update_batch_meta(batch: str, updates: dict[str, Any]) -> dict[str, Any]:
     if not updates:
         raise DistSiteError("没有要更新的字段")
 
-    batch_dir = DIST_DIR / batch
+    batch_dir = patch_paths.dist_dir() / batch
     if "changelog" in updates:
         changelog_path = batch_dir / "changelog.md"
         changelog_path.write_text(str(updates["changelog"]), encoding="utf-8")
         current["has_changelog"] = True
 
-    manifest = batch_dir / "manifest.json"
     try:
-        data = json.loads(manifest.read_text(encoding="utf-8"))
-        if not isinstance(data, dict):
-            raise json.JSONDecodeError("not a dict", "", 0)
-    except (OSError, json.JSONDecodeError) as e:
-        raise DistSiteError(f"批次 {batch} manifest 损坏，无法更新：{e}") from e
+        manifest = load_batch_manifest(batch_dir, strict=True)
+    except PatchStoreError as e:
+        raise DistSiteError(f"批次 {batch} manifest 缺失或损坏，无法更新：{e}") from e
 
     changed = False
     for field in ("mount_count", "file_count", "generated_at"):
         if field in updates:
-            data[field] = updates[field]
+            manifest.data[field] = updates[field]
             changed = True
     if changed:
-        manifest.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        manifest.save()
 
     return _batch_meta(batch_dir)
 
@@ -188,7 +159,7 @@ def delete_batch(batch: str) -> dict[str, Any]:
         {batch, existed, freed_bytes}。
     """
     _validate_batch_name(batch)
-    batch_dir = DIST_DIR / batch
+    batch_dir = patch_paths.dist_dir() / batch
     if not batch_dir.is_dir():
         return {"batch": batch, "existed": False, "freed_bytes": 0}
     freed = sum(f.stat().st_size for f in batch_dir.rglob("*") if f.is_file())
@@ -209,12 +180,11 @@ def build_dist_tree() -> dict[str, Any]:
         "meta": None,
         "children": [],
     }
-    if not DIST_DIR.exists():
-        return root
+    dist_dir = patch_paths.dist_dir()
 
     for meta in list_batches(listed_only=True):
         batch = str(meta["batch"])
-        batch_dir = DIST_DIR / batch
+        batch_dir = dist_dir / batch
         children: list[dict[str, Any]] = []
         for entry in sorted(batch_dir.iterdir()):
             if not entry.is_file():
@@ -264,8 +234,8 @@ def resolve_download(path: str) -> Path:
     """
     if "\x00" in path:
         raise DistSiteError("非法路径")
-    target = (DIST_DIR / path).resolve()
-    dist_root = DIST_DIR.resolve()
+    dist_root = patch_paths.dist_dir().resolve()
+    target = (dist_root / path).resolve()
     if not target.is_relative_to(dist_root):
         raise DistSiteError("路径越界")
     if target.is_dir() or not target.is_file():
@@ -292,29 +262,23 @@ def list_debug_batches() -> list[dict[str, Any]]:
     批次走 publish 进 dist 对玩家可见，不进调试清单；无 mode 的历史批次
     按调试批次对待。
     """
-    mpq_dir = settings.mpq_output_dir
-    if not mpq_dir.exists():
-        return []
     items: list[dict[str, Any]] = []
-    for batch_dir in sorted(mpq_dir.iterdir()):
-        if not batch_dir.is_dir() or not BATCH_NAME_RE.match(batch_dir.name):
-            continue
+    for batch_dir in patch_paths.batch_dirs(patch_paths.mpq_dir()):
         mpq = batch_dir / DEBUG_MPQ_FILENAME
         if not mpq.is_file():
             continue
         manifest = load_batch_manifest(batch_dir)
-        mode = manifest.get("mode")
-        if mode == "production":
+        if manifest.mode == "production":
             continue
         items.append(
             {
                 "batch": batch_dir.name,
-                "generated_at": manifest.get("generated_at"),
+                "generated_at": manifest.generated_at,
                 "mount_count": manifest.get("mount_count"),
                 "file_count": manifest.get("file_count"),
                 "has_mpq": True,
                 "size_bytes": mpq.stat().st_size,
-                "mode": mode if mode == "staging" else None,
+                "mode": manifest.mode,
             }
         )
     return items
@@ -334,7 +298,7 @@ def resolve_debug_download(batch: str, filename: str | None = None) -> tuple[Pat
         DistSiteError: 调试 MPQ 不存在或保存名不合法。
     """
     _validate_batch_name(batch)
-    mpq = settings.mpq_output_dir / batch / DEBUG_MPQ_FILENAME
+    mpq = patch_paths.mpq_dir() / batch / DEBUG_MPQ_FILENAME
     if not mpq.is_file():
         raise BatchNotFoundError(f"调试批次 {batch} 没有 {DEBUG_MPQ_FILENAME}")
     if filename is not None and not DEBUG_SAVE_NAME_RE.match(filename):
@@ -343,5 +307,5 @@ def resolve_debug_download(batch: str, filename: str | None = None) -> tuple[Pat
 
 
 def _validate_batch_name(batch: str) -> None:
-    if not BATCH_NAME_RE.match(batch):
+    if not patch_paths.is_batch_name(batch):
         raise BatchNotFoundError(f"非法批次名：{batch}")

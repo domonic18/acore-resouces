@@ -19,20 +19,26 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
-import app.services.mount_patch_builder as _facade
+from app.services.patch_context import JobContext
+from app.services.patch_errors import MountPatchBuilderError
+from app.services.sql_parsing import CUSTOM_ITEM_MIN_ENTRY, INSERT_RE, split_sql_values
 
-from ._context import JobContext, sanitize_model_folder
-from ._logging import _log
+from ._context import ensure_sql_symlink, sanitize_model_folder
+from ._logging import log
+from ._paths import sql_link_dir, sql_mounts_dir
 
 # SQL 生成文案：子目录名 / 文件名后缀 / 标题标签按资源类型区分。
 # mount 沿用历史「mounts/0001_x/0001_mount_add.sql」命名，不破坏幂等扫描。
 SQL_TYPE_LABELS: dict[str, str] = {"mount": "坐骑", "pet": "小宠物"}
 
-# 自定义/官方物品边界：WotLK Item.dbc 官方最大 ID 56806，≥60000 全是我们加的
-# （9xxxx 自定义段与零售直提 ID 62461–258423）；复用的官方物品 44151/43951/
-# 44168/33977/44177/44842/45802 均在边界之下。
-CUSTOM_ITEM_MIN_ENTRY = 60000
 LOOT_TABLES = ("creature_loot_template", "gameobject_loot_template", "item_loot_template")
+
+# 单列主键表 → DELETE 定位列；未登记的表不猜列（见 _primary_key_column）
+TABLE_PRIMARY_KEYS: dict[str, str] = {
+    "creature_model_info": "DisplayID",
+    "creature_template": "entry",
+    "item_template": "entry",
+}
 
 SqlOutput = Literal["job", "module"]
 
@@ -73,7 +79,7 @@ def is_custom_item(entry: Any) -> bool:
         return False
 
 
-def _job_item_entry(ctx: JobContext) -> int | None:
+def job_item_entry(ctx: JobContext) -> int | None:
     """从现场构建的 SQL 计划中提取该坐骑 item_template 的 entry。"""
     for table in ctx.sql_plan.tables:
         if table.name == "item_template" and table.records:
@@ -89,9 +95,9 @@ def sql_output_dir(ctx: JobContext, output: SqlOutput) -> Path:
     resource_id = int(resource.id or 0)
     slug = sanitize_model_folder(str(resource.model_folder or ctx.job_id))
     type_root = (
-        _facade.SQL_MOUNTS_DIR
+        sql_mounts_dir()
         if resource.resource_type == "mount"
-        else _facade.SQL_LINK_DIR / f"{resource.resource_type}s"
+        else sql_link_dir() / f"{resource.resource_type}s"
     )
     return type_root / f"{resource_id:04d}_{slug}"
 
@@ -146,7 +152,7 @@ def _render_records(tables: list[dict[str, Any]], prelude: list[str]) -> str:
     for table in tables:
         table_name = table["name"]
         for record in table.get("records", []):
-            where_clause = _build_delete_where_clause(table_name, record)
+            where_clause = build_delete_where_clause(table_name, record)
             if where_clause is not None:
                 lines.append(f"DELETE FROM `{table_name}` WHERE {where_clause};")
             columns = ", ".join(f"`{k}`" for k in record.keys())
@@ -181,50 +187,16 @@ def render_loot_sql(ctx: JobContext, tables: list[dict[str, Any]] | None = None)
 
 
 _DELETE_LINE_RE = re.compile(r"^DELETE FROM `(?P<table>\w+)` WHERE (?P<where>.*);$", re.MULTILINE)
-_INSERT_RE = re.compile(
-    r"^INSERT INTO `(?P<table>\w+)` \((?P<columns>[^)]*)\)\nVALUES \((?P<values>.*)\);$",
-    re.MULTILINE,
-)
-
-
-def _split_sql_values(text: str) -> list[str]:
-    """按逗号拆分 VALUES 列表，跳过单引号字符串内的逗号（'' 为转义）。"""
-    values: list[str] = []
-    buf: list[str] = []
-    in_string = False
-    i = 0
-    while i < len(text):
-        ch = text[i]
-        if in_string:
-            if ch == "'" and i + 1 < len(text) and text[i + 1] == "'":
-                buf.append("''")
-                i += 2
-                continue
-            if ch == "'":
-                in_string = False
-            buf.append(ch)
-        elif ch == "'":
-            in_string = True
-            buf.append(ch)
-        elif ch == ",":
-            values.append("".join(buf).strip())
-            buf = []
-        else:
-            buf.append(ch)
-        i += 1
-    if buf:
-        values.append("".join(buf).strip())
-    return values
 
 
 def _old_loot_pairs(text: str) -> list[tuple[str, int | None, int | None]]:
     """从旧 loot 文件的 INSERT 语句里提取 (表, Entry, Item)。"""
     pairs: list[tuple[str, int | None, int | None]] = []
-    for match in _INSERT_RE.finditer(text):
+    for match in INSERT_RE.finditer(text):
         if match.group("table") not in LOOT_TABLES:
             continue
         columns = [c.strip().strip("`") for c in match.group("columns").split(",")]
-        values = _split_sql_values(match.group("values"))
+        values = split_sql_values(match.group("values"))
         entry = item = None
         if "Entry" in columns:
             idx = columns.index("Entry")
@@ -309,12 +281,12 @@ def generate_sql(
         loot 文件重写为墓碑（status=tombstone）。
     """
     if output == "module" and not dry_run:
-        _facade.ensure_sql_symlink()
+        ensure_sql_symlink()
 
     resource = ctx.resource
     resource_id = int(resource.id or 0)
     if resource_id <= 0:
-        _log(f"  跳过：资源缺少合法 ID ({ctx.job_id})")
+        log(f"  跳过：资源缺少合法 ID ({ctx.job_id})")
         return SqlGenResult([], [])
 
     out_dir = sql_output_dir(ctx, output)
@@ -346,7 +318,7 @@ def generate_sql(
     return SqlGenResult(files=[r.path for r in results], results=results)
 
 
-def _build_delete_where_clause(table_name: str, record: dict[str, Any]) -> str | None:
+def build_delete_where_clause(table_name: str, record: dict[str, Any]) -> str | None:
     """根据表名构造 DELETE WHERE 子句；不支持主键推断时返回 None。"""
     if table_name in LOOT_TABLES:
         item = record.get("Item")
@@ -388,10 +360,16 @@ def _build_delete_where_clause(table_name: str, record: dict[str, Any]) -> str |
 
 
 def _primary_key_column(table_name: str) -> str:
-    """根据表名推断主键列名。"""
-    mapping = {
-        "creature_model_info": "DisplayID",
-        "creature_template": "entry",
-        "item_template": "entry",
-    }
-    return mapping.get(table_name, "ID")
+    """单列主键表的 DELETE 定位列（复合键与 loot 表在 _build_delete_where_clause 有专门分支）。
+
+    Raises:
+        MountPatchBuilderError: 表未登记——静默回退 ``ID`` 会让 DELETE 漏行，
+            重放 INSERT 撞主键；新表必须先登记。
+    """
+    try:
+        return TABLE_PRIMARY_KEYS[table_name]
+    except KeyError:
+        raise MountPatchBuilderError(
+            f"表 {table_name} 没有登记 DELETE 定位列（TABLE_PRIMARY_KEYS），拒绝生成 SQL："
+            "按 `ID` 猜列会漏删旧行，重放 INSERT 会撞主键"
+        ) from None

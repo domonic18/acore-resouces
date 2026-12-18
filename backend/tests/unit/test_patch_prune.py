@@ -13,7 +13,7 @@ from wow_dbc_tool.schema.field_def import FieldDef
 
 from app.schemas.resource import AddedStatus, DebugStatus, Mount
 from app.services.mount_patch_builder import _prune
-from app.services.mount_patch_builder._errors import MountPatchBuilderError
+from app.services.patch_errors import MountPatchBuilderError
 
 
 def _mount(

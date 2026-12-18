@@ -15,7 +15,7 @@
 
 安全约定：
 - 默认 dry-run（`execute=False` 只预览不删除）；
-- 构建运行中拒绝清理（`build_runner.get_build_status`）；
+- 构建运行中拒绝清理（`build_state.is_build_running`）；
 - 发布批次（manifest ``mode=production``）永不清理，`include_published=True`
   也不行——它是 ``patch publish`` 的唯一来源；
 - 已发布批次（dist 中存在对应产物）默认跳过，需 `include_published=True` 才包含；
@@ -25,9 +25,7 @@
 
 from __future__ import annotations
 
-import json
 import logging
-import re
 import shutil
 import time
 from collections.abc import Callable
@@ -35,22 +33,13 @@ from pathlib import Path
 from typing import Any
 
 from app.core.config import settings
-from app.services import patch_lineup
-from app.services.build_runner import get_build_status
+from app.schemas.patch import PatchJobStatus
+from app.services import patch_lineup, patch_paths, patch_store
+from app.services.build_state import is_build_running
 from app.services.patch_publisher import SUPERSEDED_RETAIN, is_batch_published
+from app.services.path_display import project_abs, project_rel
 
 logger = logging.getLogger(__name__)
-
-PATCH_JOBS_DIR = settings.patch_jobs_dir
-MPQ_DIR = settings.project_root / "workspace" / "mpq"
-REPORTS_DIR = settings.project_root / "workspace" / "reports"
-DIST_DIR = settings.project_root / "workspace" / "dist"
-DIST_SUPERSEDED_DIR = settings.project_root / "workspace" / "dist-superseded"
-
-# 与 patch_exporter 的任务 ID 命名一致：{resource_type}_{id:04d}
-JOB_ID_PATTERN = re.compile(r"^[a-z]+_\d{4}$")
-# 批次目录名：构建时间戳 YYYYMMDD_HHMMSS
-BATCH_DIR_PATTERN = re.compile(r"^\d{8}_\d{6}$")
 
 PROTECTED_REASON = "保留最新批次（待部署/验证）"
 PRODUCTION_REASON = "发布批次（production）"
@@ -61,14 +50,6 @@ LINEUP_JOB_REASON = "发布阵容任务"
 
 class WorkspaceCleanerError(Exception):
     """工作区清理过程中的通用错误。"""
-
-
-def _display_path(path: Path) -> str:
-    """优先返回相对项目根的路径，便于与 job.json 产物路径对齐。"""
-    try:
-        return str(path.relative_to(settings.project_root))
-    except ValueError:
-        return str(path)
 
 
 def _dir_size_bytes(path: Path) -> int:
@@ -87,7 +68,7 @@ def _dir_size_bytes(path: Path) -> int:
 
 
 def _target(path: Path, reason: str) -> dict[str, Any]:
-    return {"path": _display_path(path), "size_bytes": _dir_size_bytes(path), "reason": reason}
+    return {"path": project_rel(path), "size_bytes": _dir_size_bytes(path), "reason": reason}
 
 
 def _expired(path: Path, cutoff: float | None) -> bool:
@@ -103,21 +84,17 @@ def _expired(path: Path, cutoff: float | None) -> bool:
         return False
 
 
-def _batch_dirs(parent: Path, *, reverse: bool = False) -> list[Path]:
-    """parent 下符合批次命名的目录，按名字（= 构建时间戳）排序。"""
-    if not parent.exists():
-        return []
-    found = [d for d in parent.iterdir() if d.is_dir() and BATCH_DIR_PATTERN.match(d.name)]
-    return sorted(found, key=lambda d: d.name, reverse=reverse)
-
-
 def _is_production_batch(batch_dir: Path) -> bool:
     """批次 manifest 声明 ``mode=production``（``--release`` 构建）。
 
     manifest 落在 mpq/{批次}/，reports/{批次}/ 下没有同名文件时沿 mpq/ 与
     dist/ 回查，保证同一批次在三处的判定一致。
     """
-    candidates = (batch_dir, MPQ_DIR / batch_dir.name, DIST_DIR / batch_dir.name)
+    candidates = (
+        batch_dir,
+        patch_paths.mpq_dir() / batch_dir.name,
+        patch_paths.dist_dir() / batch_dir.name,
+    )
     return any(patch_lineup.batch_mode(candidate) == "production" for candidate in candidates)
 
 
@@ -131,8 +108,8 @@ def _protected_latest(keep_latest: int) -> set[str]:
         return set()
     pending = [
         d
-        for d in _batch_dirs(MPQ_DIR)
-        if not is_batch_published(d, DIST_DIR) and not _is_production_batch(d)
+        for d in patch_paths.batch_dirs(patch_paths.mpq_dir())
+        if not is_batch_published(d, patch_paths.dist_dir()) and not _is_production_batch(d)
     ]
     return {d.name for d in pending[-keep_latest:]}
 
@@ -143,25 +120,22 @@ def _archived_report_guard() -> dict[str, bool]:
     归档相关的删除只由 ``patch clean`` 按留存数执行。构建收尾修剪若把
     回滚保留批次的报告当「未发布批次」删掉，回滚点就失去校验依据。
     """
-    return {d.name: True for d in _batch_dirs(DIST_SUPERSEDED_DIR)}
+    return {d.name: True for d in patch_paths.batch_dirs(patch_paths.dist_superseded_dir())}
 
 
-def _job_status(job_dir: Path) -> str | None:
-    """直接读 job.json 的 status；文件缺失/损坏时返回 None。"""
-    try:
-        data = json.loads((job_dir / "job.json").read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+def _job_status(job_dir: Path) -> PatchJobStatus | None:
+    """读 job.json 的 status；文件缺失/损坏或没写状态返回 None（不可读）。"""
+    data = patch_store.read_job(job_dir)
+    if data is None or not data.get("status"):
         return None
-    if not isinstance(data, dict):
-        return None
-    return str(data.get("status") or "") or None
+    return patch_store.normalize_job_status(data.get("status"))
 
 
 def _jobs_in_batches(batch_names: set[str]) -> set[str]:
     """mpq/ 下给定批次 manifest 声明的 job id 并集。"""
     jobs: set[str] = set()
     for name in batch_names:
-        jobs |= patch_lineup.batch_job_ids(MPQ_DIR / name)
+        jobs |= patch_lineup.batch_job_ids(patch_paths.mpq_dir() / name)
     return jobs
 
 
@@ -190,29 +164,29 @@ def _collect_batch_targets(
     for batch_dir in sorted(parent.iterdir()):
         if not batch_dir.is_dir():
             continue
-        if not BATCH_DIR_PATTERN.match(batch_dir.name):
-            skipped.append({"path": _display_path(batch_dir), "reason": "非批次目录"})
+        if not patch_paths.is_batch_name(batch_dir.name):
+            skipped.append({"path": project_rel(batch_dir), "reason": "非批次目录"})
             continue
         if batch_dir.name in protected:
-            skipped.append({"path": _display_path(batch_dir), "reason": PROTECTED_REASON})
+            skipped.append({"path": project_rel(batch_dir), "reason": PROTECTED_REASON})
             continue
         if superseded is not None and batch_dir.name in superseded:
             if superseded[batch_dir.name]:
-                skipped.append({"path": _display_path(batch_dir), "reason": "回滚保留批次的报告"})
+                skipped.append({"path": project_rel(batch_dir), "reason": "回滚保留批次的报告"})
                 continue
             if not _expired(batch_dir, older_than_cutoff):
-                skipped.append({"path": _display_path(batch_dir), "reason": "未到期"})
+                skipped.append({"path": project_rel(batch_dir), "reason": "未到期"})
                 continue
             targets.append(_target(batch_dir, "已归档批次的报告"))
             continue
         if _is_production_batch(batch_dir):
-            skipped.append({"path": _display_path(batch_dir), "reason": PRODUCTION_REASON})
+            skipped.append({"path": project_rel(batch_dir), "reason": PRODUCTION_REASON})
             continue
-        if not include_published and is_batch_published(batch_dir, DIST_DIR):
-            skipped.append({"path": _display_path(batch_dir), "reason": "已发布批次"})
+        if not include_published and is_batch_published(batch_dir, patch_paths.dist_dir()):
+            skipped.append({"path": project_rel(batch_dir), "reason": "已发布批次"})
             continue
         if not _expired(batch_dir, older_than_cutoff):
-            skipped.append({"path": _display_path(batch_dir), "reason": "未到期"})
+            skipped.append({"path": project_rel(batch_dir), "reason": "未到期"})
             continue
         targets.append(_target(batch_dir, "未发布批次"))
     return targets, skipped
@@ -231,14 +205,16 @@ def _superseded_targets(
     targets: list[dict[str, Any]] = []
     skipped: list[dict[str, Any]] = []
     retention: dict[str, bool] = {}
-    for index, batch_dir in enumerate(_batch_dirs(DIST_SUPERSEDED_DIR, reverse=True)):
+    for index, batch_dir in enumerate(
+        patch_paths.batch_dirs(patch_paths.dist_superseded_dir(), reverse=True)
+    ):  # noqa: E501
         kept = index < retain
         retention[batch_dir.name] = kept
         if kept:
-            skipped.append({"path": _display_path(batch_dir), "reason": "回滚保留"})
+            skipped.append({"path": project_rel(batch_dir), "reason": "回滚保留"})
             continue
         if not _expired(batch_dir, older_than_cutoff):
-            skipped.append({"path": _display_path(batch_dir), "reason": "未到期"})
+            skipped.append({"path": project_rel(batch_dir), "reason": "未到期"})
             continue
         targets.append(_target(batch_dir, f"超出留存数（保留最近 {retain} 份）"))
     return targets, skipped, retention
@@ -248,11 +224,8 @@ def _remove_targets(targets: list[dict[str, Any]]) -> list[dict[str, str]]:
     """逐目录删除并收集失败项；预览路径是项目根相对的，需还原为绝对路径。"""
     errors: list[dict[str, str]] = []
     for target in targets:
-        src = Path(target["path"])
-        if not src.is_absolute():
-            src = settings.project_root / src
         try:
-            shutil.rmtree(src)
+            shutil.rmtree(project_abs(target["path"]))
         except OSError as e:
             errors.append({"path": target["path"], "error": str(e)})
     return errors
@@ -289,7 +262,7 @@ def clean_workspace(
     Raises:
         WorkspaceCleanerError: 构建任务运行中。
     """
-    if get_build_status()["running"]:
+    if is_build_running():
         raise WorkspaceCleanerError("构建任务运行中，禁止清理工作区")
 
     cutoff: float | None = None
@@ -305,30 +278,30 @@ def clean_workspace(
     # 1) 任务记录：默认不在范围内；阵容任务是 `--release` 的输入，requested
     #    是排队中的构建，generated 只有在所在调试批次本次仍保留时才算在调——
     #    applied 只代表导入过测试服，不再承担「已上线」语义
-    if include_jobs and PATCH_JOBS_DIR.exists():
+    if include_jobs and settings.patch_jobs_dir.exists():
         lineup_job_ids = patch_lineup.derive_lineup().job_ids
         debugging_job_ids = _jobs_in_batches(protected)
-        for job_dir in sorted(PATCH_JOBS_DIR.iterdir()):
+        for job_dir in sorted(settings.patch_jobs_dir.iterdir()):
             if not job_dir.is_dir():
                 continue
-            if not JOB_ID_PATTERN.match(job_dir.name):
-                skipped.append({"path": _display_path(job_dir), "reason": "非任务目录"})
+            if not patch_store.is_job_id(job_dir.name):
+                skipped.append({"path": project_rel(job_dir), "reason": "非任务目录"})
                 continue
             status = _job_status(job_dir)
             if status is None:
-                skipped.append({"path": _display_path(job_dir), "reason": "任务状态不可读"})
+                skipped.append({"path": project_rel(job_dir), "reason": "任务状态不可读"})
                 continue
             if status == "requested":
-                skipped.append({"path": _display_path(job_dir), "reason": OPEN_JOB_REASON})
+                skipped.append({"path": project_rel(job_dir), "reason": OPEN_JOB_REASON})
                 continue
             if job_dir.name in lineup_job_ids:
-                skipped.append({"path": _display_path(job_dir), "reason": LINEUP_JOB_REASON})
+                skipped.append({"path": project_rel(job_dir), "reason": LINEUP_JOB_REASON})
                 continue
             if status == "generated" and job_dir.name in debugging_job_ids:
-                skipped.append({"path": _display_path(job_dir), "reason": DEBUGGING_JOB_REASON})
+                skipped.append({"path": project_rel(job_dir), "reason": DEBUGGING_JOB_REASON})
                 continue
             if not _expired(job_dir, cutoff):
-                skipped.append({"path": _display_path(job_dir), "reason": "未到期"})
+                skipped.append({"path": project_rel(job_dir), "reason": "未到期"})
                 continue
             targets.append(_target(job_dir, "任务记录"))
 
@@ -340,13 +313,12 @@ def clean_workspace(
     skipped.extend(superseded_skipped)
 
     # 3) 批次产物与报告（最新未发布批次受保护，已发布批次默认跳过）
-    for parent in (REPORTS_DIR, MPQ_DIR):
+    for parent, superseded in (
+        (patch_paths.reports_dir(), retention),
+        (patch_paths.mpq_dir(), None),
+    ):
         batch_targets, batch_skipped = _collect_batch_targets(
-            parent,
-            cutoff,
-            include_published,
-            protected,
-            superseded=retention if parent == REPORTS_DIR else None,
+            parent, cutoff, include_published, protected, superseded=superseded
         )
         targets.extend(batch_targets)
         skipped.extend(batch_skipped)
@@ -383,13 +355,12 @@ def prune_build_batches(
     protected = {current_batch} | _protected_latest(keep_latest)
     guard = _archived_report_guard()
     targets: list[dict[str, Any]] = []
-    for parent in (REPORTS_DIR, MPQ_DIR):
+    for parent, superseded in (
+        (patch_paths.reports_dir(), guard),
+        (patch_paths.mpq_dir(), None),
+    ):
         batch_targets, _ = _collect_batch_targets(
-            parent,
-            None,
-            False,
-            protected,
-            superseded=guard if parent == REPORTS_DIR else None,
+            parent, None, False, protected, superseded=superseded
         )
         targets.extend(batch_targets)
     errors = _remove_targets(targets)

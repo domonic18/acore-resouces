@@ -40,18 +40,24 @@ from pathlib import Path
 from typing import Any
 
 from app.core.config import settings
+from app.services import patch_paths, patch_store
 
 logger = logging.getLogger(__name__)
 
-MPQCLI = settings.project_root / "tools" / "wow-mpq-cli" / "build" / "bin" / "mpqcli"
-CLIENT_STATE_DIR = settings.project_root / "workspace" / "client-state"
-LISTING_CACHE_DIR = CLIENT_STATE_DIR / "listings"
-TABLE_CACHE_DIR = CLIENT_STATE_DIR / "tables"
-DIST_DIR = settings.project_root / "workspace" / "dist"
+
+def listing_cache_dir() -> Path:
+    """档案文件清单缓存目录（调用时读 settings）。"""
+    return settings.workspace_dir / "client-state" / "listings"
+
+
+def table_cache_dir() -> Path:
+    """DBC 表提取缓存目录（调用时读 settings）。"""
+    return settings.workspace_dir / "client-state" / "tables"
+
+
 # 正式补丁基线快照：publish 成功时滚动更新（补丁本体 + 元数据）。
 # dist 批次可能被下线删除（复用槽位流程先删后发），快照保证删除后
 # 行保全校验与补丁合并仍有客户端基线可依。
-BASELINE_DIR = settings.project_root / "workspace" / "baseline"
 BASELINE_MPQ_NAME = "baseline.mpq"
 BASELINE_META_NAME = "baseline.json"
 
@@ -119,7 +125,7 @@ def mpq_listing(archive_path: Path) -> dict[str, str]:
     """列举 MPQ 档案内容：归一化路径 → 原始路径。"""
     try:
         proc = subprocess.run(  # noqa: S603 - 固定二进制路径 + 参数化列表
-            [str(MPQCLI), "list", str(archive_path)],
+            [str(patch_paths.mpqcli_path()), "list", str(archive_path)],
             capture_output=True,
             text=True,
             timeout=MPQCLI_TIMEOUT,
@@ -143,7 +149,7 @@ def mpq_read(archive_path: Path, inner_path: str) -> bytes:
     """读取 MPQ 档案内文件的原始字节。"""
     try:
         proc = subprocess.run(  # noqa: S603 - 固定二进制路径 + 参数化列表
-            [str(MPQCLI), "read", inner_path, str(archive_path)],
+            [str(patch_paths.mpqcli_path()), "read", inner_path, str(archive_path)],
             capture_output=True,
             timeout=MPQCLI_TIMEOUT,
             check=False,
@@ -212,11 +218,11 @@ class ClientState:
         """
         if self._published is None:
             archives: list[ClientArchive] = []
-            snapshot = BASELINE_DIR / BASELINE_MPQ_NAME
+            snapshot = patch_paths.baseline_dir() / BASELINE_MPQ_NAME
             if snapshot.is_file():
                 number = 0
                 label = BASELINE_MPQ_NAME
-                meta_path = BASELINE_DIR / BASELINE_META_NAME
+                meta_path = patch_paths.baseline_dir() / BASELINE_META_NAME
                 if meta_path.is_file():
                     try:
                         meta = json.loads(meta_path.read_text(encoding="utf-8"))
@@ -226,18 +232,19 @@ class ClientState:
                         number = int(meta.get("patch_number") or 0)
                         label = str(meta.get("patch_file") or label)
                 archives.append(ClientArchive(snapshot, ArchiveRole.OURS, number, label))
-            for manifest_path in sorted(DIST_DIR.glob("*/manifest.json")):
-                try:
-                    data = json.loads(manifest_path.read_text(encoding="utf-8"))
-                except (OSError, json.JSONDecodeError):
+            for manifest_path in sorted(
+                patch_paths.dist_dir().glob(f"*/{patch_store.MANIFEST_JSON}")
+            ):
+                manifest = patch_store.load_batch_manifest(manifest_path.parent)
+                if manifest.patch_file is None or manifest.patch_number is None:
                     continue
-                name = data.get("patch_file")
-                number = data.get("patch_number")
-                if not isinstance(name, str) or not isinstance(number, int):
-                    continue
-                mpq = manifest_path.parent / name
+                mpq = manifest_path.parent / manifest.patch_file
                 if mpq.is_file() and mpq != snapshot:
-                    archives.append(ClientArchive(mpq, ArchiveRole.OURS, number, name))
+                    archives.append(
+                        ClientArchive(
+                            mpq, ArchiveRole.OURS, manifest.patch_number, manifest.patch_file
+                        )
+                    )
             archives.sort(key=lambda a: a.priority)
             self._published = archives
         return self._published
@@ -360,8 +367,9 @@ class ClientState:
         cached = self._listings.get(archive.path)
         if cached is not None:
             return cached
-        cache_file = LISTING_CACHE_DIR / self._variant_name(archive, ".txt")
-        self._evict_stale_variants(LISTING_CACHE_DIR, archive.label, cache_file.name, ".txt")
+        listing_dir = listing_cache_dir()
+        cache_file = listing_dir / self._variant_name(archive, ".txt")
+        self._evict_stale_variants(listing_dir, archive.label, cache_file.name, ".txt")
         entries: dict[str, str] | None = None
         if cache_file.is_file():
             try:
@@ -473,7 +481,7 @@ class ClientState:
         同槽位重发后档案同名（dist 批次 label 恒为 ``patch-zhCN-N.mpq``），
         只按 label 缓存会串档——上一批的旧表被当成现行基线参与合并。
         """
-        return TABLE_CACHE_DIR / self._variant_name(archive, "") / filename
+        return table_cache_dir() / self._variant_name(archive, "") / filename
 
     def extract_table(self, resolved: ResolvedFile, name: str | None = None) -> Path:
         """把客户端生效的表落到本地缓存目录，返回可读文件路径。
@@ -483,7 +491,9 @@ class ClientState:
             name: 落盘文件名（逻辑表名）；缺省用档案内原名。
         """
         target = self._table_cache_target(resolved.archive, name or Path(resolved.inner_path).name)
-        self._evict_stale_variants(TABLE_CACHE_DIR, resolved.archive.label, target.parent.name, "")
+        self._evict_stale_variants(
+            table_cache_dir(), resolved.archive.label, target.parent.name, ""
+        )
         if target.is_file() and target.stat().st_size > 0:
             return target
         data = self.read_archive_file(resolved.archive.path, resolved.inner_path)

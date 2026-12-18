@@ -28,7 +28,7 @@ class JobValidation:
     checks: list[ValidationResult]
 
 
-def _find_sql_record(sql_plan: dict[str, Any], table_name: str) -> dict[str, Any] | None:
+def find_sql_record(sql_plan: dict[str, Any], table_name: str) -> dict[str, Any] | None:
     """在 sql-plan 中查找指定表的第一条记录。"""
     for table in sql_plan.get("tables", []):
         if table.get("name") == table_name and table.get("records"):
@@ -36,7 +36,7 @@ def _find_sql_record(sql_plan: dict[str, Any], table_name: str) -> dict[str, Any
     return None
 
 
-def _is_ascii_path(path: str) -> bool:
+def is_ascii_path(path: str) -> bool:
     """检查路径是否全为 ASCII 且不含空格。"""
     if not path:
         return True
@@ -49,6 +49,6 @@ def _is_ascii_path(path: str) -> bool:
         return False
 
 
-def _normalize_path(path: str) -> str:
+def normalize_path(path: str) -> str:
     """统一路径分隔符为正斜杠并转小写，用于比较。"""
     return path.replace("\\", "/").lower()

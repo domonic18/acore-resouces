@@ -10,8 +10,6 @@ DBC/SQL 计划由补丁构建阶段（mount_patch_builder）现场从真相源�
 
 from __future__ import annotations
 
-import json
-import re
 import shutil
 import struct
 from dataclasses import dataclass
@@ -32,9 +30,27 @@ from app.schemas.patch import (
 from app.schemas.resource import Mount, Resource
 from app.schemas.vehicle import OFFICIAL_MULTI_SEAT_VEHICLE_IDS
 from app.services.asset_closure import compute_closure
-from app.services.build_runner import BuildAlreadyRunningError, get_build_status
+from app.services.build_state import is_build_running
+from app.services.dbc_registry import (
+    CREATURE_DISPLAY_INFO,
+    CREATURE_MODEL_DATA,
+    ITEM,
+    SPELL,
+    TEXTURE_VARIATION_DBC_FIELDS,
+    TEXTURE_VARIATION_FIELDS,
+    VEHICLE,
+    VEHICLE_SEAT,
+)
+from app.services.patch_errors import BuildAlreadyRunningError
 from app.services.patch_reports import find_batch_for_job
+from app.services.patch_store import is_job_id, normalize_job_status, read_job, write_job
 from app.services.resource_store import load_resource
+
+# 掉落来源（DropInfo.source）→ AzerothCore 掉落表；新增来源必须在此登记，不再 else 兜底
+LOOT_TABLE_BY_SOURCE: dict[str, str] = {
+    "creature": "creature_loot_template",
+    "gameobject": "gameobject_loot_template",
+}
 
 # 坐骑召唤法术模板，逐字段核对自 live Spell.dbc 中 MCC 已部署的 127 条
 # 自定义法术（2026-09-02）。仅覆盖因坐骑类型而异的字段，
@@ -235,13 +251,6 @@ def _ensure_dir(path: Path) -> None:
     path.mkdir(parents=True, exist_ok=True)
 
 
-def _write_json(path: Path, data: dict[str, Any]) -> None:
-    """写入 JSON 文件。"""
-    _ensure_dir(path.parent)
-    with path.open("w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
-
-
 def _build_job_id(resource: Resource) -> str:
     """生成固定任务 ID，仅按资源类型与 ID 命名，避免重复目录。"""
     return f"{resource.resource_type}_{resource.id:04d}"
@@ -274,8 +283,8 @@ def build_assets_json(resource: Resource) -> dict[str, Any]:
         "exists": assets.exists,
         "model_name": resource.dbc.creature_model_data.model_name,
         "texture_variations": [
-            resource.dbc.creature_display_info.model_dump().get(f"texture_variation_{i}")
-            for i in (1, 2, 3)
+            resource.dbc.creature_display_info.model_dump().get(field)
+            for field in TEXTURE_VARIATION_FIELDS
         ],
         "m2_files": [_asset_file_to_dict(f) for f in assets.m2_files],
         "blp_files": [_asset_file_to_dict(f) for f in assets.texture_files],
@@ -324,7 +333,7 @@ def build_dbc_plan(resource: Resource) -> DBCPlan:
     if cmd and cmd.get("id"):
         plans.append(
             DBCPlanFile(
-                dbc_file="CreatureModelData.dbc",
+                dbc_file=CREATURE_MODEL_DATA.name,
                 operations=[
                     DBCPlanOperation(
                         action="add",
@@ -358,9 +367,12 @@ def build_dbc_plan(resource: Resource) -> DBCPlan:
             ("ExtendedDisplayInfoID", "extra_display_information_id", int, 0),
             ("CreatureModelScale", "scale", float, 1.0),
             ("CreatureModelAlpha", "opacity", int, 255),
-            ("TextureVariation_1", "texture_variation_1", str, ""),
-            ("TextureVariation_2", "texture_variation_2", str, ""),
-            ("TextureVariation_3", "texture_variation_3", str, ""),
+            *(
+                (dbc_field, yaml_field, str, "")
+                for dbc_field, yaml_field in zip(
+                    TEXTURE_VARIATION_DBC_FIELDS, TEXTURE_VARIATION_FIELDS, strict=True
+                )
+            ),
             ("PortraitTextureName", "portrait_texture_name", str, ""),
             ("SizeClass", "size_class", int, 1),
             ("BloodID", "blood_id", int, 0),
@@ -381,7 +393,7 @@ def build_dbc_plan(resource: Resource) -> DBCPlan:
 
         plans.append(
             DBCPlanFile(
-                dbc_file="CreatureDisplayInfo.dbc",
+                dbc_file=CREATURE_DISPLAY_INFO.name,
                 operations=[
                     DBCPlanOperation(
                         action="add",
@@ -463,7 +475,7 @@ def build_dbc_plan(resource: Resource) -> DBCPlan:
             spell_fields["SpellVisualID_1"] = int(spell["spell_visual_id"])
         plans.append(
             DBCPlanFile(
-                dbc_file="Spell.dbc",
+                dbc_file=SPELL.name,
                 operations=[
                     DBCPlanOperation(
                         action="add",
@@ -480,7 +492,7 @@ def build_dbc_plan(resource: Resource) -> DBCPlan:
     if item and item.get("id"):
         plans.append(
             DBCPlanFile(
-                dbc_file="Item.dbc",
+                dbc_file=ITEM.name,
                 operations=[
                     DBCPlanOperation(
                         action="add",
@@ -513,7 +525,7 @@ def build_dbc_plan(resource: Resource) -> DBCPlan:
             vehicle_fields[f"SeatID_{index + 1}"] = int(seat_id)
         plans.append(
             DBCPlanFile(
-                dbc_file="Vehicle.dbc",
+                dbc_file=VEHICLE.name,
                 operations=[
                     DBCPlanOperation(
                         action="add",
@@ -546,7 +558,7 @@ def build_dbc_plan(resource: Resource) -> DBCPlan:
                     fields=seat_fields,
                 )
             )
-        plans.append(DBCPlanFile(dbc_file="VehicleSeat.dbc", operations=seat_ops))
+        plans.append(DBCPlanFile(dbc_file=VEHICLE_SEAT.name, operations=seat_ops))
 
     spell_profile: dict[str, Any] = {"resource_type": resource.resource_type}
     if mount is not None:
@@ -751,13 +763,15 @@ def build_sql_plan(resource: Resource) -> SQLPlan:
     if drop and drop.entry and it_full and it_full.get("entry"):
         item_entry = int(it_full["entry"])
         chance = round(drop.rate * 100.0, 4) if drop.rate is not None else 100.0
+        try:
+            loot_table = LOOT_TABLE_BY_SOURCE[drop.source]
+        except KeyError:
+            raise ValueError(
+                f"掉落来源 {drop.source!r} 没有登记掉落表（LOOT_TABLE_BY_SOURCE），拒绝生成 SQL"
+            ) from None
         tables.append(
             SQLPlanTable(
-                name=(
-                    "creature_loot_template"
-                    if drop.source == "creature"
-                    else "gameobject_loot_template"
-                ),
+                name=loot_table,
                 operation="insert",
                 records=[
                     {
@@ -780,19 +794,6 @@ def build_sql_plan(resource: Resource) -> SQLPlan:
         output_sql_file="output/db_patch.sql",
         tables=tables,
     )
-
-
-def _read_existing_manifest(job_dir: Path) -> dict[str, Any] | None:
-    """读取已存在的 job.json；缺失或损坏时返回 None。"""
-    job_json = job_dir / "job.json"
-    if not job_json.exists():
-        return None
-    try:
-        with job_json.open("r", encoding="utf-8") as f:
-            data = json.load(f)
-    except (json.JSONDecodeError, OSError):
-        return None
-    return data if isinstance(data, dict) and data.get("job_id") else None
 
 
 def create_patch_job(resource_type: str, resource_id: int) -> PatchJobManifest:
@@ -830,18 +831,18 @@ def create_patch_job(resource_type: str, resource_id: int) -> PatchJobManifest:
     # 「创建补丁任务」会把 status 从 generated 退回 requested、清空
     # artifacts 里的产物路径——产物还在磁盘上，但登记丢了，审查步骤
     # 就再也读不到校验报告。
-    existing = _read_existing_manifest(job_dir)
-    if existing is not None:
+    # 没有 job_id 的 job.json 视同不存在（整体清掉重建）
+    existing = read_job(job_dir)
+    if existing is not None and existing.get("job_id"):
         # job.json 可能被 builder/外部脚本裸写成枚举外状态（如剔除时代的
         # cancelled），直传会让 model_validate 抛错、整个 export 500——
-        # 与 patch_batches._job_status 同口径归一化为 failed。
-        if str(existing.get("status") or "") not in ("requested", "generated", "applied", "failed"):
-            existing = {**existing, "status": "failed"}
+        # 状态归一化统一走 patch_store.normalize_job_status。
+        existing = {**existing, "status": normalize_job_status(existing.get("status"))}
         manifest = PatchJobManifest.model_validate(existing)
         manifest.resource_name = resource.official_db.name or resource.model_folder
         manifest.resource_model_folder = resource.model_folder
         manifest.updated_at = datetime.now(UTC).isoformat()
-        _write_json(job_dir / "job.json", manifest.model_dump(exclude_none=False))
+        write_job(job_dir, manifest.model_dump(exclude_none=False))
         return manifest
 
     # 全新任务：目录里可能残留没有 job.json 的旧文件，整体清掉
@@ -859,20 +860,22 @@ def create_patch_job(resource_type: str, resource_id: int) -> PatchJobManifest:
         resource_model_folder=resource.model_folder,
         status="requested",
     )
-    _write_json(job_dir / "job.json", manifest.model_dump(exclude_none=False))
+    write_job(job_dir, manifest.model_dump(exclude_none=False))
 
     return manifest
 
 
 def _load_manifest_file(job_dir: Path) -> PatchJobManifest | None:
-    """从任务目录读取 job.json。"""
-    manifest_path = job_dir / "job.json"
-    if not manifest_path.exists():
+    """从任务目录读取 job.json（状态经 ``normalize_job_status`` 归一化）。
+
+    结构校验失败（如 resource_id 不是整数）返回 None，任务不出现在列表里。
+    """
+    data = read_job(job_dir)
+    if data is None:
         return None
     try:
-        data = json.loads(manifest_path.read_text(encoding="utf-8"))
-        return PatchJobManifest(**data)
-    except (json.JSONDecodeError, ValueError):
+        return PatchJobManifest(**{**data, "status": normalize_job_status(data.get("status"))})
+    except ValueError:
         return None
 
 
@@ -981,13 +984,8 @@ def update_patch_job_status(
     if status in ("generated", "applied", "failed"):
         manifest.completed_at = datetime.now(UTC).isoformat()
 
-    job_dir = settings.patch_jobs_dir / job_id
-    _write_json(job_dir / "job.json", manifest.model_dump(exclude_none=False))
+    write_job(settings.patch_jobs_dir / job_id, manifest.model_dump(exclude_none=False))
     return manifest
-
-
-# 与 _build_job_id 的产出一致：{resource_type}_{id:04d}，仅允许小写字母、下划线与四位数字
-_JOB_ID_PATTERN = re.compile(r"^[a-z]+_\d{4}$")
 
 
 def delete_patch_job(job_id: str) -> bool:
@@ -1006,9 +1004,9 @@ def delete_patch_job(job_id: str) -> bool:
         ValueError: job_id 不符合命名模式（防路径穿越）。
         BuildAlreadyRunningError: 构建任务运行中，拒绝删除。
     """
-    if not _JOB_ID_PATTERN.match(job_id):
+    if not is_job_id(job_id):
         raise ValueError(f"非法任务 ID: {job_id}")
-    if get_build_status()["running"]:
+    if is_build_running():
         raise BuildAlreadyRunningError("构建任务运行中，禁止删除任务")
 
     job_dir = settings.patch_jobs_dir / job_id

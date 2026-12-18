@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from app.services import patch_audit, patch_compare
+from app.services import patch_compare
 
 BATCH_A = "20261120_100000"
 BATCH_B = "20261122_100000"
@@ -40,11 +40,9 @@ def _files(*specs: tuple[str, str | None]) -> list[dict[str, str | None]]:
 
 
 @pytest.fixture
-def reports_dir(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
-    """将审计报告目录指向临时目录。"""
-    reports = tmp_path / "reports"
-    monkeypatch.setattr(patch_audit, "REPORTS_DIR", reports)
-    return reports
+def reports_dir(workspace_dirs: dict[str, Path]) -> Path:
+    """审计报告目录由 workspace_dirs 指向临时目录。"""
+    return workspace_dirs["reports"]
 
 
 def test_file_and_job_diff(reports_dir: Path) -> None:

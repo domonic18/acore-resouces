@@ -9,7 +9,7 @@ from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
 
-from app.schemas.resource import STAGE_LABELS, Mount, ResourceStage
+from app.schemas.resource import STAGE_LABELS, Resource, ResourceStage
 from app.services.patch_db_applier import JobApplyReport
 from app.services.patch_lineup import LineupSnapshot, lineup_job_id
 
@@ -26,8 +26,8 @@ def format_size(size_bytes: int) -> str:
     return f"{size_bytes} B"
 
 
-def mount_name(mount: Mount) -> str:
-    return mount.official_db.name or mount.model_folder
+def mount_name(resource: Resource) -> str:
+    return resource.official_db.name or resource.model_folder
 
 
 def _mark(present: bool | None) -> str:

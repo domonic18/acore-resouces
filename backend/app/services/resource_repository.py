@@ -36,7 +36,7 @@ TYPE_TO_DIR = {
 }
 
 
-def _file_timestamps(path: Path) -> tuple[datetime | None, datetime | None]:
+def file_timestamps(path: Path) -> tuple[datetime | None, datetime | None]:
     """从文件系统读取资源的创建时间与修改时间。
 
     创建时间优先使用 st_birthtime；在 Linux 等不支持的环境中回退到 st_ctime。
@@ -53,7 +53,7 @@ def _file_timestamps(path: Path) -> tuple[datetime | None, datetime | None]:
         return None, None
 
 
-def _load_yaml(path: Path) -> dict[str, Any]:
+def load_yaml(path: Path) -> dict[str, Any]:
     with path.open("r", encoding="utf-8") as f:
         return cast(dict[str, Any], yaml.safe_load(f) or {})
 
@@ -104,8 +104,8 @@ def _refresh(key: tuple[str, str]) -> dict[Path, _Entry]:
         return cached
     built: dict[Path, _Entry] = {}
     for path in sorted(current):
-        data = _load_yaml(path)
-        data["created_at"], data["updated_at"] = _file_timestamps(path)
+        data = load_yaml(path)
+        data["created_at"], data["updated_at"] = file_timestamps(path)
         built[path] = _Entry(current[path], cast(Resource, schema_cls(**data)))
     _entries[key] = built
     return built

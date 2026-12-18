@@ -5,18 +5,19 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
+from app.core.config import settings
 from app.main import app
-from app.services import dbc_query, dbc_reader
+from app.services import dbc_query
 
 client = TestClient(app)
 
 _requires_dbc = pytest.mark.skipif(
-    not dbc_query.ITEM_DISPLAY_INFO_PATH.exists(),
+    not dbc_query.item_display_info_path().exists(),
     reason="本地 ItemDisplayInfo.dbc 不存在",
 )
 
 _requires_generic_dbc = pytest.mark.skipif(
-    not (dbc_reader.WOW_DBC_DIR / "Spell.dbc").is_file(),
+    not (settings.wow_dbc_dir / "Spell.dbc").is_file(),
     reason="本地 Spell.dbc 不存在",
 )
 

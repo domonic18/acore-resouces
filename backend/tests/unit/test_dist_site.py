@@ -29,7 +29,7 @@ from app.services.dist_site import (
 def dist_dir(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     d = tmp_path / "dist"
     d.mkdir()
-    monkeypatch.setattr(dist_site, "DIST_DIR", d)
+    monkeypatch.setattr(settings, "workspace_dir", tmp_path)
     return d
 
 

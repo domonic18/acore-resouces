@@ -17,14 +17,13 @@ basic 混淆 = 永久剥除档案内 (listfile) 与 (attributes) 两个内部文
 
 from __future__ import annotations
 
-import json
 import logging
 import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from app.services import mpq_inspector
+from app.services import mpq_inspector, patch_paths, patch_store
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +39,7 @@ def _run(args: list[str]) -> subprocess.CompletedProcess[str]:
     """执行 mpqcli 并捕获输出，超时/启动失败统一转 MpqObfuscationError。"""
     try:
         return subprocess.run(  # noqa: S603 - 固定二进制路径 + 参数化列表
-            [str(mpq_inspector.MPQCLI), *args],
+            [str(patch_paths.mpqcli_path()), *args],
             capture_output=True,
             text=True,
             timeout=OBFUSCATION_TIMEOUT,
@@ -103,23 +102,23 @@ def obfuscate_archive(rel: str) -> dict[str, Any]:
             "请重新构建该批次并在构建时勾选混淆，发布新补丁后再下架旧批次"
         )
 
-    manifest_path = path.parent / "manifest.json"
-    if not manifest_path.is_file():
-        raise MpqObfuscationError("该档案缺少 manifest.json，无法安全混淆；请重新构建补丁")
     try:
-        manifest: dict[str, Any] = json.loads(manifest_path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as exc:
+        manifest = patch_store.load_batch_manifest(path.parent, strict=True)
+    except patch_store.PatchStoreError as exc:
+        if exc.missing:
+            raise MpqObfuscationError(
+                "该档案缺少 manifest.json，无法安全混淆；请重新构建补丁"
+            ) from exc
         raise MpqObfuscationError(f"manifest.json 损坏，无法安全混淆：{exc}") from exc
-    if manifest.get("obfuscation") == "basic":
+    if manifest.obfuscation == "basic":
         raise MpqObfuscationError("该档案已是混淆状态，无需重复混淆")
 
     obfuscate_mpq_file(path)
 
     now = datetime.now(UTC).isoformat()
-    manifest["obfuscation"] = "basic"
-    manifest["obfuscated_at"] = now
-    with manifest_path.open("w", encoding="utf-8") as f:
-        json.dump(manifest, f, ensure_ascii=False, indent=2)
+    manifest.data["obfuscation"] = "basic"
+    manifest.data["obfuscated_at"] = now
+    manifest.save()
 
     logger.info("MPQ 档案已混淆：%s", rel)
     return {"rel_path": rel, "obfuscation": "basic", "obfuscated_at": now}
