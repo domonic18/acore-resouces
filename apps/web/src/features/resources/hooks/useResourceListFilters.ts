@@ -19,7 +19,7 @@ import {
   parseDataOrigin,
 } from "../lib/resourceList";
 import type { Resource } from "@/shared/types";
-import { resourceCategory, resourceTier } from "@/shared/resourceTypes";
+import { compareTier, resourceCategory, resourceTier } from "@/shared/resourceTypes";
 import type { SortKey, ResourceTagValue } from "../lib/resourceList";
 import { useDebouncedValue } from "./useItemDisplayInfo";
 import { PAGE_SIZE } from "@/shared/constants";
@@ -174,7 +174,7 @@ export function useResourceListFilters(allItems: Resource[] | undefined) {
       const value = resourceTier(r);
       if (value) set.add(value);
     });
-    return Array.from(set).sort();
+    return Array.from(set).sort(compareTier);
   }, [allItems]);
 
   const tagOptions = useMemo(() => {

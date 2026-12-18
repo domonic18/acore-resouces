@@ -160,7 +160,7 @@ export function DashboardPage() {
             </Link>
           </div>
           <div className="card-body p-0">
-            <div className="overflow-x-auto overscroll-x-contain">
+            <div className="table-scroll">
               <table className="data-table w-full">
                 <thead>
                   <tr>

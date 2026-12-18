@@ -279,4 +279,46 @@ input[type="number"] {
   .data-table tr:hover td {
     @apply bg-white/[0.02];
   }
+
+  /* 横向滚动数据表：窄屏下单元格不折行，由外层横向滚动承载。
+     :where() 保持零特异性，需要折行的单元格（如冲突详情）可用 whitespace-normal 覆盖。 */
+  .table-scroll {
+    @apply overflow-x-auto overscroll-x-contain;
+  }
+  :where(.table-scroll .data-table th, .table-scroll .data-table td) {
+    white-space: nowrap;
+  }
+}
+
+@keyframes drawer-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes drawer-slide-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.drawer-backdrop {
+  animation: drawer-fade-in 0.16s ease-out;
+}
+
+.drawer-panel {
+  animation: drawer-slide-in 0.2s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer-backdrop,
+  .drawer-panel {
+    animation: none;
+  }
 }

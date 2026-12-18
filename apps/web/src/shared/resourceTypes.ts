@@ -163,6 +163,20 @@ export function resourceCategory(resource: Resource | undefined): string | null 
   }
 }
 
+/** 星级/稀有度的规范顺序（一星 → 五星），下拉选项与按星级列排序共用 */
+export const TIER_ORDER = ["一星", "二星", "三星", "四星", "五星"] as const;
+
+/** 未知/空值排在最后 */
+export function tierRank(value: string | null | undefined): number {
+  const index = (TIER_ORDER as readonly string[]).indexOf(value ?? "");
+  return index === -1 ? TIER_ORDER.length : index;
+}
+
+export function compareTier(a: string | null | undefined, b: string | null | undefined): number {
+  const diff = tierRank(a) - tierRank(b);
+  return diff !== 0 ? diff : (a ?? "").localeCompare(b ?? "");
+}
+
 export function resourceTier(resource: Resource | undefined): string | null {
   if (!resource) return null;
   if (resource.resource_type === "mount") return resource.star_rating ?? null;
