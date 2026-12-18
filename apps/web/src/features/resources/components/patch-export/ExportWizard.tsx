@@ -17,6 +17,10 @@ import { WizardBuildStep } from "./wizard/WizardBuildStep";
 import { WizardReviewStep } from "./wizard/WizardReviewStep";
 import { WizardPublishStep } from "./wizard/WizardPublishStep";
 import { WizardCompletedView } from "./wizard/WizardCompletedView";
+import {
+  PATCH_RESOURCE_TYPES,
+  isResourceType,
+} from "@/shared/resource-types";
 import type { PatchResourceType, WizardHandover } from "./wizard/types";
 
 /** 向导四个步骤的展示数据（全流程编号 ⑥~⑨），只取一次即可 */
@@ -93,7 +97,8 @@ export function ExportWizard({
   }, [searchParams]);
   const incomingSelectType = useMemo(() => {
     const raw = searchParams.get("type");
-    return raw === "pet" || raw === "mount" ? raw : null;
+    if (!raw || !isResourceType(raw)) return null;
+    return PATCH_RESOURCE_TYPES.find((t) => t === raw) ?? null;
   }, [searchParams]);
 
   const buildStatus = useBuildStatus();
@@ -234,11 +239,9 @@ export function ExportWizard({
       .map((jobId) => jobResourceIdById.get(jobId))
       .filter((id): id is number => id !== undefined);
     if (resourceIds.length > 0) setSelectedIds(resourceIds);
-    const typeFromJobs = jobIds[0]?.startsWith("pet_")
-      ? "pet"
-      : jobIds[0]?.startsWith("mount_")
-        ? "mount"
-        : null;
+    const firstJobId = jobIds[0];
+    const typeFromJobs =
+      PATCH_RESOURCE_TYPES.find((t) => firstJobId?.startsWith(`${t}_`)) ?? null;
     if (typeFromJobs) setResourceType(typeFromJobs);
     setStep(0);
   };

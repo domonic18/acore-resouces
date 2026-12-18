@@ -3,13 +3,17 @@ import {
   STATUS_TAG_OPTIONS,
   RESOURCE_TAG_OPTIONS,
   SPECIAL_FEATURE_OPTIONS,
-  getUnofficialLabel,
 } from "../lib/resource-list";
 import type { ResourceTagValue } from "../lib/resource-list";
+import {
+  getResourceTypeMeta,
+  getUnofficialLabel,
+  type ResourceTypeFilter,
+} from "@/shared/resource-types";
 import { DateRangeFilter } from "./DateRangeFilter";
 
 interface ResourceFiltersProps {
-  typeParam: "all" | "mount" | "pet" | "npc";
+  typeParam: ResourceTypeFilter;
   searchParams: URLSearchParams;
   categoryOptions: string[];
   tierOptions: string[];
@@ -53,6 +57,7 @@ export function ResourceFilters({
   toggleParamValue,
   toolbarActions,
 }: ResourceFiltersProps) {
+  const meta = getResourceTypeMeta(typeParam);
   const selectedStatuses = new Set(
     (searchParams.get("status") || "").split(",").filter(Boolean),
   );
@@ -81,7 +86,7 @@ export function ResourceFilters({
           onChange={(e) => updateParam("category", e.target.value)}
         >
           <option value="">
-            所有{typeParam === "mount" ? "类型" : "分类"}
+            所有{meta?.categoryFilterLabel ?? "分类"}
           </option>
           {categoryOptions.map((opt) => (
             <option key={opt} value={opt}>
@@ -95,7 +100,7 @@ export function ResourceFilters({
           onChange={(e) => updateParam("tier", e.target.value)}
         >
           <option value="">
-            所有{typeParam === "mount" ? "星级" : "稀有度"}
+            所有{meta?.tierLabel ?? "稀有度"}
           </option>
           {tierOptions.map((opt) => (
             <option key={opt} value={opt}>
@@ -121,7 +126,7 @@ export function ResourceFilters({
           onChange={handleDateChange}
         />
 
-        {typeParam !== "pet" && typeParam !== "npc" && (
+        {(typeParam === "all" || meta?.hasRequiredFields) && (
           <FilterTag
             label="必填缺失"
             active={searchParams.get("required") === "missing"}
@@ -162,7 +167,7 @@ export function ResourceFilters({
             ))}
           </div>
         )}
-        {typeParam === "mount" && (
+        {meta?.hasFeatures && (
           <div className="flex flex-wrap items-center gap-1.5">
             {SPECIAL_FEATURE_OPTIONS.map((opt) => (
               <FilterTag

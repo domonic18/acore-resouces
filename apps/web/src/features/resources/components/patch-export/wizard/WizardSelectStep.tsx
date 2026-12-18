@@ -1,6 +1,10 @@
 import { Loader2, PackagePlus } from "lucide-react";
 import { ResourceMultiSelect } from "@/features/resources/components/patch-export/ResourceMultiSelect";
-import type { PatchResourceType, WizardSelectStepProps } from "./types";
+import {
+  PATCH_RESOURCE_TYPES,
+  RESOURCE_TYPE_REGISTRY,
+} from "@/shared/resource-types";
+import type { WizardSelectStepProps } from "./types";
 
 /** 向导第 0 步（全流程第 ⑥ 步）：选择资源（坐骑/小宠物）并创建补丁任务。 */
 export function WizardSelectStep({
@@ -13,10 +17,10 @@ export function WizardSelectStep({
   onCreateJobs,
 }: WizardSelectStepProps) {
   const handleTypeChange = (type: string) => {
-    const next = type === "pet" ? "pet" : "mount";
-    if (next === resourceType) return;
+    const next = PATCH_RESOURCE_TYPES.find((t) => t === type);
+    if (!next || next === resourceType) return;
     onSelectedIdsChange([]);
-    onResourceTypeChange(next as PatchResourceType);
+    onResourceTypeChange(next);
   };
 
   return (
@@ -29,8 +33,11 @@ export function WizardSelectStep({
           onChange={(e) => handleTypeChange(e.target.value)}
           title="切换资源类型会清空当前勾选与筛选"
         >
-          <option value="mount">坐骑</option>
-          <option value="pet">小宠物</option>
+          {PATCH_RESOURCE_TYPES.map((type) => (
+            <option key={type} value={type}>
+              {RESOURCE_TYPE_REGISTRY[type].label}
+            </option>
+          ))}
         </select>
       </div>
       <p className="text-xs text-text-tertiary">

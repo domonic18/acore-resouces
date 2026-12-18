@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { listPatchJobs } from "@/shared/patches";
+import { RESOURCE_TYPE_REGISTRY, isResourceType } from "@/shared/resource-types";
 import type { PatchJob } from "@/shared/types";
 
 const PAGE_SIZE = 100;
@@ -33,7 +34,10 @@ export function useMountPatchJobs(enabled = true) {
 export function toJobMap(jobs: PatchJob[]): Map<number, PatchJob> {
   const map = new Map<number, PatchJob>();
   for (const job of jobs) {
-    if (job.resource_type === "mount") {
+    if (
+      isResourceType(job.resource_type) &&
+      RESOURCE_TYPE_REGISTRY[job.resource_type].hasPatchJobs
+    ) {
       map.set(job.resource_id, job);
     }
   }

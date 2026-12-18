@@ -1,11 +1,15 @@
 import { Search } from "lucide-react";
 import { ADDED_STATUS_OPTIONS } from "@/shared/resource-status";
+import {
+  RESOURCE_TYPE_REGISTRY,
+  type PatchResourceType,
+} from "@/shared/resource-types";
 
 export type ResourceStatusFilter = "" | "not_added" | "testing" | "official";
 
 interface ResourceSelectFiltersProps {
-  /** 资源类型：星级/仅载具筛选仅坐骑展示 */
-  resourceType: string;
+  /** 资源类型：星级/稀有度筛选按类型展示，仅载具筛选仅坐骑展示 */
+  resourceType: PatchResourceType;
   search: string;
   onSearchChange: (value: string) => void;
   status: ResourceStatusFilter;
@@ -38,7 +42,7 @@ export function ResourceSelectFilters({
   onSelectFiltered,
   onClear,
 }: ResourceSelectFiltersProps) {
-  const isMount = resourceType === "mount";
+  const meta = RESOURCE_TYPE_REGISTRY[resourceType];
   return (
     <div className="mb-3 space-y-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -64,31 +68,29 @@ export function ResourceSelectFilters({
             </option>
           ))}
         </select>
-        {isMount && (
-          <>
-            <select
-              className="filter-select"
-              value={tier}
-              onChange={(e) => onTierChange(e.target.value)}
-              title="按星级/稀有度过滤"
-            >
-              <option value="">所有星级</option>
-              {tierOptions.map((opt) => (
-                <option key={opt} value={opt}>
-                  {opt}
-                </option>
-              ))}
-            </select>
-            <label className="flex cursor-pointer items-center gap-1.5 text-xs text-text-secondary">
-              <input
-                type="checkbox"
-                checked={vehicleOnly}
-                onChange={(e) => onVehicleOnlyChange(e.target.checked)}
-                className="h-3.5 w-3.5 accent-blue-500"
-              />
-              仅载具
-            </label>
-          </>
+        <select
+          className="filter-select"
+          value={tier}
+          onChange={(e) => onTierChange(e.target.value)}
+          title={`按${meta.tierLabel}过滤`}
+        >
+          <option value="">所有{meta.tierLabel}</option>
+          {tierOptions.map((opt) => (
+            <option key={opt} value={opt}>
+              {opt}
+            </option>
+          ))}
+        </select>
+        {meta.hasVehicle && (
+          <label className="flex cursor-pointer items-center gap-1.5 text-xs text-text-secondary">
+            <input
+              type="checkbox"
+              checked={vehicleOnly}
+              onChange={(e) => onVehicleOnlyChange(e.target.checked)}
+              className="h-3.5 w-3.5 accent-blue-500"
+            />
+            仅载具
+          </label>
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2">

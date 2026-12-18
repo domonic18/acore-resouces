@@ -1,4 +1,5 @@
 import type { Resource } from "@/shared/types";
+import { resourceCategory, resourceTier } from "@/shared/resource-types";
 import {
   hasMissingRequired,
   hasOfficialItemData,
@@ -65,11 +66,12 @@ function groupStarRating(mounts: Resource[]): StatRow[] {
   const counts = new Map<string, number>();
   let unlabeled = 0;
   for (const r of mounts) {
-    if (!r.star_rating) {
+    const tier = resourceTier(r);
+    if (!tier) {
       unlabeled += 1;
       continue;
     }
-    counts.set(r.star_rating, (counts.get(r.star_rating) ?? 0) + 1);
+    counts.set(tier, (counts.get(tier) ?? 0) + 1);
   }
   const rows = [...counts.entries()]
     .sort(
@@ -119,7 +121,7 @@ export function computeMountStats(mounts: Resource[]): {
         colorClass: "bg-purple-500",
       },
     ],
-    byMountType: groupByField(mounts, (r) => r.mount_type, "category"),
+    byMountType: groupByField(mounts, resourceCategory, "category"),
     byStarRating: groupStarRating(mounts),
     byAdded: [
       {

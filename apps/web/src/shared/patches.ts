@@ -1,4 +1,5 @@
 import { API_BASE, apiFetch, apiGetJson } from "@/shared/api";
+import { getAccessToken } from "@/shared/token";
 import type {
   BatchCompareResult,
   BuildStatus,
@@ -148,9 +149,11 @@ export function deletePatchBatch(batchId: string): Promise<{
   );
 }
 
-/** 产物文件的预览/下载链接（复用预览端点，已做路径穿越防护） */
+/** 产物文件的预览/下载链接（仅管理员；后端限定可下载目录并拒绝凭据/数据库文件） */
 export function artifactUrl(relativePath: string): string {
-  return `${API_BASE}/api/preview/file/${relativePath.replace(/^\/+/, "")}`;
+  const token = getAccessToken();
+  const suffix = token ? `?token=${encodeURIComponent(token)}` : "";
+  return `${API_BASE}/api/files/artifact/${relativePath.replace(/^\/+/, "")}${suffix}`;
 }
 
 /** 删除一个 MPQ 档案及其批次元数据 */

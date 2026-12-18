@@ -1,5 +1,6 @@
 import type { UseMutationResult, UseQueryResult } from "@tanstack/react-query";
 import type { PatchBuildRequest } from "@/shared/patches";
+import type { PatchResourceType } from "@/shared/resource-types";
 import type {
   BuildStatus,
   JobArtifactsOut,
@@ -8,6 +9,8 @@ import type {
   PublishResult,
   ValidationReportOut,
 } from "@/shared/types";
+
+export type { PatchResourceType };
 
 /* ---------- TanStack Query 结果别名 ----------
  * mutation / useQuery 的调用全部留在 ExportWizard 编排骨架里，
@@ -42,9 +45,6 @@ export type ValidationReportQuery = UseQueryResult<ValidationReportOut, Error>;
 export type JobArtifactsQuery = UseQueryResult<JobArtifactsOut, Error>;
 
 /* ---------- 各步骤组件的 props ---------- */
-
-/** 补丁流水线支持的资源类型（与后端 SUPPORTED_PATCH_RESOURCE_TYPES 对齐） */
-export type PatchResourceType = "mount" | "pet";
 
 /** 批次列表「重建」交给向导时的交接物：该批次包含的补丁任务 */
 export interface WizardHandover {

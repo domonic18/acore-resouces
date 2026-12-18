@@ -16,7 +16,6 @@ interface BasicInfoSectionProps {
   resource: Resource;
   form: FormState;
   updateField: <K extends keyof FormState>(key: K, value: FormState[K]) => void;
-  isMount: boolean;
   compact?: boolean;
 }
 
@@ -24,7 +23,6 @@ export function BasicInfoSection({
   resource,
   form,
   updateField,
-  isMount,
   compact,
 }: BasicInfoSectionProps) {
   const inputCls = cn(compact ? "form-input-compact" : "form-input");
@@ -92,7 +90,7 @@ export function BasicInfoSection({
             </div>
           )}
         </FormGroup>
-        {isMount && (
+        {resource.resource_type === "mount" && (
           <>
             <FormGroup label="坐骑类型" compact={compact}>
               <select
@@ -169,7 +167,7 @@ export function BasicInfoSection({
             </FormGroup>
           </>
         )}
-        {!isMount && (
+        {resource.resource_type !== "mount" && (
           <>
             {resource.resource_type === "pet" && (
               <>

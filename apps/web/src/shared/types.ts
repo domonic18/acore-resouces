@@ -1,4 +1,5 @@
 export interface DropInfo {
+  source?: "creature" | "gameobject";
   entry: number | null;
   instance: string | null;
   boss: string | null;
@@ -55,9 +56,11 @@ export type ResourceStage =
 /** 批次身份：staging = 调试构建；production = 发布构建（唯一可 publish 的来源） */
 export type BatchMode = "staging" | "production";
 
-export interface Resource {
+export type ResourceType = "mount" | "pet" | "npc";
+
+export interface ResourceBase {
   id: number;
-  resource_type: "mount" | "pet" | "npc";
+  resource_type: ResourceType;
   model_folder: string;
   name: string;
   preview_image: string | null;
@@ -74,17 +77,34 @@ export interface Resource {
   official_db: OfficialDbInfo;
   dbc: DbcInfo;
   db: DbInfo;
-  mount_type?: string | null;
-  star_rating?: string | null;
-  subtype?: string | null;
-  rarity?: string | null;
-  pet_type?: string | null;
-  npc_type?: string | null;
-  special_features?: string[];
-  vehicle?: VehicleConfig | null;
   tags?: string[];
   duplicate_issues?: DuplicateIssue[];
 }
+
+export interface MountResource extends ResourceBase {
+  resource_type: "mount";
+  mount_type?: string | null;
+  star_rating?: string | null;
+  subtype?: string | null;
+  special_features?: string[];
+  vehicle?: VehicleConfig | null;
+}
+
+export interface PetResource extends ResourceBase {
+  resource_type: "pet";
+  rarity?: string | null;
+  pet_type?: string | null;
+  subtype?: string | null;
+}
+
+export interface NpcResource extends ResourceBase {
+  resource_type: "npc";
+  rarity?: string | null;
+  npc_type?: string | null;
+  subtype?: string | null;
+}
+
+export type Resource = MountResource | PetResource | NpcResource;
 
 export interface ResourceUpdate {
   name?: string | null;
@@ -115,7 +135,7 @@ export interface ResourceUpdate {
 
 export interface DuplicateIssueResource {
   id: number;
-  resource_type: "mount" | "pet" | "npc";
+  resource_type: ResourceType;
   model_folder: string;
   name: string | null;
 }

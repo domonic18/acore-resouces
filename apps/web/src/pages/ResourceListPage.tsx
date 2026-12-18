@@ -3,9 +3,12 @@ import { Search, X } from "lucide-react";
 import { cn } from "@/shared/utils";
 import { useEffect, useMemo, useState } from "react";
 import {
-  TYPES,
+  ALL_RESOURCE_TYPES,
+  RESOURCE_TYPE_REGISTRY,
+  getResourceTypeMeta,
   parseResourceType,
-} from "@/features/resources/lib/resource-list";
+} from "@/shared/resource-types";
+import type { ResourceType } from "@/shared/types";
 import { useResourceListData } from "@/features/resources/hooks/useResourceListData";
 import { useResourceListFilters } from "@/features/resources/hooks/useResourceListFilters";
 import { ResourceFilters } from "@/features/resources/components/ResourceFilters";
@@ -23,20 +26,18 @@ import { useAuth, resourcePermsOf } from "@/features/auth/useAuth";
 
 const PAGE_SIZE = 20;
 
-const RESOURCE_KEYS: string[] = ["mount", "pet", "npc"];
-
 export function ResourceListPage() {
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const { isAdmin } = useAuth();
   const perms = resourcePermsOf(useAuth().user);
   // 页签只有具体类型；viewer 仅显示已授权类型
-  const visibleTypes = TYPES.filter(
-    (t) => t.key !== "all" && (isAdmin || perms.includes(t.key)),
+  const visibleTypes = ALL_RESOURCE_TYPES.filter(
+    (key) => isAdmin || perms.includes(key),
   );
-  const allowedKeys = isAdmin
-    ? RESOURCE_KEYS
-    : RESOURCE_KEYS.filter((k) => perms.includes(k));
+  const allowedKeys: readonly ResourceType[] = isAdmin
+    ? ALL_RESOURCE_TYPES
+    : ALL_RESOURCE_TYPES.filter((k) => perms.includes(k));
   const typeParam = parseResourceType(searchParams.get("type"));
 
   useEffect(() => {
@@ -91,9 +92,10 @@ export function ResourceListPage() {
       "created_at",
       "updated_at",
     ];
-    if (typeParam === "mount" || typeParam === "pet") keys.push("item");
-    if (typeParam === "mount") keys.push("features");
-    if (typeParam === "mount" && isAdmin) keys.push("patch_status");
+    const meta = getResourceTypeMeta(typeParam);
+    if (meta?.hasItem) keys.push("item");
+    if (meta?.hasFeatures) keys.push("features");
+    if (meta?.hasPatchJobs && isAdmin) keys.push("patch_status");
     return keys;
   }, [typeParam, isAdmin]);
 
@@ -118,7 +120,8 @@ export function ResourceListPage() {
     });
   };
 
-  const canBulkExport = typeParam === "mount" || typeParam === "pet";
+  const canBulkExport =
+    getResourceTypeMeta(typeParam)?.supportsPatchExport ?? false;
 
   // 选中的坐骑对象（对话框里要显示名称与预检结果）
   const selectedResources = useMemo(
@@ -130,6 +133,8 @@ export function ResourceListPage() {
   if (typeParam === "all" || !allowedKeys.includes(typeParam)) {
     return <Navigate to={`/resources?type=${allowedKeys[0]}`} replace />;
   }
+
+  const meta = RESOURCE_TYPE_REGISTRY[typeParam];
 
   return (
     <div className="content">
@@ -161,13 +166,13 @@ export function ResourceListPage() {
 
       <div className="card">
         <div className="tabs">
-          {visibleTypes.map((t) => (
+          {visibleTypes.map((key) => (
             <button
-              key={t.key}
-              className={cn("tab", typeParam === t.key && "active")}
-              onClick={() => updateParam("type", t.key)}
+              key={key}
+              className={cn("tab", typeParam === key && "active")}
+              onClick={() => updateParam("type", key)}
             >
-              {t.label} ({countMap[t.key] ?? "-"})
+              {RESOURCE_TYPE_REGISTRY[key].label} ({countMap[key] ?? "-"})
             </button>
           ))}
         </div>
@@ -241,9 +246,9 @@ export function ResourceListPage() {
           selectedIds={isAdmin ? selectedIds : undefined}
           onSelect={isAdmin ? handleSelect : undefined}
           onSelectAll={isAdmin ? handleSelectAll : undefined}
-          showFeatures={typeParam === "mount"}
-          showItemColumn={typeParam === "mount" || typeParam === "pet"}
-          showPatchStatus={typeParam === "mount" && isAdmin}
+          showFeatures={meta.hasFeatures}
+          showItemColumn={meta.hasItem}
+          showPatchStatus={meta.hasPatchJobs && isAdmin}
           patchJobs={patchJobMap}
           isVisible={columnVisibility.isVisible}
         />
