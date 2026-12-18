@@ -118,7 +118,7 @@ omit = [
 
 [tool.coverage.report]
 # 覆盖率棘轮：只能上调（P5 补测后抬高），下调需用户裁定
-fail_under = 73
+fail_under = 76
 show_missing = true
 exclude_lines = [
     "pragma: no cover",
