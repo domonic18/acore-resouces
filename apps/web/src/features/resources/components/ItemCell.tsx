@@ -1,6 +1,7 @@
 import { Check, Copy, Image as ImageIcon } from "lucide-react";
 import { useClipboard } from "@/shared/useClipboard";
 import { getIconPreviewUrl } from "@/shared/resources";
+import { RESOURCE_TYPE_REGISTRY } from "@/shared/resource-types";
 import type { Resource } from "@/shared/types";
 
 /** 坐骑/宠物行的物品速览：图标 + 物品名 + 一键复制物品 entry（.additem 用）。 */
@@ -13,7 +14,7 @@ export function ItemCell({ resource }: { resource: Resource }) {
   const { copied, copy } = useClipboard();
 
   if (
-    (resource.resource_type !== "mount" && resource.resource_type !== "pet") ||
+    !RESOURCE_TYPE_REGISTRY[resource.resource_type].hasItem ||
     itemId === null ||
     itemId <= 0
   ) {

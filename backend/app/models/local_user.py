@@ -24,6 +24,10 @@ class LocalUser(Base):
     permissions: Mapped[str] = mapped_column(
         String, nullable=False, default="[]", server_default="[]"
     )
+    # 令牌版本：登出 / 改密 / 改角色 / 改权限时递增，旧 JWT 的 ver 对不上即失效
+    token_version: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.now)
     updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.now)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

@@ -9,25 +9,21 @@ from typing import Any
 
 import pytest
 
+from app.core.config import settings
 from app.services import mpq_inspector
 
 
 @pytest.fixture
 def env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Path]:
-    """将服务常量指向临时目录，返回目录映射。"""
-    mpq_dir = tmp_path / "mpq"
-    dist_dir = tmp_path / "dist"
-    cache_dir = tmp_path / "mpq-cache"
-    for d in (mpq_dir, dist_dir, cache_dir):
+    """将工作区目录指向临时目录，返回目录映射。"""
+    ws = tmp_path / "workspace"
+    mpq_dir = ws / "mpq"
+    dist_dir = ws / "dist"
+    cache_dir = ws / "assets" / "mpq-cache"
+    for d in (mpq_dir, dist_dir):
         d.mkdir(parents=True)
-    monkeypatch.setattr(mpq_inspector, "MPQ_OUTPUT_DIR", mpq_dir)
-    monkeypatch.setattr(mpq_inspector, "DIST_DIR", dist_dir)
-    monkeypatch.setattr(mpq_inspector, "MPQ_CACHE_DIR", cache_dir)
-    monkeypatch.setattr(
-        mpq_inspector,
-        "ARCHIVE_ROOTS",
-        {"mpq": mpq_dir, "dist": dist_dir},
-    )
+    monkeypatch.setattr(settings, "workspace_dir", ws)
+    monkeypatch.setattr(settings, "mpq_output_dir", mpq_dir)
     return {"mpq": mpq_dir, "dist": dist_dir, "cache": cache_dir}
 
 

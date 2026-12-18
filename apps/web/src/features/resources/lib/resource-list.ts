@@ -4,17 +4,10 @@ import {
   ADDED_STATUS_OPTIONS,
   DEBUG_STATUS_OPTIONS,
 } from "@/shared/resource-status";
+import { resourceFeatures, resourceTier } from "@/shared/resource-types";
 import { extractWowheadId } from "./id-origin";
 import { getMissingRequiredFields } from "../requiredFields";
 import { SPECIAL_FEATURE_META } from "./special-features";
-
-export const TYPES: { key: "all" | "mount" | "pet" | "npc"; label: string }[] =
-  [
-    { key: "all", label: "全部" },
-    { key: "mount", label: "坐骑" },
-    { key: "pet", label: "宠物" },
-    { key: "npc", label: "NPC" },
-  ];
 
 export type StatusTagValue =
   | "passed"
@@ -57,15 +50,6 @@ export const RESOURCE_TAG_OPTIONS: {
   { value: "no_official_data", label: "无官方数据" },
 ];
 
-export function getUnofficialLabel(
-  type: "all" | "mount" | "pet" | "npc",
-): string {
-  if (type === "mount") return "非官方坐骑";
-  if (type === "pet") return "非官方宠物";
-  if (type === "npc") return "非官方NPC";
-  return "非官方";
-}
-
 export function getResourceTagLabel(tag: ResourceTagValue): string {
   const option = RESOURCE_TAG_OPTIONS.find((o) => o.value === tag);
   return option?.label ?? tag;
@@ -93,17 +77,8 @@ export const sortKeySchema = z.enum([
 
 export const sortOrderSchema = z.enum(["asc", "desc"]);
 
-export const resourceTypeSchema = z.enum(["all", "mount", "pet", "npc"]);
-
 export const DEFAULT_SORT: SortKey = "updated_at";
 export const DEFAULT_ORDER: SortOrder = "desc";
-
-export function parseResourceType(
-  value: string | null,
-): "all" | "mount" | "pet" | "npc" {
-  const result = resourceTypeSchema.safeParse(value);
-  return result.success ? result.data : "all";
-}
 
 export function parseSortKey(value: string | null): SortKey {
   const result = sortKeySchema.safeParse(value);
@@ -270,8 +245,8 @@ export function sortResources(
         comparison = a.resource_type.localeCompare(b.resource_type);
         break;
       case "tier":
-        comparison = (a.star_rating || a.rarity || "").localeCompare(
-          b.star_rating || b.rarity || "",
+        comparison = (resourceTier(a) ?? "").localeCompare(
+          resourceTier(b) ?? "",
         );
         break;
       case "drop":
@@ -364,7 +339,7 @@ export function matchesFeatureFilter(
   selectedFeatures: string[],
 ): boolean {
   if (selectedFeatures.length === 0) return true;
-  const features = resource.special_features ?? [];
+  const features = resourceFeatures(resource);
   return selectedFeatures.some((f) => features.includes(f));
 }
 

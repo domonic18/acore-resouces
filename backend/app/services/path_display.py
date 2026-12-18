@@ -24,3 +24,28 @@ def display_path(path: Path) -> str:
         except ValueError:
             pass
     return str(resolved)
+
+
+def project_rel(path: Path) -> str:
+    """项目相对路径（POSIX 分隔），与 job.json 里登记的产物路径同口径。
+
+    越出 project_root（如测试临时目录）时原样返回绝对路径字符串。
+    """
+    try:
+        return path.relative_to(settings.project_root).as_posix()
+    except ValueError:
+        return str(path)
+
+
+def project_rel_strict(path: Path) -> str | None:
+    """解析符号链接后的项目相对路径；越出 project_root 时返回 None。"""
+    try:
+        return path.resolve().relative_to(settings.project_root.resolve()).as_posix()
+    except ValueError:
+        return None
+
+
+def project_abs(rel: str) -> Path:
+    """``project_rel`` 的逆：项目相对路径字符串还原为绝对路径（绝对路径原样返回）。"""
+    path = Path(rel)
+    return path if path.is_absolute() else settings.project_root / path

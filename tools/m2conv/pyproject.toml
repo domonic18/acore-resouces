@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "m2conv"
+version = "0.1.0"
+description = "Standalone M2 v264 binary layout constants, converter and graft tools"
+requires-python = ">=3.11"
+
+[tool.setuptools]
+packages = ["m2conv"]
+package-dir = {m2conv = "."}
+package-data = {m2conv = ["py.typed"]}

@@ -16,6 +16,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Literal
 
+from app.services import wowhead
+
 QueryKind = Literal["mount", "pet", "npc"]
 QueryStatus = Literal["pending", "running", "succeeded", "failed"]
 
@@ -100,8 +102,6 @@ def get(query_id: str) -> WowheadQuery | None:
 
 def _run(job: WowheadQuery) -> None:
     """在后台线程中执行查询。"""
-    from app.services import wowhead
-
     with _semaphore:
         with job.lock:
             job.status = "running"

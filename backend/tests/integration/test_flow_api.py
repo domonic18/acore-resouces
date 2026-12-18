@@ -20,7 +20,7 @@ _requires_mount = pytest.mark.skipif(
 )
 
 _requires_spell_icon = pytest.mark.skipif(
-    not dbc_query.SPELL_ICON_PATH.exists(),
+    not dbc_query.spell_icon_path().exists(),
     reason="本地 SpellIcon.dbc 不存在",
 )
 

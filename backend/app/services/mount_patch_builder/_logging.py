@@ -32,20 +32,20 @@ def reset_callbacks() -> None:
     _active_phase = None
 
 
-def _log(msg: str = "") -> None:
+def log(msg: str = "") -> None:
     """构建进度输出：CLI 保持 print 行为，同时转发给回调（如 web 构建日志）。"""
     print(msg)
     if _active_log is not None:
         _active_log(msg)
 
 
-def _progress(current: int, total: int, job_id: str | None = None) -> None:
+def progress(current: int, total: int, job_id: str | None = None) -> None:
     """上报构建进度（当前序号 / 总数 / 当前任务 ID）。"""
     if _active_progress is not None:
         _active_progress(current, total, job_id)
 
 
-def _phase(name: str) -> None:
+def phase(name: str) -> None:
     """上报当前构建阶段。
 
     与 progress 回调分开：progress 描述「第几个任务」，phase 描述

@@ -11,13 +11,22 @@ from pathlib import Path
 from typing import Any
 
 from app.core.config import settings
+from app.services import changelog_writer
+from app.services.patch_audit import write_audit_report
+from app.services.patch_errors import DBCConflictError, MountPatchBuilderError
 
 from ._context import find_jobs
 from ._dbc import apply_dbc_operations, check_conflicts, collect_dbc_operations
-from ._errors import DBCConflictError, MountPatchBuilderError
-from ._logging import _log, _phase, _progress, reset_callbacks, set_callbacks
+from ._logging import log, phase, progress, reset_callbacks, set_callbacks
 from ._mpq import build_mpq
-from ._reports import _clear_plans, _dump_plans, update_job_records, write_validation_report
+from ._release import run_release_pipeline
+from ._reports import (
+    clear_plans,
+    dump_plans,
+    prune_old_builds,
+    update_job_records,
+    write_validation_report,
+)
 from ._sql import generate_sql
 
 OBFUSCATION_LEVELS = ("none", "basic")
@@ -75,8 +84,6 @@ def build_mount_patches(
     set_callbacks(log, progress, phase)
     try:
         if release:
-            from ._release import run_release_pipeline
-
             return run_release_pipeline(
                 dry_run=dry_run,
                 obfuscation=obfuscation,
@@ -99,54 +106,54 @@ def _build_mount_patches_impl(
     force: bool,
     obfuscation: str = "none",
 ) -> dict[str, Any]:
-    _phase("load")
+    phase("load")
     contexts, rebuild_jobs = find_jobs(settings.patch_jobs_dir, all_requested, job_ids)
 
-    _log(f"将处理 {len(contexts)} 个资源：")
+    log(f"将处理 {len(contexts)} 个资源：")
     for ctx in contexts:
         marker = "（重建：覆盖已有 DBC 记录）" if ctx.job_id in rebuild_jobs else ""
         name = ctx.resource.official_db.name or ctx.resource.model_folder
-        _log(f"  - {ctx.job_id}  {name}{marker}")
-    _log()
+        log(f"  - {ctx.job_id}  {name}{marker}")
+    log()
 
     grouped_ops = collect_dbc_operations(contexts)
 
-    _phase("validate")
-    _log("检查 DBC ID 冲突...")
+    phase("validate")
+    log("检查 DBC ID 冲突...")
     conflicts = check_conflicts(grouped_ops, rebuild_jobs)
     if conflicts:
-        _log("发现 ID 冲突：")
+        log("发现 ID 冲突：")
         for job_id, items in conflicts.items():
             details = ", ".join(f"{dbc}#{rid}" for dbc, rid in items)
-            _log(f"  {job_id}: {details}")
+            log(f"  {job_id}: {details}")
         raise DBCConflictError(
             "存在 DBC ID 冲突，停止构建。",
             job_ids=sorted(conflicts.keys()),
         )
-    _log("无冲突。\n")
+    log("无冲突。\n")
 
     if dry_run:
-        _dump_plans(contexts)
-        _log(f"审查计划已写入各任务目录 plans/ 子目录（共 {len(contexts)} 个任务）。")
-        _log("本次是试运行：没有修改任何源文件。确认无误后再执行正式构建。\n")
+        dump_plans(contexts)
+        log(f"审查计划已写入各任务目录 plans/ 子目录（共 {len(contexts)} 个任务）。")
+        log("本次是试运行：没有修改任何源文件。确认无误后再执行正式构建。\n")
     else:
-        _clear_plans(contexts)
+        clear_plans(contexts)
 
-    _phase("apply_dbc")
-    _log("应用 DBC 操作（直接编辑源 DBC）...")
+    phase("apply_dbc")
+    log("应用 DBC 操作（直接编辑源 DBC）...")
     dbc_audit_records = apply_dbc_operations(grouped_ops, dry_run=dry_run, force=force)
 
-    _phase("gen_sql")
-    _log("生成资源 SQL（调试构建：写入任务目录 sql/，不碰模块）...")
+    phase("gen_sql")
+    log("生成资源 SQL（调试构建：写入任务目录 sql/，不碰模块）...")
     sql_files: list[Path] = []
     sql_entries: list[dict[str, Any]] = []
-    _progress(0, len(contexts), None)
+    progress(0, len(contexts), None)
     for index, ctx in enumerate(contexts, start=1):
-        _progress(index, len(contexts), ctx.job_id)
+        progress(index, len(contexts), ctx.job_id)
         sql_result = generate_sql(ctx, output="job", dry_run=dry_run, force=force)
         resource_name = ctx.resource.official_db.name or ctx.resource.model_folder
         for f in sql_result.files:
-            _log(f"  {resource_name}：{f}")
+            log(f"  {resource_name}：{f}")
             sql_files.append(f)
         wrote_any = any(r.status == "written" for r in sql_result.results)
         sql_entries.append(
@@ -158,56 +165,52 @@ def _build_mount_patches_impl(
             }
         )
     if not sql_files:
-        _log("  无新增 SQL（所有资源均已存在 SQL 文件）。")
-    _log()
+        log("  无新增 SQL（所有资源均已存在 SQL 文件）。")
+    log()
 
-    _phase("build_mpq")
-    _log("构建 MPQ...")
+    phase("build_mpq")
+    log("构建 MPQ...")
     mpq_path, job_assets, mpq_manifest = build_mpq(
         contexts, sql_files, dry_run=dry_run, obfuscation=obfuscation
     )
-    _log(f"  {mpq_path}\n")
+    log(f"  {mpq_path}\n")
 
     timestamp = mpq_path.parent.name
-    _phase("report")
-    _log("生成校验报告...")
+    phase("report")
+    log("生成校验报告...")
     report_path = write_validation_report(contexts, job_assets, timestamp, dry_run=dry_run)
-    _log(f"  {report_path}\n")
+    log(f"  {report_path}\n")
 
     changelog_path = mpq_path.parent / "changelog.md"
     if dry_run:
-        _log("干跑：跳过变更日志生成。\n")
+        log("干跑：跳过变更日志生成。\n")
     else:
-        _phase("changelog")
-        _log("生成变更日志（changelog.md）...")
-        from app.services import changelog_writer
-
+        phase("changelog")
+        log("生成变更日志（changelog.md）...")
         changelog_ctx = changelog_writer.build_context(
             contexts, sql_files, mpq_manifest, report_path
         )
         changelog_source = changelog_writer.write_changelog(mpq_path.parent, changelog_ctx)
-        _log(f"  {changelog_path}（{'AI 起草' if changelog_source == 'ai' else '模板生成'}）\n")
+        log(f"  {changelog_path}（{'AI 起草' if changelog_source == 'ai' else '模板生成'}）\n")
 
-    _phase("audit")
-    _log("生成审计报告...")
-    from app.services.patch_audit import write_audit_report
-
+    phase("audit")
+    log("生成审计报告...")
     audit_path = write_audit_report(
         contexts, dbc_audit_records, sql_entries, mpq_manifest, timestamp, dry_run=dry_run
     )
-    _log(f"  {audit_path}\n")
+    log(f"  {audit_path}\n")
 
-    _phase("finalize")
-    _log("更新任务状态...")
+    phase("finalize")
+    log("更新任务状态...")
     update_job_records(contexts, sql_files, mpq_path, report_path, audit_path, dry_run=dry_run)
 
     if dry_run:
-        _log("干跑完成，未修改任何源文件。")
+        log("干跑完成，未修改任何源文件。")
     else:
-        _prune_old_builds(mpq_path.parent.name)
-        _log("构建完成。请手动提交 data/wow-dbc 子模块的 DBC 改动。")
-        _log(f"校验报告：{report_path}")
-        _log(f"审计报告：{audit_path}")
+        prune_old_builds(mpq_path.parent.name)
+        log("构建完成。请手动提交 data/wow-dbc 子模块的 DBC 改动。")
+        log(f"校验报告：{report_path}")
+        log(f"审计报告：{audit_path}")
 
     return {
         "jobs": [ctx.job_id for ctx in contexts],
@@ -221,19 +224,3 @@ def _build_mount_patches_impl(
         "obfuscation": obfuscation,
         "dry_run": dry_run,
     }
-
-
-def _prune_old_builds(current_batch: str) -> None:
-    """构建收尾自动修剪旧的未发布批次（保留 settings.patch_keep_builds 个）。
-
-    延迟导入：workspace_cleaner 在模块级引用 build_runner，构建期导入会成环。
-    修剪失败不改变构建结果——产物已经完整落盘。
-    """
-    if settings.patch_keep_builds <= 0:
-        return
-    try:
-        from app.services.workspace_cleaner import prune_build_batches
-
-        prune_build_batches(settings.patch_keep_builds, current_batch, log=_log)
-    except Exception as exc:  # noqa: BLE001 - 修剪是附带的清理，不能拖垮已完成的构建
-        _log(f"[警告] 自动修剪旧构建批次失败：{exc}")

@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import type { ReactNode } from "react";
 import { useParams, Link, useLocation, Navigate } from "react-router-dom";
 import { ArrowLeft, Save } from "lucide-react";
 import {
@@ -31,20 +32,14 @@ import { IconPickerDialog } from "@/features/resources/components/resource-detai
 import { DisplayInfoPickerDialog } from "@/features/resources/components/resource-detail/DisplayInfoPickerDialog";
 import { PatchExportButton } from "@/features/resources/components/PatchExportButton";
 import { cn, uniqueFiles } from "@/shared/utils";
+import {
+  DETAIL_SECTION_LABELS,
+  RESOURCE_TYPE_REGISTRY,
+  getResourceTypeMeta,
+  parseResourceType,
+} from "@/shared/resource-types";
+import type { ResourceDetailSectionId } from "@/shared/resource-types";
 import type { AssetFile } from "@/shared/types";
-
-const DETAIL_NAV_ITEMS = [
-  { id: "section-basic", label: "基础信息" },
-  { id: "section-vehicle", label: "载具配置" },
-  { id: "section-model", label: "模型数据" },
-  { id: "section-display", label: "显示信息" },
-  { id: "section-item", label: "物品信息" },
-  { id: "section-spell", label: "技能信息" },
-  { id: "section-drop", label: "掉落信息" },
-  { id: "section-notes", label: "备注" },
-  { id: "section-relationships", label: "关联校验" },
-  { id: "section-rawdata", label: "明细数据" },
-];
 
 function scrollToSection(id: string) {
   document.getElementById(id)?.scrollIntoView({
@@ -91,9 +86,13 @@ export function ResourceDetailPage() {
     typeAllowed && !!resource,
   );
 
+  const flowAllowed =
+    typeAllowed &&
+    getResourceTypeMeta(parseResourceType(resourceType))?.hasPatchFlow === true;
+
   const flowQuery = useResourceFlow(
     resourceType,
-    typeAllowed && resource?.resource_type === "mount" ? resourceId : null,
+    flowAllowed && resource ? resourceId : null,
   );
 
   const {
@@ -252,7 +251,122 @@ export function ResourceDetailPage() {
       ])
     : [];
 
-  const isMount = resource.resource_type === "mount";
+  const meta = RESOURCE_TYPE_REGISTRY[resource.resource_type];
+  const sections = meta.detailSections;
+  const showVehicleSection =
+    sections.includes("vehicle") &&
+    (formState.form.special_features.includes("双人骑乘") ||
+      formState.form.special_features.includes("三人骑乘") ||
+      formState.vehicle !== null);
+  const navSections = sections.filter(
+    (sectionId) => sectionId !== "vehicle" || showVehicleSection,
+  );
+
+  const sectionRenderers: Record<ResourceDetailSectionId, () => ReactNode> = {
+    basic: () => (
+      <BasicInfoSection
+        resource={resource}
+        form={formState.form}
+        updateField={updateFieldWithVehiclePrefill}
+        compact
+      />
+    ),
+    vehicle: () =>
+      showVehicleSection ? (
+        <VehicleSection
+          vehicle={formState.vehicle}
+          setVehicle={formState.setVehicle}
+          specialFeatures={formState.form.special_features}
+          compact
+        />
+      ) : null,
+    model: () => (
+      <CreatureModelDataSection
+        resource={resource}
+        creatureModelDataDbc={formState.creatureModelDataDbc}
+        setCreatureModelDataDbc={formState.setCreatureModelDataDbc}
+        assets={assets}
+        compact
+      />
+    ),
+    display: () => (
+      <CreatureDisplayInfoSection
+        resource={resource}
+        creatureDisplayInfoDbc={formState.creatureDisplayInfoDbc}
+        setCreatureDisplayInfoDbc={formState.setCreatureDisplayInfoDbc}
+        assets={assets}
+        linkedModelDataId={liveModelDataId}
+        onNavigateToLinkedSection={() => scrollToSection("section-model")}
+        compact
+      />
+    ),
+    item: () => (
+      <ItemInfoSection
+        itemIcon={formState.itemIcon}
+        setItemIcon={formState.setItemIcon}
+        itemWowheadUrl={formState.itemWowheadUrl}
+        setItemWowheadUrl={formState.setItemWowheadUrl}
+        spellWowheadUrl={formState.spellWowheadUrl}
+        setPickerTarget={setPickerTarget}
+        iconNames={iconNames}
+        itemDbc={formState.itemDbc}
+        setItemDbc={formState.setItemDbc}
+        itemDb={formState.itemDb}
+        setItemDb={formState.setItemDb}
+        resourceType={resource.resource_type}
+        linkedSpellId={liveSpellId}
+        onNavigateToLinkedSection={() => scrollToSection("section-spell")}
+        onOpenDisplayPicker={() => setPickerTarget("displayId")}
+        compact
+      />
+    ),
+    spell: () => (
+      <SpellInfoSection
+        spellIcon={formState.spellIcon}
+        setSpellIcon={formState.setSpellIcon}
+        spellWowheadUrl={formState.spellWowheadUrl}
+        setSpellWowheadUrl={formState.setSpellWowheadUrl}
+        setPickerTarget={setPickerTarget}
+        iconNames={iconNames}
+        spellDbc={formState.spellDbc}
+        setSpellDbc={formState.setSpellDbc}
+        spellDb={formState.spellDb}
+        setSpellDb={formState.setSpellDb}
+        resourceType={resource.resource_type}
+        mountType={formState.form.mount_type}
+        compact
+      />
+    ),
+    drop: () => (
+      <DropSection form={formState.form} updateField={formState.updateField} compact />
+    ),
+    notes: () => (
+      <NotesSection
+        form={formState.form}
+        updateField={formState.updateField}
+        compact
+      />
+    ),
+    relationships: () => (
+      <RelationshipCheckSection
+        resourceType={resourceType}
+        resourceId={resourceId}
+        liveDbc={formState.liveDbc}
+        liveDb={formState.liveDb}
+        compact
+        onSelectTab={setActiveTab}
+      />
+    ),
+    rawdata: () => (
+      <RawDataSection
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        liveDbc={formState.liveDbc}
+        liveDb={formState.liveDb}
+        compact
+      />
+    ),
+  };
 
   return (
     <div className="content">
@@ -264,7 +378,7 @@ export function ResourceDetailPage() {
           <h1 className="page-title">编辑资源</h1>
         </div>
         <div className="topbar-actions">
-          {isMount && canWrite && (
+          {meta.supportsPatchExport && canWrite && (
             <PatchExportButton resource={resource} />
           )}
           {canWrite && (
@@ -300,14 +414,14 @@ export function ResourceDetailPage() {
             页面导航
           </p>
           <div className="space-y-0.5">
-            {DETAIL_NAV_ITEMS.map((item) => (
+            {navSections.map((sectionId) => (
               <button
-                key={item.id}
+                key={sectionId}
                 type="button"
                 className="detail-nav-item"
-                onClick={() => scrollToSection(item.id)}
+                onClick={() => scrollToSection(`section-${sectionId}`)}
               >
-                {item.label}
+                {DETAIL_SECTION_LABELS[sectionId]}
               </button>
             ))}
           </div>
@@ -317,7 +431,7 @@ export function ResourceDetailPage() {
           disabled={!canWrite}
           className={cn("detail-main space-y-4", !canWrite && "viewer-readonly")}
         >
-          {isMount && flowQuery.data && (
+          {meta.hasPatchFlow && flowQuery.data && (
             <div className="card">
               <div className="card-body">
                 <MountFlowStepper flow={flowQuery.data} />
@@ -325,7 +439,7 @@ export function ResourceDetailPage() {
             </div>
           )}
 
-          {isMount && canWrite && (
+          {meta.hasPatchFlow && canWrite && (
             <div className="card">
               <div className="card-header">
                 <div className="card-title">补丁预检</div>
@@ -339,133 +453,19 @@ export function ResourceDetailPage() {
             </div>
           )}
 
-          <div id="section-basic" className="scroll-mt-20">
-            <BasicInfoSection
-              resource={resource}
-              form={formState.form}
-              updateField={updateFieldWithVehiclePrefill}
-              isMount={isMount}
-              compact
-            />
-          </div>
-
-          {isMount &&
-            (formState.form.special_features.includes("双人骑乘") ||
-              formState.form.special_features.includes("三人骑乘") ||
-              formState.vehicle) && (
-              <div id="section-vehicle" className="scroll-mt-20">
-                <VehicleSection
-                  vehicle={formState.vehicle}
-                  setVehicle={formState.setVehicle}
-                  specialFeatures={formState.form.special_features}
-                  compact
-                />
+          {sections.map((sectionId) => {
+            const content = sectionRenderers[sectionId]();
+            if (content === null) return null;
+            return (
+              <div
+                key={sectionId}
+                id={`section-${sectionId}`}
+                className="scroll-mt-20"
+              >
+                {content}
               </div>
-            )}
-
-          {isMount && (
-            <div id="section-model" className="scroll-mt-20">
-              <CreatureModelDataSection
-                resource={resource}
-                creatureModelDataDbc={formState.creatureModelDataDbc}
-                setCreatureModelDataDbc={formState.setCreatureModelDataDbc}
-                assets={assets}
-                compact
-              />
-            </div>
-          )}
-
-          {isMount && (
-            <div id="section-display" className="scroll-mt-20">
-              <CreatureDisplayInfoSection
-                resource={resource}
-                creatureDisplayInfoDbc={formState.creatureDisplayInfoDbc}
-                setCreatureDisplayInfoDbc={formState.setCreatureDisplayInfoDbc}
-                assets={assets}
-                linkedModelDataId={liveModelDataId}
-                onNavigateToLinkedSection={() =>
-                  scrollToSection("section-model")
-                }
-                compact
-              />
-            </div>
-          )}
-
-          <div id="section-item" className="scroll-mt-20">
-            <ItemInfoSection
-              itemIcon={formState.itemIcon}
-              setItemIcon={formState.setItemIcon}
-              itemWowheadUrl={formState.itemWowheadUrl}
-              setItemWowheadUrl={formState.setItemWowheadUrl}
-              spellWowheadUrl={formState.spellWowheadUrl}
-              setPickerTarget={setPickerTarget}
-              iconNames={iconNames}
-              itemDbc={formState.itemDbc}
-              setItemDbc={formState.setItemDbc}
-              itemDb={formState.itemDb}
-              setItemDb={formState.setItemDb}
-              resourceType={resource.resource_type}
-              linkedSpellId={liveSpellId}
-              onNavigateToLinkedSection={() => scrollToSection("section-spell")}
-              onOpenDisplayPicker={() => setPickerTarget("displayId")}
-              compact
-            />
-          </div>
-
-          <div id="section-spell" className="scroll-mt-20">
-            <SpellInfoSection
-              spellIcon={formState.spellIcon}
-              setSpellIcon={formState.setSpellIcon}
-              spellWowheadUrl={formState.spellWowheadUrl}
-              setSpellWowheadUrl={formState.setSpellWowheadUrl}
-              setPickerTarget={setPickerTarget}
-              iconNames={iconNames}
-              spellDbc={formState.spellDbc}
-              setSpellDbc={formState.setSpellDbc}
-              spellDb={formState.spellDb}
-              setSpellDb={formState.setSpellDb}
-              resourceType={resource.resource_type}
-              mountType={formState.form.mount_type}
-              compact
-            />
-          </div>
-
-          <div id="section-drop" className="scroll-mt-20">
-            <DropSection
-              form={formState.form}
-              updateField={formState.updateField}
-              compact
-            />
-          </div>
-
-          <div id="section-notes" className="scroll-mt-20">
-            <NotesSection
-              form={formState.form}
-              updateField={formState.updateField}
-              compact
-            />
-          </div>
-
-          <div id="section-relationships" className="scroll-mt-20">
-            <RelationshipCheckSection
-              resourceType={resourceType}
-              resourceId={resourceId}
-              liveDbc={formState.liveDbc}
-              liveDb={formState.liveDb}
-              compact
-              onSelectTab={setActiveTab}
-            />
-          </div>
-
-          <div id="section-rawdata" className="scroll-mt-20">
-            <RawDataSection
-              activeTab={activeTab}
-              setActiveTab={setActiveTab}
-              liveDbc={formState.liveDbc}
-              liveDb={formState.liveDb}
-              compact
-            />
-          </div>
+            );
+          })}
         </fieldset>
 
         <ResourceDetailSidebar

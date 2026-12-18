@@ -19,8 +19,8 @@ from app.schemas.dist import (
     DistChangelogOut,
     DistTreeNode,
 )
+from app.services import patch_paths
 from app.services.dist_site import (
-    BATCH_NAME_RE,
     BatchNotFoundError,
     DistSiteError,
     build_dist_tree,
@@ -100,7 +100,7 @@ def dist_admin_batches(user: AuthUser = Depends(require_admin)) -> DistAdminBatc
 
 
 def _require_valid_batch(batch: str) -> None:
-    if not BATCH_NAME_RE.match(batch):
+    if not patch_paths.is_batch_name(batch):
         raise HTTPException(404, f"非法批次名：{batch}")
 
 

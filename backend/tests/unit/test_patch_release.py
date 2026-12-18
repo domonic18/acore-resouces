@@ -23,13 +23,11 @@ from app.core.config import settings
 from app.schemas.resource import AddedStatus, DebugStatus, Mount
 from app.services import (
     changelog_writer,
-    dbc_merge,
-    patch_audit,
     patch_exporter,
-    patch_publisher,
     resource_store,
 )
-from app.services.mount_patch_builder import _builder, _prune, _release
+from app.services.dbc_merge import RetiredRows
+from app.services.mount_patch_builder import _builder, _prune, _release, _reports, _sql
 from tests.unit.test_patch_prune import _mount
 
 _TABLES = ("CreatureModelData.dbc", "CreatureDisplayInfo.dbc", "Spell.dbc", "Item.dbc")
@@ -95,6 +93,7 @@ def _fake_build_mpq(env: _Env):
         client_state: Any = None,
         mode: str = "staging",
         manifest_extra: dict[str, Any] | None = None,
+        retired_auto: dict[str, list[int]] | None = None,
     ) -> tuple[Path, dict[str, list[Path]], dict[str, Any]]:
         batch = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
         batch_dir = env.mpq_dir / batch
@@ -108,7 +107,9 @@ def _fake_build_mpq(env: _Env):
                 "sql_files": list(sql_files),
             }
         )
-        env.retired_seen = {table: sorted(dbc_merge.retired_ids(table)) for table in _TABLES}
+        env.retired_seen = {
+            table: sorted(RetiredRows.load(auto=retired_auto).for_table(table)) for table in _TABLES
+        }
         manifest = {
             "batch": batch,
             "mpq": "patch-mounts.mpq",
@@ -180,20 +181,20 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _Env:
     monkeypatch.setattr(patch_exporter, "load_resource", lambda kind, rid: by_id.get(rid))
 
     monkeypatch.setattr(settings, "project_root", tmp_path)
+    monkeypatch.setattr(settings, "workspace_dir", tmp_path / "workspace")
     monkeypatch.setattr(settings, "patch_jobs_dir", env.jobs_dir)
+    monkeypatch.setattr(settings, "mpq_output_dir", env.mpq_dir)
+    monkeypatch.setattr(settings, "reports_dir", env.reports_dir)
     monkeypatch.setattr(settings, "acore_deploy_dir", tmp_path / "deploy")
     monkeypatch.setattr(settings, "dbc_retired_file", tmp_path / "none" / "dbc-retired.yaml")
-    monkeypatch.setattr(mpb, "WOW_DBC_DIR", env.dbc_dir)
-    monkeypatch.setattr(mpb, "SQL_LINK_DIR", env.sql_mounts.parent)
-    monkeypatch.setattr(mpb, "SQL_MOUNTS_DIR", env.sql_mounts)
-    monkeypatch.setattr(mpb, "MPQ_OUTPUT_DIR", env.mpq_dir)
-    monkeypatch.setattr(mpb, "REPORTS_DIR", env.reports_dir)
-    monkeypatch.setattr(mpb, "ensure_sql_symlink", lambda: None)
+    monkeypatch.setattr(settings, "wow_dbc_dir", env.dbc_dir)
+    monkeypatch.setattr(settings, "sql_updates_link_dir", env.sql_mounts.parent)
+    monkeypatch.setattr(settings, "sql_mounts_dir", env.sql_mounts)
+    monkeypatch.setattr(_release, "ensure_sql_symlink", lambda: None)
+    monkeypatch.setattr(_sql, "ensure_sql_symlink", lambda: None)
     monkeypatch.setattr(_prune, "get_client_state", _NoPublisherArchives)
-    monkeypatch.setattr(patch_audit, "REPORTS_DIR", env.reports_dir)
-    monkeypatch.setattr(patch_audit, "MPQ_OUTPUT_DIR", env.mpq_dir)
-    monkeypatch.setattr(patch_publisher, "DIST_DIR", env.dist_dir)
-    monkeypatch.setattr(_builder, "_prune_old_builds", env.pruned_batches.append)
+    monkeypatch.setattr(_builder, "prune_old_builds", env.pruned_batches.append)
+    monkeypatch.setattr(_release, "prune_old_builds", env.pruned_batches.append)
 
     def _fake_changelog(mpq_dir: Path, ctx: dict[str, Any]) -> str:
         (mpq_dir / "changelog.md").write_text("# changelog\n", encoding="utf-8")
@@ -327,12 +328,13 @@ def test_release_rebuilds_release_area_from_lineup(env: _Env) -> None:
     assert "-- Date:" not in text and "-- Job:" not in text
     assert not (env.jobs_dir / "mount_0001" / "sql").exists()
 
-    # MPQ 以 production 打包，自动退役集合在打包作用域内生效、退出后恢复
+    # MPQ 以 production 打包；退役集合随 retired_auto 显式传给打包（并写进 manifest 供
+    # publish 行保全校验），不设进程状态
     assert len(env.mpq_calls) == 1
     call = env.mpq_calls[0]
     assert call["mode"] == "production" and call["obfuscation"] == "basic"
     retired_auto = call["manifest_extra"]["retired_auto"]
-    # 作用域 = 本次删除 ∪ 源表本就没有的非阵容行（140004/80004/…），重跑发布不并回
+    # 退役 = 本次删除 ∪ 源表本就没有的非阵容行（140004/80004/…），重跑发布不并回
     assert retired_auto == {
         "CreatureModelData.dbc": [104003, 104004],
         "CreatureDisplayInfo.dbc": [140003, 140004],
@@ -341,13 +343,15 @@ def test_release_rebuilds_release_area_from_lineup(env: _Env) -> None:
     }
     assert call["manifest_extra"]["lineup_shrink"] == []
     assert set(env.retired_seen["CreatureModelData.dbc"]) >= {104003, 104004}
-    assert 104003 not in dbc_merge.retired_ids("CreatureModelData.dbc")
+    # 名单文件未被改动：不传 auto 的调用看不到这些行
+    assert 104003 not in RetiredRows.load().for_table("CreatureModelData.dbc")
     assert set(call["sql_files"]) == {add_sql, env.sql_mounts / "0002_beta" / "0002_mount_add.sql"}
 
     # 任务状态、报告与发布报告
     for job_id in ("mount_0001", "mount_0002"):
         job = json.loads((env.jobs_dir / job_id / "job.json").read_text(encoding="utf-8"))
         assert job["status"] == "generated"
+        assert job["summary"] == "处理 2 个坐骑"
     batch_dir = Path(result["mpq_path"]).parent
     assert (batch_dir / "manifest.json").is_file()
     assert (batch_dir / "changelog.md").is_file()
@@ -430,6 +434,17 @@ def test_debug_build_keeps_sql_in_job_dir_and_marks_staging(env: _Env) -> None:
         104004,
     }
     assert (env.jobs_dir / "mount_0001" / "job.json").is_file()
+
+
+def test_job_summary_uses_resource_type_label() -> None:
+    """摘要文案按 job 的资源类型区分，宠物 job 不再写成坐骑。"""
+    from types import SimpleNamespace
+
+    mount = SimpleNamespace(resource=SimpleNamespace(resource_type="mount"))
+    pet = SimpleNamespace(resource=SimpleNamespace(resource_type="pet"))
+    assert _reports._contexts_summary([mount, mount]) == "处理 2 个坐骑"
+    assert _reports._contexts_summary([pet]) == "处理 1 个小宠物"
+    assert _reports._contexts_summary([mount, pet]) == "处理 2 个资源（坐骑 1、小宠物 1）"
 
 
 def test_build_rejects_unknown_obfuscation_level(env: _Env) -> None:

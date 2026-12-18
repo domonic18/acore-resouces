@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import typer
@@ -88,8 +89,6 @@ def get_resource(
     if not resource:
         console.print(f"[red]未找到 {type} ID={id}[/red]")
         raise typer.Exit(1)
-
-    import json
 
     console.print_json(json.dumps(resource.model_dump(), ensure_ascii=False, indent=2))
 

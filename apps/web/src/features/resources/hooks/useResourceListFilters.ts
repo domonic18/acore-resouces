@@ -19,6 +19,10 @@ import {
   parseDataOrigin,
 } from "../lib/resource-list";
 import type { Resource } from "@/shared/types";
+import {
+  resourceCategory,
+  resourceTier,
+} from "@/shared/resource-types";
 import type { SortKey, ResourceTagValue } from "../lib/resource-list";
 import { useDebouncedValue } from "./useItemDisplayInfo";
 
@@ -58,20 +62,12 @@ export function useResourceListFilters(allItems: Resource[] | undefined) {
 
     const category = searchParams.get("category") || "";
     if (category) {
-      items = items.filter(
-        (r) =>
-          (r.resource_type === "mount" && r.mount_type === category) ||
-          (r.resource_type === "pet" && r.pet_type === category) ||
-          (r.resource_type === "npc" && r.npc_type === category),
-      );
+      items = items.filter((r) => resourceCategory(r) === category);
     }
 
     const tier = searchParams.get("tier") || "";
     if (tier) {
-      items = items.filter((r) => {
-        if (r.resource_type === "mount") return r.star_rating === tier;
-        return r.rarity === tier;
-      });
+      items = items.filter((r) => resourceTier(r) === tier);
     }
 
     const statuses = parseStatusTagList(searchParams.get("status"));
@@ -173,9 +169,8 @@ export function useResourceListFilters(allItems: Resource[] | undefined) {
     if (!allItems) return [];
     const set = new Set<string>();
     allItems.forEach((r) => {
-      if (r.resource_type === "mount" && r.mount_type) set.add(r.mount_type);
-      if (r.resource_type === "pet" && r.pet_type) set.add(r.pet_type);
-      if (r.resource_type === "npc" && r.npc_type) set.add(r.npc_type);
+      const value = resourceCategory(r);
+      if (value) set.add(value);
     });
     return Array.from(set).sort();
   }, [allItems]);
@@ -184,8 +179,8 @@ export function useResourceListFilters(allItems: Resource[] | undefined) {
     if (!allItems) return [];
     const set = new Set<string>();
     allItems.forEach((r) => {
-      const val = r.resource_type === "mount" ? r.star_rating : r.rarity;
-      if (val) set.add(val);
+      const value = resourceTier(r);
+      if (value) set.add(value);
     });
     return Array.from(set).sort();
   }, [allItems]);

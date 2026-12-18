@@ -2,29 +2,21 @@
 
 构建时由 mount_patch_builder 调用 write_audit_report 生成批次级
 audit-report.json（CLI/HTTP/AI 入口同源）；查阅侧提供按批次与按任务
-两个加载入口。任务 job.json 一律裸读（builder 裸写 JSON，不经 Pydantic）。
+两个加载入口。任务 job.json 经 patch_store 读取（builder 裸写 JSON，不经 Pydantic）。
 """
 
 from __future__ import annotations
 
-import re
 from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from app.core.config import settings
-from app.services.mount_patch_builder import (
-    MPQ_FILENAME,
-    MPQ_OUTPUT_DIR,
-    REPORTS_DIR,
-    JobContext,
-    load_json,
-    save_json,
-)
-
-_BATCH_PATTERN = re.compile(r"^\d{8}_\d{6}$")
-_SAFE_KEY_PATTERN = re.compile(r"^[A-Za-z0-9_\-]+$")
+from app.core.json_io import load_json, save_json
+from app.services import patch_paths, patch_store
+from app.services.patch_context import JobContext
+from app.services.patch_paths import MPQ_FILENAME
+from app.services.path_display import project_abs
 
 
 def _diff_against_previous(manifest: dict[str, Any], batch: str) -> dict[str, list[str]] | None:
@@ -33,20 +25,15 @@ def _diff_against_previous(manifest: dict[str, Any], batch: str) -> dict[str, li
     按 path+sha256 对比，分为 added / replaced / unchanged；
     无更早批次清单时返回 None。
     """
-    if not MPQ_OUTPUT_DIR.exists():
-        return None
-    candidates = sorted(
+    candidates = [
         d
-        for d in MPQ_OUTPUT_DIR.iterdir()
-        if d.is_dir()
-        and _BATCH_PATTERN.match(d.name)
-        and d.name < batch
-        and (d / "manifest.json").exists()
-    )
+        for d in patch_paths.batch_dirs(patch_paths.mpq_dir())
+        if d.name < batch and (d / "manifest.json").exists()
+    ]
     if not candidates:
         return None
-    previous = load_json(candidates[-1] / "manifest.json")
-    previous_hashes = {f["path"]: f.get("sha256") for f in previous.get("files", [])}
+    previous = patch_store.load_batch_manifest(candidates[-1])
+    previous_hashes = {f["path"]: f.get("sha256") for f in previous.files}
     added: list[str] = []
     replaced: list[str] = []
     unchanged: list[str] = []
@@ -82,7 +69,7 @@ def write_audit_report(
     Returns:
         审计报告路径。
     """
-    report_path = REPORTS_DIR / batch / "audit-report.json"
+    report_path = patch_paths.reports_dir() / batch / "audit-report.json"
     if dry_run:
         return report_path
 
@@ -122,9 +109,9 @@ def load_audit_by_batch(batch: str) -> dict[str, Any]:
     Raises:
         FileNotFoundError: 批次不存在或无审计报告。
     """
-    if not _BATCH_PATTERN.match(batch):
+    if not patch_paths.is_batch_name(batch):
         raise FileNotFoundError(f"批次 {batch} 无审计报告")
-    report_path = REPORTS_DIR / batch / "audit-report.json"
+    report_path = patch_paths.reports_dir() / batch / "audit-report.json"
     if not report_path.exists():
         raise FileNotFoundError(f"批次 {batch} 无审计报告")
     return load_json(report_path)
@@ -133,23 +120,21 @@ def load_audit_by_batch(batch: str) -> dict[str, Any]:
 def load_audit_by_job(job_id: str) -> dict[str, Any]:
     """按任务 ID 加载其所属批次的审计切片。
 
-    job.json 裸读以匹配 builder 的裸写风格（sql_files 等值为列表，
-    不经 Pydantic 校验）。
+    job.json 经 ``patch_store`` 读取（sql_files 等值为列表，不经 Pydantic 校验）。
 
     Raises:
         FileNotFoundError: 任务不存在 / 无审计路径 / 报告文件缺失。
     """
-    if not _SAFE_KEY_PATTERN.match(job_id):
+    if not patch_store.is_job_id(job_id):
         raise FileNotFoundError(f"任务 {job_id} 不存在")
-    job_path = settings.patch_jobs_dir / job_id / "job.json"
-    if not job_path.exists():
+    manifest = patch_store.read_job_by_id(job_id)
+    if manifest is None:
         raise FileNotFoundError(f"任务 {job_id} 不存在")
-    manifest = load_json(job_path)
 
     audit_rel = ((manifest.get("artifacts") or {}).get("output") or {}).get("audit")
     if not audit_rel:
         raise FileNotFoundError(f"任务 {job_id} 构建于审计功能上线前，无审计报告")
-    report_path = settings.project_root / str(audit_rel)
+    report_path = project_abs(str(audit_rel))
     if not report_path.exists():
         raise FileNotFoundError(f"任务 {job_id} 的审计报告文件缺失: {audit_rel}")
     report = load_json(report_path)

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.services import build_runner
+from app.services import build_runner, build_state
 from app.services.mount_patch_builder import DBCConflictError
 
 
@@ -13,15 +13,15 @@ def _reset_status():
     """每个用例前后重置运行器状态，并保证锁不处于持有状态。"""
 
     def _reset() -> None:
-        build_runner._status.update(
+        build_state.status.update(
             running=False,
             started_at=None,
             finished_at=None,
             result=None,
             error=None,
         )
-        build_runner._log_buffer.clear()
-        build_runner._progress.update(
+        build_state.log_buffer.clear()
+        build_state.progress.update(
             current=0, total=0, current_job=None, phase=None, phase_label=None
         )
 
@@ -29,7 +29,7 @@ def _reset_status():
     yield
     _reset()
     try:
-        build_runner._lock.release()
+        build_state.lock.release()
     except RuntimeError:
         pass
 
@@ -190,10 +190,7 @@ def test_failed_build_marks_jobs_failed(monkeypatch):
         return None
 
     monkeypatch.setattr(build_runner, "build_mount_patches", fake_build)
-    monkeypatch.setattr(
-        "app.services.patch_exporter.update_patch_job_status",
-        fake_update,
-    )
+    monkeypatch.setattr(build_runner, "update_patch_job_status", fake_update)
     build_runner.start_build(True, ["mount_0003"], False, False)
     build_runner.run_build(True, ["mount_0003"], False, False)
 

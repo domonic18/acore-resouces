@@ -1,4 +1,5 @@
 import { cn } from "@/shared/utils";
+import { RESOURCE_TYPE_REGISTRY } from "@/shared/resource-types";
 import type { Resource } from "@/shared/types";
 
 interface ResourceTypeBadgeProps {
@@ -6,17 +7,13 @@ interface ResourceTypeBadgeProps {
 }
 
 export function ResourceTypeBadge({ resource }: ResourceTypeBadgeProps) {
-  const config: Record<string, { label: string; className: string }> = {
-    mount: { label: resource.mount_type || "坐骑", className: "badge-blue" },
-    pet: { label: "宠物", className: "badge-orange" },
-    npc: { label: "NPC", className: "badge-success" },
-  };
-  const { label, className } = config[resource.resource_type] || {
-    label: resource.resource_type,
-    className: "badge-gray",
-  };
+  const meta = RESOURCE_TYPE_REGISTRY[resource.resource_type];
+  const label =
+    resource.resource_type === "mount"
+      ? resource.mount_type || meta.label
+      : meta.label;
   return (
-    <span className={cn("badge", className)} title={label}>
+    <span className={cn("badge", meta.badgeClass)} title={label}>
       {label}
     </span>
   );

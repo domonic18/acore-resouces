@@ -8,22 +8,25 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import app.services.mount_patch_builder as _facade
 from app.schemas.resource import Mount
+from app.services.patch_context import JobContext
+from app.services.patch_exporter import scan_zero_ref_warnings
 
 from ._checks import (
     JobValidation,
     ValidationResult,
-    _find_sql_record,
-    _is_ascii_path,
-    _normalize_path,
+    find_sql_record,
+    is_ascii_path,
+    normalize_path,
 )
-from ._context import JobContext, sanitize_model_folder
+from ._context import sanitize_model_folder
+from ._dbc import record_by_id
 from ._feature_checks import (
-    _check_accessory_tag_consistency,
-    _check_spell_feature_effects,
-    _check_vehicle_consistency,
+    check_accessory_tag_consistency,
+    check_spell_feature_effects,
+    check_vehicle_consistency,
 )
+from ._paths import wow_dbc_dir
 
 
 def validate_job(ctx: JobContext, mpq_assets: list[Path]) -> JobValidation:
@@ -39,14 +42,14 @@ def validate_job(ctx: JobContext, mpq_assets: list[Path]) -> JobValidation:
     visual_id = resource.dbc.spell.visual_id
 
     ct_entry = resource.db.creature_template.entry
-    it_record = _find_sql_record(sql_plan, "item_template") or {}
+    it_record = find_sql_record(sql_plan, "item_template") or {}
     it_spellid_2 = it_record.get("spellid_2")
     # AzerothCore 的 creature_template 已无 modelid1 列，显示模型关联由
     # creature_template_model 表（CreatureID ↔ CreatureDisplayID）承担。
-    ctm_record = _find_sql_record(sql_plan, "creature_template_model") or {}
+    ctm_record = find_sql_record(sql_plan, "creature_template_model") or {}
     ctm_creature_id = ctm_record.get("CreatureID")
     ctm_display_id = ctm_record.get("CreatureDisplayID")
-    cmi_record = _find_sql_record(sql_plan, "creature_model_info") or {}
+    cmi_record = find_sql_record(sql_plan, "creature_model_info") or {}
     cmi_display_id_sql = cmi_record.get("DisplayID") or cmi_record.get("display_id")
 
     checks: list[ValidationResult] = []
@@ -61,8 +64,8 @@ def validate_job(ctx: JobContext, mpq_assets: list[Path]) -> JobValidation:
         )
     )
 
-    cmd_record = _facade._record_by_id(_facade.WOW_DBC_DIR / "CreatureModelData.dbc", cmd_id)
-    cdi_record = _facade._record_by_id(_facade.WOW_DBC_DIR / "CreatureDisplayInfo.dbc", cdi_id)
+    cmd_record = record_by_id(wow_dbc_dir() / "CreatureModelData.dbc", cmd_id)
+    cdi_record = record_by_id(wow_dbc_dir() / "CreatureDisplayInfo.dbc", cdi_id)
     cdi_model_id = cdi_record.get("ModelID") if cdi_record else None
     checks.append(
         ValidationResult(
@@ -112,10 +115,10 @@ def validate_job(ctx: JobContext, mpq_assets: list[Path]) -> JobValidation:
 
     model_name_in_dbc = cmd_record.get("ModelName") if cmd_record else None
     mpq_asset_strs = [str(p) for p in mpq_assets]
-    normalized_dbc_path = _normalize_path(model_name_in_dbc or "")
+    normalized_dbc_path = normalize_path(model_name_in_dbc or "")
 
     path_matches = bool(normalized_dbc_path) and any(
-        _normalize_path(p) == normalized_dbc_path for p in mpq_asset_strs
+        normalize_path(p) == normalized_dbc_path for p in mpq_asset_strs
     )
     checks.append(
         ValidationResult(
@@ -127,7 +130,7 @@ def validate_job(ctx: JobContext, mpq_assets: list[Path]) -> JobValidation:
         )
     )
 
-    path_ascii_ok = _is_ascii_path(model_name_in_dbc or "")
+    path_ascii_ok = is_ascii_path(model_name_in_dbc or "")
     checks.append(
         ValidationResult(
             name="creature_model_data_path_ascii_only",
@@ -138,13 +141,13 @@ def validate_job(ctx: JobContext, mpq_assets: list[Path]) -> JobValidation:
         )
     )
 
-    all_mpq_ascii = all(_is_ascii_path(str(p)) for p in mpq_assets)
+    all_mpq_ascii = all(is_ascii_path(str(p)) for p in mpq_assets)
     checks.append(
         ValidationResult(
             name="mpq_model_paths_ascii_only",
             passed=all_mpq_ascii,
             expected="所有路径均为 ASCII 且无空格",
-            actual=[str(p) for p in mpq_assets if not _is_ascii_path(str(p))],
+            actual=[str(p) for p in mpq_assets if not is_ascii_path(str(p))],
             message="MPQ 中的模型文件路径包含非 ASCII 或空格；历史补丁中可能存在此类文件",
             severity="warning",
         )
@@ -192,17 +195,14 @@ def validate_job(ctx: JobContext, mpq_assets: list[Path]) -> JobValidation:
     # pet 任务没有这些概念，跳过该组。
     mount = resource if isinstance(resource, Mount) else None
     if mount is not None:
-        _check_vehicle_consistency(mount, sql_plan, checks)
-        _check_accessory_tag_consistency(mount, mount.vehicle, checks)
-        _check_spell_feature_effects(mount, checks)
+        check_vehicle_consistency(mount, sql_plan, checks)
+        check_accessory_tag_consistency(mount, mount.vehicle, checks)
+        check_spell_feature_effects(mount, checks)
 
     # 除零雷区（2026-11-23 客户端崩溃复盘）：计划将写入 0 的引用字段。
     # 已存在的记录构建时会被跳过、不会真的写入 0，因此不报。
-    # 延迟导入：patch_exporter 依赖 build_runner → 本包，顶层导入成环。
-    from app.services.patch_exporter import scan_zero_ref_warnings
-
     for finding in scan_zero_ref_warnings(ctx.dbc_plan):
-        existing = _facade._record_by_id(_facade.WOW_DBC_DIR / finding.dbc_file, finding.record_id)
+        existing = record_by_id(wow_dbc_dir() / finding.dbc_file, finding.record_id)
         if existing is not None:
             continue
         checks.append(

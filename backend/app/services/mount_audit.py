@@ -43,17 +43,16 @@ from app.preview.model_paths import (
 )
 from app.schemas.resource import Mount
 from app.services.dbc_reader import DbcFileNotFoundError, DbcUnreadableError, query_records
+from app.services.dbc_registry import (
+    TEXTURE_VARIATION_DBC_FIELDS,
+    TEXTURE_VARIATION_FIELDS,
+    TEXTURE_VARIATION_SLOTS,
+)
 
 logger = logging.getLogger(__name__)
 
-# 上线 SQL 目录（AzerothCore updates 目录下的 mounts 子目录）
-SQL_MOUNTS_DIR = settings.sql_mounts_dir
-
 SEVERITY_ERROR = "error"
 SEVERITY_WARNING = "warning"
-
-# M2 贴图类型 → CreatureDisplayInfo 的 TextureVariation 槽位序号
-TEXTURE_VARIATION_SLOTS: dict[int, int] = {11: 1, 12: 2, 13: 3}
 
 
 @dataclass(frozen=True)
@@ -233,25 +232,29 @@ def _audit_dbc(
                     f"与 CreatureModelData.ID={cmd.id} 不一致",
                 )
             )
-        for slot in (1, 2, 3):
-            dbc_value = str(cdi_row.get(f"TextureVariation_{slot}") or "")
-            yaml_value = str(getattr(cdi, f"texture_variation_{slot}", "") or "")
+        for dbc_field, yaml_field in zip(
+            TEXTURE_VARIATION_DBC_FIELDS, TEXTURE_VARIATION_FIELDS, strict=True
+        ):
+            dbc_value = str(cdi_row.get(dbc_field) or "")
+            yaml_value = str(getattr(cdi, yaml_field, "") or "")
             if yaml_value and dbc_value.lower() != yaml_value.lower():
                 issues.append(
                     AuditIssue(
                         SEVERITY_ERROR,
                         "dbc_cdi_texture_mismatch",
-                        f"CreatureDisplayInfo#{cdi.id}.TextureVariation_{slot} 与 YAML 不一致："
+                        f"CreatureDisplayInfo#{cdi.id}.{dbc_field} 与 YAML 不一致："
                         f"DBC={dbc_value!r} YAML={yaml_value!r}",
                     )
                 )
 
     variations: dict[int, str] = {}
-    for slot in (1, 2, 3):
+    for slot, (dbc_field, yaml_field) in enumerate(
+        zip(TEXTURE_VARIATION_DBC_FIELDS, TEXTURE_VARIATION_FIELDS, strict=True), start=1
+    ):
         if cdi_row is not None:
-            value = str(cdi_row.get(f"TextureVariation_{slot}") or "")
+            value = str(cdi_row.get(dbc_field) or "")
         else:
-            value = str(getattr(cdi, f"texture_variation_{slot}", "") or "")
+            value = str(getattr(cdi, yaml_field, "") or "")
         if value:
             variations[slot] = value
     return variations
@@ -401,7 +404,8 @@ def _is_deployed(mount_id: int) -> bool:
     落在 workspace/patch-jobs/mount_NNNN/sql/。两者任一存在即视为已构建：
     已构建却没有 DBC 行属于阻断性问题，尚未构建则只提示。
     """
-    if SQL_MOUNTS_DIR.is_dir() and any(SQL_MOUNTS_DIR.glob(f"{mount_id:04d}_*")):
+    sql_mounts_dir = settings.sql_mounts_dir
+    if sql_mounts_dir.is_dir() and any(sql_mounts_dir.glob(f"{mount_id:04d}_*")):
         return True
     return any((settings.patch_jobs_dir / f"mount_{mount_id:04d}" / "sql").glob("*.sql"))
 
@@ -502,9 +506,7 @@ def audit_mount(mount: Mount, lookup: DbcLookup) -> MountAuditResult:
     issues: list[AuditIssue] = []
     _audit_assets(mount, lookup, issues)
     cdi = mount.dbc.creature_display_info
-    variations = tuple(
-        str(getattr(cdi, f"texture_variation_{slot}", "") or "") for slot in (1, 2, 3)
-    )
+    variations = tuple(str(getattr(cdi, field, "") or "") for field in TEXTURE_VARIATION_FIELDS)
     return MountAuditResult(
         resource_id=mount.id,
         model_folder=mount.model_folder,

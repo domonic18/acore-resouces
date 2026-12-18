@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 
 from app.core.config import settings
-from app.schemas.resource import AddedStatus, DebugStatus, Mount
-from app.services import patch_lineup, patch_publisher
+from app.schemas.resource import AddedStatus, DebugStatus, Mount, Pet
+from app.services import patch_lineup
 from app.services.patch_db_applier import DbApplyError
 
 
@@ -63,17 +63,33 @@ def test_derive_lineup_splits_by_gate_and_explains() -> None:
     assert {e.stage for e in lineup.excluded} == {"retired", "candidate", "eliminated", "testing"}
 
 
+def test_derive_lineup_accepts_any_resource_type() -> None:
+    """阵容门在 ResourceBase 上：非坐骑资源按同样的门进出阵容，job id 带类型前缀。"""
+    pet = Pet(
+        id=9,
+        model_folder="p9",
+        debug_status=DebugStatus.PASSED,
+        added_status=AddedStatus.TESTING,
+        official_db={"name": "小宠物9"},
+    )
+    pending = Pet(id=10, model_folder="p10", official_db={"name": "小宠物10"})
+    snapshot = patch_lineup.derive_lineup([pet, pending])
+    assert snapshot.job_ids == frozenset({"pet_0009"})
+    assert [r.id for r in snapshot.resources] == [9]
+    assert [e.job_id for e in snapshot.excluded] == ["pet_0010"]
+
+
 def test_dist_jobs_only_count_published_batches(tmp_path: Path) -> None:
-    _write_batch(tmp_path, "b_published", ["mount_0001", "mount_0002"])
-    _write_batch(tmp_path, "b_no_mpq", ["mount_0003"], mpq=False)
-    _write_batch(tmp_path, "b_no_manifest", [], mpq=True)
-    (tmp_path / "b_no_manifest" / "manifest.json").unlink()
+    _write_batch(tmp_path, "20260101_000001", ["mount_0001", "mount_0002"])
+    _write_batch(tmp_path, "20260101_000002", ["mount_0003"], mpq=False)
+    _write_batch(tmp_path, "20260101_000003", [], mpq=True)
+    (tmp_path / "20260101_000003" / "manifest.json").unlink()
     assert patch_lineup.current_dist_jobs(tmp_path) == frozenset({"mount_0001", "mount_0002"})
     assert patch_lineup.current_dist_jobs(tmp_path / "missing") == frozenset()
 
 
 def test_shrink_is_dist_minus_lineup(tmp_path: Path) -> None:
-    _write_batch(tmp_path, "b1", ["mount_0001", "mount_0385", "mount_0013"])
+    _write_batch(tmp_path, "20260101_000001", ["mount_0001", "mount_0385", "mount_0013"])
     assert patch_lineup.compute_lineup_shrink({"mount_0001"}, tmp_path) == [
         "mount_0013",
         "mount_0385",
@@ -85,8 +101,8 @@ def test_shrink_is_dist_minus_lineup(tmp_path: Path) -> None:
 
 
 def test_batch_mode_reads_manifest_and_defaults_none(tmp_path: Path) -> None:
-    prod = _write_batch(tmp_path, "prod", [], mode="production")
-    legacy = _write_batch(tmp_path, "legacy", [])
+    prod = _write_batch(tmp_path, "20260101_000001", [], mode="production")
+    legacy = _write_batch(tmp_path, "20260101_000002", [])
     assert patch_lineup.batch_mode(prod) == "production"
     assert patch_lineup.batch_mode(legacy) is None
     assert patch_lineup.batch_mode(tmp_path / "missing") is None
@@ -97,13 +113,13 @@ def test_collect_mount_status_layers(tmp_path: Path, monkeypatch: pytest.MonkeyP
 
     monkeypatch.setattr(resource_store, "load_resource", lambda _t, _i: _mount(7, item_entry=90007))
     monkeypatch.setattr(settings, "patch_jobs_dir", tmp_path / "jobs")
+    monkeypatch.setattr(settings, "workspace_dir", tmp_path)
     monkeypatch.setattr(settings, "mpq_output_dir", tmp_path / "mpq")
-    monkeypatch.setattr(patch_publisher, "DIST_DIR", tmp_path / "dist")
     job_dir = tmp_path / "jobs" / "mount_0007"
     job_dir.mkdir(parents=True)
     (job_dir / "job.json").write_text(json.dumps({"job_id": "mount_0007", "status": "generated"}))
-    _write_batch(tmp_path / "mpq", "stg", ["mount_0007"], mode="staging")
-    _write_batch(tmp_path / "dist", "prod", ["mount_0007"], mode="production")
+    _write_batch(tmp_path / "mpq", "20260101_000001", ["mount_0007"], mode="staging")
+    _write_batch(tmp_path / "dist", "20260101_000002", ["mount_0007"], mode="production")
     monkeypatch.setattr(
         patch_lineup, "_dbc_row_state", lambda _m: {"Item.dbc": {"worktree": True, "head": False}}
     )
@@ -115,8 +131,8 @@ def test_collect_mount_status_layers(tmp_path: Path, monkeypatch: pytest.MonkeyP
     assert status["in_lineup"] is True
     assert status["stage"] == "testing"
     assert status["job"] == {"status": "generated"}
-    assert status["staging_batches"] == [{"batch_id": "stg", "mode": "staging"}]
-    assert status["production_batches"] == [{"batch_id": "prod", "mode": "production"}]
+    assert status["staging_batches"] == [{"batch_id": "20260101_000001", "mode": "staging"}]
+    assert status["production_batches"] == [{"batch_id": "20260101_000002", "mode": "production"}]
     assert status["in_production_batch"] is True
     assert status["test_db"] == {"imported": True, "error": None}
     assert status["dbc_rows"]["Item.dbc"]["worktree"] is True

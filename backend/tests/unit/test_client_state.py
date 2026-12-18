@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from app.core.config import settings
 from app.services import client_state
 from app.services.client_state import (
     ArchiveRole,
@@ -256,8 +257,7 @@ class TestPublishedBaseline:
     def _patched_roots(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> tuple[Path, Path]:
         baseline = tmp_path / "workspace" / "baseline"
         dist = tmp_path / "workspace" / "dist"
-        monkeypatch.setattr(client_state, "BASELINE_DIR", baseline)
-        monkeypatch.setattr(client_state, "DIST_DIR", dist)
+        monkeypatch.setattr(settings, "workspace_dir", tmp_path / "workspace")
         return baseline, dist
 
     def test_snapshot_recognized_with_meta(
@@ -375,15 +375,15 @@ class TestCacheEviction:
     def test_listing_evicts_stale_variants_of_same_label(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
-        listings = tmp_path / "listings"
-        listings.mkdir()
+        monkeypatch.setattr(settings, "workspace_dir", tmp_path / "workspace")
+        listings = tmp_path / "workspace" / "client-state" / "listings"
+        listings.mkdir(parents=True)
         stale = listings / "patch-zhCN-5.mpq-1-1.txt"
         stale.write_text("stale", encoding="utf-8")
         other_label = listings / "patch-zhCN-6.mpq-1-1.txt"
         other_label.write_text("keep", encoding="utf-8")
         unrelated = listings / "notes.txt"
         unrelated.write_text("keep", encoding="utf-8")
-        monkeypatch.setattr(client_state, "LISTING_CACHE_DIR", listings)
         monkeypatch.setattr(
             client_state, "mpq_listing", lambda _p: {"dbfilesclient\\item.dbc": "X"}
         )
@@ -406,15 +406,13 @@ class TestCacheEviction:
         # 两者的现行缓存都要保住，只淘汰哪个都对不上的旧键
         baseline = tmp_path / "workspace" / "baseline"
         dist = tmp_path / "workspace" / "dist"
-        monkeypatch.setattr(client_state, "BASELINE_DIR", baseline)
-        monkeypatch.setattr(client_state, "DIST_DIR", dist)
+        monkeypatch.setattr(settings, "workspace_dir", tmp_path / "workspace")
         _write_baseline_snapshot(baseline, number=6, patch_file="patch-zhCN-6.mpq")
         _write_dist_batch(dist, 6)
-        listings = tmp_path / "listings"
-        listings.mkdir()
+        listings = tmp_path / "workspace" / "client-state" / "listings"
+        listings.mkdir(parents=True)
         stale = listings / "patch-zhCN-6.mpq-1-1.txt"
         stale.write_text("stale", encoding="utf-8")
-        monkeypatch.setattr(client_state, "LISTING_CACHE_DIR", listings)
         monkeypatch.setattr(client_state, "mpq_listing", lambda _p: {"x": "X"})
 
         state = ClientState()
@@ -437,13 +435,11 @@ class TestCacheEviction:
         """
         baseline = tmp_path / "workspace" / "baseline"
         dist = tmp_path / "workspace" / "dist"
-        monkeypatch.setattr(client_state, "BASELINE_DIR", baseline)
-        monkeypatch.setattr(client_state, "DIST_DIR", dist)
+        monkeypatch.setattr(settings, "workspace_dir", tmp_path / "workspace")
         _write_baseline_snapshot(baseline, number=6, patch_file="patch-zhCN-6.mpq")
         _write_dist_batch(dist, 6)
-        listings = tmp_path / "listings"
-        listings.mkdir()
-        monkeypatch.setattr(client_state, "LISTING_CACHE_DIR", listings)
+        listings = tmp_path / "workspace" / "client-state" / "listings"
+        listings.mkdir(parents=True)
         monkeypatch.setattr(client_state, "mpq_listing", lambda _p: {"x": "X"})
 
         state = ClientState()
@@ -459,13 +455,13 @@ class TestCacheEviction:
     def test_extract_table_evicts_stale_table_dirs(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
-        tables = tmp_path / "tables"
+        monkeypatch.setattr(settings, "workspace_dir", tmp_path / "workspace")
+        tables = tmp_path / "workspace" / "client-state" / "tables"
         stale = tables / "patch-zhCN-5.mpq-1-1"
         stale.mkdir(parents=True)
         (stale / "Item.dbc").write_bytes(b"old")
         legacy = tables / "patch-zhCN-5.mpq"  # 早期不带磁盘身份的缓存目录
         legacy.mkdir()
-        monkeypatch.setattr(client_state, "TABLE_CACHE_DIR", tables)
         monkeypatch.setattr(client_state, "mpq_read", lambda _p, _inner: _wdbc([_item_row(1)]))
         mpq = tmp_path / "patch-zhCN-5.mpq"
         mpq.write_bytes(b"MPQ\x1a baseline")

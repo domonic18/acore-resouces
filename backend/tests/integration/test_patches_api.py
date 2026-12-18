@@ -8,7 +8,6 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from app.core.config import Settings
 from app.main import app
 
 
@@ -19,34 +18,15 @@ def client() -> TestClient:
 
 
 @pytest.fixture
-def patch_jobs_dir(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
-    """将 patch_jobs_dir 指向临时目录。"""
-    jobs_dir = tmp_path / "patch-jobs"
-    jobs_dir.mkdir(parents=True, exist_ok=True)
-
-    def _patch_settings() -> Settings:
-        s = Settings()
-        s.patch_jobs_dir = jobs_dir
-        return s
-
-    monkeypatch.setattr("app.services.patch_exporter.settings", _patch_settings())
-    return jobs_dir
+def patch_jobs_dir(workspace_dirs: dict[str, Path]) -> Path:
+    """任务目录由 workspace_dirs 指向临时目录。"""
+    return workspace_dirs["patch_jobs"]
 
 
 @pytest.fixture
-def audit_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
-    """将审计服务的报告/MPQ/任务目录指向临时目录。"""
-    from app.services import patch_audit
-
-    reports = tmp_path / "reports"
-    reports.mkdir()
-    patched = Settings()
-    patched.project_root = tmp_path
-    patched.patch_jobs_dir = tmp_path / "patch-jobs"
-    monkeypatch.setattr(patch_audit, "REPORTS_DIR", reports)
-    monkeypatch.setattr(patch_audit, "MPQ_OUTPUT_DIR", tmp_path / "mpq")
-    monkeypatch.setattr(patch_audit, "settings", patched)
-    return tmp_path
+def audit_env(workspace_dirs: dict[str, Path]) -> Path:
+    """审计服务的报告/MPQ/任务目录由 workspace_dirs 指向临时目录；返回工作区根。"""
+    return workspace_dirs["root"]
 
 
 def _write_audit_env(tmp_path: Path, *, with_audit: bool = True) -> None:
@@ -155,24 +135,10 @@ def test_get_patch_job_audit_legacy_job(client: TestClient, audit_env: Path) -> 
 
 
 @pytest.fixture
-def cleaner_dirs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Path]:
-    """将工作区清理范围四目录指向临时目录。"""
-    from app.services import workspace_cleaner
-
-    dirs = {
-        "patch_jobs": tmp_path / "patch-jobs",
-        "mpq": tmp_path / "mpq",
-        "reports": tmp_path / "reports",
-        "dist": tmp_path / "dist",
-        "superseded": tmp_path / "dist-superseded",
-    }
-    for d in dirs.values():
-        d.mkdir(parents=True)
-    monkeypatch.setattr(workspace_cleaner, "PATCH_JOBS_DIR", dirs["patch_jobs"])
-    monkeypatch.setattr(workspace_cleaner, "MPQ_DIR", dirs["mpq"])
-    monkeypatch.setattr(workspace_cleaner, "REPORTS_DIR", dirs["reports"])
-    monkeypatch.setattr(workspace_cleaner, "DIST_DIR", dirs["dist"])
-    monkeypatch.setattr(workspace_cleaner, "DIST_SUPERSEDED_DIR", dirs["superseded"])
+def cleaner_dirs(
+    workspace_dirs: dict[str, Path], monkeypatch: pytest.MonkeyPatch
+) -> dict[str, Path]:
+    """工作区目录由 workspace_dirs 指向临时目录；发布阵容钉死为 mount_0003。"""
     # 发布阵容钉死为 mount_0003：任务保留规则不依赖真实 YAML 状态
     from app.schemas.resource import AddedStatus, DebugStatus, Mount
     from app.services import patch_lineup
@@ -189,7 +155,7 @@ def cleaner_dirs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, P
         "derive_lineup",
         lambda: patch_lineup.LineupSnapshot(resources=(lineup_mount,), excluded=()),
     )
-    return dirs
+    return workspace_dirs
 
 
 def test_create_patch_job(client: TestClient, patch_jobs_dir: Path) -> None:
@@ -417,7 +383,7 @@ def test_delete_patch_job_while_building(
         json={"resource_type": "mount", "resource_ids": [3]},
     )
     job_id = create_response.json()["jobs"][0]["job_id"]
-    monkeypatch.setattr("app.services.patch_exporter.get_build_status", lambda: {"running": True})
+    monkeypatch.setattr("app.services.patch_exporter.is_build_running", lambda: True)
 
     assert client.delete(f"/api/patches/{job_id}").status_code == 409
     assert (patch_jobs_dir / job_id).exists()
@@ -489,9 +455,7 @@ def test_clean_workspace_while_building(
     client: TestClient, cleaner_dirs: dict[str, Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """测试构建运行中清理返回 409。"""
-    monkeypatch.setattr(
-        "app.services.workspace_cleaner.get_build_status", lambda: {"running": True}
-    )
+    monkeypatch.setattr("app.services.workspace_cleaner.is_build_running", lambda: True)
     response = client.post("/api/patches/clean", json={})
     assert response.status_code == 409
 

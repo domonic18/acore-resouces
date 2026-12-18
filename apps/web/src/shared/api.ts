@@ -1,3 +1,4 @@
+import type { ZodType } from "zod";
 import { clearAccessToken, getAccessToken } from "@/shared/token";
 
 export const API_BASE =
@@ -55,7 +56,21 @@ function extractErrorMessage(text: string, status: number): string {
   return text.trim() || `HTTP ${status}`;
 }
 
-export async function apiGetJson<T>(path: string): Promise<T> {
+export async function apiGetJson<T>(
+  path: string,
+  schema?: ZodType,
+): Promise<T> {
   const response = await apiFetch(path);
-  return response.json() as Promise<T>;
+  const data: unknown = await response.json();
+  if (schema) {
+    const result = schema.safeParse(data);
+    if (!result.success) {
+      const issue = result.error.issues[0];
+      const where = issue
+        ? `${issue.path.join(".") || "$"}：${issue.message}`
+        : "结构不符";
+      throw new Error(`接口响应校验失败（${path}）：${where}`);
+    }
+  }
+  return data as T;
 }

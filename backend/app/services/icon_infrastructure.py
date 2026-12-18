@@ -31,8 +31,6 @@ from app.services.client_state import ClientState
 from app.services.dbc_merge import merge_client_table
 from app.services.dbc_query import load_item_display_icons, load_spell_icon_names
 
-WOW_DBC_DIR = settings.wow_dbc_dir
-
 # 图标基础设施 DBC：客户端解析图标链的必备表，每个补丁都随包分发。
 ICON_INFRA_DBC_FILES = ("SpellIcon.dbc", "ItemDisplayInfo.dbc")
 
@@ -141,7 +139,7 @@ def stage_icon_infrastructure(
         ``{"dbc": [归档内路径], "icons": [归档内路径], "missing": [缺失清单],
         "skipped": [客户端已有而跳过的图标]}``，供 manifest 记录。
     """
-    dbc_dir = dbc_dir or WOW_DBC_DIR
+    dbc_dir = dbc_dir or settings.wow_dbc_dir
     referenced = collect_referenced_icon_names(
         resources, spell_icon_names=spell_icon_names, item_display_icons=item_display_icons
     )

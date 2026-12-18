@@ -41,7 +41,7 @@ ssh win 'powershell -NoProfile -Command "[Console]::OutputEncoding=[Text.UTF8Enc
 ```bash
 # 查询指定角色当前挂着的光环（确认 guid 与坏坐骑 spell ID）
 python3 - "<角色名>" <<'PY'
-import pathlib, subprocess, sys
+import os, pathlib, subprocess, sys
 
 char_name = sys.argv[1]
 env_path = pathlib.Path.home() / "Workspace" / "acore-deploy" / ".env"
@@ -60,9 +60,9 @@ sql = (
     f"WHERE c.name = '{char_name.replace(chr(39), chr(39)*2)}' AND a.maxDuration = -1;"
 )
 res = subprocess.run(
-    ["docker", "exec", "-i", "-e", f"MYSQL_PWD={password}", "acore-mysql",
+    ["docker", "exec", "-i", "-e", "MYSQL_PWD", "acore-mysql",
      "mysql", "-h127.0.0.1", f"-u{user}", "--default-character-set=utf8mb4", db, "-e", sql],
-    capture_output=True, text=True, check=True,
+    capture_output=True, text=True, check=True, env={**os.environ, "MYSQL_PWD": password},
 )
 print(res.stdout)
 PY

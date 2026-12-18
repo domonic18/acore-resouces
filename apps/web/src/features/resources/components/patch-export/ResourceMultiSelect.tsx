@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useResourceListData } from "@/features/resources/hooks/useResourceListData";
+import {
+  RESOURCE_TYPE_REGISTRY,
+  resourceTier,
+  resourceVehicle,
+} from "@/shared/resource-types";
 import { ResourceSelectRow } from "./ResourceSelectRow";
 import { ResourceSelectFilters } from "./ResourceSelectFilters";
 import type { ResourceStatusFilter } from "./ResourceSelectFilters";
@@ -23,7 +28,7 @@ export function ResourceMultiSelect({
   const [status, setStatus] = useState<ResourceStatusFilter>("");
   const [tier, setTier] = useState("");
   const [vehicleOnly, setVehicleOnly] = useState(false);
-  const isMount = resourceType === "mount";
+  const meta = RESOURCE_TYPE_REGISTRY[resourceType];
 
   // 类型切换时筛选条件不再适用，重置（选择集由上层负责清空）
   useEffect(() => {
@@ -36,11 +41,11 @@ export function ResourceMultiSelect({
   const tierOptions = useMemo(() => {
     const values = new Set<string>();
     for (const r of resources ?? []) {
-      const value = resourceType === "pet" ? r.rarity : r.star_rating;
+      const value = resourceTier(r);
       if (value) values.add(value);
     }
     return [...values].sort();
-  }, [resources, resourceType]);
+  }, [resources]);
 
   const filtered = useMemo(() => {
     if (!resources) return [];
@@ -56,20 +61,20 @@ export function ResourceMultiSelect({
       }
       if (status && r.added_status !== status) return false;
       if (tier) {
-        const value = resourceType === "pet" ? r.rarity : r.star_rating;
-        if (value !== tier) return false;
+        if (resourceTier(r) !== tier) return false;
       }
-      if (vehicleOnly && r.vehicle == null) return false;
+      if (vehicleOnly && resourceVehicle(r) == null) return false;
       return true;
     });
-  }, [resources, search, status, tier, vehicleOnly, resourceType]);
+  }, [resources, search, status, tier, vehicleOnly]);
 
   const selectedSet = useMemo(() => new Set(selected), [selected]);
 
   const vehicleMountCount = useMemo(() => {
     if (!resources) return 0;
     const resourceById = new Map(resources.map((r) => [r.id, r]));
-    return selected.filter((id) => resourceById.get(id)?.vehicle != null).length;
+    return selected.filter((id) => resourceVehicle(resourceById.get(id)) != null)
+      .length;
   }, [resources, selected]);
 
   const toggle = (id: number) => {
@@ -98,7 +103,7 @@ export function ResourceMultiSelect({
         onStatusChange={setStatus}
         tier={tier}
         onTierChange={setTier}
-        tierOptions={isMount ? tierOptions : []}
+        tierOptions={tierOptions}
         vehicleOnly={vehicleOnly}
         onVehicleOnlyChange={setVehicleOnly}
         filteredCount={filtered.length}
@@ -128,7 +133,7 @@ export function ResourceMultiSelect({
         ))}
       </div>
 
-      {isMount && vehicleMountCount > 0 && (
+      {meta.hasVehicle && vehicleMountCount > 0 && (
         <p className="mt-2 text-xs text-text-secondary">
           批次内{" "}
           <span className="font-semibold text-blue-500">

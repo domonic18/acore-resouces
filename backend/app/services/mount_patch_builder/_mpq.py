@@ -12,24 +12,29 @@ import hashlib
 import shutil
 import subprocess
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-import app.services.mount_patch_builder as _facade
 from app.core.config import settings
+from app.core.json_io import save_json
 from app.schemas.patch import BatchMode
 from app.schemas.resource import Resource
+from app.services import patch_paths
 from app.services.client_state import ClientState, get_client_state
-from app.services.dbc_merge import DbcMergeError, merge_client_table
+from app.services.dbc_merge import DbcMergeError, RetiredRows, merge_client_table
+from app.services.dbc_registry import REQUIRED_DBC_FILES, VEHICLE, VEHICLE_DBC_FAMILY
 from app.services.icon_infrastructure import stage_icon_infrastructure
 from app.services.mpq_obfuscator import MpqObfuscationError, obfuscate_mpq_file
+from app.services.patch_context import JobContext
+from app.services.patch_errors import MountPatchBuilderError
+from app.services.patch_exporter import SUPPORTED_PATCH_RESOURCE_TYPES
+from app.services.resource_store import list_resources
 
 from ._baseline import stage_patch5_baseline
-from ._context import JobContext, save_json
-from ._errors import MountPatchBuilderError
-from ._logging import _log
+from ._logging import log
+from ._paths import wow_dbc_dir
 
 _GAME_ASSET_EXTENSIONS = {".m2", ".blp", ".anim", ".skin", ".phys"}
 _NON_GAME_ASSET_EXTENSIONS = {".png", ".gif", ".jpg", ".jpeg", ".txt", ".md", ".ini"}
@@ -196,6 +201,7 @@ def build_mpq(
     client_state: ClientState | None = None,
     mode: BatchMode = "staging",
     manifest_extra: dict[str, Any] | None = None,
+    retired_auto: Mapping[str, Sequence[int]] | None = None,
 ) -> tuple[Path, dict[str, list[Path]], dict[str, Any]]:
     """构建批次 MPQ 并持久化 manifest.json。
 
@@ -211,20 +217,21 @@ def build_mpq(
             客户端已有的图标。
         mode: 批次身份——staging（调试构建）/ production（``--release``，唯一可
             publish 的来源）；写入 manifest，无 mode 的历史批次按 staging 对待。
-        manifest_extra: 追加进 manifest 的字段（发布构建用它记录自动退役行与
-            阵容收缩，publish 时据此执行行保全校验）。
+        manifest_extra: 追加进 manifest 的字段（发布构建用它记录阵容收缩等）。
+        retired_auto: ``--release`` 修剪掉的非阵容行 {表名: ID}；合并时按退役处理
+            （不并回），调用方同时把它写进 manifest 供 publish 行保全校验。
 
     Returns:
         (mpq_path, {job_id: [相对路径列表]}, 批次清单 dict)
     """
     timestamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
-    mpq_dir = _facade.MPQ_OUTPUT_DIR / timestamp
-    mpq_path = mpq_dir / _facade.MPQ_FILENAME
+    mpq_dir = patch_paths.mpq_dir() / timestamp
+    mpq_path = mpq_dir / patch_paths.MPQ_FILENAME
     staging = mpq_dir / "staging"
 
     manifest: dict[str, Any] = {
         "batch": timestamp,
-        "mpq": _facade.MPQ_FILENAME,
+        "mpq": patch_paths.MPQ_FILENAME,
         "mode": mode,
         "obfuscation": obfuscation,
         "generated_at": datetime.now(UTC).isoformat(),
@@ -246,31 +253,29 @@ def build_mpq(
     dbc_staging.mkdir(parents=True, exist_ok=True)
     # Vehicle.dbc 不属必需集：仅当批次内存在载具坐骑（或自建载具记录的计划）时才打包，
     # 避免每个 MPQ 无条件携带 412 条官方载具记录。
-    dbc_files = list(_facade.REQUIRED_DBC_FILES)
+    dbc_files = list(REQUIRED_DBC_FILES)
     plan_dbc_names = {plan_file.dbc_file for ctx in contexts for plan_file in ctx.dbc_plan.plans}
     any_vehicle = any(getattr(ctx.resource, "vehicle", None) is not None for ctx in contexts)
     # 复用官方 312/315 的载具坐骑不生成 Vehicle.dbc 计划，但仍需整套发送：
     # 客户端的 Vehicle.dbc 来自历史补丁（内容是现代提取版，312 行引用 BFA 座位
     # 2764/2765），而 VehicleSeat 等表若仍用客户端官方版就找不到这些行 →
     # 挂件上车即除零崩溃（2026-11-24 雷龙事故）。四张载具表必须同源配套。
-    if "Vehicle.dbc" in plan_dbc_names or any_vehicle:
-        for family in (
-            "Vehicle.dbc",
-            "VehicleSeat.dbc",
-            "VehicleUIIndicator.dbc",
-            "VehicleUIIndSeat.dbc",
-        ):
+    if VEHICLE.name in plan_dbc_names or any_vehicle:
+        for family in VEHICLE_DBC_FAMILY:
             if family not in dbc_files:
                 dbc_files.append(family)
     dbc_merge_results: list[dict[str, Any]] = []
+    retired = RetiredRows.load(auto=retired_auto)
     for dbc_name in dbc_files:
-        src = _facade.WOW_DBC_DIR / dbc_name
+        src = wow_dbc_dir() / dbc_name
         if not src.exists():
             continue
         # MPQ 的 DBC 是整文件覆盖：我们发布的表必须是客户端生效表的超集，
         # 否则补丁会把客户端已有的行删掉（2026-11-29 远征补给包图标消失即此因）。
         try:
-            merged = merge_client_table(dbc_name, src, dbc_staging / dbc_name, state)
+            merged = merge_client_table(
+                dbc_name, src, dbc_staging / dbc_name, state, retired=retired
+            )
         except DbcMergeError as exc:
             raise MountPatchBuilderError(f"DBC 合并失败：{exc}") from exc
         dbc_merge_results.append(merged.to_dict())
@@ -288,9 +293,6 @@ def build_mpq(
     }
 
     if resources is None:
-        from app.services.patch_exporter import SUPPORTED_PATCH_RESOURCE_TYPES
-        from app.services.resource_store import list_resources
-
         resources = [
             resource
             for resource_type in SUPPORTED_PATCH_RESOURCE_TYPES
@@ -333,7 +335,7 @@ def build_mpq(
     # 落到 stdout 会污染 `--json` 的机读输出。
     subprocess.run(
         [
-            str(_facade.MPQCLI),
+            str(patch_paths.mpqcli_path()),
             "create",
             str(staging),
             "--output",
@@ -347,7 +349,7 @@ def build_mpq(
     shutil.rmtree(staging, ignore_errors=True)
 
     if obfuscation == "basic":
-        _log("混淆 MPQ（剥除 (listfile)/(attributes)）...")
+        log("混淆 MPQ（剥除 (listfile)/(attributes)）...")
         try:
             obfuscate_mpq_file(mpq_path)
         except MpqObfuscationError as exc:
@@ -361,7 +363,7 @@ def build_mpq(
     mount_names = ", ".join(ctx.resource.official_db.name or ctx.job_id for ctx in contexts)
     sql_section = "\n".join(f"SQL: {f}" for f in sql_files) or "SQL: (无新增)"
     readme.write_text(
-        f"Patch: {_facade.MPQ_FILENAME}\n"
+        f"Patch: {patch_paths.MPQ_FILENAME}\n"
         f"Generated: {datetime.now(UTC).isoformat()}\n"
         f"Mode: {mode}\n"
         f"Baseline: patch-zhCN-5.mpq（全量内容基线，本补丁已含其全部内容）\n"

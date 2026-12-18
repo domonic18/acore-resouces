@@ -10,6 +10,7 @@ import pytest
 
 from app.core.config import settings
 from app.services import patch_publisher
+from app.services.dbc_merge import RetiredRows
 from app.services.patch_publisher import (
     PatchPublisherError,
     check_client_preservation,
@@ -26,14 +27,9 @@ def pub_dirs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Path]
     superseded_dir = tmp_path / "dist-superseded"
     mpq_dir.mkdir()
     dist_dir.mkdir()
-    monkeypatch.setattr(patch_publisher, "MPQ_DIR", mpq_dir)
-    monkeypatch.setattr(patch_publisher, "DIST_DIR", dist_dir)
-    monkeypatch.setattr(patch_publisher, "DIST_SUPERSEDED_DIR", superseded_dir)
-    # BASELINE_DIR 是 import 时按真实 project_root 算出的常量，patch
-    # settings 不影响它；不显式 patch 的话发布测试会把假快照写进真实
-    # workspace/baseline（2026-12-01 实际发生过）。
-    monkeypatch.setattr(patch_publisher, "BASELINE_DIR", dist_dir.parent / "baseline")
     monkeypatch.setattr(settings, "project_root", tmp_path)
+    monkeypatch.setattr(settings, "workspace_dir", tmp_path)
+    monkeypatch.setattr(settings, "mpq_output_dir", mpq_dir)
     # 行保全校验需要真实客户端与真实 MPQ，单独由 TestClientPreservation 覆盖；
     # 这里只测发布机制本身。
     monkeypatch.setattr(patch_publisher, "check_client_preservation", lambda *a, **k: [])
@@ -562,7 +558,7 @@ class TestClientPreservation:
         )
         monkeypatch.setattr(
             "app.services.dbc_merge.verify_mpq_preserves_client_rows",
-            lambda _mpq, _state, tables=None: [],
+            lambda _mpq, _state, tables=None, retired=None: [],
         )
         batch = _make_batch(pub_dirs["mpq"])
         assert check_client_preservation(batch) == []
@@ -577,7 +573,13 @@ class TestClientPreservation:
         )
         captured: dict[str, object] = {}
 
-        def fake_verify(_mpq: Path, _state: object, tables: list[str] | None = None) -> list[str]:
+        def fake_verify(
+            _mpq: Path,
+            _state: object,
+            tables: list[str] | None = None,
+            *,
+            retired: RetiredRows | None = None,
+        ) -> list[str]:
             captured["tables"] = tables
             return []
 
@@ -615,7 +617,9 @@ class TestClientPreservation:
         )
         monkeypatch.setattr(
             "app.services.dbc_merge.verify_mpq_preserves_client_rows",
-            lambda _mpq, _state, tables=None: ["Item.dbc 缺少客户端的 19 行（前 10 条：[90007]）"],
+            lambda _mpq, _state, tables=None, retired=None: [
+                "Item.dbc 缺少客户端的 19 行（前 10 条：[90007]）"
+            ],
         )
         batch = _make_batch(pub_dirs["mpq"])
         with pytest.raises(PatchPublisherError, match="丢失内容"):
@@ -629,28 +633,35 @@ class TestClientPreservation:
         )
         monkeypatch.setattr(
             "app.services.dbc_merge.verify_mpq_preserves_client_rows",
-            lambda _mpq, _state, tables=None: [],
+            lambda _mpq, _state, tables=None, retired=None: [],
         )
         batch = _make_batch(pub_dirs["mpq"])
         assert check_client_preservation(batch) == []
 
-    def test_manifest_retired_auto_scoped_to_check(
+    def test_manifest_retired_auto_passed_to_preservation_check(
         self, monkeypatch: pytest.MonkeyPatch, pub_dirs: dict[str, Path]
     ) -> None:
-        """manifest 的 retired_auto 只在行保全校验作用域内生效，退出后恢复。
+        """manifest 的 retired_auto 显式传给本次行保全校验。
 
         --release 修剪掉的非阵容行仍在客户端现行补丁里，不登记为退役就会把
-        刚剪掉的行误报成「补丁丢行」；作用域外不能残留，否则下一次校验失明。
+        刚剪掉的行误报成「补丁丢行」；退役集合随调用传参而非进程状态，别的
+        调用方（如不读 manifest 的校验）不会被它影响。
         """
-        from app.services import dbc_merge
-
+        monkeypatch.setattr(settings, "dbc_retired_file", pub_dirs["mpq"] / "no-retired.yaml")
         monkeypatch.setattr(
             "app.services.client_state.get_client_state", lambda: _FakeClientState()
         )
         seen: dict[str, frozenset[int]] = {}
 
-        def fake_verify(_mpq: Path, _state: object, tables: list[str] | None = None) -> list[str]:
-            seen["during"] = dbc_merge.retired_ids("Item.dbc")
+        def fake_verify(
+            _mpq: Path,
+            _state: object,
+            tables: list[str] | None = None,
+            *,
+            retired: RetiredRows | None = None,
+        ) -> list[str]:
+            assert retired is not None
+            seen["during"] = retired.for_table("Item.dbc")
             return []
 
         monkeypatch.setattr("app.services.dbc_merge.verify_mpq_preserves_client_rows", fake_verify)
@@ -659,12 +670,39 @@ class TestClientPreservation:
             json.dumps({"mode": "production", "retired_auto": {"Item.dbc": [91003, 91004]}}),
             encoding="utf-8",
         )
-        before = dbc_merge.retired_ids("Item.dbc")
 
         assert check_client_preservation(batch) == []
 
-        assert {91003, 91004} <= seen["during"]
-        assert dbc_merge.retired_ids("Item.dbc") == before
+        assert seen["during"] == {91003, 91004}
+
+    def test_without_retired_auto_the_check_gets_file_retired_only(
+        self, monkeypatch: pytest.MonkeyPatch, pub_dirs: dict[str, Path]
+    ) -> None:
+        monkeypatch.setattr(
+            "app.services.client_state.get_client_state", lambda: _FakeClientState()
+        )
+        monkeypatch.setattr(settings, "dbc_retired_file", pub_dirs["mpq"] / "no-retired.yaml")
+        seen: dict[str, RetiredRows] = {}
+
+        def fake_verify(
+            _mpq: Path,
+            _state: object,
+            tables: list[str] | None = None,
+            *,
+            retired: RetiredRows | None = None,
+        ) -> list[str]:
+            assert retired is not None
+            seen["during"] = retired
+            return []
+
+        monkeypatch.setattr("app.services.dbc_merge.verify_mpq_preserves_client_rows", fake_verify)
+        batch = _make_batch(pub_dirs["mpq"])
+        (batch / "manifest.json").write_text(json.dumps({"mode": "production"}), encoding="utf-8")
+
+        assert check_client_preservation(batch) == []
+
+        # manifest 没有 retired_auto → 只剩名单文件（本用例指向不存在的路径 = 空集）
+        assert seen["during"].for_table("Item.dbc") == frozenset()
 
 
 class TestBaselineSnapshot:
@@ -674,7 +712,6 @@ class TestBaselineSnapshot:
         self, monkeypatch: pytest.MonkeyPatch, pub_dirs: dict[str, Path]
     ) -> None:
         baseline_dir = pub_dirs["dist"].parent / "baseline"
-        monkeypatch.setattr(patch_publisher, "BASELINE_DIR", baseline_dir)
         batch = _make_batch(pub_dirs["mpq"])
 
         publish_batch(batch, pub_dirs["dist"], 6)
@@ -689,7 +726,6 @@ class TestBaselineSnapshot:
         # 快照写不进去只降级（校验退回 dist 现存批次），不阻断发布
         occupied = pub_dirs["dist"].parent / "baseline"
         occupied.write_text("occupied", encoding="utf-8")
-        monkeypatch.setattr(patch_publisher, "BASELINE_DIR", occupied)
         batch = _make_batch(pub_dirs["mpq"])
 
         mpq_target = publish_batch(batch, pub_dirs["dist"], 6)

@@ -17,26 +17,17 @@ from typing import Any
 
 from wow_dbc_tool import DBCFile
 
-import app.services.mount_patch_builder as _facade
 from app.core.config import settings
-from app.schemas.resource import Mount
+from app.schemas.resource import Resource
 from app.services.client_state import ClientState, dbc_ids, get_client_state
+from app.services.dbc_merge import sort_records_by_id
+from app.services.dbc_reader import load_dbc_record_ids
+from app.services.dbc_registry import PRUNE_MIN_IDS
+from app.services.patch_errors import MountPatchBuilderError
+from app.services.patch_exporter import build_dbc_plan
 
 from ._context import sanitize_model_folder
-from ._dbc import _sort_records_by_id, load_dbc_record_ids
-from ._errors import MountPatchBuilderError
-
-# 只有落在自定义段（ID ≥ 下界）的行才可能是我们的；下界以下全是官方行，永不修剪。
-# 官方最大 ID：CMD 4056 / CDI 32754 / Spell 79404 / Item 56806 / Vehicle 774 / VehicleSeat 7770。
-# 不在表内的 DBC（ItemExtendedCost 等共享表）永不修剪。
-PRUNE_MIN_IDS: dict[str, int] = {
-    "CreatureModelData.dbc": 104000,
-    "CreatureDisplayInfo.dbc": 140000,
-    "Spell.dbc": 80000,
-    "Item.dbc": 60000,
-    "Vehicle.dbc": 90000,
-    "VehicleSeat.dbc": 90000,
-}
+from ._paths import wow_dbc_dir as default_wow_dbc_dir
 
 _MODULE_DIR_RE = re.compile(r"^(\d{4})_(.+)$")
 _INIT_MARKER = ".release-split-initialized"
@@ -117,13 +108,11 @@ def publisher_table_ids(
     return result
 
 
-def _plan_ids_by_table(mounts: list[Mount]) -> dict[str, set[int]]:
-    """各可修剪表被这批坐骑的 DBC 计划声明的 ID。"""
-    from app.services.patch_exporter import build_dbc_plan
-
+def _plan_ids_by_table(resources: list[Resource]) -> dict[str, set[int]]:
+    """各可修剪表被这批资源的 DBC 计划声明的 ID。"""
     ids: dict[str, set[int]] = {}
-    for mount in mounts:
-        for plan_file in build_dbc_plan(mount).plans:
+    for resource in resources:
+        for plan_file in build_dbc_plan(resource).plans:
             if plan_file.dbc_file in PRUNE_MIN_IDS:
                 bucket = ids.setdefault(plan_file.dbc_file, set())
                 bucket.update(int(op.record_id) for op in plan_file.operations)
@@ -131,14 +120,14 @@ def _plan_ids_by_table(mounts: list[Mount]) -> dict[str, set[int]]:
 
 
 def compute_prune_plan(
-    lineup: list[Mount],
-    non_lineup: list[Mount],
+    lineup: list[Resource],
+    non_lineup: list[Resource],
     wow_dbc_dir: Path | None = None,
     *,
     publisher: Mapping[str, set[int]] | None = None,
 ) -> PrunePlan:
     """待删行(表) = 非阵容 YAML 声明的 id − 阵容 YAML 声明的 id − 官方段 − 发行方基线行。"""
-    wow_dbc_dir = Path(wow_dbc_dir or _facade.WOW_DBC_DIR)
+    wow_dbc_dir = Path(wow_dbc_dir or default_wow_dbc_dir())
     protected_by_table = _plan_ids_by_table(lineup)
     candidates = _plan_ids_by_table(non_lineup)
     plan = PrunePlan()
@@ -174,7 +163,7 @@ def apply_prune(
     Returns:
         {表: 删除行数}；dry_run 时为预期行数。
     """
-    wow_dbc_dir = Path(wow_dbc_dir or _facade.WOW_DBC_DIR)
+    wow_dbc_dir = Path(wow_dbc_dir or default_wow_dbc_dir())
     deleted: dict[str, int] = {}
     for name, table in plan.tables.items():
         if not table.delete_ids:
@@ -191,7 +180,7 @@ def apply_prune(
                 f"DBC 修剪 {name}：计划删除 {len(table.delete_ids)} 行，实际删除 {count} 行"
                 "（源表在计划后发生变化），已中止，未写出文件。"
             )
-        _sort_records_by_id(dbc)
+        sort_records_by_id(dbc)
         dbc.save(path)
         deleted[name] = count
     return deleted
@@ -233,14 +222,14 @@ def default_backups_root() -> Path:
 
 def plan_module_cleanup(
     mounts_dir: Path,
-    lineup: list[Mount],
-    all_mounts: list[Mount],
+    lineup: list[Resource],
+    all_resources: list[Resource],
     *,
     backups_root: Path | None = None,
 ) -> ModuleCleanupPlan:
     """模块 mounts/ 目录集合 == 阵容目录集合。
 
-    目录名 ``^(\\d{4})_``：id 0（调试分流等非坐骑目录）保留；无对应 YAML → 删；
+    目录名 ``^(\\d{4})_``：id 0（调试分流等非资源目录）保留；无对应 YAML → 删；
     非阵容 → 删；阵容但 slug 与当前 model_folder 不一致 → 删（旧目录里的同名
     SQL 文件会让 AC 更新器按 basename 重复应用，甚至 FATAL）。首跑移到备份目录
     而非直接删，之后直接删。
@@ -254,9 +243,9 @@ def plan_module_cleanup(
         first_run=first_run,
         backup_dir=root / f"{_BACKUP_PREFIX}{datetime.now():%Y%m%d}" if first_run else None,
     )
-    lineup_dirs = {f"{m.id:04d}_{sanitize_model_folder(m.model_folder)}" for m in lineup}
-    lineup_ids = {m.id for m in lineup}
-    known_ids = {m.id for m in all_mounts}
+    lineup_dirs = {f"{r.id:04d}_{sanitize_model_folder(r.model_folder)}" for r in lineup}
+    lineup_ids = {r.id for r in lineup}
+    known_ids = {r.id for r in all_resources}
     if not mounts_dir.is_dir():
         return plan
     for entry in sorted(mounts_dir.iterdir()):
@@ -266,12 +255,12 @@ def plan_module_cleanup(
         if match is None or int(match.group(1)) == 0:
             plan.keep_dirs.append(entry.name)
             continue
-        mount_id = int(match.group(1))
+        resource_id = int(match.group(1))
         if entry.name in lineup_dirs:
             plan.keep_dirs.append(entry.name)
-        elif mount_id in lineup_ids:
+        elif resource_id in lineup_ids:
             plan.delete_dirs[entry.name] = "stale_slug"
-        elif mount_id in known_ids:
+        elif resource_id in known_ids:
             plan.delete_dirs[entry.name] = "not_in_lineup"
         else:
             plan.delete_dirs[entry.name] = "no_yaml"

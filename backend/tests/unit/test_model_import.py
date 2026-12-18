@@ -47,12 +47,13 @@ def _write_m2_v264(
     textures: list[str] | None = None,
     external_anims: list[int] | None = None,
 ) -> None:
-    """写出最小可解析的 v264 M2；external_anims 列出 keyframes=0 的动画 ID。"""
+    """写出最小可解析的 v264 M2；external_anims 列出外置 .anim（flags=0）的动画 ID。"""
     name = b"model\x00"
     tex_blobs = [tex.encode() + b"\x00" for tex in textures or []]
     tex_entries = b"".join(struct.pack("<IIII", 0, 0, len(blob), 0) for blob in tex_blobs)
     anim_records = b"".join(
-        struct.pack("<IIfI", anim_id, 0, 0.0, 0) + b"\x00" * 48 for anim_id in external_anims or []
+        struct.pack("<HHIfI", anim_id, 0, 0, 0.0, 0) + b"\x00" * 48
+        for anim_id in external_anims or []
     )
 
     pos = 0x100

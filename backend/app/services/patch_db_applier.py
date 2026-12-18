@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import os
 import re
 import subprocess
 from dataclasses import dataclass, field
@@ -32,9 +33,8 @@ from pathlib import Path
 from typing import Any
 
 from app.core.config import settings
-from app.services.mount_patch_builder import CUSTOM_ITEM_MIN_ENTRY
-from app.services.mount_patch_builder._sql import _INSERT_RE, _split_sql_values
-from app.services.workspace_cleaner import JOB_ID_PATTERN
+from app.services.patch_store import is_job_id
+from app.services.sql_parsing import CUSTOM_ITEM_MIN_ENTRY, INSERT_RE, split_sql_values
 
 logger = logging.getLogger(__name__)
 
@@ -163,9 +163,36 @@ def load_db_credentials() -> tuple[str, str, str]:
     conn = _read_env_value(env_path, "AC_WORLD_DATABASE_INFO")
     parts = conn.split(";")
     if len(parts) < 5:
-        raise DbApplyError(f"AC_WORLD_DATABASE_INFO 格式不正确：{conn!r}")
+        # 错误文案不带原值：连接串含密码
+        raise DbApplyError(
+            "AC_WORLD_DATABASE_INFO 格式不正确（应为 host;port;user;password;database）"
+        )
     _host, _port, user, password, database = parts[:5]
     return user, password, database
+
+
+def _mysql_invocation(
+    user: str, password: str, database: str, *, feed_stdin: bool = False
+) -> tuple[list[str], dict[str, str]]:
+    """容器内 mysql 客户端的 (argv, env)。
+
+    密码经 ``-e MYSQL_PWD``（不带值）由 docker 从当前进程环境透传进容器——不进
+    argv：argv 对同机任何进程可见（ps），等于把密码写在进程列表里。
+    """
+    argv = [
+        "docker",
+        "exec",
+        *(["-i"] if feed_stdin else []),
+        "-e",
+        "MYSQL_PWD",
+        settings.acore_mysql_container,
+        "mysql",
+        "--default-character-set=utf8mb4",
+        "-u",
+        user,
+        database,
+    ]
+    return argv, {**os.environ, "MYSQL_PWD": password}
 
 
 def run_mysql(sql: str) -> str:
@@ -181,23 +208,10 @@ def run_mysql(sql: str) -> str:
         DbApplyError: 容器不存在或 SQL 执行失败。
     """
     user, password, database = load_db_credentials()
+    argv, env = _mysql_invocation(user, password, database)
     result = subprocess.run(
-        [
-            "docker",
-            "exec",
-            "-e",
-            f"MYSQL_PWD={password}",
-            settings.acore_mysql_container,
-            "mysql",
-            "--default-character-set=utf8mb4",
-            "-u",
-            user,
-            database,
-            "-N",
-            "-B",
-            "-e",
-            sql,
-        ],
+        [*argv, "-N", "-B", "-e", sql],
+        env=env,
         capture_output=True,
         text=True,
         check=False,
@@ -386,21 +400,11 @@ def run_mysql_file(path: Path) -> str:
         DbApplyError: 容器不存在或 SQL 执行失败。
     """
     user, password, database = load_db_credentials()
+    argv, env = _mysql_invocation(user, password, database, feed_stdin=True)
     with path.open("rb") as source:
         result = subprocess.run(
-            [
-                "docker",
-                "exec",
-                "-i",
-                "-e",
-                f"MYSQL_PWD={password}",
-                settings.acore_mysql_container,
-                "mysql",
-                "--default-character-set=utf8mb4",
-                "-u",
-                user,
-                database,
-            ],
+            argv,
+            env=env,
             stdin=source,
             capture_output=True,
             text=True,
@@ -424,7 +428,7 @@ def collect_job_sql_files(job_id: str) -> list[Path]:
     Raises:
         DbApplyError: 任务 ID 非法（同时防路径穿越）。
     """
-    if not JOB_ID_PATTERN.match(job_id):
+    if not is_job_id(job_id):
         raise DbApplyError(f"非法任务 ID：{job_id!r}（形如 mount_0001）")
     sql_dir = settings.patch_jobs_dir / job_id / "sql"
     if not sql_dir.is_dir():
@@ -435,14 +439,14 @@ def collect_job_sql_files(job_id: str) -> list[Path]:
 def _reused_official_items(path: Path) -> list[int]:
     """add 文件里 INSERT 的官方物品 entry（低于自定义段 = 复用的官方物品）。"""
     entries: set[int] = set()
-    for match in _INSERT_RE.finditer(path.read_text(encoding="utf-8")):
+    for match in INSERT_RE.finditer(path.read_text(encoding="utf-8")):
         if match.group("table") != "item_template":
             continue
         columns = [c.strip().strip("`") for c in match.group("columns").split(",")]
         if "entry" not in columns:
             continue
         index = columns.index("entry")
-        values = _split_sql_values(match.group("values"))
+        values = split_sql_values(match.group("values"))
         if index < len(values) and values[index].isdigit():
             entry = int(values[index])
             if entry < CUSTOM_ITEM_MIN_ENTRY:

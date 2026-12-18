@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import FileResponse
 
 from app.core.config import settings
 
@@ -18,6 +20,11 @@ _ALLOWED_ROOTS: dict[str, Path] = {
 }
 
 _DEFAULT_MAX_CHILDREN = 500
+
+# 管理员下载项目内产物（补丁任务 SQL / 报告 / manifest、MPQ 提取缓存、模块 SQL 等）
+# 时允许的顶层目录；凭据文件与 SQLite 库即使在允许目录内也不给。
+_ARTIFACT_ROOTS = ("workspace", "data", "sources", "docs")
+_ARTIFACT_DENIED_SUFFIXES = (".db", ".db-wal", ".db-shm", ".db-journal", ".sqlite", ".sqlite3")
 
 
 class _TreeNode:
@@ -174,3 +181,37 @@ def get_file_subtree(
         raise HTTPException(status_code=404, detail=f"路径不存在：{path}")
 
     return tree
+
+
+def _resolve_artifact_path(path: str) -> Path:
+    """校验项目根相对的产物路径是否在可下载范围内。
+
+    只做词法归一、不跟随软链接：模块 SQL 目录是指向 AzerothCore 仓库的软链接，
+    按真实路径校验会落到项目根之外。
+
+    Raises:
+        HTTPException: 路径越界（403）、不在允许的顶层目录（403）、凭据或
+            数据库文件（403）。
+    """
+    root = settings.project_root
+    target = Path(os.path.normpath(root / path))
+    try:
+        relative = target.relative_to(root)
+    except ValueError as exc:
+        raise HTTPException(status_code=403, detail="非法路径") from exc
+    parts = relative.parts
+    if not parts or parts[0] not in _ARTIFACT_ROOTS:
+        raise HTTPException(status_code=403, detail="该路径不在可下载范围内")
+    name = target.name.lower()
+    if any(part.startswith(".env") for part in parts) or name.endswith(_ARTIFACT_DENIED_SUFFIXES):
+        raise HTTPException(status_code=403, detail="该文件不允许下载")
+    return target
+
+
+@router.get("/artifact/{path:path}")
+def download_artifact(path: str) -> FileResponse:
+    """下载项目内产物文件（仅管理员：中间件对 viewer 拒绝 /api/files 前缀）。"""
+    target = _resolve_artifact_path(path)
+    if not target.is_file():
+        raise HTTPException(status_code=404, detail=f"文件不存在：{path}")
+    return FileResponse(target)

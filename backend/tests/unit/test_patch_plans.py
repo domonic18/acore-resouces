@@ -15,10 +15,16 @@ from app.schemas.resource import AddedStatus, DebugStatus, DropInfo, Mount
 from app.schemas.vehicle import VehicleAccessory, VehicleConfig
 from app.services import dbc_query
 from app.services import mount_patch_builder as mpb
-from app.services.patch_exporter import build_assets_json, build_dbc_plan, build_sql_plan
+from app.services.mount_patch_builder import _feature_checks, _sql, _validation
+from app.services.patch_exporter import (
+    LOOT_TABLE_BY_SOURCE,
+    build_assets_json,
+    build_dbc_plan,
+    build_sql_plan,
+)
 
-_real_cmd = mpb.WOW_DBC_DIR / "CreatureModelData.dbc"
-_real_vehicle = mpb.WOW_DBC_DIR / "Vehicle.dbc"
+_real_cmd = settings.wow_dbc_dir / "CreatureModelData.dbc"
+_real_vehicle = settings.wow_dbc_dir / "Vehicle.dbc"
 _requires_dbc_source = pytest.mark.skipif(
     not (_real_cmd.exists() and _real_vehicle.exists()),
     reason="缺少本地 wow-dbc DBC 源文件",
@@ -574,7 +580,8 @@ def _patch_spell_record(
     def _fake(dbc_path: Path, record_id: int | None) -> dict[str, Any] | None:
         return stubs.get((dbc_path.name, record_id or 0))
 
-    monkeypatch.setattr(mpb, "_record_by_id", _fake)
+    monkeypatch.setattr(_validation, "record_by_id", _fake)
+    monkeypatch.setattr(_feature_checks, "record_by_id", _fake)
 
 
 @_requires_dbc_source
@@ -930,6 +937,15 @@ def test_build_sql_plan_gameobject_drop_uses_gameobject_loot_table(sample_mount:
     assert record["MaxCount"] == 1
 
 
+def test_build_sql_plan_unregistered_drop_source_raises(sample_mount: Mount) -> None:
+    """掉落来源没登记进 LOOT_TABLE_BY_SOURCE 时报错，不再 else 兜底进 gameobject 表。"""
+    sample_mount.drop = DropInfo(entry=1853, rate=0.01).model_copy(update={"source": "npc"})
+    with pytest.raises(ValueError, match="npc"):
+        build_sql_plan(sample_mount)
+    # 导出器会产出的每张掉落表，SQL 生成都必须路由到 loot 文件
+    assert set(LOOT_TABLE_BY_SOURCE.values()) <= set(mpb.LOOT_TABLES)
+
+
 # ---------------------------------------------------------------------------
 # generate_sql：单 job 子目录写入
 # ---------------------------------------------------------------------------
@@ -968,9 +984,9 @@ def _patch_sql_dirs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Pa
     sql_link_dir = tmp_path / "sql" / "azerothcore-updates"
     sql_mounts_dir = sql_link_dir / "mounts"
     sql_link_dir.mkdir(parents=True, exist_ok=True)
-    monkeypatch.setattr(mpb, "SQL_LINK_DIR", sql_link_dir)
-    monkeypatch.setattr(mpb, "SQL_MOUNTS_DIR", sql_mounts_dir)
-    monkeypatch.setattr(mpb, "ensure_sql_symlink", lambda: None)
+    monkeypatch.setattr(settings, "sql_updates_link_dir", sql_link_dir)
+    monkeypatch.setattr(settings, "sql_mounts_dir", sql_mounts_dir)
+    monkeypatch.setattr(_sql, "ensure_sql_symlink", lambda: None)
     monkeypatch.setattr(settings, "patch_jobs_dir", tmp_path / "patch-jobs")
     return sql_link_dir, sql_mounts_dir
 
@@ -1247,12 +1263,12 @@ def test_build_job_context_reads_latest_values(
     """资源变更后重新构建上下文，计划应反映最新值（无快照滞留）。"""
     job_dir = tmp_path / "patch-jobs" / "mount_0003"
     ctx1 = _make_job_context(job_dir, sample_mount, monkeypatch)
-    assert mpb._job_item_entry(ctx1) == 91000
+    assert mpb.job_item_entry(ctx1) == 91000
 
     sample_mount.db.item_template.entry = 91999
     monkeypatch.setattr("app.services.resource_store.load_resource", lambda t, i: sample_mount)
     ctx2 = mpb.build_job_context(job_dir)
-    assert mpb._job_item_entry(ctx2) == 91999
+    assert mpb.job_item_entry(ctx2) == 91999
 
 
 def test_build_job_context_missing_resource_raises(
@@ -1278,13 +1294,13 @@ def test_dry_run_dumps_plans(
     job_dir = tmp_path / "patch-jobs" / "mount_0003"
     ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
 
-    mpb._dump_plans([ctx])
+    mpb.dump_plans([ctx])
     plans_dir = job_dir / "plans"
     assert (plans_dir / "dbc-plan.yaml").exists()
     assert (plans_dir / "sql-plan.yaml").exists()
     assert (plans_dir / "assets.json").exists()
 
-    mpb._clear_plans([ctx])
+    mpb.clear_plans([ctx])
     assert not plans_dir.exists()
 
 
@@ -1300,8 +1316,8 @@ def test_apply_dbc_operations_force_rewrites_existing(
 
     dbc_dir = tmp_path / "dbc"
     dbc_dir.mkdir()
-    sh.copy2(mpb.WOW_DBC_DIR / "CreatureModelData.dbc", dbc_dir / "CreatureModelData.dbc")
-    monkeypatch.setattr(mpb, "WOW_DBC_DIR", dbc_dir)
+    sh.copy2(settings.wow_dbc_dir / "CreatureModelData.dbc", dbc_dir / "CreatureModelData.dbc")
+    monkeypatch.setattr(settings, "wow_dbc_dir", dbc_dir)
 
     fields: dict[str, Any] = {
         "ID": 499999,
@@ -1355,8 +1371,8 @@ def test_apply_dbc_operations_captures_audit_records(
 
     dbc_dir = tmp_path / "dbc"
     dbc_dir.mkdir()
-    sh.copy2(mpb.WOW_DBC_DIR / "CreatureModelData.dbc", dbc_dir / "CreatureModelData.dbc")
-    monkeypatch.setattr(mpb, "WOW_DBC_DIR", dbc_dir)
+    sh.copy2(settings.wow_dbc_dir / "CreatureModelData.dbc", dbc_dir / "CreatureModelData.dbc")
+    monkeypatch.setattr(settings, "wow_dbc_dir", dbc_dir)
 
     fields: dict[str, Any] = {
         "ID": 499998,
@@ -1421,8 +1437,8 @@ def test_apply_dbc_operations_sorts_records_by_id(
 
     dbc_dir = tmp_path / "dbc"
     dbc_dir.mkdir()
-    sh.copy2(mpb.WOW_DBC_DIR / "CreatureModelData.dbc", dbc_dir / "CreatureModelData.dbc")
-    monkeypatch.setattr(mpb, "WOW_DBC_DIR", dbc_dir)
+    sh.copy2(settings.wow_dbc_dir / "CreatureModelData.dbc", dbc_dir / "CreatureModelData.dbc")
+    monkeypatch.setattr(settings, "wow_dbc_dir", dbc_dir)
 
     def _ops(record_id: int) -> dict[str, list[tuple[None, dict[str, Any]]]]:
         return {
@@ -1594,20 +1610,32 @@ def test_build_sql_plan_official_vehicle_injects_vehicle_id(sample_mount: Mount)
 
 def test_delete_where_clause_vehicle_tables() -> None:
     """vehicle 两表 DELETE 使用复合主键，避免重复 INSERT。"""
-    sc_clause = mpb._build_delete_where_clause(
+    sc_clause = mpb.build_delete_where_clause(
         "npc_spellclick_spells", {"npc_entry": 9140000, "spell_id": 46598}
     )
     assert sc_clause == "`npc_entry` = 9140000 AND `spell_id` = 46598"
 
     # AC 主键为 (entry, seat_id)
-    acc_clause = mpb._build_delete_where_clause(
+    acc_clause = mpb.build_delete_where_clause(
         "vehicle_template_accessory",
         {"entry": 9140000, "accessory_entry": 30001, "seat_id": 0},
     )
     assert acc_clause == "`entry` = 9140000 AND `seat_id` = 0"
 
     # 键缺失时返回 None（不生成 DELETE）
-    assert mpb._build_delete_where_clause("npc_spellclick_spells", {"npc_entry": 1}) is None
+    assert mpb.build_delete_where_clause("npc_spellclick_spells", {"npc_entry": 1}) is None
+
+
+def test_delete_where_clause_unregistered_table_raises() -> None:
+    """未登记主键列的表直接报错，不再静默按 `ID` 删（漏 DELETE → 重放撞主键）。"""
+    assert (
+        mpb.build_delete_where_clause("creature_model_info", {"DisplayID": 123})
+        == "`DisplayID` = 123"
+    )
+    assert mpb.build_delete_where_clause("creature_template", {"entry": 5}) == "`entry` = 5"
+    assert mpb.build_delete_where_clause("item_template", {"entry": 5}) == "`entry` = 5"
+    with pytest.raises(mpb.MountPatchBuilderError, match="some_new_table"):
+        mpb.build_delete_where_clause("some_new_table", {"ID": 1, "Foo": 2})
 
 
 def test_generate_sql_writes_vehicle_tables(

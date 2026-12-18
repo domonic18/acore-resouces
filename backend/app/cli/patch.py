@@ -5,7 +5,6 @@ from __future__ import annotations
 import contextlib
 import dataclasses
 import json
-import re
 import sys
 from collections.abc import Iterator
 from typing import Any
@@ -24,7 +23,8 @@ from app.cli.patch_views import (
     print_release_result,
 )
 from app.schemas.patch import PatchJobStatus
-from app.schemas.resource import Mount
+from app.schemas.resource import Resource
+from app.services import patch_paths
 from app.services.build_runner import BuildAlreadyRunningError
 from app.services.mount_patch_builder import (
     DBCConflictError,
@@ -362,7 +362,7 @@ def audit_patch(
 ) -> None:
     """查看字段级审计报告（DBC before→after / SQL / MPQ 清单）。"""
     try:
-        if re.fullmatch(r"\d{8}_\d{6}", key):
+        if patch_paths.is_batch_name(key):
             report: dict[str, Any] = load_audit_by_batch(key)
             console.print(
                 f"[bold]批次审计 · {escape(key)} · {len(report.get('job_ids', []))} 个任务[/bold]\n"
@@ -502,15 +502,15 @@ def lineup_cmd(
     print_lineup(snapshot, show_excluded=show_excluded)
 
 
-def _lineup_row(mount: Mount) -> dict[str, Any]:
+def _lineup_row(resource: Resource) -> dict[str, Any]:
     return {
-        "job_id": lineup_job_id(mount),
-        "id": mount.id,
-        "name": mount.official_db.name or mount.model_folder,
-        "stage": mount.stage,
-        "stage_label": mount.stage_label,
-        "debug_status": str(mount.debug_status),
-        "added_status": str(mount.added_status),
+        "job_id": lineup_job_id(resource),
+        "id": resource.id,
+        "name": resource.official_db.name or resource.model_folder,
+        "stage": resource.stage,
+        "stage_label": resource.stage_label,
+        "debug_status": str(resource.debug_status),
+        "added_status": str(resource.added_status),
     }
 
 

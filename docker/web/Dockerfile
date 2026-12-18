@@ -60,6 +60,7 @@ WORKDIR /app
 # 复制后端项目文件与本地路径依赖
 COPY backend/pyproject.toml backend/uv.lock ./
 COPY tools/wow-dbc-tool /tools/wow-dbc-tool
+COPY tools/m2conv /tools/m2conv
 
 # 创建虚拟环境并安装依赖
 RUN uv venv --python 3.11 .venv
@@ -84,6 +85,9 @@ COPY tools/wow-dbc-tool/pyproject.toml /tools/wow-dbc-tool/
 COPY tools/wow-dbc-tool/src /tools/wow-dbc-tool/src
 COPY tools/wow-dbc-tool/schemas /tools/wow-dbc-tool/schemas
 
+# 复制 m2conv（editable 安装回链项目根，M2 布局常量的单一来源）
+COPY tools/m2conv /tools/m2conv
+
 # 复制后端代码
 COPY backend/app ./app
 
@@ -92,6 +96,11 @@ COPY --from=frontend-builder /app/dist ./app/static
 
 # 创建运行时目录
 RUN mkdir -p /app/workspace/data /app/workspace/logs /app/workspace/assets /app/workspace/patch-jobs
+
+# 项目根必须显式指定：包在 /app/app/core，按文件位置推导会得到 /。
+# 部署 compose 把宿主 data/、sources/、workspace/ 挂到根下，故根即 /；
+# 若调整挂载点（如 /app/data），这里与 compose.yml 必须同步改。
+ENV PROJECT_ROOT=/
 
 EXPOSE 8000
 

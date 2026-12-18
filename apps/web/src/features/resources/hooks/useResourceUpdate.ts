@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { updateResource } from "@/shared/resources";
+import { resourceVehicle } from "@/shared/resource-types";
 import { buildForm, type FormState } from "./useResourceForm";
 import { normalizeInt, normalizeFloat } from "../lib/detail-helpers";
 import type { Resource, ResourceUpdate, VehicleConfig } from "@/shared/types";
@@ -77,7 +78,7 @@ export function useResourceUpdate(resourceType: string, resourceId: number) {
     if (form.notes !== baseline.notes) update.notes = form.notes || null;
 
     // 载具配置：vehicle_id = 0 的草稿（未分配 ID）不写入，由 VehicleSection 提示
-    if (JSON.stringify(vehicle) !== JSON.stringify(resource.vehicle ?? null)) {
+    if (JSON.stringify(vehicle) !== JSON.stringify(resourceVehicle(resource))) {
       if (vehicle === null || vehicle.vehicle_id > 0) {
         update.vehicle = vehicle;
       }

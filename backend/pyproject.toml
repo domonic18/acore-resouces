@@ -33,6 +33,7 @@ dependencies = [
     "playwright>=1.61.0",
     "httpx>=0.28.1",
     "wow-dbc-tool",
+    "m2conv",
     "cryptography>=50.0.1",
     "pyjwt>=2.15.1",
     "bcrypt>=5.0.0",
@@ -58,6 +59,7 @@ ignore = ["E501"]
 
 [tool.mypy]
 python_version = "3.11"
+mypy_path = "../tools"
 warn_return_any = true
 warn_unused_configs = true
 disallow_untyped_defs = true
@@ -95,6 +97,7 @@ include = ["app*"]
 
 [tool.uv.sources]
 wow-dbc-tool = { path = "../tools/wow-dbc-tool", editable = true }
+m2conv = { path = "../tools/m2conv", editable = true }
 
 [dependency-groups]
 dev = [

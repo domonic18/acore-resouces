@@ -22,6 +22,7 @@ import { SortHeader } from "@/components/table/SortHeader";
 import { formatDateTime } from "@/shared/format";
 import { ItemCell } from "./ItemCell";
 import { formatDrop } from "../lib/resource-list";
+import { resourceFeatures, resourceTier } from "@/shared/resource-types";
 import { getMissingRequiredFields } from "../requiredFields";
 import type { ResourceColumnKey } from "../lib/tableColumns";
 import type { PatchJob, Resource } from "@/shared/types";
@@ -91,7 +92,7 @@ interface ResourceTableProps {
 }
 
 function SpecialFeatureBadges({ resource }: { resource: Resource }) {
-  const features = resource.special_features ?? [];
+  const features = resourceFeatures(resource);
   if (features.length === 0) return <span className="text-text-secondary">—</span>;
   const visible = features.slice(0, 2);
   const rest = features.length - visible.length;
@@ -199,7 +200,7 @@ export function ResourceTable({
     {
       key: "tier",
       header: sortHeader("星级/稀有度", "tier"),
-      cell: (resource) => resource.star_rating || resource.rarity || "—",
+      cell: (resource) => resourceTier(resource) || "—",
     },
     {
       key: "drop",

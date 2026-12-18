@@ -16,7 +16,6 @@ from . import layout as L
 from .graft_writer import Appender
 from .layout import NONE
 
-FLAG_EXTERNAL = 0x130
 QUAT_SIZE = 8
 
 # (id, variation, length_ms, external)
@@ -32,10 +31,8 @@ def sequence_table(raw: bytes) -> list[SequenceRow]:
     n, o = L.arr(raw, L.Header.ANIMATIONS)
     table: list[SequenceRow] = []
     for i in range(n):
-        sid, var = struct.unpack_from("<HH", raw, o + L.STRIDE_ANIM * i)
-        length = struct.unpack_from("<I", raw, o + L.STRIDE_ANIM * i + 4)[0]
-        flags = struct.unpack_from("<I", raw, o + L.STRIDE_ANIM * i + 0xC)[0]
-        table.append((sid, var, length, flags & FLAG_EXTERNAL == 0))
+        sid, var, length, _, flags = L.sequence_record(raw, o + L.STRIDE_ANIM * i)
+        table.append((sid, var, length, L.is_external_sequence(flags)))
     return table
 
 
@@ -153,7 +150,7 @@ def build_rotation_track(
 
 def sequence_len(raw: bytes, seq_idx: int) -> int:
     n, o = L.arr(raw, L.Header.ANIMATIONS)
-    return struct.unpack_from("<I", raw, o + L.STRIDE_ANIM * seq_idx + 4)[0]
+    return L.u32(raw, o + L.STRIDE_ANIM * seq_idx + L.ANIM_LENGTH)
 
 
 def apply_bone_animation(

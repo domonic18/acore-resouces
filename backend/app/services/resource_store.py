@@ -14,10 +14,10 @@ from app.schemas.resource import Resource
 from app.services.resource_repository import (
     RESOURCE_TYPE_MAP,
     TYPE_TO_DIR,
-    _file_timestamps,
-    _load_yaml,
+    file_timestamps,
     iter_entries,
     list_resources_cached,
+    load_yaml,
 )
 
 
@@ -63,8 +63,8 @@ def load_resource(resource_type: str, resource_id: int) -> Resource | None:
     plural = TYPE_TO_DIR.get(resource_type, resource_type + "s")
     dir_path = settings.resources_dir / plural
     for path in dir_path.glob(f"{resource_id:04d}-*.yaml"):
-        data = _load_yaml(path)
-        data["created_at"], data["updated_at"] = _file_timestamps(path)
+        data = load_yaml(path)
+        data["created_at"], data["updated_at"] = file_timestamps(path)
         _, schema_cls = RESOURCE_TYPE_MAP.get(plural, (None, None))
         if schema_cls:
             return cast(Resource, schema_cls(**data))
@@ -240,7 +240,7 @@ def sync_all_to_sqlite() -> None:
             db.query(model_cls).delete()
             dir_path = settings.resources_dir / plural
             for path in sorted(dir_path.glob("*.yaml")):
-                data = _load_yaml(path)
+                data = load_yaml(path)
                 obj = schema_cls(**data)
                 data_dump = obj.model_dump(exclude_none=False, mode="json")
                 data_dump.pop("resource_type", None)

@@ -1,5 +1,13 @@
 import { API_BASE, apiFetch, apiGetJson } from "@/shared/api";
 import { getAccessToken } from "@/shared/token";
+import {
+  ALL_RESOURCE_TYPES,
+  type ResourceTypeFilter,
+} from "@/shared/resource-types";
+import {
+  paginatedResourcesSchema,
+  resourceSchema,
+} from "@/shared/resource-schema";
 import type {
   AddedStatus,
   DebugStatus,
@@ -44,14 +52,20 @@ export function listResources(
   if (params.page_size) query.set("page_size", String(params.page_size));
   if (params.sort_by) query.set("sort_by", params.sort_by);
   if (params.sort_order) query.set("sort_order", params.sort_order);
-  return apiGetJson(`/api/resources/${resourceType}?${query.toString()}`);
+  return apiGetJson<PaginatedResources>(
+    `/api/resources/${resourceType}?${query.toString()}`,
+    paginatedResourcesSchema,
+  );
 }
 
 export function getResource(
   resourceType: string,
   id: number,
 ): Promise<Resource> {
-  return apiGetJson(`/api/resources/${resourceType}/${id}`);
+  return apiGetJson<Resource>(
+    `/api/resources/${resourceType}/${id}`,
+    resourceSchema,
+  );
 }
 
 export function getResourceAssets(
@@ -120,11 +134,10 @@ export function getResourceCount(resourceType: string): Promise<number> {
 }
 
 export async function fetchAllResources(
-  resourceType: "all" | "mount" | "pet" | "npc",
+  resourceType: ResourceTypeFilter,
   opts?: { addedOnly?: boolean },
 ): Promise<Resource[]> {
-  const types =
-    resourceType === "all" ? ["mount", "pet", "npc"] : [resourceType];
+  const types = resourceType === "all" ? ALL_RESOURCE_TYPES : [resourceType];
   const all: Resource[] = [];
   await Promise.all(
     types.map(async (type) => {

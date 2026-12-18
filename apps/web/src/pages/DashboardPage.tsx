@@ -20,6 +20,7 @@ import { useResourceStats } from "@/features/resources/hooks/useResourceStats";
 import { useRecentResources } from "@/features/resources/hooks/useRecentResources";
 import { useResourceListData } from "@/features/resources/hooks/useResourceListData";
 import { computeMountStats } from "@/features/resources/lib/dashboard-stats";
+import { resourceCategory, resourceTier } from "@/shared/resource-types";
 
 export function DashboardPage() {
   const navigate = useNavigate();
@@ -204,7 +205,9 @@ export function DashboardPage() {
                     <td>
                       <ResourceTypeBadge resource={resource} />
                     </td>
-                    <td>{resource.mount_type || resource.rarity || "—"}</td>
+                    <td>
+                      {resourceCategory(resource) || resourceTier(resource) || "—"}
+                    </td>
                     <td>
                       <ResourceStatusBadge resource={resource} verbose />
                     </td>

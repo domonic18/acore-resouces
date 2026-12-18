@@ -7,7 +7,7 @@ import pytest
 from app.services import dbc_query
 
 _requires_dbc = pytest.mark.skipif(
-    not dbc_query.ITEM_DISPLAY_INFO_PATH.exists(),
+    not dbc_query.item_display_info_path().exists(),
     reason="本地 ItemDisplayInfo.dbc 不存在",
 )
 
@@ -95,7 +95,7 @@ def test_search_pagination_total_stable() -> None:
 
 
 _requires_spell_icon = pytest.mark.skipif(
-    not dbc_query.SPELL_ICON_PATH.exists(),
+    not dbc_query.spell_icon_path().exists(),
     reason="本地 SpellIcon.dbc 不存在",
 )
 

@@ -6,8 +6,11 @@ autouse：默认旁路 app.main 的 AuthMiddleware——集成测试不带令牌
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
+from app.core.config import settings
 from app.core.security import AuthMiddleware
 
 
@@ -21,3 +24,32 @@ def _disable_auth_middleware():
     yield
     app.user_middleware = original
     app.middleware_stack = app.build_middleware_stack()
+
+
+@pytest.fixture
+def workspace_dirs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
+    """补丁工作区目录整体指向临时目录，展示路径相对 tmp_path。
+
+    服务层经 ``app.services.patch_paths`` 在调用时读 ``settings``，所以这里
+    打在共享的 settings 对象上（不要给模块换一份新的 Settings）。
+    ``project_root`` 一并指向 tmp_path：``project_rel`` 产出的相对路径与
+    批次目录名拼接后就是断言里的 ``mpq/{批次}`` 形态。依赖真实 mpqcli
+    二进制的测试不要用它（mpqcli 路径由 project_root 派生）。
+    """
+    dirs = {
+        "root": tmp_path,
+        "patch_jobs": tmp_path / "patch-jobs",
+        "mpq": tmp_path / "mpq",
+        "reports": tmp_path / "reports",
+        "dist": tmp_path / "dist",
+        "superseded": tmp_path / "dist-superseded",
+        "baseline": tmp_path / "baseline",
+    }
+    for d in dirs.values():
+        d.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(settings, "project_root", tmp_path)
+    monkeypatch.setattr(settings, "workspace_dir", tmp_path)
+    monkeypatch.setattr(settings, "patch_jobs_dir", dirs["patch_jobs"])
+    monkeypatch.setattr(settings, "mpq_output_dir", dirs["mpq"])
+    monkeypatch.setattr(settings, "reports_dir", dirs["reports"])
+    return dirs

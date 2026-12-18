@@ -1,9 +1,11 @@
-"""auth_service 单元测试：bootstrap、登录、委托验证与本地账号 CRUD（临时 SQLite）。"""
+"""auth_service 单元测试：bootstrap、登录、委托验证、本地账号 CRUD、令牌吊销（临时 SQLite）。"""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 
+import jwt
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
@@ -13,6 +15,7 @@ from app.core.security import AuthError
 from app.models.local_user import LocalUser
 from app.services import auth_service
 from app.services.auth_service import AccountNotFoundError, AuthServiceError
+from app.services.login_throttle import DEFAULT_MAX_FAILURES, LoginThrottle, LoginThrottledError
 
 JWT_SECRET = "unit-test-secret-0123456789abcdef-32bytes!"
 DELEGATION_KEY = "delegation-key-0123456789abcdef"
@@ -26,6 +29,14 @@ def db(tmp_path: Path) -> Session:
     session = sessionmaker(bind=engine)()
     yield session
     session.close()
+
+
+@pytest.fixture(autouse=True)
+def fresh_throttle(monkeypatch: pytest.MonkeyPatch) -> LoginThrottle:
+    """每个用例独立的限流器：进程级单例会跨用例串计数。"""
+    throttle = LoginThrottle()
+    monkeypatch.setattr(auth_service, "login_throttle", throttle)
+    return throttle
 
 
 @pytest.fixture
@@ -108,6 +119,114 @@ def test_login_requires_jwt_secret(
     auth_service.ensure_bootstrapped(db)
     with pytest.raises(AuthError, match="AUTH_JWT_SECRET"):
         auth_service.login(db, "admin", "bootstrap-pass-123")
+
+
+def test_login_token_carries_expiry_and_version(db: Session, configured: None) -> None:
+    """签发的 JWT 带 exp（按配置小时数）与 ver（账号 token_version）。"""
+    token, user = auth_service.login(db, "admin", "bootstrap-pass-123")
+    payload = jwt.decode(token, JWT_SECRET, algorithms=["HS256"])
+    assert payload["exp"] - payload["iat"] == settings.auth_jwt_expire_hours * 3600
+    assert payload["ver"] == 0 and user.token_version == 0
+
+
+# ---------- 登录限流 ----------
+
+
+def test_login_throttles_after_repeated_failures(
+    db: Session, configured: None, fresh_throttle: LoginThrottle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """同一用户名连续失败达上限后抛 LoginThrottledError；其他用户名不受影响。"""
+    monkeypatch.setattr(auth_service, "_verify_password", lambda password, hashed: False)
+    auth_service.ensure_bootstrapped(db)
+    for _ in range(DEFAULT_MAX_FAILURES):
+        with pytest.raises(AuthServiceError, match="账号或密码错误"):
+            auth_service.login(db, "admin", "wrong-pass")
+    with pytest.raises(LoginThrottledError) as exc_info:
+        auth_service.login(db, "admin", "wrong-pass")
+    assert exc_info.value.retry_after >= 1
+    with pytest.raises(AuthServiceError, match="账号或密码错误"):
+        auth_service.login(db, "ghost", "whatever")
+
+
+def test_login_success_resets_throttle(
+    db: Session, configured: None, fresh_throttle: LoginThrottle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """登录成功清零失败计数，不会因历史失败累积被锁。"""
+    monkeypatch.setattr(auth_service, "_verify_password", lambda password, hashed: True)
+    auth_service.ensure_bootstrapped(db)
+    for _ in range(DEFAULT_MAX_FAILURES - 1):
+        fresh_throttle.record_failure("admin")
+    auth_service.login(db, "admin", "bootstrap-pass-123")
+    fresh_throttle.check("admin")
+
+
+def test_unknown_user_login_verifies_dummy_hash(
+    db: Session, configured: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """用户名不存在时同样走一次 bcrypt（抹平响应耗时），错误文案与密码错误一致。"""
+    calls: list[str] = []
+    original = auth_service._verify_password
+
+    def spy(password: str, password_hash: str) -> bool:
+        calls.append(password_hash)
+        return original(password, password_hash)
+
+    monkeypatch.setattr(auth_service, "_verify_password", spy)
+    auth_service.ensure_bootstrapped(db)
+    with pytest.raises(AuthServiceError, match="账号或密码错误"):
+        auth_service.login(db, "ghost", "password-123")
+    assert calls == [auth_service._DUMMY_HASH]
+    with pytest.raises(AuthServiceError, match="账号或密码错误"):
+        auth_service.login(db, "admin", "wrong-pass")
+    assert calls[1] != auth_service._DUMMY_HASH
+
+
+# ---------- 令牌吊销（token_version） ----------
+
+
+def _token_version(db: Session, account_id: int) -> int:
+    return db.get(LocalUser, account_id).token_version
+
+
+def test_logout_revokes_all_tokens(db: Session, configured: None) -> None:
+    account = auth_service.create_user(db, "trader", "password-123", "viewer")
+    auth_service.logout(db, account.account_id)
+    assert _token_version(db, account.account_id) == 1
+    auth_service.logout(db, account.account_id)
+    assert _token_version(db, account.account_id) == 2
+    with pytest.raises(AccountNotFoundError):
+        auth_service.logout(db, 999)
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        lambda db, account_id: auth_service.set_role(
+            db, account_id, "admin", acting_username="system"
+        ),
+        lambda db, account_id: auth_service.set_permissions(db, account_id, ["mount"]),
+        lambda db, account_id: auth_service.reset_password(db, account_id, "new-pass-456"),
+        lambda db, account_id: auth_service.change_own_password(
+            db, account_id, "password-123", "new-pass-456"
+        ),
+    ],
+    ids=["set_role", "set_permissions", "reset_password", "change_own_password"],
+)
+def test_account_mutations_revoke_tokens(
+    db: Session, configured: None, mutate: Callable[[Session, int], object]
+) -> None:
+    """改角色/改权限/重置密码/本人改密都递增 token_version，旧令牌立即失效。"""
+    account = auth_service.create_user(db, "trader", "password-123", "viewer")
+    mutate(db, account.account_id)
+    assert _token_version(db, account.account_id) == 1
+
+
+def test_failed_own_password_change_keeps_version(db: Session, configured: None) -> None:
+    """旧密码错误时改密失败，不吊销现有会话。"""
+    account = auth_service.create_user(db, "trader", "password-123", "viewer")
+    with pytest.raises(AuthServiceError, match="旧密码错误"):
+        auth_service.change_own_password(db, account.account_id, "bad-old", "new-pass-456")
+    assert _token_version(db, account.account_id) == 0
 
 
 # ---------- verify_credentials（分发站委托） ----------
@@ -262,7 +381,8 @@ def test_set_permissions_dedup_sort_and_validate(db: Session, configured: None) 
 
 
 def test_legacy_table_migration_defaults_viewer_perms(tmp_path: Path) -> None:
-    """存量库（无 permissions 列）经 _ensure_local_table ALTER 后，viewer 默认获得 dist 权限。"""
+    """存量库（无 permissions / token_version 列）经 _ensure_local_table ALTER 后：
+    viewer 默认获得 dist 权限；token_version 缺省 0，与已签发的旧令牌（无 ver → 0）一致。"""
     import sqlalchemy
 
     engine = create_engine(f"sqlite:///{tmp_path / 'legacy.db'}")
@@ -292,7 +412,9 @@ def test_legacy_table_migration_defaults_viewer_perms(tmp_path: Path) -> None:
     session = sessionmaker(bind=engine)()
     try:
         auth_service._ensure_local_table(session)
+        auth_service._ensure_local_table(session)  # 幂等：第二次不重复 ALTER
         account = auth_service.list_users(session)[0]
         assert account.permissions == ["dist"]
+        assert session.query(LocalUser).one().token_version == 0
     finally:
         session.close()

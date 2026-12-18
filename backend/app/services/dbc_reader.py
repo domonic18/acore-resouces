@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 import struct
@@ -27,7 +28,34 @@ from app.services.path_display import display_path
 
 logger = logging.getLogger(__name__)
 
-WOW_DBC_DIR = settings.project_root / "data" / "wow-dbc" / "src" / "dbc"
+
+def register_wow_dbc_schemas() -> None:
+    """从项目本地 tools/wow-dbc-tool/schemas/ 加载 DBC 字段定义。
+
+    wow-dbc-tool 作为 uv 路径依赖安装时，可能无法自动定位 schema 目录，
+    因此手动注册项目内的 schema 文件。
+    """
+    schemas_dir = settings.project_root / "tools" / "wow-dbc-tool" / "schemas"
+    if not schemas_dir.exists():
+        return
+    for schema_path in schemas_dir.glob("*.schema.json"):
+        try:
+            SchemaRegistry.load_from_file(schema_path)
+        except (json.JSONDecodeError, OSError):
+            continue
+
+
+register_wow_dbc_schemas()
+
+
+def load_dbc_record_ids(dbc_path: Path) -> set[int]:
+    """加载 DBC 文件中全部记录的 ID 集合；文件不存在时返回空集。"""
+    if not dbc_path.exists():
+        return set()
+    dbc = DBCFile(dbc_path)
+    dbc.load()
+    return {int(record.get("ID")) for record in dbc.records if record.get("ID")}
+
 
 FILE_NAME_RE = re.compile(r"^[A-Za-z0-9_]+\.dbc$")
 VALID_OPS = ("eq", "contains", "gt", "lt")
@@ -54,7 +82,7 @@ def _resolve_path(file: str, base_dir: Path | None = None) -> Path:
     """校验文件名并解析为 DBC 目录（或 base_dir）下的绝对路径。"""
     if not FILE_NAME_RE.fullmatch(file):
         raise DbcFileNotFoundError(f"非法 DBC 文件名：{file!r}")
-    path = (base_dir or WOW_DBC_DIR) / file
+    path = (base_dir or settings.wow_dbc_dir) / file
     if not path.is_file():
         raise DbcFileNotFoundError(f"DBC 文件不存在：{file}")
     return path
@@ -90,7 +118,7 @@ def list_dbc_files() -> dict[str, Any]:
     """
     registered = set(SchemaRegistry.list_all())
     items: list[dict[str, Any]] = []
-    for path in sorted(WOW_DBC_DIR.glob("*.dbc")):
+    for path in sorted(settings.wow_dbc_dir.glob("*.dbc")):
         stat = path.stat()
         header = _read_header(path)
         items.append(
@@ -103,12 +131,12 @@ def list_dbc_files() -> dict[str, Any]:
                 "header": header,
             }
         )
-    return {"total": len(items), "base_dir": display_path(WOW_DBC_DIR), "items": items}
+    return {"total": len(items), "base_dir": display_path(settings.wow_dbc_dir), "items": items}
 
 
 def _load(file: str, base_dir: Path | None = None) -> DBCFile:
     """按文件名加载 DBCFile，(file, root, mtime_ns, size) 为键做 LRU 缓存。"""
-    root = str(base_dir or WOW_DBC_DIR)
+    root = str(base_dir or settings.wow_dbc_dir)
     path = _resolve_path(file, base_dir)
     stat = path.stat()
     stat_key = (stat.st_mtime_ns, stat.st_size)

@@ -29,28 +29,22 @@ MPQ 工具枚举出补丁里的自定义表与模型；manifest 登记为未混�
 from __future__ import annotations
 
 import hashlib
-import json
 import logging
 import re
 import shutil
 from pathlib import Path
 from typing import Any
 
-from app.core.config import settings
-from app.services.patch_lineup import batch_mode, batch_obfuscation, load_batch_manifest
+from app.core.json_io import save_json
+from app.services import client_state, dbc_merge, patch_exporter, patch_paths
+from app.services.patch_lineup import batch_mode, batch_obfuscation
+from app.services.patch_store import PatchStoreError, load_batch_manifest
+from app.services.path_display import project_rel
 
 logger = logging.getLogger(__name__)
 
-MPQ_DIR = settings.project_root / "workspace" / "mpq"
-DIST_DIR = settings.project_root / "workspace" / "dist"
-# 已归档的旧正式版：发布同编号新批次时从 dist 移到这里（回滚点），不删除。
-DIST_SUPERSEDED_DIR = settings.project_root / "workspace" / "dist-superseded"
 # 归档留存份数（按批次名倒序），超出部分由 patch clean 清理。
 SUPERSEDED_RETAIN = 2
-# 正式补丁基线快照目录：publish 成功时把补丁本体复制一份进来。
-# dist 批次可被下线删除（复用槽位流程先删后发），快照保证行保全校验
-# 与下一次构建的 DBC 合并始终有客户端基线可依。
-BASELINE_DIR = settings.project_root / "workspace" / "baseline"
 # 正式补丁统一编号（2026-12-13 定案）：5 号是我们 1 年前自制的旧补丁（玩家
 # 客户端保留），6 号是唯一的正式槽位；7–9 虽在客户端加载名单内，但玩家残留的
 # 高号包会压住后续重发的 6 号（「重下补丁仍崩」即此因），严禁再发。
@@ -74,24 +68,16 @@ class PatchPublisherError(Exception):
 
 
 def collect_source_batches() -> list[Path]:
-    """收集 workspace/mpq/ 下包含 patch-*.mpq 的批次目录。"""
-    if not MPQ_DIR.exists():
-        return []
-
-    batches: list[Path] = []
-    for batch_dir in sorted(MPQ_DIR.iterdir()):
-        if not batch_dir.is_dir():
-            continue
-        mpq_files = list(batch_dir.glob("patch-*.mpq"))
-        if mpq_files:
-            batches.append(batch_dir)
-    return batches
+    """收集 workspace/mpq/ 下包含 patch-*.mpq 的批次目录（按批次名升序）。"""
+    return [
+        d for d in patch_paths.batch_dirs(patch_paths.mpq_dir()) if patch_paths.batch_has_mpq(d)
+    ]
 
 
 def is_batch_published(batch_dir: Path, dist_dir: Path) -> bool:
-    """检查该批次是否已经在 dist 中发布。"""
+    """检查该批次是否已经在 dist 中发布（dist 侧含 patch-zhCN-*.mpq）。"""
     target_dir = dist_dir / batch_dir.name
-    return target_dir.exists() and any(target_dir.glob("patch-zhCN-*.mpq"))
+    return patch_paths.batch_has_mpq(target_dir, patch_paths.PUBLISHED_PATCH_GLOB)
 
 
 # 随发布复制到 dist 的元数据文件（MPQ 查看器枚举/混淆等级依赖 manifest）
@@ -115,7 +101,7 @@ def publish_batch(batch_dir: Path, dist_dir: Path, number: int) -> Path:
     Raises:
         PatchPublisherError: 批次中没有 MPQ 文件。
     """
-    mpq_sources = list(batch_dir.glob("patch-*.mpq"))
+    mpq_sources = list(batch_dir.glob(patch_paths.BUILD_PATCH_GLOB))
     if not mpq_sources:
         raise PatchPublisherError(f"批次 {batch_dir.name} 中没有找到 MPQ 文件")
 
@@ -134,24 +120,23 @@ def publish_batch(batch_dir: Path, dist_dir: Path, number: int) -> Path:
 
     # 回写发布信息到 dist 侧 manifest：序号/文件名/大小/校验和，
     # 供 MPQ 查看器与玩家下载页直接消费
-    target_manifest = target_dir / "manifest.json"
-    if target_manifest.is_file():
-        try:
-            data = json.loads(target_manifest.read_text(encoding="utf-8"))
-            if isinstance(data, dict):
-                data["patch_number"] = number
-                data["patch_file"] = mpq_target.name
-                data["patch_size_bytes"] = mpq_target.stat().st_size
-                data["patch_sha256"] = patch_sha256
-                data["patch_md5"] = patch_md5
-                target_manifest.write_text(
-                    json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8"
-                )
-        except (OSError, json.JSONDecodeError) as e:
-            logger.warning("批次 %s manifest 回写发布信息失败：%s", batch_dir.name, e)
+    try:
+        target_manifest = load_batch_manifest(target_dir, strict=True)
+        target_manifest.data.update(
+            {
+                "patch_number": number,
+                "patch_file": mpq_target.name,
+                "patch_size_bytes": mpq_target.stat().st_size,
+                "patch_sha256": patch_sha256,
+                "patch_md5": patch_md5,
+            }
+        )
+        target_manifest.save()
+    except (OSError, PatchStoreError) as e:
+        logger.warning("批次 %s manifest 回写发布信息失败：%s", batch_dir.name, e)
 
     # 批次目录马上要被清掉，先把任务清单读出来
-    batch_job_ids = _read_batch_job_ids(batch_dir / "manifest.json")
+    batch_job_ids = load_batch_manifest(batch_dir).jobs
 
     _roll_baseline_snapshot(mpq_target, mpq_target.name, number)
 
@@ -175,33 +160,13 @@ def _roll_baseline_snapshot(mpq_target: Path, patch_file: str, number: int) -> N
     （baseline.mpq + baseline.json）在 dist 批次被下线删除后仍在。
     复制失败只降级（下次校验退回 dist 现存批次），不阻断发布。
     """
+    baseline = patch_paths.baseline_dir()
     try:
-        BASELINE_DIR.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(mpq_target, BASELINE_DIR / "baseline.mpq")
-        (BASELINE_DIR / "baseline.json").write_text(
-            json.dumps(
-                {"patch_file": patch_file, "patch_number": number},
-                ensure_ascii=False,
-                indent=2,
-            ),
-            encoding="utf-8",
-        )
+        baseline.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(mpq_target, baseline / "baseline.mpq")
+        save_json(baseline / "baseline.json", {"patch_file": patch_file, "patch_number": number})
     except OSError as e:
         logger.warning("基线快照滚动失败（校验将退回 dist 现存批次）：%s", e)
-
-
-def _read_batch_job_ids(manifest_path: Path) -> list[str]:
-    """从批次 manifest 中读出该批次包含的任务 ID。"""
-    if not manifest_path.is_file():
-        return []
-    try:
-        data = json.loads(manifest_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return []
-    jobs = data.get("jobs") if isinstance(data, dict) else None
-    if not isinstance(jobs, list):
-        return []
-    return [str(job_id) for job_id in jobs]
 
 
 def _mark_batch_jobs_applied(
@@ -221,25 +186,26 @@ def _mark_batch_jobs_applied(
     """
     if not job_ids:
         return
-    from app.services.patch_exporter import get_patch_job, update_patch_job_status
 
-    new_mpq = str(mpq_target.relative_to(settings.project_root)) if mpq_target is not None else None
+    new_mpq = project_rel(mpq_target) if mpq_target is not None else None
 
     for job_id in job_ids:
         try:
             if new_mpq:
-                manifest = get_patch_job(job_id)
+                manifest = patch_exporter.get_patch_job(job_id)
                 if manifest is not None:
                     output = dict(manifest.artifacts.output)
                     output["mpq"] = new_mpq
-                    update_patch_job_status(
+                    patch_exporter.update_patch_job_status(
                         job_id,
                         "applied",
                         summary=f"已发布批次 {batch_name}",
                         output_artifacts=output,
                     )
                     continue
-            update_patch_job_status(job_id, "applied", summary=f"已发布批次 {batch_name}")
+            patch_exporter.update_patch_job_status(
+                job_id, "applied", summary=f"已发布批次 {batch_name}"
+            )
         except Exception as e:  # noqa: BLE001 - 标记失败不应影响发布结果
             logger.warning("任务 %s 标记为 applied 失败：%s", job_id, e)
 
@@ -303,15 +269,17 @@ def _rollback_publish(batch_name: str, archived: list[str]) -> None:
     可下载的补丁。归档是同卷重命名，回滚成本极低。半成品目录只在还没搬进
     MPQ 时才删（搬进来之后不会再抛异常）。
     """
-    partial = DIST_DIR / batch_name
-    if partial.is_dir() and not any(partial.glob("patch-zhCN-*.mpq")):
+    partial = patch_paths.dist_dir() / batch_name
+    if partial.is_dir() and not patch_paths.batch_has_mpq(
+        partial, patch_paths.PUBLISHED_PATCH_GLOB
+    ):
         shutil.rmtree(partial, ignore_errors=True)
     for name in archived:
-        source = DIST_SUPERSEDED_DIR / name
+        source = patch_paths.dist_superseded_dir() / name
         if not source.exists():
             continue
         try:
-            shutil.move(str(source), str(DIST_DIR / name))
+            shutil.move(str(source), str(patch_paths.dist_dir() / name))
         except OSError as e:
             logger.error("回滚归档批次 %s 失败（需手工从 dist-superseded 移回 dist）：%s", name, e)
 
@@ -350,25 +318,12 @@ def _shipped_tables(batch_dir: Path) -> list[str] | None:
     data = load_batch_manifest(batch_dir)
     tables = sorted(
         {
-            entry["path"].split("/", 1)[1]
-            for entry in data.get("files") or []
-            if isinstance(entry, dict)
-            and str(entry.get("path", "")).lower().startswith("dbfilesclient/")
+            str(entry.get("path", "")).split("/", 1)[1]
+            for entry in data.files
+            if str(entry.get("path", "")).lower().startswith("dbfilesclient/")
         }
     )
     return tables or None
-
-
-def _manifest_retired_auto(batch_dir: Path) -> dict[str, list[int]] | None:
-    """构建 manifest 登记的自动退役集合（``--release`` 修剪掉的非阵容行）。"""
-    retired = load_batch_manifest(batch_dir).get("retired_auto")
-    if not isinstance(retired, dict):
-        return None
-    return {
-        str(table): [int(item) for item in ids]
-        for table, ids in retired.items()
-        if isinstance(ids, list)
-    }
 
 
 def check_client_preservation(
@@ -392,14 +347,7 @@ def check_client_preservation(
     Raises:
         PatchPublisherError: 校验不通过，或客户端状态不可用且未放行。
     """
-    from app.services.client_state import ClientStateError, get_client_state
-    from app.services.dbc_merge import (
-        DbcMergeError,
-        auto_retired_scope,
-        verify_mpq_preserves_client_rows,
-    )
-
-    state = get_client_state()
+    state = client_state.get_client_state()
     if not state.available and not state.has_baseline():
         message = (
             "发行方基线不可用（workspace/patch5-baseline/patch-zhCN-5.mpq 缺失）"
@@ -417,16 +365,15 @@ def check_client_preservation(
     if mpq is None:
         return []
     # --release 修剪掉的非阵容行仍在客户端现行补丁里：不按 manifest 登记为退役，
-    # 校验会把刚剪掉的行误报成「补丁丢行」；作用域退出即恢复，不污染后续校验。
-    retired_auto = _manifest_retired_auto(batch_dir)
+    # 校验会把刚剪掉的行误报成「补丁丢行」。退役集合显式传给本次校验，不设全局状态。
+    retired = dbc_merge.RetiredRows.load(auto=load_batch_manifest(batch_dir).retired_auto)
     try:
-        with auto_retired_scope(retired_auto):
-            problems = verify_mpq_preserves_client_rows(
-                mpq, state, tables=_shipped_tables(batch_dir)
-            )
-    except ClientStateError as exc:
+        problems = dbc_merge.verify_mpq_preserves_client_rows(
+            mpq, state, tables=_shipped_tables(batch_dir), retired=retired
+        )
+    except client_state.ClientStateError as exc:
         raise PatchPublisherError(f"无法读取补丁内容，无法校验行保全：{exc}") from exc
-    except DbcMergeError as exc:
+    except dbc_merge.DbcMergeError as exc:
         raise PatchPublisherError(f"行保全校验无法进行：{exc}") from exc
     if problems:
         raise PatchPublisherError(
@@ -492,7 +439,7 @@ def publish_patches(
     pending: list[Path] = []
     skipped: list[str] = []
     for batch_dir in batches:
-        if is_batch_published(batch_dir, DIST_DIR):
+        if is_batch_published(batch_dir, patch_paths.dist_dir()):
             skipped.append(batch_dir.name)
         else:
             pending.append(batch_dir)
@@ -516,15 +463,15 @@ def publish_patches(
     batch_dir = pending[0]
     if batch_obfuscation(batch_dir) != "basic" and not allow_unobfuscated:
         raise _unobfuscated_refused(batch_dir)
-    mpq_target = DIST_DIR / batch_dir.name / f"patch-zhCN-{start_number}.mpq"
+    mpq_target = patch_paths.dist_dir() / batch_dir.name / f"patch-zhCN-{start_number}.mpq"
     preview = [
         {
             "batch": batch_dir.name,
-            "path": str(mpq_target.relative_to(settings.project_root)),
+            "path": project_rel(mpq_target),
             "patch_number": start_number,
         }
     ]
-    to_archive = [b.name for b in superseded_conflicts(DIST_DIR, start_number)]
+    to_archive = [b.name for b in superseded_conflicts(patch_paths.dist_dir(), start_number)]
 
     if dry_run:
         for name in to_archive:
@@ -543,16 +490,18 @@ def publish_patches(
 
     # 行保全校验先于归档：校验不过时 dist 里的现行版本原样不动
     check_client_preservation(batch_dir, allow_missing_client_state=allow_missing_client_state)
-    archived = archive_superseded(DIST_DIR, DIST_SUPERSEDED_DIR, start_number)
+    archived = archive_superseded(
+        patch_paths.dist_dir(), patch_paths.dist_superseded_dir(), start_number
+    )
     for name in archived:
         logger.info("已归档旧批次: %s -> dist-superseded/", name)
     try:
-        mpq_target = publish_batch(batch_dir, DIST_DIR, start_number)
+        mpq_target = publish_batch(batch_dir, patch_paths.dist_dir(), start_number)
     except Exception:
         # 归档已生效而发布失败：玩家侧会短暂没有可下载的补丁，必须复原 dist
         _rollback_publish(batch_dir.name, archived)
         raise
-    logger.info("已发布: %s -> %s", batch_dir.name, mpq_target.relative_to(settings.project_root))
+    logger.info("已发布: %s -> %s", batch_dir.name, project_rel(mpq_target))
     if skipped:
         logger.info("已跳过（已发布）: %s", ", ".join(skipped))
     logger.info("共发布 1 个批次。发布即上架，玩家可在「补丁下载」页获取。")

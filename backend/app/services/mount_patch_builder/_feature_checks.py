@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from typing import Any
 
-import app.services.mount_patch_builder as _facade
 from app.schemas.resource import Mount
 from app.schemas.vehicle import (
     OFFICIAL_AUCTIONEER_NPCS,
@@ -19,10 +18,12 @@ from app.schemas.vehicle import (
     VehicleConfig,
 )
 
-from ._checks import ValidationResult, _find_sql_record
+from ._checks import ValidationResult, find_sql_record
+from ._dbc import record_by_id
+from ._paths import wow_dbc_dir
 
 
-def _check_vehicle_consistency(
+def check_vehicle_consistency(
     resource: Mount,
     sql_plan: dict[str, Any],
     checks: list[ValidationResult],
@@ -33,7 +34,7 @@ def _check_vehicle_consistency(
         return
     ct_entry = resource.db.creature_template.entry
 
-    ct_sql_record = _find_sql_record(sql_plan, "creature_template") or {}
+    ct_sql_record = find_sql_record(sql_plan, "creature_template") or {}
     checks.append(
         ValidationResult(
             name="vehicle_id_matches_creature_template_sql",
@@ -44,7 +45,7 @@ def _check_vehicle_consistency(
         )
     )
 
-    vehicle_record = _facade._record_by_id(_facade.WOW_DBC_DIR / "Vehicle.dbc", vehicle.vehicle_id)
+    vehicle_record = record_by_id(wow_dbc_dir() / "Vehicle.dbc", vehicle.vehicle_id)
     if vehicle.vehicle_id in OFFICIAL_MULTI_SEAT_VEHICLE_IDS:
         checks.append(
             ValidationResult(
@@ -126,9 +127,7 @@ def _check_vehicle_consistency(
             )
         )
 
-    spellclick_record = _facade._record_by_id(
-        _facade.WOW_DBC_DIR / "Spell.dbc", vehicle.spellclick_spell_id
-    )
+    spellclick_record = record_by_id(wow_dbc_dir() / "Spell.dbc", vehicle.spellclick_spell_id)
     checks.append(
         ValidationResult(
             name="spellclick_spell_exists",
@@ -139,7 +138,7 @@ def _check_vehicle_consistency(
         )
     )
 
-    sc_record = _find_sql_record(sql_plan, "npc_spellclick_spells") or {}
+    sc_record = find_sql_record(sql_plan, "npc_spellclick_spells") or {}
     checks.append(
         ValidationResult(
             name="npc_spellclick_sql_present",
@@ -154,7 +153,7 @@ def _check_vehicle_consistency(
     )
 
 
-def _check_accessory_tag_consistency(
+def check_accessory_tag_consistency(
     resource: Mount,
     vehicle: VehicleConfig | None,
     checks: list[ValidationResult],
@@ -207,7 +206,7 @@ def _check_accessory_tag_consistency(
         )
 
 
-def _check_spell_feature_effects(
+def check_spell_feature_effects(
     resource: Mount,
     checks: list[ValidationResult],
 ) -> None:
@@ -217,9 +216,7 @@ def _check_spell_feature_effects(
     未标注却出现对应光环降级为 warning 提示。
     """
     spell_id = resource.dbc.spell.id
-    summon_record = (
-        _facade._record_by_id(_facade.WOW_DBC_DIR / "Spell.dbc", spell_id) if spell_id else None
-    )
+    summon_record = record_by_id(wow_dbc_dir() / "Spell.dbc", spell_id) if spell_id else None
     features = resource.special_features
     water_walk_tagged = "水面行走" in features
     water_walk_present = bool(

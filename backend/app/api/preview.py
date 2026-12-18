@@ -18,20 +18,38 @@ from app.preview.thumbnail_cache import get_or_create_thumbnail
 router = APIRouter(prefix="/api/preview", tags=["preview"])
 logger = logging.getLogger(__name__)
 
+# 预览路由对任一有资源查看权限的账号开放，可读取的范围只限原始资源与运行时
+# 图片缓存（缩略图 / MPQ 提取缓存）。补丁产物、报告、账号库等走管理员的
+# /api/files/artifact；根目录绝不能用 project_root——容器里它是 /。
+STREAM_SUFFIXES = frozenset({".m2", ".skin", ".anim"})
+IMAGE_SUFFIXES = frozenset({".blp", ".png", ".gif", ".jpg", ".jpeg", ".webp"})
+RESOURCE_TYPES = ("mount", "pet", "npc")
 
-def _resolve_source_path(path: str) -> Path:
-    """将请求路径解析为项目内的绝对路径，并防止目录穿越。"""
+
+def _preview_roots() -> tuple[Path, ...]:
+    return (settings.sources_dir.resolve(), settings.assets_dir.resolve())
+
+
+def _resolve_source_path(path: str, *, suffixes: frozenset[str]) -> Path:
+    """把项目根相对路径解析为允许目录内的文件，并限制文件类型。
+
+    Args:
+        path: 项目根相对路径。
+        suffixes: 允许的文件后缀（小写）。
+
+    Raises:
+        HTTPException: 后缀不允许（403）、越出允许目录（403）。
+    """
     # 去除可能的 .webp 后缀（缓存路径命中时前端可能误传）
     raw = path
     if raw.endswith(".webp"):
         raw = raw[:-5]
 
-    requested = settings.project_root / raw
-    try:
-        requested.resolve().relative_to(settings.project_root.resolve())
-    except ValueError as exc:
-        raise HTTPException(status_code=403, detail="非法路径") from exc
-
+    requested = (settings.project_root / raw).resolve()
+    if requested.suffix.lower() not in suffixes:
+        raise HTTPException(status_code=403, detail="不支持的文件类型")
+    if not any(requested.is_relative_to(root) for root in _preview_roots()):
+        raise HTTPException(status_code=403, detail="非法路径")
     return requested
 
 
@@ -41,7 +59,7 @@ def preview_blp(
     size: int | None = Query(None, ge=16, le=2048, description="缩略图尺寸"),
 ) -> FileResponse:
     """预览 .blp 贴图文件，支持生成指定尺寸的 WebP 缩略图。"""
-    source_path = _resolve_source_path(path)
+    source_path = _resolve_source_path(path, suffixes=frozenset({".blp"}))
     if not source_path.exists():
         raise HTTPException(status_code=404, detail=f"文件不存在：{path}")
 
@@ -59,12 +77,17 @@ def preview_blp(
 
 @router.get("/file/{path:path}")
 def preview_file(path: str) -> FileResponse:
-    """预览任意原始资源文件（图片、GIF 等），按相对路径返回。"""
-    source_path = _resolve_source_path(path)
-    if not source_path.exists():
+    """预览原始资源文件：图片原样返回，M2/skin/anim 以字节流返回供前端解析。
+
+    管理员查看补丁产物、MPQ 提取缓存等任意文件请走 /api/files/artifact。
+    """
+    source_path = _resolve_source_path(path, suffixes=IMAGE_SUFFIXES | STREAM_SUFFIXES)
+    if not source_path.is_file():
         raise HTTPException(status_code=404, detail=f"文件不存在：{path}")
 
     media_type = _guess_media_type(source_path.suffix)
+    if media_type is None and source_path.suffix.lower() in STREAM_SUFFIXES:
+        media_type = "application/octet-stream"
     return FileResponse(source_path, media_type=media_type)
 
 
@@ -125,7 +148,7 @@ def preview_model(
     """获取 M2 模型元数据、贴图列表与 skin 文件列表，用于前端原生 M2 渲染。"""
     if resource_type is None:
         # 依次尝试 mounts/pets/npcs 定位 model_folder
-        for candidate in ("mount", "pet", "npc"):
+        for candidate in RESOURCE_TYPES:
             resource_dir = resolve_resource_dir(candidate, model_folder)
             m2_files = _list_files_by_extensions(resource_dir, {".m2"})
             if m2_files:
@@ -135,7 +158,12 @@ def preview_model(
     if resource_type is None:
         raise HTTPException(status_code=404, detail=f"未找到模型目录：{model_folder}")
 
+    if resource_type not in RESOURCE_TYPES:
+        raise HTTPException(status_code=400, detail=f"不支持的资源类型：{resource_type}")
+
     resource_dir = resolve_resource_dir(resource_type, model_folder)
+    if not resource_dir.resolve().is_relative_to(settings.sources_dir.resolve()):
+        raise HTTPException(status_code=403, detail="非法路径")
     if not resource_dir.exists():
         raise HTTPException(status_code=404, detail=f"模型目录不存在：{model_folder}")
 
@@ -187,15 +215,8 @@ def preview_model(
 @router.get("/m2/{model_folder:path}/file/{relative_path:path}")
 def stream_m2_file(model_folder: str, relative_path: str) -> FileResponse:
     """流式返回 .m2、.skin 或 .anim 原始字节，供前端解析器使用。"""
-    source_path = _resolve_source_path(relative_path)
-    if not source_path.exists():
+    source_path = _resolve_source_path(relative_path, suffixes=STREAM_SUFFIXES)
+    if not source_path.is_file():
         raise HTTPException(status_code=404, detail=f"文件不存在：{relative_path}")
 
-    suffix = source_path.suffix.lower()
-    media_type = {
-        ".m2": "application/octet-stream",
-        ".skin": "application/octet-stream",
-        ".anim": "application/octet-stream",
-    }.get(suffix, "application/octet-stream")
-
-    return FileResponse(source_path, media_type=media_type)
+    return FileResponse(source_path, media_type="application/octet-stream")

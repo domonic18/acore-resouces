@@ -8,7 +8,11 @@ from pathlib import Path
 import pytest
 
 from app.preview.m2_reader import (
+    M2Animation,
     M2Metadata,
+    external_anim_filename,
+    read_animations,
+    read_external_anim_files,
     read_m2_metadata,
     read_skin_texture_usage,
 )
@@ -17,15 +21,34 @@ FIXTURES_DIR = Path(__file__).resolve().parents[2] / "tests" / "fixtures"
 SAMPLE_M2 = FIXTURES_DIR / "sample.m2"
 
 
-def _write_m2_v264(path: Path, textures: list[tuple[int, str]]) -> None:
+def _anim_record(
+    anim_id: int,
+    variation: int = 0,
+    *,
+    length: int = 0,
+    speed: float = 0.0,
+    flags: int = 0,
+) -> bytes:
+    """构造一条 64 字节 v264 动画序列记录。"""
+    return struct.pack("<HHIfI", anim_id, variation, length, speed, flags) + b"\x00" * 48
+
+
+def _write_m2_v264(
+    path: Path,
+    textures: list[tuple[int, str]],
+    animations: list[bytes] | None = None,
+) -> None:
     """写出一个最小可解析的 v264 M2 文件。
 
     Args:
         path: 目标路径。
         textures: [(贴图类型, 文件名)] 列表。
+        animations: _anim_record 构造的动画序列记录。
     """
+    animations = animations or []
     name = path.stem.encode("utf-8") + b"\x00"
-    strings_offset = 0x400
+    anim_table_offset = 0x380
+    strings_offset = max(0x400, anim_table_offset + 64 * len(animations))
     filename_offsets: list[int] = []
     filenames = b""
     for _, filename in textures:
@@ -42,16 +65,19 @@ def _write_m2_v264(path: Path, textures: list[tuple[int, str]]) -> None:
         )
         for index, (tex_type, filename) in enumerate(textures)
     )
+    anim_entries = b"".join(animations)
 
     data = bytearray(strings_offset + len(filenames))
     data[0:4] = b"MD20"
     struct.pack_into("<I", data, 0x04, 264)
     struct.pack_into("<II", data, 0x08, len(name), 0x100)
+    struct.pack_into("<II", data, 0x1C, len(animations), anim_table_offset)
     struct.pack_into("<II", data, 0x50, len(textures), 0x200)
     struct.pack_into("<II", data, 0x80, len(textures), 0x300)
     struct.pack_into(f"<{len(textures)}h", data, 0x300, *range(len(textures)))
     data[0x100 : 0x100 + len(name)] = name
     data[0x200 : 0x200 + len(entries)] = entries
+    data[0x380 : 0x380 + len(anim_entries)] = anim_entries
     data[strings_offset : strings_offset + len(filenames)] = filenames
     path.write_bytes(bytes(data))
 
@@ -125,3 +151,44 @@ def test_read_skin_texture_usage_empty_without_lookups(tmp_path: Path) -> None:
     metadata.texture_lookups = []
 
     assert read_skin_texture_usage(model, metadata) == set()
+
+
+def test_read_animations_decodes_v264_record(tmp_path: Path) -> None:
+    model = tmp_path / "demo.m2"
+    record = _anim_record(5, 2, length=1234, speed=1.5, flags=0x20)
+    _write_m2_v264(model, [], [record])
+
+    animations = read_animations(model.read_bytes())
+
+    assert animations == [
+        M2Animation(anim_id=5, variation=2, length=1234, moving_speed=1.5, flags=0x20)
+    ]
+    assert not animations[0].external
+
+
+def test_external_anim_flag_criterion() -> None:
+    """flags 与 0x130 相与为 0 才是外置 .anim，其余位不影响判定。"""
+    assert M2Animation(0, 0, 0, 0.0, 0).external
+    assert M2Animation(0, 0, 0, 0.0, 0x20).external is False
+    assert M2Animation(0, 0, 0, 0.0, 0x10).external is False
+    assert M2Animation(0, 0, 0, 0.0, 0x100).external is False
+
+
+def test_external_anim_filename_formats_id_and_variation() -> None:
+    animation = M2Animation(anim_id=5, variation=3, length=0, moving_speed=0.0, flags=0)
+
+    assert external_anim_filename("Demo", animation) == "Demo0005-03.anim"
+
+
+def test_read_external_anim_files_filters_embedded(tmp_path: Path) -> None:
+    model = tmp_path / "demo.m2"
+    _write_m2_v264(
+        model,
+        [],
+        [
+            _anim_record(5, 3),
+            _anim_record(7, flags=0x20),
+        ],
+    )
+
+    assert read_external_anim_files(model) == ["demo0005-03.anim"]

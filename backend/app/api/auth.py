@@ -17,6 +17,7 @@ from app.core.security import AuthError, AuthUser, get_current_user, require_adm
 from app.db.session import get_db
 from app.services import auth_service
 from app.services.auth_service import AccountNotFoundError, AuthServiceError, LocalAccount
+from app.services.login_throttle import LoginThrottledError
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -90,11 +91,17 @@ def _service_error(exc: AuthServiceError) -> HTTPException:
 
 @router.post("/login", response_model=LoginResponse)
 def login(payload: LoginRequest, db: Session = Depends(get_db)) -> LoginResponse:
-    """系统账号登录，签发 JWT。"""
+    """系统账号登录，签发 JWT；同一用户名失败次数超限返回 429（带 Retry-After）。"""
     try:
         token, user = auth_service.login(db, payload.username, payload.password)
     except AuthError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except LoginThrottledError as exc:
+        raise HTTPException(
+            status_code=429,
+            detail=str(exc),
+            headers={"Retry-After": str(exc.retry_after)},
+        ) from exc
     except AuthServiceError as exc:
         raise HTTPException(status_code=401, detail=str(exc)) from exc
     return LoginResponse(
@@ -125,8 +132,14 @@ def verify(
 
 
 @router.post("/logout")
-def logout(user: AuthUser = Depends(get_current_user)) -> dict[str, str]:
-    """登出（JWT 无状态，客户端删除令牌即可）。"""
+def logout(
+    user: AuthUser = Depends(get_current_user), db: Session = Depends(get_db)
+) -> dict[str, str]:
+    """登出：吊销该账号全部已签发令牌（含其他设备），客户端随后丢弃本地令牌。"""
+    try:
+        auth_service.logout(db, user.account_id)
+    except AuthServiceError as exc:
+        raise _service_error(exc) from exc
     return {"detail": f"{user.username} 已登出"}
 
 

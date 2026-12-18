@@ -19,7 +19,6 @@ mpqcli list -l）→ ③ mpqcli list（依赖档案内 (listfile)，仅 none 混
 from __future__ import annotations
 
 import hashlib
-import json
 import logging
 import re
 import subprocess
@@ -28,17 +27,12 @@ from pathlib import Path
 from typing import Any
 
 from app.core.config import settings
-from app.services.path_display import display_path
+from app.services import patch_paths, patch_store
+from app.services.patch_exporter import get_patch_job, update_patch_job_status
+from app.services.patch_store import BatchManifest
+from app.services.path_display import display_path, project_rel_strict
 
 logger = logging.getLogger(__name__)
-
-MPQCLI = settings.project_root / "tools" / "wow-mpq-cli" / "build" / "bin" / "mpqcli"
-MPQ_OUTPUT_DIR = settings.project_root / "workspace" / "mpq"
-DIST_DIR = settings.project_root / "workspace" / "dist"
-MPQ_CACHE_DIR = settings.project_root / "workspace" / "assets" / "mpq-cache"
-
-# 档案根目录白名单：archive 参数以首段（mpq / dist）选择根，防目录穿越。
-ARCHIVE_ROOTS: dict[str, Path] = {"mpq": MPQ_OUTPUT_DIR, "dist": DIST_DIR}
 
 MPQCLI_TIMEOUT = 30
 TEXT_PREVIEW_LIMIT = 512 * 1024
@@ -62,19 +56,16 @@ class MpqInspectionError(ValueError):
     """mpqcli 执行失败、超时或混淆档案无法枚举。"""
 
 
-def _project_rel(path: Path) -> str | None:
-    """返回相对 project_root 的 POSIX 路径，越界（如测试临时目录）返回 None。"""
-    try:
-        return path.resolve().relative_to(settings.project_root.resolve()).as_posix()
-    except ValueError:
-        return None
+def _archive_roots() -> dict[str, Path]:
+    """档案根目录白名单：archive 参数以首段（mpq / dist）选择根，防目录穿越。"""
+    return {"mpq": patch_paths.mpq_dir(), "dist": patch_paths.dist_dir()}
 
 
 def _run_mpqcli(args: list[str]) -> subprocess.CompletedProcess[str]:
     """执行 mpqcli 并捕获输出（超时保护），返回 CompletedProcess。"""
     try:
         return subprocess.run(  # noqa: S603 - 固定二进制路径 + 参数化列表
-            [str(MPQCLI), *args],
+            [str(patch_paths.mpqcli_path()), *args],
             capture_output=True,
             text=True,
             timeout=MPQCLI_TIMEOUT,
@@ -96,7 +87,7 @@ def _resolve_archive(rel: str) -> Path:
     parts = norm.split("/") if norm else []
     if len(parts) < 3:
         raise MpqArchiveNotFoundError(f"MPQ 档案不存在：{rel}")
-    root = ARCHIVE_ROOTS.get(parts[0])
+    root = _archive_roots().get(parts[0])
     if root is None:
         raise MpqArchiveNotFoundError(f"未知的档案来源目录：{parts[0]!r}")
     candidate = (root.joinpath(*parts[1:])).resolve()
@@ -124,23 +115,23 @@ def _validate_inner_path(path: str) -> str:
 
 def _find_batch_file(batch: str, filename: str) -> Path | None:
     """在两个档案根下查找批次伴随文件（manifest 发布时随附复制到 dist）。"""
-    for root in ARCHIVE_ROOTS.values():
+    for root in _archive_roots().values():
         candidate = root / batch / filename
         if candidate.is_file():
             return candidate
     return None
 
 
-def _load_manifest(batch: str) -> dict[str, Any] | None:
-    """读取批次 manifest.json（mpq/dist 任一根，历史 dist 批次回 mpq 查找）。"""
-    path = _find_batch_file(batch, "manifest.json")
-    if path is None:
-        return None
-    try:
-        manifest = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return None
-    return manifest if isinstance(manifest, dict) else None
+def _load_manifest(batch: str) -> BatchManifest | None:
+    """读取批次 manifest.json（mpq/dist 任一根，历史 dist 批次回 mpq 查找）。
+
+    两个根下都没有文件返回 None；有文件但损坏时为空清单（``empty``）。
+    """
+    for root in _archive_roots().values():
+        candidate = root / batch / patch_store.MANIFEST_JSON
+        if candidate.is_file():
+            return patch_store.load_batch_manifest(candidate.parent)
+    return None
 
 
 def list_archives() -> dict[str, Any]:
@@ -153,7 +144,7 @@ def list_archives() -> dict[str, Any]:
         分层上线前的历史批次为 None。
     """
     items: list[dict[str, Any]] = []
-    for key, root in ARCHIVE_ROOTS.items():
+    for key, root in _archive_roots().items():
         if not root.is_dir():
             continue
         for mpq in root.glob("*/*.mpq"):
@@ -162,7 +153,6 @@ def list_archives() -> dict[str, Any]:
             batch = mpq.parent.name
             manifest = _load_manifest(batch)
             stat = mpq.stat()
-            raw_mode = manifest.get("mode") if manifest else None
             items.append(
                 {
                     "name": mpq.name,
@@ -172,12 +162,12 @@ def list_archives() -> dict[str, Any]:
                     "abs_path": display_path(mpq),
                     "size": stat.st_size,
                     "mtime": datetime.fromtimestamp(stat.st_mtime, tz=UTC).isoformat(),
-                    "obfuscation": manifest.get("obfuscation") if manifest else None,
-                    "file_count": len(manifest.get("files", [])) if manifest else None,
+                    "obfuscation": manifest.obfuscation if manifest else None,
+                    "file_count": len(manifest.files) if manifest else None,
                     "has_manifest": manifest is not None,
                     "has_changelog": _find_batch_file(batch, "changelog.md") is not None,
                     "published": key == "dist",
-                    "mode": raw_mode if raw_mode in ("staging", "production") else None,
+                    "mode": manifest.mode if manifest else None,
                 }
             )
     items.sort(key=lambda item: item["mtime"], reverse=True)
@@ -208,7 +198,7 @@ def delete_archive(rel: str) -> dict[str, Any]:
     source = next(
         (
             key
-            for key, root in ARCHIVE_ROOTS.items()
+            for key, root in _archive_roots().items()
             if root.resolve() == batch_dir.parent.resolve()
         ),
         None,
@@ -240,8 +230,6 @@ def _reset_jobs_for_batch(batch: str) -> list[str]:
     Returns:
         被重置的任务 ID 列表。
     """
-    from app.services.patch_exporter import get_patch_job, update_patch_job_status
-
     jobs_dir = settings.patch_jobs_dir
     if not jobs_dir.exists():
         return []
@@ -291,8 +279,8 @@ _PLACEHOLDER_PATH_RE = re.compile(r"^File\d{8}\.xxx$", re.IGNORECASE)
 def _list_paths(archive: Path, batch: str) -> tuple[list[dict[str, Any]], str]:
     """三级来源解析文件清单，全部落空时抛「无法枚举」。"""
     manifest = _load_manifest(batch)
-    if manifest and manifest.get("files"):
-        return manifest["files"], "manifest"
+    if manifest and manifest.files:
+        return manifest.files, "manifest"
 
     listfile = _find_batch_file(batch, "listfile.txt")
     if listfile is not None:
@@ -373,7 +361,7 @@ def list_files(archive_rel: str, *, prefix: str = "", search: str | None = None)
         "archive": archive.name,
         "rel_path": archive_rel,
         "source": source,
-        "obfuscation": manifest.get("obfuscation") if manifest else None,
+        "obfuscation": manifest.obfuscation if manifest else None,
         "total_files": len(files),
     }
     try:
@@ -406,9 +394,9 @@ def list_files(archive_rel: str, *, prefix: str = "", search: str | None = None)
 def _cache_dir(archive: Path) -> Path:
     """提取缓存目录：workspace/assets/mpq-cache/{hash}（档案重建即失效）。"""
     stat = archive.stat()
-    rel = _project_rel(archive) or archive.name
+    rel = project_rel_strict(archive) or archive.name
     digest = hashlib.sha256(f"{rel}:{stat.st_mtime_ns}:{stat.st_size}".encode()).hexdigest()[:16]
-    return MPQ_CACHE_DIR / digest
+    return patch_paths.mpq_cache_dir() / digest
 
 
 def extract_file(archive_rel: str, inner_path: str) -> Path:
@@ -462,7 +450,7 @@ def read_file_preview(archive_rel: str, inner_path: str) -> dict[str, Any]:
     inner = _validate_inner_path(inner_path)
     target = extract_file(archive_rel, inner)
     stat = target.stat()
-    cache_rel = _project_rel(target)
+    cache_rel = project_rel_strict(target)
     suffix = Path(inner).suffix.lower()
 
     result: dict[str, Any] = {

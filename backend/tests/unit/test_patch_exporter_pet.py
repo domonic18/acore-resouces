@@ -11,8 +11,10 @@ from pathlib import Path
 
 import pytest
 
+from app.core.config import settings
 from app.schemas.resource import Pet
 from app.services import mount_patch_builder as mpb
+from app.services.mount_patch_builder import _sql
 from app.services.mount_preview import build_patch_preview
 from app.services.patch_exporter import build_dbc_plan, build_sql_plan, scan_zero_ref_warnings
 
@@ -196,9 +198,9 @@ def test_generate_sql_writes_to_pet_subdir(
     """pet 任务 SQL：调试构建落任务目录 sql/，发布构建落 pets/{id:04d}_{slug}/。"""
     sql_link_dir = tmp_path / "sql" / "azerothcore-updates"
     sql_link_dir.mkdir(parents=True, exist_ok=True)
-    monkeypatch.setattr(mpb, "SQL_LINK_DIR", sql_link_dir)
-    monkeypatch.setattr(mpb, "SQL_MOUNTS_DIR", sql_link_dir / "mounts")
-    monkeypatch.setattr(mpb, "ensure_sql_symlink", lambda: None)
+    monkeypatch.setattr(settings, "sql_updates_link_dir", sql_link_dir)
+    monkeypatch.setattr(settings, "sql_mounts_dir", sql_link_dir / "mounts")
+    monkeypatch.setattr(_sql, "ensure_sql_symlink", lambda: None)
 
     job_dir = tmp_path / "patch-jobs" / "pet_0001"
     _write_pet_job_json(job_dir, sample_pet)

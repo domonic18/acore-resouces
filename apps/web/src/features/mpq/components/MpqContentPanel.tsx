@@ -1,8 +1,6 @@
 import { Download, FileText } from "lucide-react";
-import {
-  getBlpPreviewUrl,
-  getFilePreviewUrl,
-} from "@/shared/resources";
+import { getBlpPreviewUrl } from "@/shared/resources";
+import { artifactUrl } from "@/shared/patches";
 import { CopyButton } from "@/shared/components/CopyButton";
 import { formatBytes } from "@/shared/format";
 import { useMpqFile } from "@/features/mpq/hooks/useMpqViewer";
@@ -84,7 +82,7 @@ export function MpqContentPanel({ archive, path }: MpqContentPanelProps) {
           {data.cache_path && (
             <a
               className="btn btn-sm shrink-0"
-              href={getFilePreviewUrl(data.cache_path)}
+              href={artifactUrl(data.cache_path)}
               download
             >
               <Download className="h-3.5 w-3.5" /> 下载原文件
@@ -125,7 +123,7 @@ export function MpqContentPanel({ archive, path }: MpqContentPanelProps) {
             {data.cache_path && (
               <a
                 className="btn btn-sm"
-                href={getFilePreviewUrl(data.cache_path)}
+                href={artifactUrl(data.cache_path)}
                 download
               >
                 <Download className="h-3.5 w-3.5" /> 下载查看

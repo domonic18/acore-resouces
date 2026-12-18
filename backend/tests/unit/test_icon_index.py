@@ -5,11 +5,16 @@ from __future__ import annotations
 import pytest
 
 from app.core.config import settings
-from app.preview.icon_index import ICON_BASE_DIR, ICON_INV_FILE, IconIndex, find_icon_path
+from app.preview.icon_index import IconIndex, find_icon_path
 
 # sources/ 原始图标库不入库，缺失时（如 CI）跳过依赖真实图标的用例
+_ICON_INTERFACE_DIR = settings.sources_dir / "icons" / "interface"
+
 _requires_icon_source = pytest.mark.skipif(
-    not (ICON_INV_FILE.exists() and (ICON_BASE_DIR / "inv_hippo_green.blp").exists()),
+    not (
+        (_ICON_INTERFACE_DIR / "icon_inv.txt").exists()
+        and (_ICON_INTERFACE_DIR / "icons" / "inv_hippo_green.blp").exists()
+    ),
     reason=f"本地图标库不存在：{settings.sources_dir / 'icons'}",
 )
 

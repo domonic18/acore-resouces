@@ -17,18 +17,32 @@ from app.schemas.resource import DbcInfo, Mount, OfficialDbInfo
 from app.services.asset_closure import compute_closure
 
 
+def _anim_record(
+    anim_id: int,
+    variation: int = 0,
+    *,
+    length: int = 0,
+    speed: float = 0.0,
+    flags: int = 0,
+) -> bytes:
+    """构造一条 64 字节动画序列记录（flags 不含 0x130 位即外置 .anim）。"""
+    return struct.pack("<HHIfI", anim_id, variation, length, speed, flags) + b"\x00" * 48
+
+
 def _write_m2(
     path: Path,
     textures: list[tuple[int, str]],
-    animations: list[tuple[int, int, int]] | None = None,
+    animations: list[bytes] | None = None,
+    bone_times_pair: tuple[int, int] | None = None,
 ) -> None:
     """写出一个最小可解析的 v264 M2 文件。
 
     Args:
         path: 目标路径。
         textures: [(贴图类型, 文件名)] 列表。
-        animations: [(animID, 数据偏移, 关键帧数)] 列表；关键帧数为 0 表示
-            动画数据在外部 .anim 文件。
+        animations: _anim_record 构造的动画序列记录。
+        bone_times_pair: 给出时写 1 根骨骼，其平移轨道序号 0 的时间键对为
+            (count, offset)；用于构造合法/越界的外部 .anim 轨道。
     """
     animations = animations or []
     name = path.stem.encode("utf-8") + b"\x00"
@@ -49,11 +63,12 @@ def _write_m2(
         )
         for index, (tex_type, filename) in enumerate(textures)
     )
-    anim_entries = b"".join(
-        struct.pack("<IIfI", anim_id, ofs, 0.0, count) for anim_id, ofs, count in animations
-    )
+    anim_entries = b"".join(animations)
+    bone_offset = max(0x500, ((strings_offset + len(filenames) + 0x10) // 0x10) * 0x10)
+    pair_offset = bone_offset + 0x58
+    size = max(strings_offset + len(filenames), pair_offset + 8 if bone_times_pair else 0)
 
-    data = bytearray(strings_offset + len(filenames))
+    data = bytearray(size)
     data[0:4] = b"MD20"
     struct.pack_into("<I", data, 0x04, 264)
     struct.pack_into("<II", data, 0x08, len(name), 0x100)
@@ -65,6 +80,10 @@ def _write_m2(
     data[0x200 : 0x200 + len(entries)] = entries
     data[0x280 : 0x280 + len(anim_entries)] = anim_entries
     data[strings_offset : strings_offset + len(filenames)] = filenames
+    if bone_times_pair is not None:
+        struct.pack_into("<II", data, 0x2C, 1, bone_offset)
+        struct.pack_into("<HHIIII", data, bone_offset + 0x10, 0, 0, 1, pair_offset, 0, 0)
+        struct.pack_into("<II", data, pair_offset, *bone_times_pair)
     path.write_bytes(bytes(data))
 
 
@@ -191,9 +210,9 @@ def test_closure_reports_missing_texture(sources: Path) -> None:
 
 
 def test_closure_includes_external_anim(sources: Path) -> None:
-    """count == 0 的动画记录对应外部 .anim，必须进补丁。"""
+    """flags 不含 0x130 位的序列读外部 .anim，必须进补丁。"""
     directory = _make_model_dir(sources, "TestMount")
-    _write_m2(directory / "TestMount.m2", [], animations=[(99, 0, 0)])
+    _write_m2(directory / "TestMount.m2", [], animations=[_anim_record(99)])
     (directory / "TestMount0099-00.anim").write_bytes(b"AFM2" + b"\x00" * 20)
 
     result = compute_closure(_make_mount("TestMount", "creature\\Sub\\TestMount.m2"))
@@ -202,10 +221,38 @@ def test_closure_includes_external_anim(sources: Path) -> None:
     assert not result.excluded
 
 
-def test_closure_excludes_out_of_range_anim(sources: Path) -> None:
-    """M2 记录偏移越界的外部 .anim 不发进补丁（会让客户端崩溃）。"""
+def test_closure_uses_anim_variation_in_filename(sources: Path) -> None:
+    """外部 .anim 文件名按 <模型名><animID:04d>-<variation:02d>.anim 推导。"""
     directory = _make_model_dir(sources, "TestMount")
-    _write_m2(directory / "TestMount.m2", [], animations=[(99, 4096, 0)])
+    _write_m2(directory / "TestMount.m2", [], animations=[_anim_record(99, 1)])
+    (directory / "TestMount0099-01.anim").write_bytes(b"AFM2" + b"\x00" * 20)
+
+    result = compute_closure(_make_mount("TestMount", "creature\\Sub\\TestMount.m2"))
+
+    assert "Sub/TestMount0099-01.anim" in {item.relative for item in result.files}
+
+
+def test_closure_skips_embedded_anim(sources: Path) -> None:
+    """flags 含 0x20 位是内嵌序列，即使磁盘上有同名 .anim 也不发。"""
+    directory = _make_model_dir(sources, "TestMount")
+    _write_m2(directory / "TestMount.m2", [], animations=[_anim_record(99, flags=0x20)])
+    (directory / "TestMount0099-00.anim").write_bytes(b"AFM2" + b"\x00" * 20)
+
+    result = compute_closure(_make_mount("TestMount", "creature\\Sub\\TestMount.m2"))
+
+    assert "Sub/TestMount0099-00.anim" not in {item.relative for item in result.files}
+    assert not result.excluded
+
+
+def test_closure_excludes_out_of_range_anim(sources: Path) -> None:
+    """骨骼轨道键块越出 .anim 末尾的外部动画不发进补丁（会让客户端崩溃）。"""
+    directory = _make_model_dir(sources, "TestMount")
+    _write_m2(
+        directory / "TestMount.m2",
+        [],
+        animations=[_anim_record(99)],
+        bone_times_pair=(2, 4096),
+    )
     (directory / "TestMount0099-00.anim").write_bytes(b"AFM2" + b"\x00" * 20)
 
     result = compute_closure(_make_mount("TestMount", "creature\\Sub\\TestMount.m2"))
@@ -213,6 +260,23 @@ def test_closure_excludes_out_of_range_anim(sources: Path) -> None:
     assert "Sub/TestMount0099-00.anim" not in {item.relative for item in result.files}
     assert result.excluded
     assert "越界" in result.excluded[0]["reason"]
+
+
+def test_closure_includes_in_range_bone_track_anim(sources: Path) -> None:
+    """键块落在 .anim 末尾之内（含 AFM2 8 字节头偏移）的外部动画正常发布。"""
+    directory = _make_model_dir(sources, "TestMount")
+    _write_m2(
+        directory / "TestMount.m2",
+        [],
+        animations=[_anim_record(99)],
+        bone_times_pair=(1, 8),
+    )
+    (directory / "TestMount0099-00.anim").write_bytes(b"AFM2" + b"\x00" * 20)
+
+    result = compute_closure(_make_mount("TestMount", "creature\\Sub\\TestMount.m2"))
+
+    assert "Sub/TestMount0099-00.anim" in {item.relative for item in result.files}
+    assert not result.excluded
 
 
 def test_closure_reports_missing_model(sources: Path) -> None:

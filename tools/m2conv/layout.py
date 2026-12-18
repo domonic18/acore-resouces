@@ -79,6 +79,17 @@ ATT_UNKNOWN = 0x06
 ATT_POS = 0x08
 ATT_ANIMATE_TRACK = 0x14  # 20 bytes, copied verbatim on write-back
 
+# Animation sequence record (64B) internal offsets
+ANIM_ID = 0x00  # u16
+ANIM_VARIATION = 0x02  # u16
+ANIM_LENGTH = 0x04  # u32, milliseconds
+ANIM_MOVING_SPEED = 0x08  # f32
+ANIM_FLAGS = 0x0C  # u32
+
+# Sequence flags: the client reads external <stem><id:04d>-<variation:02d>.anim
+# when none of bits 0x10/0x20/0x100 are set.
+SEQUENCE_EXTERNAL_ANIM_MASK = 0x130
+
 # Skin file header offsets (00.skin)
 SKIN_VERTICES = 0x04
 SKIN_INDICES = 0x0C
@@ -98,36 +109,53 @@ STRIDE_BATCH = 24
 STRIDE_TRACK = 20
 
 
-def u16(data, off):
-    return struct.unpack_from("<H", data, off)[0]
+def u16(data: bytes, off: int) -> int:
+    return int(struct.unpack_from("<H", data, off)[0])
 
 
-def i16(data, off):
-    return struct.unpack_from("<h", data, off)[0]
+def i16(data: bytes, off: int) -> int:
+    return int(struct.unpack_from("<h", data, off)[0])
 
 
-def u32(data, off):
-    return struct.unpack_from("<I", data, off)[0]
+def u32(data: bytes, off: int) -> int:
+    return int(struct.unpack_from("<I", data, off)[0])
 
 
-def i32(data, off):
-    return struct.unpack_from("<i", data, off)[0]
+def i32(data: bytes, off: int) -> int:
+    return int(struct.unpack_from("<i", data, off)[0])
 
 
-def f32(data, off):
-    return struct.unpack_from("<f", data, off)[0]
+def f32(data: bytes, off: int) -> float:
+    return float(struct.unpack_from("<f", data, off)[0])
 
 
-def f32x3(data, off):
-    return struct.unpack_from("<3f", data, off)
+def f32x3(data: bytes, off: int) -> tuple[float, float, float]:
+    x, y, z = struct.unpack_from("<3f", data, off)
+    return float(x), float(y), float(z)
 
 
-def arr(data, off):
+def arr(data: bytes, off: int) -> tuple[int, int]:
     """Read an M2Array field: (count, offset) u32 pair."""
     return u32(data, off), u32(data, off + 4)
 
 
-def read_nulstr(data, off, count):
+def sequence_record(data: bytes, base: int) -> tuple[int, int, int, float, int]:
+    """Decode one animation sequence record: (id, variation, length_ms, moving_speed, flags)."""
+    return (
+        u16(data, base + ANIM_ID),
+        u16(data, base + ANIM_VARIATION),
+        u32(data, base + ANIM_LENGTH),
+        f32(data, base + ANIM_MOVING_SPEED),
+        u32(data, base + ANIM_FLAGS),
+    )
+
+
+def is_external_sequence(flags: int) -> bool:
+    """Whether the client loads the sequence's track data from an external .anim file."""
+    return flags & SEQUENCE_EXTERNAL_ANIM_MASK == 0
+
+
+def read_nulstr(data: bytes, off: int, count: int) -> str:
     """Read a NUL-terminated string stored with explicit byte count."""
     raw = data[off:off + count]
     return raw.split(b"\x00", 1)[0].decode("utf-8", "replace")
