@@ -6,6 +6,12 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.flow import (
+    DuplicateIssueOut,
+    RelationshipCheckOut,
+    RequiredFieldsReport,
+)
+
 PatchJobStatus = Literal["requested", "generated", "applied", "failed"]
 
 # 批次身份：staging = 调试构建（只能直连导入测试服）；production = 发布构建（唯一可 publish 的来源）
@@ -149,9 +155,9 @@ class MountPatchPreview(BaseModel):
     dbc_plan: DBCPlan
     sql_plan: SQLPlan
     assets: PreviewAssets
-    relationships: list[Any] = Field(default_factory=list)
-    duplicates: list[Any] = Field(default_factory=list)
-    required_fields: Any = Field(default_factory=dict)
+    relationships: list[RelationshipCheckOut] = Field(default_factory=list)
+    duplicates: list[DuplicateIssueOut] = Field(default_factory=list)
+    required_fields: RequiredFieldsReport = Field(default_factory=RequiredFieldsReport)
     issues: list[PreviewIssue] = Field(default_factory=list)
     ready: bool = False
 

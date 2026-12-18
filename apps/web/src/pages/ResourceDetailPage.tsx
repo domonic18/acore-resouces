@@ -125,7 +125,7 @@ export function ResourceDetailPage() {
     const getValue = (key: string) =>
       key in formState.creatureDisplayInfoDbc
         ? formState.creatureDisplayInfoDbc[key]
-        : resource.dbc.creature_display_info[key];
+        : (resource.dbc.creature_display_info as Record<string, unknown>)[key];
     return [
       getValue("texture_variation_1") ? String(getValue("texture_variation_1")) : null,
       getValue("texture_variation_2") ? String(getValue("texture_variation_2")) : null,

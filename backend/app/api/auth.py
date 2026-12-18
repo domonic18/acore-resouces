@@ -7,10 +7,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
-
 from fastapi import APIRouter, Depends, Header, HTTPException
-from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db, require_admin
@@ -18,77 +15,22 @@ from app.auth import service
 from app.auth.security import AuthError, AuthUser
 from app.auth.service import AccountNotFoundError, AuthServiceError, LocalAccount
 from app.auth.throttle import LoginThrottledError
+from app.schemas.auth import (
+    AccountCreateRequest,
+    AccountResponse,
+    LoginRequest,
+    LoginResponse,
+    MeOut,
+    MessageOut,
+    OwnPasswordChangeRequest,
+    PasswordResetRequest,
+    PermissionsUpdateRequest,
+    RoleUpdateRequest,
+    VerifyRequest,
+    VerifyResponse,
+)
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
-
-
-class LoginRequest(BaseModel):
-    """登录请求。"""
-
-    username: str
-    password: str
-
-
-class LoginResponse(BaseModel):
-    """登录成功：JWT 与账号概要。"""
-
-    token: str
-    account_id: int
-    username: str
-    role: str
-    permissions: list[str]
-
-
-class AccountResponse(BaseModel):
-    """账号信息（不含密码哈希）。"""
-
-    account_id: int
-    username: str
-    role: str
-    permissions: list[str]
-    created_at: datetime
-    last_login_at: datetime | None
-
-
-class AccountCreateRequest(BaseModel):
-    """管理员创建账号。"""
-
-    username: str
-    password: str
-    role: str
-    permissions: list[str] = []
-
-
-class RoleUpdateRequest(BaseModel):
-    """管理员改角色；生效后该账号已签发令牌全部失效。"""
-
-    role: str
-
-
-class PermissionsUpdateRequest(BaseModel):
-    """管理员改 viewer 的查看权限（须为 PERMISSION_CODES 子集）。"""
-
-    permissions: list[str]
-
-
-class PasswordResetRequest(BaseModel):
-    """管理员重置他人密码。"""
-
-    password: str
-
-
-class OwnPasswordChangeRequest(BaseModel):
-    """登录用户改自己的密码（需校验旧密码）。"""
-
-    old_password: str
-    new_password: str
-
-
-class VerifyRequest(BaseModel):
-    """委托验证：外部系统用同一套账号校验用户名密码。"""
-
-    username: str
-    password: str
 
 
 def _account_response(account: LocalAccount) -> AccountResponse:
@@ -131,43 +73,41 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> LoginResponse
     )
 
 
-@router.post("/verify")
+@router.post("/verify", response_model=VerifyResponse, response_model_exclude_unset=True)
 def verify(
     payload: VerifyRequest,
     x_delegation_key: str | None = Header(default=None),
     db: Session = Depends(get_db),
-) -> dict[str, object]:
+) -> VerifyResponse:
     """分发站委托验证（公开端点，路由内自校验委托密钥）。
 
     密钥不符或验密失败统一返回 valid=false，不区分具体原因。
     """
     result = service.verify_credentials(db, payload.username, payload.password, x_delegation_key)
     if result is None:
-        return {"valid": False}
-    return {"valid": True, **result}
+        return VerifyResponse(valid=False)
+    return VerifyResponse.model_validate({"valid": True, **result})
 
 
-@router.post("/logout")
-def logout(
-    user: AuthUser = Depends(get_current_user), db: Session = Depends(get_db)
-) -> dict[str, str]:
+@router.post("/logout", response_model=MessageOut)
+def logout(user: AuthUser = Depends(get_current_user), db: Session = Depends(get_db)) -> MessageOut:
     """登出：吊销该账号全部已签发令牌（含其他设备），客户端随后丢弃本地令牌。"""
     try:
         service.logout(db, user.account_id)
     except AuthServiceError as exc:
         raise _service_error(exc) from exc
-    return {"detail": f"{user.username} 已登出"}
+    return MessageOut(detail=f"{user.username} 已登出")
 
 
-@router.get("/me")
-def me(user: AuthUser = Depends(get_current_user)) -> dict[str, object]:
+@router.get("/me", response_model=MeOut)
+def me(user: AuthUser = Depends(get_current_user)) -> MeOut:
     """当前登录用户信息（前端启动引导用）。"""
-    return {
-        "account_id": user.account_id,
-        "username": user.username,
-        "role": user.role,
-        "permissions": sorted(user.permissions),
-    }
+    return MeOut(
+        account_id=user.account_id,
+        username=user.username,
+        role=user.role,
+        permissions=sorted(user.permissions),
+    )
 
 
 @router.get("/accounts", response_model=list[AccountResponse])
@@ -243,29 +183,29 @@ def reset_account_password(
     return _account_response(account)
 
 
-@router.delete("/accounts/{account_id}")
+@router.delete("/accounts/{account_id}", response_model=MessageOut)
 def delete_account(
     account_id: int,
     db: Session = Depends(get_db),
     admin: AuthUser = Depends(require_admin),
-) -> dict[str, str]:
+) -> MessageOut:
     """删除本地账号（仅管理员，不能删自己）。"""
     try:
         service.delete_user(db, account_id, acting_username=admin.username)
     except AuthServiceError as exc:
         raise _service_error(exc) from exc
-    return {"detail": "账号已删除"}
+    return MessageOut(detail="账号已删除")
 
 
-@router.put("/me/password")
+@router.put("/me/password", response_model=MessageOut)
 def change_own_password(
     payload: OwnPasswordChangeRequest,
     db: Session = Depends(get_db),
     user: AuthUser = Depends(get_current_user),
-) -> dict[str, str]:
+) -> MessageOut:
     """修改自己的密码（仅需登录，验旧密码）。"""
     try:
         service.change_own_password(db, user.account_id, payload.old_password, payload.new_password)
     except AuthServiceError as exc:
         raise _service_error(exc) from exc
-    return {"detail": "密码已更新"}
+    return MessageOut(detail="密码已更新")

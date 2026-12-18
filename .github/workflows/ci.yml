@@ -79,6 +79,12 @@ jobs:
         working-directory: apps/web
         run: npm run type-check
 
+      - name: API Contract Drift Check / 接口契约漂移检查
+        working-directory: apps/web
+        run: |
+          npm run gen:api
+          git diff --exit-code -- src/shared/api-schema.d.ts
+
       - name: Build / 构建
         working-directory: apps/web
         env:
@@ -170,6 +176,12 @@ jobs:
       - name: Type Check / 类型检查
         working-directory: backend
         run: uv run mypy app/
+
+      - name: OpenAPI Drift Check / OpenAPI 契约漂移检查
+        working-directory: backend
+        run: |
+          uv run python -m app.cli openapi export --out openapi.json
+          git diff --exit-code -- openapi.json
 
       - name: Test / 运行测试
         if: github.event.inputs.skip_test != 'true'

@@ -172,7 +172,9 @@ function TreeLevel({
 
   return (
     <div className="space-y-0.5">
-      {depth === 0 && data && <SourceBanner source={data.source} obfuscation={data.obfuscation} />}
+      {depth === 0 && data && (
+        <SourceBanner source={data.source} obfuscation={data.obfuscation ?? null} />
+      )}
       {(data?.entries ?? []).map((entry) =>
         entry.type === "dir" ? (
           <DirNode
@@ -222,7 +224,7 @@ function DirNode({
   onSelectFile,
 }: {
   archive: string;
-  entry: MpqFileEntry;
+  entry: Extract<MpqFileEntry, { type: "dir" }>;
   depth: number;
   selectedPath: string | null;
   onSelectFile: (path: string) => void;

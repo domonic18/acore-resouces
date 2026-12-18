@@ -154,7 +154,7 @@ export function CreatureModelDataSection({
     if (key in creatureModelDataDbc) {
       return creatureModelDataDbc[key];
     }
-    return resource.dbc.creature_model_data[key];
+    return (resource.dbc.creature_model_data as Record<string, unknown>)[key];
   }
 
   function setValue(key: string, value: unknown) {

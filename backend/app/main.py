@@ -20,6 +20,7 @@ from app.api import (
     wowhead,
 )
 from app.auth.security import AuthMiddleware
+from app.schemas.system import HealthOut
 
 app = FastAPI(title="acore-resouces API", version="0.1.0")
 
@@ -50,9 +51,9 @@ app.include_router(wowhead.router)
 
 
 @app.get("/health")
-def health() -> dict[str, str]:
+def health() -> HealthOut:
     """存活探针（不经鉴权，桌面端/容器用它确认后端身份）。"""
-    return {"status": "ok"}
+    return HealthOut(status="ok")
 
 
 # 生产/容器部署：挂载前端构建产物，并支持 SPA 路由回退
@@ -67,7 +68,9 @@ def _register_spa_route(app: FastAPI, static_root: Path) -> None:
     """
     static_root = static_root.resolve()
 
-    @app.get("/{full_path:path}")
+    # SPA 回退不是 API 契约，且只在容器内存在静态目录时注册：
+    # 不入 OpenAPI schema 才能保证本机与 CI 导出一致
+    @app.get("/{full_path:path}", include_in_schema=False)
     def serve_spa(full_path: str) -> FileResponse:
         """优先返回静态目录内的文件，否则回退到 index.html。"""
         target = (static_root / full_path).resolve()

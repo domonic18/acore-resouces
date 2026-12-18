@@ -6,6 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.schemas.patch import BatchMode
+
 
 class DistBatchMeta(BaseModel):
     """一个分发批次摘要。"""
@@ -63,3 +65,30 @@ class DistBatchDeleteOut(BaseModel):
     batch: str
     existed: bool
     freed_bytes: int
+
+
+class DistMetaUpdateRequest(BaseModel):
+    """更新批次元数据请求。"""
+
+    changelog: str | None = None
+    mount_count: int | None = Field(None, ge=0)
+    file_count: int | None = Field(None, ge=0)
+    generated_at: str | None = None
+
+
+class DistDebugBatch(BaseModel):
+    """调试补丁批次摘要（workspace/mpq 构建产物，供测试者下载）。"""
+
+    batch: str
+    generated_at: str | None = None
+    mount_count: int | None = None
+    file_count: int | None = None
+    has_mpq: bool
+    size_bytes: int
+    mode: BatchMode | None = None
+
+
+class DistDebugBatchesOut(BaseModel):
+    """调试补丁批次清单。"""
+
+    batches: list[DistDebugBatch]

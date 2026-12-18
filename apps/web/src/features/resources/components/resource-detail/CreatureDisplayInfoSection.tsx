@@ -230,7 +230,7 @@ export function CreatureDisplayInfoSection({
     if (key in creatureDisplayInfoDbc) {
       return creatureDisplayInfoDbc[key];
     }
-    return resource.dbc.creature_display_info[key];
+    return (resource.dbc.creature_display_info as Record<string, unknown>)[key];
   }
 
   function setValue(key: string, value: unknown) {

@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 from fastapi import APIRouter, HTTPException, Query
 
 from app.dbc import annotation, query, reader
 from app.dbc.record_filter import DbcInvalidQueryError, RecordFilter
 from app.resources.store import list_resources
 from app.schemas.dbc import (
+    DbcFileList,
+    DbcNextFreeId,
+    DbcRecordDetailAnnotated,
+    DbcRecordPageAnnotated,
     ItemDisplayInfoEntry,
     ItemDisplayInfoPage,
     SpellIconCandidate,
@@ -44,11 +46,11 @@ def get_item_display_info_endpoint(record_id: int) -> ItemDisplayInfoEntry:
     return entry
 
 
-@router.get("/files")
-def list_dbc_files_endpoint() -> dict[str, Any]:
+@router.get("/files", response_model=DbcFileList)
+def list_dbc_files_endpoint() -> DbcFileList:
     """列出全部 DBC 文件（名称、大小、记录数、schema 注册状态、文件头信息）。"""
     try:
-        return reader.list_dbc_files()
+        return DbcFileList.model_validate(reader.list_dbc_files())
     except OSError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
@@ -82,11 +84,11 @@ def lookup_spell_icon_endpoint(
     )
 
 
-@router.get("/{file}/next-free-id")
+@router.get("/{file}/next-free-id", response_model=DbcNextFreeId)
 def next_free_id_endpoint(
     file: str,
     start: int = Query(90000, ge=1, description="起始 ID（含）"),
-) -> dict[str, Any]:
+) -> DbcNextFreeId:
     """探测指定 DBC 文件从 start 起的第一个空闲 ID。
 
     除 DBC 已占用 ID 外，还合并所有坐骑 YAML 已声明的自建 vehicle_id，
@@ -101,10 +103,10 @@ def next_free_id_endpoint(
         free_id = query.next_free_id(file, start, reserved=reserved)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-    return {"file": file, "start": start, "next_free_id": free_id}
+    return DbcNextFreeId(file=file, start=start, next_free_id=free_id)
 
 
-@router.get("/{file}/records")
+@router.get("/{file}/records", response_model=DbcRecordPageAnnotated)
 def query_dbc_records_endpoint(
     file: str,
     page: int = Query(1, ge=1, description="页码"),
@@ -112,7 +114,7 @@ def query_dbc_records_endpoint(
     field: str | None = Query(None, max_length=100, description="过滤字段名"),
     op: str = Query("eq", description="过滤操作符：eq/contains/gt/lt"),
     value: str | None = Query(None, max_length=200, description="过滤值"),
-) -> dict[str, Any]:
+) -> DbcRecordPageAnnotated:
     """分页查询指定 DBC 文件的记录（可选单字段过滤），附字段元数据与来源资源标注。"""
     try:
         result = reader.query_records(
@@ -130,11 +132,11 @@ def query_dbc_records_endpoint(
 
     record_ids = [item["_record_id"] for item in result["items"]]
     result["annotations"] = annotation.get_annotations(file, record_ids)
-    return result
+    return DbcRecordPageAnnotated.model_validate(result)
 
 
-@router.get("/{file}/records/{record_id}")
-def get_dbc_record_endpoint(file: str, record_id: int) -> dict[str, Any]:
+@router.get("/{file}/records/{record_id}", response_model=DbcRecordDetailAnnotated)
+def get_dbc_record_endpoint(file: str, record_id: int) -> DbcRecordDetailAnnotated:
     """查询单条 DBC 记录的全字段详情（名称/类型/值 + 来源资源标注）。"""
     try:
         result = reader.get_record(file, record_id)
@@ -146,4 +148,4 @@ def get_dbc_record_endpoint(file: str, record_id: int) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail=f"记录不存在：{file} #{record_id}")
 
     result["resources"] = annotation.get_record_annotation(file, record_id)
-    return result
+    return DbcRecordDetailAnnotated.model_validate(result)
