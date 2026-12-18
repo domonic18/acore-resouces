@@ -1,5 +1,5 @@
 .topbar {
-  @apply sticky top-0 z-40 flex h-16 items-center justify-between border-b border-border px-7 backdrop-blur-md;
+  @apply relative z-30 flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border px-4 py-2.5 backdrop-blur-md lg:sticky lg:top-0 lg:z-40 lg:h-16 lg:flex-nowrap lg:gap-0 lg:px-7 lg:py-0;
   background-color: color-mix(in srgb, var(--bg) 80%, transparent);
 }
 
@@ -9,15 +9,15 @@
 }
 
 .topbar-actions {
-  @apply flex items-center gap-3;
+  @apply flex min-w-0 flex-wrap items-center gap-2 lg:flex-nowrap lg:gap-3;
 }
 
 .search-box {
-  @apply relative;
+  @apply relative w-full lg:w-auto;
 }
 
 .search-box input {
-  @apply h-9 w-64 rounded-md border border-border bg-bg-input pl-9 pr-3 text-sm text-text-primary outline-none transition-all placeholder:text-text-tertiary focus:border-border-focus;
+  @apply h-9 w-full rounded-md border border-border bg-bg-input pl-9 pr-3 text-sm text-text-primary outline-none transition-all placeholder:text-text-tertiary focus:border-border-focus lg:w-64;
   box-shadow: 0 0 0 3px rgba(234, 181, 60, 0.15);
 }
 
@@ -34,15 +34,15 @@
 }
 
 .content {
-  @apply flex-1 p-7;
+  @apply flex-1 p-4 lg:p-7;
 }
 
 .tabs {
-  @apply flex gap-1 border-b border-border px-5;
+  @apply flex gap-1 overflow-x-auto overscroll-x-contain border-b border-border px-3 lg:px-5;
 }
 
 .tab {
-  @apply -mb-px border-b-2 border-transparent px-4 py-3 text-sm font-semibold text-text-secondary transition-all hover:text-text-primary;
+  @apply -mb-px shrink-0 whitespace-nowrap border-b-2 border-transparent px-3 py-3 text-sm font-semibold text-text-secondary transition-all hover:text-text-primary lg:px-4;
 }
 
 .tab.active {
@@ -82,7 +82,7 @@
 }
 
 .pagination {
-  @apply flex items-center justify-between border-t border-border px-5 py-4 text-sm text-text-secondary;
+  @apply flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-4 text-sm text-text-secondary lg:flex-nowrap lg:gap-0 lg:px-5;
 }
 
 .page-nav {
@@ -90,7 +90,7 @@
 }
 
 .page-btn {
-  @apply flex h-8 w-8 items-center justify-center rounded-md border border-border bg-bg-surface text-sm text-text-secondary transition-all hover:border-border-hover hover:text-text-primary disabled:opacity-50;
+  @apply flex h-9 w-9 items-center justify-center rounded-md border border-border bg-bg-surface text-sm text-text-secondary transition-all hover:border-border-hover hover:text-text-primary disabled:opacity-50 lg:h-8 lg:w-8;
 }
 
 .page-btn.active {
@@ -102,11 +102,11 @@
 }
 
 .detail-nav {
-  @apply sticky top-20 hidden self-start lg:block;
+  @apply self-start lg:sticky lg:top-20;
 }
 
 .detail-nav-item {
-  @apply block w-full rounded-md px-3 py-1.5 text-left text-xs text-text-secondary transition-all hover:bg-bg-hover hover:text-text-primary;
+  @apply shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-xs text-text-secondary transition-all hover:bg-bg-hover hover:text-text-primary lg:block lg:w-full lg:whitespace-normal lg:text-left;
 }
 
 .detail-main {
@@ -114,7 +114,7 @@
 }
 
 .detail-sidebar {
-  @apply sticky top-20 flex max-h-[calc(100vh-6rem)] flex-col gap-5 self-start overflow-y-auto;
+  @apply flex flex-col gap-5 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:self-start lg:overflow-y-auto;
 }
 
 .form-grid {
@@ -161,6 +161,13 @@
 
 .file-tree {
   @apply text-sm;
+  --tree-indent: 10px;
+}
+
+@media (min-width: 1024px) {
+  .file-tree {
+    --tree-indent: 16px;
+  }
 }
 
 .file-tree-item {
@@ -172,9 +179,7 @@
 }
 
 .viewer-container {
-  @apply grid gap-5 lg:grid-cols-[280px_1fr_300px];
-  min-height: 600px;
-  height: calc(100vh - 128px);
+  @apply grid gap-4 lg:gap-5 lg:grid-cols-[280px_1fr_300px] lg:min-h-[600px] lg:h-[calc(100vh-128px)];
 }
 
 .viewer-panel {
@@ -196,11 +201,11 @@
 }
 
 .viewer-toolbar {
-  @apply flex items-center justify-center gap-2 border-t border-border p-3;
+  @apply flex flex-wrap items-center justify-center gap-2 border-t border-border p-3;
 }
 
 .texture-grid {
-  @apply grid grid-cols-2 gap-2 p-3;
+  @apply grid grid-cols-3 gap-2 p-3 lg:grid-cols-2;
 }
 
 .texture-item {

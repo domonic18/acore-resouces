@@ -52,7 +52,7 @@ export function Dialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-4"
       onClick={onClose}
       role="presentation"
     >
@@ -61,7 +61,7 @@ export function Dialog({
         aria-modal="true"
         aria-label={title}
         className={cn(
-          "flex max-h-[90vh] w-full flex-col overflow-hidden rounded-lg border border-border bg-bg-elevated shadow-xl",
+          "flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-lg border border-border bg-bg-elevated shadow-xl",
           SIZE_CLASS[size],
         )}
         onClick={(event) => event.stopPropagation()}
