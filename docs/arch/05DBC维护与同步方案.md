@@ -139,7 +139,7 @@ uv run --project backend python -m app.cli patch distro-push --batch {batch_dir}
 # 6. 落库与部署（人工执行）
 # - SQL：uv run --project backend python -m app.cli patch db-apply --execute
 #   （经 acore-update-db.sh 导入并登记 updates 表；不可用时手工导入：
-#   docker exec -i -e MYSQL_PWD=<密码> acore-mysql mysql -h127.0.0.1 -uacore_test acore_world < <sql>）
+#   docker exec -i -e MYSQL_PWD acore-mysql mysql -h127.0.0.1 -uacore_test acore_world < <sql>，密码经环境透传）
 # - DBC：同步源 DBC 到测试服 data/dbc 并重启 worldserver
 #   （bash acore-deploy/scripts/acore-update-dbc.sh --local-path data/wow-dbc/src/dbc）
 # - MPQ：玩家经「补丁下载」页（/api/dist/*）下载 patch-zhCN-*.mpq 放入客户端 Data/
@@ -217,10 +217,12 @@ requested ──patch build──▶ generated ──人工应用 SQL/MPQ──�
 | 调试回滚 | `patch db-apply --job mount_NNNN --revert --execute` | 只执行各文件的 DELETE 行、按文件倒序；add 文件里 `item_template` entry < 60000（复用官方物品）时拒绝并提示需从备份恢复 |
 | 模块 SQL | `patch db-apply [--id N] --execute` | 经 `acore-update-db.sh` 导入并登记 `updates`；依赖的 updates 自动加载机制与本机容器环境不匹配，**本机不可用时一律手工导入** |
 
-手工导入（模块 SQL 的兜底）：
+手工导入（模块 SQL 的兜底；`-e MYSQL_PWD` 不带值 = 从当前环境透传，密码不进 argv 与历史）：
 
 ```bash
-docker exec -i -e MYSQL_PWD=<密码> acore-mysql mysql -h127.0.0.1 -uacore_test acore_world < <sql>
+read -rs MYSQL_PWD && export MYSQL_PWD
+docker exec -i -e MYSQL_PWD acore-mysql mysql -h127.0.0.1 -uacore_test acore_world < <sql>
+unset MYSQL_PWD
 ```
 
 DBC 同步到部署侧沿用 `acore-update-dbc.sh --local-path data/wow-dbc/src/dbc`。updates 目录中已导入文件的登记（`updates` 表）以导入后实际数据库状态为准，不能以文件存在与否判断是否已应用。
@@ -540,8 +542,9 @@ DBC 合并（补丁表必须是客户端生效表的超集，否则整表覆盖�
   待删 = 非阵容 YAML 声明的 ID − 阵容 YAML 声明的 ID − 官方段（`PRUNE_MIN_IDS` 以下）
   − **发行方基线行**（patch-5 里有的只报告、不删、不入作用域，同「发行方行禁止入名单」）。
   阵容外坐骑声明的**全部**自定义 ID（本次删掉的 + 源表本就没有的）按表写入批次 manifest
-  `retired_auto`；构建合并与 publish 行保全守卫都在 `dbc_merge.auto_retired_scope(retired_auto)`
-  内执行，对这些 ID 豁免。含「源表本就没有」的行是必要的：它们可能还在档案链（上一版
+  `retired_auto`；构建合并与 publish 行保全守卫都以 `dbc_merge.RetiredRows.load(auto=retired_auto)`
+  显式传入本次调用的退役集合（名单文件 ∪ 自动退役），对这些 ID 豁免——不设进程级状态，
+  其它调用方（如默认只读名单文件的合并）互不可见。含「源表本就没有」的行是必要的：它们可能还在档案链（上一版
   发布包 / 快照）里，发布前重跑 `--release` 时若不进作用域会被并回新包。该集合由阵容
   派生、每次发布重算，不必手写进 `dbc-retired.yaml`；名单仍适用于「不在任何非阵容 YAML
   声明里」的退场行（如已删 YAML 的 0110/0466）。首次运行（批次 `20261218_010425`）

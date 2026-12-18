@@ -158,10 +158,19 @@ uv add --group dev <package>
 - **中间件**（`app/core/security.py`）：只拦 `/api/*`；放行 `OPTIONS`、公开端点；
   token 取 `Authorization: Bearer` 头，缺失时兜底 `?token=` 查询参数
   （浏览器 `<a href>`/`<img src>` 下载带不了 Header；权衡：token 会进访问日志，
-  仅用于下载/图片链接）；viewer 走 `_viewer_permitted` 前缀权限路由（见「查看权限」），
+  仅对 `QUERY_TOKEN_PREFIXES` 前缀生效：preview / dist 下载 / 调试补丁下载 /
+  files artifact，其余路径带 `?token=` 不认）；viewer 走 `_viewer_permitted` 前缀权限路由（见「查看权限」），
   未命中一律 403「权限不足：当前账号无权访问该内容」；GET 仅需登录；非 GET 默认 admin
   （豁免清单 `WRITE_EXEMPTS`：wowhead 搜索、AI 连通性测试、改自己密码）。
   **必须在 CORS 之前 `add_middleware`**，让 CORS 保持最外层（Starlette 后加者在最外层）。
+- **令牌与登录防护**：JWT 载荷含 `exp`（`auth_jwt_expire_hours`，缺省 8h）/`iat`/
+  `ver`（账号 `token_version`），中间件校验签名与过期，并按 `sub` 每请求回查账号
+  （`load_account_state`）：账号已删、角色或 `token_version` 变化即 401——登出、
+  改密、改角色、改权限都递增 `token_version`，对已签发令牌立即生效（旧库无该列时
+  `_ensure_local_table()` 自动 ALTER，缺省 0 与无 `ver` 旧令牌一致）。登录限流
+  `services/login_throttle.py` 按用户名（casefold）计 10 次失败 / 300s 窗口，超限
+  抛 `LoginThrottledError` → 429 + `Retry-After`；用户名不存在时用 `_DUMMY_HASH`
+  做一次等价 bcrypt 校验，不泄露「账号是否存在」的时序信号。
 - **补丁分发**（`services/dist_site.py` + `api/dist.py`）：发布即上架——`publish`
   把 MPQ 移入 `workspace/dist/{批次}/` 并写 manifest 补丁编号（正式补丁统一
   `patch-zhCN-6.mpq`，严禁 7/8/9；`publish` 只接受 `patch build --release` 产出的
