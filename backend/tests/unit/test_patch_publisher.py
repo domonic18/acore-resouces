@@ -9,14 +9,10 @@ from pathlib import Path
 import pytest
 
 from app.core.config import settings
-from app.patches import publisher
+from app.patches import publisher, superseded
 from app.patches.dbc_merge import RetiredRows
-from app.patches.publisher import (
-    PatchPublisherError,
-    check_client_preservation,
-    publish_batch,
-    publish_patches,
-)
+from app.patches.preservation import check_client_preservation
+from app.patches.publisher import PatchPublisherError, publish_batch, publish_patches
 
 
 @pytest.fixture
@@ -457,8 +453,8 @@ def test_dist_batch_number_takes_max(pub_dirs: dict[str, Path]) -> None:
     (leftover / "patch-zhCN-6.mpq").write_bytes(b"z")
     (leftover / "patch-zhCN-8.mpq").write_bytes(b"z")
 
-    assert publisher.dist_batch_number(leftover) == 8
-    assert [b.name for b in publisher.superseded_conflicts(pub_dirs["dist"], 7)] == [
+    assert superseded.dist_batch_number(leftover) == 8
+    assert [b.name for b in superseded.superseded_conflicts(pub_dirs["dist"], 7)] == [
         "20260903_010709"
     ]
 

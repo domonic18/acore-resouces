@@ -1,7 +1,7 @@
-"""补丁构建共享错误类型。
+"""补丁构建 / 发布共享错误类型。
 
-下沉到低层模块，供 exporter 等与 mount_builder 包
-无循环依赖的模块直接引用。
+下沉到低层模块，供 exporter、publisher、superseded、preservation 等
+与 mount_builder 包无循环依赖的模块直接引用。
 """
 
 from __future__ import annotations
@@ -33,3 +33,7 @@ class ReleasePreflightError(MountPatchBuilderError):
     def __init__(self, message: str, *, shrink: list[str] | None = None) -> None:
         super().__init__(message)
         self.shrink = list(shrink or [])
+
+
+class PatchPublisherError(Exception):
+    """补丁发布过程中的通用错误。"""

@@ -35,7 +35,8 @@ from app.core import paths
 from app.core.config import settings
 from app.core.path_display import project_abs, project_rel
 from app.patches import lineup, store
-from app.patches.publisher import SUPERSEDED_RETAIN, is_batch_published
+from app.patches.publisher import is_batch_published
+from app.patches.superseded import SUPERSEDED_RETAIN
 from app.schemas.patch import PatchJobStatus
 
 logger = logging.getLogger(__name__)
