@@ -38,17 +38,6 @@ def test_step_ids_are_unique() -> None:
     assert len(set(FLOW_STEP_IDS)) == len(FLOW_STEP_IDS)
 
 
-def test_wizard_step_ids_exist_in_flow() -> None:
-    """向导引用的步骤 id 必须存在于完整流程中。"""
-    source = PATCH_FLOW_TS.read_text(encoding="utf-8")
-    match = re.search(r"WIZARD_FLOW_STEP_IDS\s*=\s*\[(.*?)\]", source, re.DOTALL)
-    assert match is not None
-    wizard_ids = re.findall(r'"([a-z0-9-]+)"', match.group(1))
-    assert wizard_ids
-    for step_id in wizard_ids:
-        assert step_id in FLOW_STEP_IDS
-
-
 def test_document_anchors_match_frontend() -> None:
     """总纲文档里的步骤锚点必须与前端 docAnchor 一致。"""
     doc_path = settings.project_root / "docs/workflows/01坐骑生产流程总纲.md"

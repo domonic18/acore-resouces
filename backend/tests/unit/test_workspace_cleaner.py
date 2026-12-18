@@ -11,11 +11,7 @@ import pytest
 
 from app.schemas.resource import AddedStatus, DebugStatus, Mount
 from app.services import patch_lineup, workspace_cleaner
-from app.services.workspace_cleaner import (
-    WorkspaceCleanerError,
-    clean_workspace,
-    prune_build_batches,
-)
+from app.services.workspace_cleaner import clean_workspace, prune_build_batches
 
 PROTECT_REASON = workspace_cleaner.PROTECTED_REASON
 
@@ -374,15 +370,6 @@ def test_older_than_filters_recent_dirs(cleaner_dirs: dict[str, Path]) -> None:
     assert skipped.count("未到期") == 5
 
 
-def test_clean_refused_while_building(
-    cleaner_dirs: dict[str, Path], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """构建运行中拒绝清理。"""
-    monkeypatch.setattr("app.services.workspace_cleaner.is_build_running", lambda: True)
-    with pytest.raises(WorkspaceCleanerError):
-        clean_workspace()
-
-
 def test_clean_empty_workspace(cleaner_dirs: dict[str, Path]) -> None:
     """空工作区返回空结果而非报错。"""
     result = clean_workspace()
@@ -391,16 +378,12 @@ def test_clean_empty_workspace(cleaner_dirs: dict[str, Path]) -> None:
 
 
 def test_prune_build_batches_keeps_current_and_latest(
-    cleaner_dirs: dict[str, Path], monkeypatch: pytest.MonkeyPatch
+    cleaner_dirs: dict[str, Path],
 ) -> None:
-    """构建收尾自动修剪：不查构建状态，只留最新 N 个未发布批次。"""
+    """构建收尾自动修剪：只留最新 N 个未发布批次。"""
     _make_tree(cleaner_dirs)
     current = _batch(cleaner_dirs["mpq"], "20260103_150000")
     (cleaner_dirs["reports"] / "20260103_150000").mkdir()
-    monkeypatch.setattr(
-        "app.services.workspace_cleaner.is_build_running",
-        lambda: pytest.fail("构建收尾时状态仍是 running，不能查构建状态"),
-    )
 
     pruned = prune_build_batches(2, current.name)
 
@@ -417,14 +400,13 @@ def test_prune_build_batches_keeps_current_and_latest(
 
 
 def test_prune_build_batches_keeps_production(
-    cleaner_dirs: dict[str, Path], monkeypatch: pytest.MonkeyPatch
+    cleaner_dirs: dict[str, Path],
 ) -> None:
     """构建收尾自动修剪不碰发布批次：只修剪更旧的调试批次。"""
     _make_tree(cleaner_dirs)
     _production_batch(cleaner_dirs["mpq"], "20260103_140000")
     (cleaner_dirs["reports"] / "20260103_140000").mkdir()
     current = _batch(cleaner_dirs["mpq"], "20260104_150000")
-    monkeypatch.setattr("app.services.workspace_cleaner.is_build_running", lambda: True)
 
     pruned = prune_build_batches(2, current.name)
 

@@ -15,7 +15,6 @@
 
 安全约定：
 - 默认 dry-run（`execute=False` 只预览不删除）；
-- 构建运行中拒绝清理（`build_state.is_build_running`）；
 - 发布批次（manifest ``mode=production``）永不清理，`include_published=True`
   也不行——它是 ``patch publish`` 的唯一来源；
 - 已发布批次（dist 中存在对应产物）默认跳过，需 `include_published=True` 才包含；
@@ -35,7 +34,6 @@ from typing import Any
 from app.core.config import settings
 from app.schemas.patch import PatchJobStatus
 from app.services import patch_lineup, patch_paths, patch_store
-from app.services.build_state import is_build_running
 from app.services.patch_publisher import SUPERSEDED_RETAIN, is_batch_published
 from app.services.path_display import project_abs, project_rel
 
@@ -46,10 +44,6 @@ PRODUCTION_REASON = "发布批次（production）"
 OPEN_JOB_REASON = "任务进行中（requested）"
 DEBUGGING_JOB_REASON = "在调任务（所在调试批次保留中）"
 LINEUP_JOB_REASON = "发布阵容任务"
-
-
-class WorkspaceCleanerError(Exception):
-    """工作区清理过程中的通用错误。"""
 
 
 def _dir_size_bytes(path: Path) -> int:
@@ -258,13 +252,7 @@ def clean_workspace(
 
     Returns:
         包含 dry_run / targets / skipped / total_size_bytes / errors 的字典。
-
-    Raises:
-        WorkspaceCleanerError: 构建任务运行中。
     """
-    if is_build_running():
-        raise WorkspaceCleanerError("构建任务运行中，禁止清理工作区")
-
     cutoff: float | None = None
     if older_than_days is not None:
         cutoff = time.time() - older_than_days * 86400

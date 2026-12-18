@@ -25,7 +25,6 @@ from app.cli.patch_views import (
 from app.schemas.patch import PatchJobStatus
 from app.schemas.resource import Resource
 from app.services import patch_paths
-from app.services.build_runner import BuildAlreadyRunningError
 from app.services.mount_patch_builder import (
     DBCConflictError,
     MountPatchBuilderError,
@@ -53,10 +52,7 @@ from app.services.patch_publisher import (
     PatchPublisherError,
     publish_patches,
 )
-from app.services.workspace_cleaner import (
-    WorkspaceCleanerError,
-    clean_workspace,
-)
+from app.services.workspace_cleaner import clean_workspace
 
 app = typer.Typer(help="补丁任务管理命令")
 
@@ -406,9 +402,6 @@ def delete_patch(
     except ValueError as e:
         console.print(f"[red]{e}[/red]")
         raise typer.Exit(1) from e
-    except BuildAlreadyRunningError as e:
-        console.print(f"[red]{e}[/red]")
-        raise typer.Exit(1) from e
 
     console.print(f"[green]已删除任务 {job_id}[/green]")
 
@@ -437,17 +430,13 @@ def clean_workspace_cmd(
             abort=True,
         )
 
-    try:
-        result = clean_workspace(
-            execute=execute,
-            older_than_days=older_than,
-            include_published=include_published,
-            include_jobs=include_jobs,
-            keep_latest=keep_latest,
-        )
-    except WorkspaceCleanerError as e:
-        console.print(f"[red]{e}[/red]")
-        raise typer.Exit(1) from e
+    result = clean_workspace(
+        execute=execute,
+        older_than_days=older_than,
+        include_published=include_published,
+        include_jobs=include_jobs,
+        keep_latest=keep_latest,
+    )
 
     if result["targets"]:
         table = Table(title="清理目标")

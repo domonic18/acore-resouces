@@ -11,7 +11,6 @@ import pytest
 from app.core.config import Settings
 from app.schemas.patch import PatchJobManifest
 from app.services import patch_exporter
-from app.services.build_runner import BuildAlreadyRunningError
 
 
 @pytest.fixture
@@ -107,17 +106,6 @@ def test_delete_patch_job_removes_dir(patch_jobs_dir: Path) -> None:
 
     assert patch_exporter.delete_patch_job("mount_0003") is True
     assert not job_dir.exists()
-
-
-def test_delete_patch_job_refused_while_building(
-    patch_jobs_dir: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """构建运行中拒绝删除。"""
-    _write_job(patch_jobs_dir, "mount_0003")
-    monkeypatch.setattr("app.services.patch_exporter.is_build_running", lambda: True)
-
-    with pytest.raises(BuildAlreadyRunningError):
-        patch_exporter.delete_patch_job("mount_0003")
 
 
 def test_create_patch_job_preserves_existing_state(monkeypatch, tmp_path):

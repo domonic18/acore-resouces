@@ -236,23 +236,6 @@ def _check_assets(assets: PreviewAssets, issues: list[PreviewIssue]) -> None:
         )
 
 
-def build_patch_previews(resources: list[Resource]) -> list[MountPatchPreview]:
-    """批量构建补丁预览。
-
-    与逐个调用 :func:`build_patch_preview` 等价，但共享 DBC 占用 ID 缓存——
-    每个 DBC 文件只加载一次，批量场景下快一个数量级。
-
-    Args:
-        resources: 目标资源列表（同一类型）。
-
-    Returns:
-        与入参顺序一致的预览结果列表。
-    """
-    id_cache: dict[str, set[int]] = {}
-    all_resources = list_resources(resources[0].resource_type) if resources else []
-    return [build_patch_preview(resource, id_cache, all_resources) for resource in resources]
-
-
 def preview_relationship_report(resource: Resource) -> dict[str, Any]:
     """返回资源的关联校验摘要（不含 DBC/SQL 计划）。
 
