@@ -129,6 +129,27 @@ def _build_index(source_dir: Path) -> dict[str, str]:
     return index
 
 
+@dataclass(frozen=True)
+class _SourceTree:
+    """素材目录视图：根目录、模型所在子目录与小写路径索引一起在收集函数间传递。"""
+
+    root: Path
+    model_subdir: str
+    index: dict[str, str]
+
+    @classmethod
+    def open(cls, source_dir: Path, model_subdir: str) -> _SourceTree:
+        """为一次闭包计算建立目录视图。"""
+        return cls(root=source_dir, model_subdir=model_subdir, index=_build_index(source_dir))
+
+    def resolve(self, relative: str) -> ClosureFile | None:
+        """按小写相对路径定位实际文件；不存在返回 None。"""
+        actual = self.index.get(relative.lower())
+        if actual is None:
+            return None
+        return ClosureFile(source=self.root / actual, relative=actual)
+
+
 def _texture_variations(resource: Resource) -> list[str]:
     """取 CreatureDisplayInfo 的三个贴图变体名。"""
     display_info = getattr(resource.dbc, "creature_display_info", None)
@@ -145,7 +166,7 @@ def _resolve_reference(
     reference: str,
     model_subdir: str,
 ) -> tuple[str, bool]:
-    """把模型里的贴图引用换算成素材目录内的相对路径。
+    r"""把模型里的贴图引用换算成素材目录内的相对路径。
 
     M2 贴图表里的路径是 **MPQ 根相对**的（实测全语料 1998 处形如
     ``creature\\<子目录>\\<文件>``，另有 278 处指向 item/spells/world 等
@@ -183,47 +204,38 @@ def _variation_reference(variation: str, model_subdir: str) -> str:
     return f"{model_subdir}/{name}.blp" if model_subdir else f"{name}.blp"
 
 
-def _collect_skins(
-    source_dir: Path,
-    model_subdir: str,
-    model_stem: str,
-    index: dict[str, str],
-) -> list[ClosureFile]:
+def _collect_skins(tree: _SourceTree, model_stem: str) -> list[ClosureFile]:
     """收集客户端会加载的皮肤文件（<模型名>00.skin / 01.skin）。"""
     files: list[ClosureFile] = []
     for suffix in CLIENT_SKIN_SUFFIXES:
         relative = (
-            f"{model_subdir}/{model_stem}{suffix}" if model_subdir else f"{model_stem}{suffix}"
+            f"{tree.model_subdir}/{model_stem}{suffix}"
+            if tree.model_subdir
+            else f"{model_stem}{suffix}"
         )
-        actual = index.get(relative.lower())
-        if actual is None:
-            continue
-        files.append(ClosureFile(source=source_dir / actual, relative=actual))
+        found = tree.resolve(relative)
+        if found is not None:
+            files.append(found)
     return files
 
 
-def _collect_phys(
-    source_dir: Path,
-    model_subdir: str,
-    model_stem: str,
-    index: dict[str, str],
-) -> list[ClosureFile]:
+def _collect_phys(tree: _SourceTree, model_stem: str) -> list[ClosureFile]:
     """收集以模型名开头的物理文件（鱼尾、马尾、附属球体等）。"""
     files: list[ClosureFile] = []
-    prefix = f"{model_subdir}/{model_stem}".lower() if model_subdir else model_stem.lower()
-    for lowered, actual in index.items():
+    prefix = (
+        f"{tree.model_subdir}/{model_stem}".lower() if tree.model_subdir else model_stem.lower()
+    )
+    for lowered, actual in tree.index.items():
         if not lowered.startswith(prefix) or not lowered.endswith(PHYS_EXT):
             continue
-        files.append(ClosureFile(source=source_dir / actual, relative=actual))
+        files.append(ClosureFile(source=tree.root / actual, relative=actual))
     return files
 
 
 def _collect_textures(
     metadata: M2Metadata,
     resource: Resource,
-    source_dir: Path,
-    model_subdir: str,
-    index: dict[str, str],
+    tree: _SourceTree,
     used_textures: set[int],
 ) -> tuple[list[ClosureFile], list[str], list[str], list[str]]:
     """收集模型引用的贴图。
@@ -244,10 +256,10 @@ def _collect_textures(
         )
 
         if variation:
-            relative = _variation_reference(variation, model_subdir)
+            relative = _variation_reference(variation, tree.model_subdir)
             own_directory = True
         else:
-            relative, own_directory = _resolve_reference(texture.filename, model_subdir)
+            relative, own_directory = _resolve_reference(texture.filename, tree.model_subdir)
 
         if not relative:
             if not own_directory:
@@ -261,9 +273,9 @@ def _collect_textures(
                 unused_missing.append(message)
             continue
 
-        actual = index.get(relative.lower())
-        if actual is not None:
-            files.append(ClosureFile(source=source_dir / actual, relative=actual))
+        found = tree.resolve(relative)
+        if found is not None:
+            files.append(found)
             continue
 
         if own_directory:
@@ -278,28 +290,29 @@ def _collect_textures(
     return files, missing, unused_missing, external
 
 
-def _track_access_out_of_range(
-    data: bytes,
-    seq_index: int,
-    anim_size: int,
-    base: int,
-    count_in_table: int,
-    table_offset: int,
-    element_size: int,
-) -> bool:
-    """判断某条轨道在外部 .anim 里的键块是否越过文件末尾。"""
-    if seq_index >= count_in_table or table_offset == 0:
-        return False
-    pair_offset = table_offset + 8 * seq_index
-    if pair_offset + 8 > len(data):
-        return False
-    count = m2_layout.u32(data, pair_offset)
-    offset = m2_layout.u32(data, pair_offset + 4)
-    if count == 0 or offset == 0:
-        return False
-    if count > MAX_TRACK_ENTRY_COUNT:
-        return True
-    return base + offset + count * element_size > anim_size
+@dataclass(frozen=True)
+class _SequenceBounds:
+    """一条外部序列对目标 .anim 做越界检查的上下文。"""
+
+    data: bytes
+    seq_index: int
+    base: int
+    anim_size: int
+
+    def track_out_of_range(self, count_in_table: int, table_offset: int, element_size: int) -> bool:
+        """判断某条轨道在外部 .anim 里的键块是否越过文件末尾。"""
+        if self.seq_index >= count_in_table or table_offset == 0:
+            return False
+        pair_offset = table_offset + 8 * self.seq_index
+        if pair_offset + 8 > len(self.data):
+            return False
+        count = m2_layout.u32(self.data, pair_offset)
+        offset = m2_layout.u32(self.data, pair_offset + 4)
+        if count == 0 or offset == 0:
+            return False
+        if count > MAX_TRACK_ENTRY_COUNT:
+            return True
+        return self.base + offset + count * element_size > self.anim_size
 
 
 def _sequence_tracks_out_of_range(data: bytes, seq_index: int, anim_data: bytes) -> bool:
@@ -315,31 +328,30 @@ def _sequence_tracks_out_of_range(data: bytes, seq_index: int, anim_data: bytes)
     n_bones, ofs_bones = m2_layout.arr(data, m2_layout.Header.BONES)
     if n_bones == 0 or ofs_bones == 0:
         return False
-    base = ANIM_FILE_HEADER_SIZE if anim_data[:4] == ANIM_FILE_MAGIC else 0
-    anim_size = len(anim_data)
+    bounds = _SequenceBounds(
+        data=data,
+        seq_index=seq_index,
+        base=ANIM_FILE_HEADER_SIZE if anim_data[:4] == ANIM_FILE_MAGIC else 0,
+        anim_size=len(anim_data),
+    )
     for bone in range(n_bones):
         bone_base = ofs_bones + bone * m2_layout.STRIDE_BONE
         if bone_base + m2_layout.STRIDE_BONE > len(data):
             break
         for track_offset, value_size in BONE_TRACK_VALUE_SIZES.items():
-            interp, _gseq, n_times, ofs_times, n_values, ofs_values = struct.unpack_from(
+            _interp, _gseq, n_times, ofs_times, n_values, ofs_values = struct.unpack_from(
                 "<HHIIII", data, bone_base + track_offset
             )
-            del interp  # 仅消费轨道头，不关心插值模式
-            if _track_access_out_of_range(data, seq_index, anim_size, base, n_times, ofs_times, 4):
+            if bounds.track_out_of_range(n_times, ofs_times, 4):
                 return True
-            if _track_access_out_of_range(
-                data, seq_index, anim_size, base, n_values, ofs_values, value_size
-            ):
+            if bounds.track_out_of_range(n_values, ofs_values, value_size):
                 return True
     return False
 
 
 def _collect_animations(
     model_file: Path,
-    source_dir: Path,
-    model_subdir: str,
-    index: dict[str, str],
+    tree: _SourceTree,
 ) -> tuple[list[ClosureFile], list[dict[str, str]]]:
     """收集客户端会读的外部 .anim，并排除轨道偏移越界的那几个。
 
@@ -361,20 +373,19 @@ def _collect_animations(
         if not animation.external:
             continue
         name = external_anim_filename(stem, animation)
-        relative = f"{model_subdir}/{name}" if model_subdir else name
-        actual = index.get(relative.lower())
-        if actual is None:
+        relative = f"{tree.model_subdir}/{name}" if tree.model_subdir else name
+        found = tree.resolve(relative)
+        if found is None:
             continue
-        path = source_dir / actual
-        if _sequence_tracks_out_of_range(data, seq_index, path.read_bytes()):
+        if _sequence_tracks_out_of_range(data, seq_index, found.source.read_bytes()):
             excluded.append(
                 {
-                    "path": f"{MPQ_CREATURE_ROOT}/{actual}",
+                    "path": f"{MPQ_CREATURE_ROOT}/{found.relative}",
                     "reason": "外部动画轨道偏移越界，发进补丁会导致客户端崩溃",
                 }
             )
             continue
-        files.append(ClosureFile(source=path, relative=actual))
+        files.append(found)
 
     return files, excluded
 
@@ -406,8 +417,8 @@ def compute_closure(resource: Resource) -> ClosureResult:
 
     result.model_file = model_file
     model_subdir = model_relative_dir.as_posix() if model_relative_dir.parts else ""
+    tree = _SourceTree.open(source_dir, model_subdir)
     model_stem = model_file.stem
-    index = _build_index(source_dir)
 
     try:
         metadata = read_m2_metadata(model_file)
@@ -420,15 +431,15 @@ def compute_closure(resource: Resource) -> ClosureResult:
     files: list[ClosureFile] = [
         ClosureFile(source=model_file, relative=model_file.relative_to(source_dir).as_posix())
     ]
-    files.extend(_collect_skins(source_dir, model_subdir, model_stem, index))
-    files.extend(_collect_phys(source_dir, model_subdir, model_stem, index))
+    files.extend(_collect_skins(tree, model_stem))
+    files.extend(_collect_phys(tree, model_stem))
 
     texture_files, missing, unused_missing, external = _collect_textures(
-        metadata, resource, source_dir, model_subdir, index, used_textures
+        metadata, resource, tree, used_textures
     )
     files.extend(texture_files)
 
-    animation_files, excluded = _collect_animations(model_file, source_dir, model_subdir, index)
+    animation_files, excluded = _collect_animations(model_file, tree)
     files.extend(animation_files)
 
     seen: set[str] = set()

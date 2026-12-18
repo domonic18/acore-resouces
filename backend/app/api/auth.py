@@ -23,11 +23,15 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
 class LoginRequest(BaseModel):
+    """登录请求。"""
+
     username: str
     password: str
 
 
 class LoginResponse(BaseModel):
+    """登录成功：JWT 与账号概要。"""
+
     token: str
     account_id: int
     username: str
@@ -36,6 +40,8 @@ class LoginResponse(BaseModel):
 
 
 class AccountResponse(BaseModel):
+    """账号信息（不含密码哈希）。"""
+
     account_id: int
     username: str
     role: str
@@ -45,6 +51,8 @@ class AccountResponse(BaseModel):
 
 
 class AccountCreateRequest(BaseModel):
+    """管理员创建账号。"""
+
     username: str
     password: str
     role: str
@@ -52,23 +60,33 @@ class AccountCreateRequest(BaseModel):
 
 
 class RoleUpdateRequest(BaseModel):
+    """管理员改角色；生效后该账号已签发令牌全部失效。"""
+
     role: str
 
 
 class PermissionsUpdateRequest(BaseModel):
+    """管理员改 viewer 的查看权限（须为 PERMISSION_CODES 子集）。"""
+
     permissions: list[str]
 
 
 class PasswordResetRequest(BaseModel):
+    """管理员重置他人密码。"""
+
     password: str
 
 
 class OwnPasswordChangeRequest(BaseModel):
+    """登录用户改自己的密码（需校验旧密码）。"""
+
     old_password: str
     new_password: str
 
 
 class VerifyRequest(BaseModel):
+    """委托验证：外部系统用同一套账号校验用户名密码。"""
+
     username: str
     password: str
 

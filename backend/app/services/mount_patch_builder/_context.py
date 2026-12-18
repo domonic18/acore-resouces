@@ -22,6 +22,9 @@ from app.services.patch_errors import MountPatchBuilderError
 from ._logging import log
 from ._paths import sql_link_dir
 
+# --all-requested 模式下可处理的任务状态（已发布 applied 的不重做）。
+BUILDABLE_STATUSES = ("requested", "generated", "failed")
+
 
 def load_yaml(path: Path) -> dict[str, Any]:
     """读取 YAML 文件。"""
@@ -159,14 +162,7 @@ def find_jobs(
     Raises:
         MountPatchBuilderError: 未指定任务且未使用 --all-requested，或没有可处理的任务。
     """
-    if job_ids:
-        dirs = [patch_jobs_dir / jid for jid in job_ids]
-    elif all_requested:
-        if not patch_jobs_dir.exists():
-            raise MountPatchBuilderError(f"补丁任务目录不存在: {patch_jobs_dir}")
-        dirs = sorted(patch_jobs_dir.iterdir())
-    else:
-        raise MountPatchBuilderError("请指定 --jobs 或 --all-requested")
+    dirs = _select_job_dirs(patch_jobs_dir, all_requested, job_ids)
 
     contexts: list[JobContext] = []
     rebuild: set[str] = set()
@@ -180,7 +176,7 @@ def find_jobs(
         # 显式指定任务时不过滤状态——用户点名要构建哪个任务就是覆盖意图，
         # 已发布（applied）的任务也允许重建。all_requested 模式才排除 applied，
         # 否则每次「构建全部」都会把已发布的批次重做一遍。
-        if not job_ids and status not in ("requested", "generated", "failed"):
+        if not _is_buildable(status, explicit=bool(job_ids)):
             continue
         if status == "generated":
             rebuild.add(d.name)
@@ -195,3 +191,23 @@ def find_jobs(
             job_ids=list(job_ids) if job_ids else [],
         )
     return contexts, rebuild
+
+
+def _select_job_dirs(
+    patch_jobs_dir: Path,
+    all_requested: bool,
+    job_ids: list[str] | None,
+) -> list[Path]:
+    """按 --jobs / --all-requested 解析待处理的任务目录列表。"""
+    if job_ids:
+        return [patch_jobs_dir / jid for jid in job_ids]
+    if not all_requested:
+        raise MountPatchBuilderError("请指定 --jobs 或 --all-requested")
+    if not patch_jobs_dir.exists():
+        raise MountPatchBuilderError(f"补丁任务目录不存在: {patch_jobs_dir}")
+    return sorted(patch_jobs_dir.iterdir())
+
+
+def _is_buildable(status: object, explicit: bool) -> bool:
+    """显式点名的任务不看状态；--all-requested 只处理未发布（非 applied）的任务。"""
+    return explicit or status in BUILDABLE_STATUSES

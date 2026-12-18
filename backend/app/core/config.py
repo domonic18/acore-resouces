@@ -1,3 +1,5 @@
+"""应用配置：环境变量 / .env 驱动的路径与开关，`settings` 为全局唯一实例。"""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -7,6 +9,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+    """全局配置；相对路径在 `model_post_init` 中统一挂到 project_root 下。"""
+
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     # 项目根：开发态按本文件位置（backend/app/core/）推导；容器内包路径是
@@ -75,6 +79,7 @@ class Settings(BaseSettings):
     auth_delegation_key: str = ""
 
     def model_post_init(self, __context: Any) -> None:
+        """把相对路径解析到 project_root 下，并推导 SQLite 连接串。"""
         root = self.project_root
         self.data_dir = root / "data"
         self.workspace_dir = root / "workspace"

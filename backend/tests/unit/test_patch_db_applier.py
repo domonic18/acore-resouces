@@ -268,7 +268,7 @@ def test_run_mysql_file_raises_on_failure(tmp_path: Path, monkeypatch: pytest.Mo
 
     monkeypatch.setattr(applier.subprocess, "run", lambda *a, **k: _Proc())
 
-    with pytest.raises(applier.DbApplyError, match="a.sql 失败.*ERROR 1064"):
+    with pytest.raises(applier.DbApplyError, match=r"a.sql 失败.*ERROR 1064"):
         applier.run_mysql_file(sql)
 
 
@@ -380,7 +380,7 @@ def test_apply_job_sql_revert_refused_when_add_reuses_official_item(
     ran: list[str] = []
     monkeypatch.setattr(applier, "run_mysql", lambda sql: ran.append(sql) or "")
 
-    with pytest.raises(applier.DbApplyError, match="44151.*备份"):
+    with pytest.raises(applier.DbApplyError, match=r"44151.*备份"):
         applier.apply_job_sql("mount_0001", revert=True, dry_run=False)
 
     assert ran == []

@@ -1,3 +1,5 @@
+"""CLI 根应用：挂载 resource / wowhead / wago / patch / dbc / verify / client-state 子命令组。"""
+
 import typer
 
 from app.cli import client_state as client_state_cli

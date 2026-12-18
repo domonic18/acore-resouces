@@ -1,3 +1,5 @@
+"""Pydantic 模型门面：资源真相源结构、DBC/SQL 记录与补丁计划模型的统一出口。"""
+
 from app.schemas.dbc import (
     CreatureDisplayInfo,
     CreatureModelData,

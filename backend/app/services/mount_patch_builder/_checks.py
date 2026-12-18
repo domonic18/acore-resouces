@@ -38,15 +38,7 @@ def find_sql_record(sql_plan: dict[str, Any], table_name: str) -> dict[str, Any]
 
 def is_ascii_path(path: str) -> bool:
     """检查路径是否全为 ASCII 且不含空格。"""
-    if not path:
-        return True
-    if " " in path:
-        return False
-    try:
-        path.encode("ascii")
-        return True
-    except UnicodeEncodeError:
-        return False
+    return " " not in path and path.isascii()
 
 
 def normalize_path(path: str) -> str:

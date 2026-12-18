@@ -29,6 +29,8 @@ class RelationshipFieldSpec(TypedDict):
 
 @dataclass
 class RelationshipField:
+    """规则涉及的一个字段及其在资源上的取值。"""
+
     source: Literal["dbc", "db"]
     table: str
     field: str
@@ -37,6 +39,8 @@ class RelationshipField:
 
 @dataclass
 class RelationshipRule:
+    """一条跨表一致性规则：若干字段应取相同值。"""
+
     key: str
     name: str
     description: str
@@ -45,6 +49,8 @@ class RelationshipRule:
 
 @dataclass
 class RelationshipCheck:
+    """一次规则检查的结果：status 为 ok / mismatch / missing。"""
+
     rule: RelationshipRule
     status: str
     values: list[RelationshipField]
@@ -201,6 +207,7 @@ class UniqueIdField:
 
     @property
     def path(self) -> str:
+        """`source.table.field` 形式的展示路径。"""
         return f"{self.source}.{self.table}.{self.field}"
 
 
@@ -271,7 +278,7 @@ def check_duplicate_resource_ids(
     for (field_path, value), resource_keys in groups.items():
         # 同一资源在 existing + imported 场景中可能出现两次，需要去重。
         unique_keys = list(dict.fromkeys(resource_keys))
-        if len(unique_keys) < 2:
+        if len(unique_keys) == 1:
             continue
         if focus_resource is not None:
             focus_key = (focus_resource.id, focus_resource.model_folder)
@@ -397,24 +404,22 @@ def duplicate_issues_to_out(
         可直接序列化的重复 ID 条目。
     """
     names = {(r.id, r.model_folder): r.official_db.name for r in resources}
-    result: list[DuplicateIssueOut] = []
-    for issue in issues:
-        result.append(
-            DuplicateIssueOut(
-                field=issue.field.path,
-                value=issue.value,
-                resources=[
-                    DuplicateResourceOut(
-                        id=resource_id,
-                        resource_type="mount",
-                        model_folder=model_folder,
-                        name=names.get((resource_id, model_folder)),
-                    )
-                    for resource_id, model_folder in issue.resources
-                ],
-            )
+    return [
+        DuplicateIssueOut(
+            field=issue.field.path,
+            value=issue.value,
+            resources=[
+                DuplicateResourceOut(
+                    id=resource_id,
+                    resource_type="mount",
+                    model_folder=model_folder,
+                    name=names.get((resource_id, model_folder)),
+                )
+                for resource_id, model_folder in issue.resources
+            ],
         )
-    return result
+        for issue in issues
+    ]
 
 
 def resource_key(resource: Resource) -> tuple[int, str]:

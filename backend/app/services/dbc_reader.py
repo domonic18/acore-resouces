@@ -58,6 +58,8 @@ def load_dbc_record_ids(dbc_path: Path) -> set[int]:
 
 FILE_NAME_RE = re.compile(r"^[A-Za-z0-9_]+\.dbc$")
 VALID_OPS = ("eq", "contains", "gt", "lt")
+# WDBC 文件头：magic + 记录数 / 字段数 / 记录长度 / 字符串块长度
+WDBC_HEADER_SIZE = 20
 
 # 进程内 LRU 缓存：(file, root) -> ((mtime_ns, size), DBCFile)。
 # 解析结果较大（Spell.dbc 数万记录），限制缓存文件数避免内存失控。
@@ -91,13 +93,15 @@ def _read_header(path: Path) -> dict[str, Any] | None:
     """轻量读取 20 字节文件头（不解析记录区）。"""
     try:
         with path.open("rb") as f:
-            data = f.read(20)
+            data = f.read(WDBC_HEADER_SIZE)
     except OSError:
         return None
-    if len(data) < 20:
+    if len(data) < WDBC_HEADER_SIZE:
         return None
     magic = data[:4].decode("ascii", errors="replace")
-    record_count, field_count, record_size, string_block_size = struct.unpack("<4I", data[4:20])
+    record_count, field_count, record_size, string_block_size = struct.unpack(
+        "<4I", data[4:WDBC_HEADER_SIZE]
+    )
     return {
         "magic": magic,
         "record_count": record_count,
@@ -177,7 +181,7 @@ def _field_value(record: DBCRecord, field: FieldDef) -> Any:
 
 
 def _sanitize(value: Any) -> Any:
-    """字符串中的不可打印字符转义为 \\xNN，其余类型原样返回。"""
+    r"""字符串中的不可打印字符转义为 \\xNN，其余类型原样返回。"""
     if isinstance(value, str):
         return "".join(
             ch if (ch.isprintable() or ch in "\n\r\t") else f"\\x{ord(ch):02x}" for ch in value

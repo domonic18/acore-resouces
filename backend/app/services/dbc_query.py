@@ -184,7 +184,7 @@ def next_free_id(
 
 
 def _normalize_icon_name(name: str) -> str:
-    """归一化图标名：去路径前缀（INTERFACE\\ICONS\\ 等）、转小写。"""
+    r"""归一化图标名：去路径前缀（INTERFACE\\ICONS\\ 等）、转小写。"""
     normalized = name.replace("/", "\\").split("\\")[-1]
     return normalized.lower()
 

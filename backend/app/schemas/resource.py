@@ -1,3 +1,5 @@
+"""资源真相源的 Pydantic 结构：坐骑 / 小宠物 / NPC 的 YAML 字段、状态位与阶段推导。"""
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -66,6 +68,8 @@ def _normalize_dict_values(data: dict[str, Any], cls: type[BaseModel]) -> dict[s
 
 
 class DropInfo(BaseModel):
+    """掉落挂点：来源类型、生物/对象 entry、副本、Boss 与掉率。"""
+
     source: Literal["creature", "gameobject"] = "creature"
     entry: int | None = None
     instance: str | None = None
@@ -79,6 +83,8 @@ class DropInfo(BaseModel):
 
 
 class OfficialDbInfo(BaseModel):
+    """官方数据对照：名称、图标与 Wowhead 链接（查不到的留空）。"""
+
     model_config = ConfigDict(extra="ignore")
 
     name: str | None = None
@@ -95,6 +101,8 @@ class OfficialDbInfo(BaseModel):
 
 
 class DbcInfo(BaseModel):
+    """客户端 DBC 四件套：CreatureModelData / CreatureDisplayInfo / Spell / Item。"""
+
     creature_model_data: CreatureModelData = Field(
         default_factory=CreatureModelData,
     )
@@ -106,6 +114,8 @@ class DbcInfo(BaseModel):
 
 
 class DbInfo(BaseModel):
+    """服务端 world 库三件套：creature_template / creature_model_info / item_template。"""
+
     creature_template: CreatureTemplate = Field(default_factory=CreatureTemplate)
     creature_model_info: CreatureModelInfo = Field(
         default_factory=CreatureModelInfo,
@@ -114,6 +124,8 @@ class DbInfo(BaseModel):
 
 
 class ResourceBase(BaseModel):
+    """三种资源共有的字段；子类以 resource_type 判别。"""
+
     id: int
     model_folder: str
     preview_image: str | None = None
@@ -158,6 +170,7 @@ class ResourceBase(BaseModel):
 
     @property
     def stage_label(self) -> str:
+        """阶段的中文标签。"""
         return STAGE_LABELS[self.stage]
 
     @field_validator("notes")
@@ -180,6 +193,8 @@ SPECIAL_FEATURES = [
 
 
 class Mount(ResourceBase):
+    """坐骑：类型 / 星级 / 特性标签与多人骑乘载具配置。"""
+
     resource_type: Literal["mount"] = "mount"
     mount_type: str | None = None
     star_rating: str | None = None
@@ -210,6 +225,8 @@ PET_TYPES = [
 
 
 class Pet(ResourceBase):
+    """小宠物：品质与物种类型。"""
+
     resource_type: Literal["pet"] = "pet"
     rarity: str | None = None
     pet_type: str | None = None
@@ -239,6 +256,8 @@ NPC_TYPES = [
 
 
 class Npc(ResourceBase):
+    """NPC：品质与类型。"""
+
     resource_type: Literal["npc"] = "npc"
     rarity: str | None = None
     npc_type: str | None = None

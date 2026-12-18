@@ -15,18 +15,23 @@ from app.services.patch_lineup import LineupSnapshot, lineup_job_id
 
 console = Console()
 
+_BYTES_PER_UNIT = 1024
+MPQ_FILE_PREVIEW_LIMIT = 20
+MODULE_DIR_PREVIEW_LIMIT = 8
+
 
 def format_size(size_bytes: int) -> str:
     """字节数转可读大小。"""
     size = float(size_bytes)
     for unit in ("B", "KB", "MB", "GB", "TB"):
-        if size < 1024 or unit == "TB":
+        if size < _BYTES_PER_UNIT or unit == "TB":
             return f"{size:.1f} {unit}" if unit != "B" else f"{int(size)} B"
-        size /= 1024
+        size /= _BYTES_PER_UNIT
     return f"{size_bytes} B"
 
 
 def mount_name(resource: Resource) -> str:
+    """展示名：官方名称优先，缺失时回落目录名。"""
     return resource.official_db.name or resource.model_folder
 
 
@@ -62,7 +67,10 @@ def print_audit_dbc(entries: list[dict[str, Any]]) -> None:
             elif before is None:
                 change = f"[dim]新增记录[/dim] → [green]{escape(str(new_value))}[/green]"
             else:
-                change = f"[dim][s]{escape(str(old_value))}[/s][/dim] → [green]{escape(str(new_value))}[/green]"
+                change = (
+                    f"[dim][s]{escape(str(old_value))}[/s][/dim] → "
+                    f"[green]{escape(str(new_value))}[/green]"
+                )
             table.add_row(escape(record_label), escape(str(field)), change)
         if not after:
             note = "源已存在，跳过" if skipped else "（无字段）"
@@ -89,7 +97,8 @@ def print_audit_sql(sql: Any) -> None:
                 prefix = f"[{idx}]." if len(records) > 1 else ""
                 for field, value in record.items():
                     console.print(
-                        f"    {escape(table_name)}.{prefix}{escape(str(field))} = {escape(str(value))}"
+                        f"    {escape(table_name)}.{prefix}{escape(str(field))} = "
+                        f"{escape(str(value))}"
                     )
         console.print()
 
@@ -112,9 +121,9 @@ def print_audit_mpq(mpq: dict[str, Any] | None) -> None:
             f"替换 {len(diff.get('replaced', []))} / 沿用 {len(diff.get('unchanged', []))}"
         )
     files = mpq.get("files", [])
-    for entry in files[:20]:
+    for entry in files[:MPQ_FILE_PREVIEW_LIMIT]:
         console.print(f"  {escape(str(entry.get('path')))}")
-    if len(files) > 20:
+    if len(files) > MPQ_FILE_PREVIEW_LIMIT:
         console.print(f"  … 共 {len(files)} 个文件（--json 查看全量）")
 
 
@@ -146,7 +155,9 @@ def print_release_result(result: dict[str, Any]) -> None:
             f"保留 {cleanup.get('keep_count')} 个"
         )
         for reason, dirs in cleanup.get("delete", {}).items():
-            shown = ", ".join(dirs[:8]) + ("…" if len(dirs) > 8 else "")
+            shown = ", ".join(dirs[:MODULE_DIR_PREVIEW_LIMIT]) + (
+                "…" if len(dirs) > MODULE_DIR_PREVIEW_LIMIT else ""
+            )
             console.print(f"  [red]{escape(reason)}[/red] {len(dirs)} 个：{escape(shown)}")
         console.print(f"SQL 比对：{plan.get('sql', {}).get('counts')}")
         console.print(f"MPQ 混淆：{plan.get('obfuscation') or 'none'}")

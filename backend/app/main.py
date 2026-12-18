@@ -1,3 +1,5 @@
+"""FastAPI 应用入口：挂载鉴权/CORS 中间件、各 API 路由与容器部署用的 SPA 静态回退。"""
+
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -49,6 +51,7 @@ app.include_router(wowhead.router)
 
 @app.get("/health")
 def health() -> dict[str, str]:
+    """存活探针（不经鉴权，桌面端/容器用它确认后端身份）。"""
     return {"status": "ok"}
 
 

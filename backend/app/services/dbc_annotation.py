@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -33,8 +34,16 @@ _MAPPINGS: list[tuple[tuple[str, str], str]] = [
 
 AnnotationMap = dict[tuple[str, int], list[dict[str, Any]]]
 
-_cache_key: tuple[int, int] | None = None
-_annotation_map: AnnotationMap = {}
+
+@dataclass
+class _AnnotationCache:
+    """进程级映射缓存，以 registry 缓存键判失效。"""
+
+    key: tuple[int, int] | None = None
+    annotation_map: AnnotationMap = field(default_factory=dict)
+
+
+_cache = _AnnotationCache()
 
 
 def _registry_cache_key() -> tuple[int, int]:
@@ -90,14 +99,13 @@ def _accumulate_file(path: Path, resource_type: str, result: AnnotationMap) -> N
 
 def get_annotation_map() -> AnnotationMap:
     """获取 (dbc_file, record_id) → 来源资源列表 的映射（registry mtime 缓存）。"""
-    global _cache_key, _annotation_map
     key = _registry_cache_key()
-    if _cache_key == key:
-        return _annotation_map
-    _annotation_map = _build_map()
-    _cache_key = key
-    logger.info("DBC 来源标注映射已构建：%d 条", len(_annotation_map))
-    return _annotation_map
+    if _cache.key == key:
+        return _cache.annotation_map
+    _cache.annotation_map = _build_map()
+    _cache.key = key
+    logger.info("DBC 来源标注映射已构建：%d 条", len(_cache.annotation_map))
+    return _cache.annotation_map
 
 
 def get_annotations(dbc_file: str, record_ids: list[int]) -> list[dict[str, Any]]:

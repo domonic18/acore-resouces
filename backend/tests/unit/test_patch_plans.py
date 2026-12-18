@@ -1644,7 +1644,7 @@ def test_generate_sql_writes_vehicle_tables(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """端到端 SQL 文件包含 vehicle 三表及复合键 DELETE。"""
-    _, sql_mounts_dir = _patch_sql_dirs(tmp_path, monkeypatch)
+    _patch_sql_dirs(tmp_path, monkeypatch)
     _make_vehicle_mount(
         sample_mount,
         vehicle_id=90000,

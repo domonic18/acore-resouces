@@ -247,7 +247,8 @@ def test_list_patch_jobs_real_shaped_job(client: TestClient, patch_jobs_dir: Pat
                         "dbc_dir": "data/wow-dbc/src/dbc",
                         "sql_files": ["data/sql/azerothcore-updates/mounts/0003_x/a.sql"],
                         "mpq": "workspace/mpq/20260906_011935/patch-mounts.mpq",
-                        "validation_report": "workspace/reports/20260906_011935/validation-report.json",
+                        "validation_report": "workspace/reports/20260906_011935/"
+                        "validation-report.json",
                     }
                 },
                 "completed_at": "2026-09-06T01:19:51.890650+00:00",

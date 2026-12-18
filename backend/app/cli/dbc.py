@@ -15,14 +15,16 @@ from app.services import dbc_annotation, dbc_query, dbc_reader
 app = typer.Typer(help="DBC 只读查询（文件列表 / 分页查询 / 记录详情 / 图标 ID 反查）")
 console = Console()
 
+_BYTES_PER_UNIT = 1024
+
 
 def _format_size(size_bytes: int) -> str:
     """字节数转可读大小。"""
     size = float(size_bytes)
     for unit in ("B", "KB", "MB", "GB"):
-        if size < 1024 or unit == "GB":
+        if size < _BYTES_PER_UNIT or unit == "GB":
             return f"{size:.1f} {unit}" if unit != "B" else f"{int(size)} B"
-        size /= 1024
+        size /= _BYTES_PER_UNIT
     return f"{size_bytes} B"
 
 
@@ -111,7 +113,8 @@ def query(
     if field:
         console.print(f"[dim]过滤条件：{escape(field)} {escape(op)} {escape(str(value))}[/dim]")
     console.print(
-        f"共 {result['total']} 条，第 {result['page']} 页（每页 {result['page_size']} 条，--page 翻页）"
+        f"共 {result['total']} 条，第 {result['page']} 页"
+        f"（每页 {result['page_size']} 条，--page 翻页）"
     )
 
 

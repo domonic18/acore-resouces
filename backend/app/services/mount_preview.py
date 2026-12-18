@@ -80,19 +80,19 @@ def build_patch_preview(
         (rec["dbc_file"], rec["record_id"]) for rec in existing_records if rec["exists"]
     }
 
-    for occupied in existing_records:
-        if occupied["exists"]:
-            issues.append(
-                PreviewIssue(
-                    severity="warning",
-                    code="dbc_record_exists",
-                    message=(
-                        f"{occupied['dbc_file']} #{occupied['record_id']} 已存在，"
-                        "构建时会被跳过（不覆盖已有记录）"
-                    ),
-                    actual=occupied["record_id"],
-                )
-            )
+    issues.extend(
+        PreviewIssue(
+            severity="warning",
+            code="dbc_record_exists",
+            message=(
+                f"{occupied['dbc_file']} #{occupied['record_id']} 已存在，"
+                "构建时会被跳过（不覆盖已有记录）"
+            ),
+            actual=occupied["record_id"],
+        )
+        for occupied in existing_records
+        if occupied["exists"]
+    )
 
     # 除零雷区：计划中将写入 0 的引用字段。已存在的记录构建时会跳过、
     # 不会真的写入 0，因此不报。
@@ -140,14 +140,14 @@ def build_patch_preview(
             )
         )
 
-    for field in required_fields.missing:
-        issues.append(
-            PreviewIssue(
-                severity="error",
-                code="missing_required_field",
-                message=f"必填字段未填写：{field.label}（{field.path}）",
-            )
+    issues.extend(
+        PreviewIssue(
+            severity="error",
+            code="missing_required_field",
+            message=f"必填字段未填写：{field.label}（{field.path}）",
         )
+        for field in required_fields.missing
+    )
 
     ready = not any(issue.severity == "error" for issue in issues)
 

@@ -133,7 +133,7 @@ def refresh_icon_index() -> dict[str, Path]:
 
 
 def append_icon_name(icon_name: str) -> None:
-    """将新图标名称追加到 txt 索引文件（若不存在）。
+    r"""将新图标名称追加到 txt 索引文件（若不存在）。
 
     索引文件是 `icon_inv.txt`（纯文件名）和 `icon_spell.txt`（`INTERFACE\\ICONS\\name`）。
     即使 txt 文件已过时，目录扫描回退也能发现新文件；追加是为了保持索引一致性。

@@ -226,7 +226,7 @@ def plan_module_cleanup(
     *,
     backups_root: Path | None = None,
 ) -> ModuleCleanupPlan:
-    """模块 mounts/ 目录集合 == 阵容目录集合。
+    r"""模块 mounts/ 目录集合 == 阵容目录集合。
 
     目录名 ``^(\\d{4})_``：id 0（调试分流等非资源目录）保留；无对应 YAML → 删；
     非阵容 → 删；阵容但 slug 与当前 model_folder 不一致 → 删（旧目录里的同名

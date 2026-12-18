@@ -212,7 +212,10 @@ def preview_model(
 
 
 @router.get("/m2/{model_folder:path}/file/{relative_path:path}")
-def stream_m2_file(model_folder: str, relative_path: str) -> FileResponse:
+def stream_m2_file(
+    model_folder: str,  # noqa: ARG001 — 路由占位段必须与路径模板同名，解析走完整 relative_path
+    relative_path: str,
+) -> FileResponse:
     """流式返回 .m2、.skin 或 .anim 原始字节，供前端解析器使用。"""
     source_path = _resolve_source_path(relative_path, suffixes=STREAM_SUFFIXES)
     if not source_path.is_file():

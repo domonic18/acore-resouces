@@ -38,6 +38,9 @@ MPQCLI_TIMEOUT = 30
 TEXT_PREVIEW_LIMIT = 512 * 1024
 SEARCH_LIMIT = 200
 TEXT_SUFFIXES = {".txt", ".lua", ".toc", ".md", ".xml", ".csv", ".ini", ".json"}
+# workspace 相对路径 {来源目录}/{批次}/{文件名}.mpq 至少三段
+MIN_ARCHIVE_PATH_PARTS = 3
+MAX_INNER_PATH_LENGTH = 500
 
 
 class MpqArchiveNotFoundError(FileNotFoundError):
@@ -85,7 +88,7 @@ def _resolve_archive(rel: str) -> Path:
     """解析 archive 参数（workspace 相对路径，如 mpq/{batch}/{name}.mpq）。"""
     norm = rel.replace("\\", "/").strip("/")
     parts = norm.split("/") if norm else []
-    if len(parts) < 3:
+    if len(parts) < MIN_ARCHIVE_PATH_PARTS:
         raise MpqArchiveNotFoundError(f"MPQ 档案不存在：{rel}")
     root = _archive_roots().get(parts[0])
     if root is None:
@@ -105,7 +108,7 @@ def _validate_inner_path(path: str) -> str:
     if path.startswith(("/", "\\")):
         raise MpqInvalidPathError(f"非法档案内路径：{path!r}")
     norm = path.replace("\\", "/").strip("/")
-    if not norm or len(norm) > 500:
+    if not norm or len(norm) > MAX_INNER_PATH_LENGTH:
         raise MpqInvalidPathError(f"非法档案内路径：{path!r}")
     for seg in norm.split("/"):
         if seg in ("", ".", ".."):

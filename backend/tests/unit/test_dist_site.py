@@ -212,7 +212,7 @@ def test_resolve_download_allows_mpq_inside_dist(dist_dir: Path) -> None:
 def test_resolve_download_rejects_traversal_and_non_mpq(dist_dir: Path) -> None:
     _make_published_batch(dist_dir)
 
-    with pytest.raises(DistSiteError, match="越界|不存在"):
+    with pytest.raises(DistSiteError, match=r"越界|不存在"):
         resolve_download("../secret.mpq")
     with pytest.raises(DistSiteError):
         resolve_download("20261123_040000/readme.txt")

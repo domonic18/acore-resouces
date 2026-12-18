@@ -10,17 +10,17 @@
 - tools/wow-mpq-cli/build/bin/mpqcli 用于 MPQ 打包。
 
 公共接口（本 `__init__` 显式导出，全部为非下划线名）：
-常量 CUSTOM_ITEM_MIN_ENTRY / LOOT_TABLES / MPQ_FILENAME / REQUIRED_DBC_FILES /
-sql_link_dir / sql_mounts_dir / wow_dbc_dir；错误类型 DBCConflictError /
-MountPatchBuilderError / ReleasePreflightError；数据类 JobContext /
-JobValidation / SqlFileResult / SqlGenResult / ValidationResult；上下文与 IO
+常量 CUSTOM_ITEM_MIN_ENTRY / LOOT_TABLES / REQUIRED_DBC_FILES；错误类型
+DBCConflictError / MountPatchBuilderError / ReleasePreflightError；数据类
+JobContext / JobValidation / SqlFileResult / SqlGenResult / ValidationResult；
+路径函数 sql_link_dir / sql_mounts_dir / wow_dbc_dir；上下文与 IO
 build_job_context / context_from_resource / ensure_sql_symlink / find_jobs /
-load_yaml / sanitize_model_folder；DBC 操作 apply_dbc_operations /
-check_conflicts / collect_dbc_operations / find_existing_dbc_records /
-load_dbc_record_ids；SQL / MPQ / 报告 generate_sql / is_custom_item /
-build_mpq / update_job_records / validate_job / write_validation_report /
-record_by_id / dump_plans / clear_plans / job_item_entry /
-build_delete_where_clause；构建入口 build_mount_patches。
+load_json / load_yaml / sanitize_model_folder / save_json；DBC 操作
+apply_dbc_operations / check_conflicts / collect_dbc_operations /
+find_existing_dbc_records / load_dbc_record_ids / record_by_id；SQL / MPQ /
+报告 build_delete_where_clause / build_mpq / clear_plans / dump_plans /
+generate_sql / is_custom_item / job_item_entry / update_job_records /
+validate_job / write_validation_report；构建入口 build_mount_patches。
 
 包结构：
 - `_paths`           路径常量（MPQ_FILENAME 等共用常量在 app.services.patch_paths）
@@ -87,46 +87,42 @@ __all__ = [
     "CUSTOM_ITEM_MIN_ENTRY",
     "LOOT_TABLES",
     "REQUIRED_DBC_FILES",
-    "sql_link_dir",
-    "sql_mounts_dir",
-    "wow_dbc_dir",
-    # 错误类型
+    # 错误类型与数据类
     "DBCConflictError",
-    "MountPatchBuilderError",
-    "ReleasePreflightError",
-    # 数据类
     "JobContext",
     "JobValidation",
+    "MountPatchBuilderError",
+    "ReleasePreflightError",
     "SqlFileResult",
     "SqlGenResult",
     "ValidationResult",
-    # 上下文与 IO
-    "build_job_context",
-    "context_from_resource",
-    "ensure_sql_symlink",
-    "find_jobs",
-    "load_json",
-    "load_yaml",
-    "sanitize_model_folder",
-    "save_json",
-    # DBC 操作
+    # 函数（上下文与 IO / DBC / SQL / MPQ / 报告 / 路径）
     "apply_dbc_operations",
-    "check_conflicts",
-    "collect_dbc_operations",
-    "find_existing_dbc_records",
-    "load_dbc_record_ids",
-    "record_by_id",
-    # SQL / MPQ / 报告
     "build_delete_where_clause",
+    "build_job_context",
+    "build_mount_patches",
+    "build_mpq",
+    "check_conflicts",
+    "clear_plans",
+    "collect_dbc_operations",
+    "context_from_resource",
+    "dump_plans",
+    "ensure_sql_symlink",
+    "find_existing_dbc_records",
+    "find_jobs",
     "generate_sql",
     "is_custom_item",
     "job_item_entry",
-    "build_mpq",
-    "clear_plans",
-    "dump_plans",
+    "load_dbc_record_ids",
+    "load_json",
+    "load_yaml",
+    "record_by_id",
+    "sanitize_model_folder",
+    "save_json",
+    "sql_link_dir",
+    "sql_mounts_dir",
     "update_job_records",
     "validate_job",
+    "wow_dbc_dir",
     "write_validation_report",
-    # 构建入口
-    "build_mount_patches",
 ]

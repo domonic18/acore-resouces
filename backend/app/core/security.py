@@ -74,6 +74,7 @@ class AuthUser:
 
     @property
     def is_admin(self) -> bool:
+        """是否管理员角色。"""
         return self.role == "admin"
 
     def has_perm(self, code: str) -> bool:
@@ -180,26 +181,34 @@ class AuthMiddleware(BaseHTTPMiddleware):
     """对 /api/* 强制登录；写操作仅 admin（豁免清单除外）；viewer 按权限路由。"""
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+        """非 /api/、OPTIONS 与公开端点直接放行，其余请求先过鉴权守卫。"""
         if not request.url.path.startswith("/api/") or request.method == "OPTIONS":
             return await call_next(request)
-        key = (request.method, request.url.path)
-        if key in PUBLIC_ENDPOINTS:
-            return await call_next(request)
-        token = _bearer_from_request(request)
-        if not token:
-            return JSONResponse({"detail": "未登录，请先登录"}, status_code=401)
-        try:
-            user = decode_token(token)
-        except AuthError as exc:
-            return JSONResponse({"detail": str(exc)}, status_code=401)
-        if load_account_state(user.account_id) != (user.role, user.token_version):
-            return JSONResponse({"detail": "登录已失效，请重新登录"}, status_code=401)
-        request.state.user = user
-        if not user.is_admin and not _viewer_permitted(user, request.url.path):
-            return JSONResponse({"detail": "权限不足：当前账号无权访问该内容"}, status_code=403)
-        if request.method != "GET" and key not in WRITE_EXEMPTS and not user.is_admin:
-            return JSONResponse({"detail": "权限不足：仅管理员可执行写操作"}, status_code=403)
+        if (request.method, request.url.path) not in PUBLIC_ENDPOINTS:
+            rejected = _reject_unauthorized(request)
+            if rejected is not None:
+                return rejected
         return await call_next(request)
+
+
+def _reject_unauthorized(request: Request) -> JSONResponse | None:
+    """鉴权守卫：不通过返回拒绝响应；通过则把用户挂到 request.state.user 并返回 None。"""
+    token = _bearer_from_request(request)
+    if not token:
+        return JSONResponse({"detail": "未登录，请先登录"}, status_code=401)
+    try:
+        user = decode_token(token)
+    except AuthError as exc:
+        return JSONResponse({"detail": str(exc)}, status_code=401)
+    if load_account_state(user.account_id) != (user.role, user.token_version):
+        return JSONResponse({"detail": "登录已失效，请重新登录"}, status_code=401)
+    request.state.user = user
+    if not user.is_admin and not _viewer_permitted(user, request.url.path):
+        return JSONResponse({"detail": "权限不足：当前账号无权访问该内容"}, status_code=403)
+    is_write = request.method != "GET"
+    if is_write and (request.method, request.url.path) not in WRITE_EXEMPTS and not user.is_admin:
+        return JSONResponse({"detail": "权限不足：仅管理员可执行写操作"}, status_code=403)
+    return None
 
 
 def get_current_user(request: Request) -> AuthUser:

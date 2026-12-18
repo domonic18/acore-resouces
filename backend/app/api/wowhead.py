@@ -6,6 +6,8 @@ Wowhead 查询由 Playwright 驱动真实浏览器，耗时可达数十秒，
 
 from __future__ import annotations
 
+from typing import Any
+
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
@@ -36,7 +38,7 @@ class WowheadSearchStatus(BaseModel):
     kind: str
     query: str
     status: wowhead_jobs.QueryStatus
-    result: dict | None = None
+    result: dict[str, Any] | None = None
     error: str | None = None
     started_at: str
     finished_at: str | None = None

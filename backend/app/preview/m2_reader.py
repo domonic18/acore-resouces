@@ -17,6 +17,9 @@ from m2conv import layout as m2_layout
 M2_MAGIC = b"MD20"
 SKIN_MAGIC = b"SKIN"
 
+# 能读出 magic + version + name 长度/偏移的最小 M2 长度
+M2_MIN_SIZE = m2_layout.Header.GLOBAL_FLAGS
+
 # 已验证可完整解析的 M2 版本号（263=WotLK 3.3.5a，264=Cataclysm 4.x）
 SUPPORTED_FULL_VERSIONS = {263, 264}
 
@@ -45,8 +48,11 @@ TEXTURE_LOOKUP_OFFSETS: dict[int, tuple[int, int]] = {
 
 # SKIN 文件头：magic 之后依次是 indices / triangles / boneIndices /
 # submeshes / batches 五组 (count, offset)。
+SKIN_SUBMESHES_COUNT_OFFSET = 0x1C
 SKIN_BATCHES_COUNT_OFFSET = 0x24
 SKIN_BATCHES_OFFSET = 0x28
+# 读到 batches 组 (count, offset) 末尾所需的最小头长度
+SKIN_MIN_SIZE = SKIN_BATCHES_OFFSET + 4
 
 # SKIN batch 记录长度（12 个 uint16），其中 textureLookup 位于第 9 个 uint16。
 # 依据官方 3.3.5a 文件实测：OrcMale00.skin 61 条 batch × 24 字节，
@@ -194,7 +200,7 @@ def _read_skin_batch_lookups(skin_path: Path) -> list[int]:
         data = skin_path.read_bytes()
     except OSError:
         return []
-    if len(data) < 0x2C or data[:4] != SKIN_MAGIC:
+    if len(data) < SKIN_MIN_SIZE or data[:4] != SKIN_MAGIC:
         return []
 
     count = struct.unpack_from("<I", data, SKIN_BATCHES_COUNT_OFFSET)[0]
@@ -242,13 +248,13 @@ def _read_skin_file(skin_path: Path) -> dict[str, Any] | None:
         return None
 
     data = skin_path.read_bytes()
-    if len(data) < 28:
+    if len(data) < SKIN_SUBMESHES_COUNT_OFFSET:
         return None
     if data[:4] != SKIN_MAGIC:
         return None
 
     try:
-        submeshes_count = struct.unpack_from("<I", data, 28)[0]
+        submeshes_count = struct.unpack_from("<I", data, SKIN_SUBMESHES_COUNT_OFFSET)[0]
     except struct.error:
         return None
 
@@ -353,7 +359,7 @@ def read_m2_metadata(m2_path: Path) -> M2Metadata:
         raise FileNotFoundError(f"M2 文件不存在：{m2_path}")
 
     data = m2_path.read_bytes()
-    if len(data) < 16:
+    if len(data) < M2_MIN_SIZE:
         raise ValueError(f"M2 文件过短：{m2_path}")
 
     if data[:4] != M2_MAGIC:

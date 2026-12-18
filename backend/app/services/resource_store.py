@@ -1,3 +1,5 @@
+"""资源存储门面：YAML 真相源的读写 + registry.json 重建 + SQLite 缓存同步。"""
+
 from __future__ import annotations
 
 import json
@@ -59,6 +61,7 @@ def _save_yaml(path: Path, data: dict[str, Any]) -> None:
 
 
 def load_resource(resource_type: str, resource_id: int) -> Resource | None:
+    """按类型与 ID 读取单个资源 YAML；不存在返回 None。"""
     _ensure_dirs()
     plural = TYPE_TO_DIR.get(resource_type, resource_type + "s")
     dir_path = settings.resources_dir / plural
@@ -82,6 +85,7 @@ def list_resources(resource_type: str | None = None) -> list[Resource]:
 
 
 def save_resource(resource: Resource, *, filename_suffix: str | None = None) -> Path:
+    """写回 YAML（文件名 {id:04d}-{model_folder}），随后重建 registry 并同步 SQLite。"""
     _ensure_dirs()
     data = resource.model_dump(exclude_none=False, mode="json")
     data.pop("resource_type", None)
@@ -97,6 +101,7 @@ def save_resource(resource: Resource, *, filename_suffix: str | None = None) -> 
 
 
 def delete_resource(resource_type: str, resource_id: int) -> bool:
+    """删除资源 YAML 并同步 registry 与 SQLite；返回是否删到了文件。"""
     _ensure_dirs()
     plural = TYPE_TO_DIR.get(resource_type, resource_type + "s")
     dir_path = settings.resources_dir / plural
@@ -138,6 +143,7 @@ def _update_registry() -> None:
 
 
 def init_db() -> None:
+    """建表并执行存量库的状态列迁移。"""
     Base.metadata.create_all(bind=engine)
     _migrate_status_columns()
 
@@ -194,10 +200,10 @@ def _sync_to_sqlite(resource: Resource) -> None:
         data.pop("updated_at", None)
         existing = db.query(model_cls).filter(model_cls.id == resource.id).first()
         if existing:
-            existing.model_folder = resource.model_folder  # type: ignore[assignment]
-            existing.preview_image = resource.preview_image  # type: ignore[assignment]
-            existing.debug_status = resource.debug_status.value  # type: ignore[assignment]
-            existing.added_status = resource.added_status.value  # type: ignore[assignment]
+            existing.model_folder = resource.model_folder
+            existing.preview_image = resource.preview_image
+            existing.debug_status = resource.debug_status.value
+            existing.added_status = resource.added_status.value
             existing.raw_yaml = yaml.safe_dump(data, allow_unicode=True, sort_keys=False)
             for attr in SQLITE_EXTRA_COLUMNS:
                 if hasattr(existing, attr) and attr in data:
@@ -232,6 +238,7 @@ def _remove_from_sqlite(resource_type: str, resource_id: int) -> None:
 
 
 def sync_all_to_sqlite() -> None:
+    """清空缓存表后从全部 YAML 重建 SQLite（启动/全量同步用）。"""
     init_db()
     db = SessionLocal()
     try:
@@ -264,4 +271,5 @@ def sync_all_to_sqlite() -> None:
 
 
 def get_db_session() -> Session:
+    """直接拿一个 SQLite 会话（不走 FastAPI 依赖）。"""
     return SessionLocal()

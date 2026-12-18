@@ -49,10 +49,12 @@ class LoginThrottle:
                 raise LoginThrottledError(retry_after)
 
     def record_failure(self, username: str) -> None:
+        """记一次登录失败。"""
         with self._lock:
             self._failures.setdefault(self._key(username), []).append(self._clock())
 
     def reset(self, username: str) -> None:
+        """登录成功后清空该用户的失败记录。"""
         with self._lock:
             self._failures.pop(self._key(username), None)
 

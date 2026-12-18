@@ -568,9 +568,7 @@ class TestClientPreservation:
     ) -> None:
         # 混淆包无法从 MPQ 清单枚举表名，发布侧须把构建 manifest 的
         # DBFilesClient 清单显式传给行保全校验
-        monkeypatch.setattr(
-            "app.services.client_state.get_client_state", lambda: _FakeClientState()
-        )
+        monkeypatch.setattr("app.services.client_state.get_client_state", _FakeClientState)
         captured: dict[str, object] = {}
 
         def fake_verify(
@@ -612,9 +610,7 @@ class TestClientPreservation:
     def test_blocks_when_patch_drops_client_rows(
         self, monkeypatch: pytest.MonkeyPatch, pub_dirs: dict[str, Path]
     ) -> None:
-        monkeypatch.setattr(
-            "app.services.client_state.get_client_state", lambda: _FakeClientState()
-        )
+        monkeypatch.setattr("app.services.client_state.get_client_state", _FakeClientState)
         monkeypatch.setattr(
             "app.services.dbc_merge.verify_mpq_preserves_client_rows",
             lambda _mpq, _state, tables=None, retired=None: [
@@ -628,9 +624,7 @@ class TestClientPreservation:
     def test_passes_when_patch_keeps_client_rows(
         self, monkeypatch: pytest.MonkeyPatch, pub_dirs: dict[str, Path]
     ) -> None:
-        monkeypatch.setattr(
-            "app.services.client_state.get_client_state", lambda: _FakeClientState()
-        )
+        monkeypatch.setattr("app.services.client_state.get_client_state", _FakeClientState)
         monkeypatch.setattr(
             "app.services.dbc_merge.verify_mpq_preserves_client_rows",
             lambda _mpq, _state, tables=None, retired=None: [],
@@ -648,9 +642,7 @@ class TestClientPreservation:
         调用方（如不读 manifest 的校验）不会被它影响。
         """
         monkeypatch.setattr(settings, "dbc_retired_file", pub_dirs["mpq"] / "no-retired.yaml")
-        monkeypatch.setattr(
-            "app.services.client_state.get_client_state", lambda: _FakeClientState()
-        )
+        monkeypatch.setattr("app.services.client_state.get_client_state", _FakeClientState)
         seen: dict[str, frozenset[int]] = {}
 
         def fake_verify(
@@ -678,9 +670,7 @@ class TestClientPreservation:
     def test_without_retired_auto_the_check_gets_file_retired_only(
         self, monkeypatch: pytest.MonkeyPatch, pub_dirs: dict[str, Path]
     ) -> None:
-        monkeypatch.setattr(
-            "app.services.client_state.get_client_state", lambda: _FakeClientState()
-        )
+        monkeypatch.setattr("app.services.client_state.get_client_state", _FakeClientState)
         monkeypatch.setattr(settings, "dbc_retired_file", pub_dirs["mpq"] / "no-retired.yaml")
         seen: dict[str, RetiredRows] = {}
 

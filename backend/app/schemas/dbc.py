@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 def _empty_to_none(value: Any) -> Any:
     """将空字符串或 0 归一化为 None，兼容旧 YAML/Excel 数据。"""
-    return None if value == "" or value == 0 else value
+    return None if value in ("", 0) else value
 
 
 class DBCRecord(BaseModel):

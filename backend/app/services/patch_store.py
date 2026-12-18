@@ -122,9 +122,11 @@ class BatchManifest:
         return not self.data
 
     def get(self, key: str, default: Any = None) -> Any:
+        """读 manifest 原始字段。"""
         return self.data.get(key, default)
 
     def save(self) -> None:
+        """把 manifest 写回磁盘。"""
         save_json(self.path, self.data)
 
     @property
@@ -142,10 +144,12 @@ class BatchManifest:
 
     @property
     def job_ids(self) -> frozenset[str]:
+        """声明的 job id 集合。"""
         return frozenset(self.jobs)
 
     @property
     def files(self) -> list[dict[str, Any]]:
+        """Manifest 登记的文件条目（只保留字典形态）。"""
         return [entry for entry in self.data.get("files") or [] if isinstance(entry, dict)]
 
     @property
@@ -162,6 +166,7 @@ class BatchManifest:
 
     @property
     def generated_at(self) -> str | None:
+        """构建时间（manifest 原样字符串）。"""
         value = self.data.get("generated_at")
         return str(value) if value else None
 

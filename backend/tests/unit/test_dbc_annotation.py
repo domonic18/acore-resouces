@@ -24,8 +24,8 @@ def annotation_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     patched.resources_dir = resources_dir
     patched.registry_file = registry_file
     monkeypatch.setattr(dbc_annotation, "settings", patched)
-    monkeypatch.setattr(dbc_annotation, "_cache_key", None)
-    monkeypatch.setattr(dbc_annotation, "_annotation_map", {})
+    monkeypatch.setattr(dbc_annotation._cache, "key", None)
+    monkeypatch.setattr(dbc_annotation._cache, "annotation_map", {})
     return resources_dir
 
 

@@ -280,8 +280,8 @@ def _rollback_publish(batch_name: str, archived: list[str]) -> None:
             continue
         try:
             shutil.move(str(source), str(patch_paths.dist_dir() / name))
-        except OSError as e:
-            logger.error("回滚归档批次 %s 失败（需手工从 dist-superseded 移回 dist）：%s", name, e)
+        except OSError:
+            logger.exception("回滚归档批次 %s 失败（需手工从 dist-superseded 移回 dist）", name)
 
 
 # Wow.exe 12340 的 MPQ 加载名单是硬编码白名单，patch-zhCN-10 起静默不加载

@@ -128,10 +128,9 @@ def _sql_header(title: str, resource_id: int) -> list[str]:
 
 def _item_delete_lines(items: list[int]) -> list[str]:
     """自定义物品按 Item 删：三张 loot 表各一句，覆盖该坐骑的全部掉落。"""
-    lines: list[str] = []
-    for item in items:
-        for table in LOOT_TABLES:
-            lines.append(f"DELETE FROM `{table}` WHERE `Item` = {item};")
+    lines = [
+        f"DELETE FROM `{table}` WHERE `Item` = {item};" for item in items for table in LOOT_TABLES
+    ]
     if lines:
         lines.append("")
     return lines
@@ -155,7 +154,7 @@ def _render_records(tables: list[dict[str, Any]], prelude: list[str]) -> str:
             where_clause = build_delete_where_clause(table_name, record)
             if where_clause is not None:
                 lines.append(f"DELETE FROM `{table_name}` WHERE {where_clause};")
-            columns = ", ".join(f"`{k}`" for k in record.keys())
+            columns = ", ".join(f"`{k}`" for k in record)
             values = ", ".join(_sql_value(v) for v in record.values())
             lines.append(f"INSERT INTO `{table_name}` ({columns})")
             lines.append(f"VALUES ({values});")
@@ -266,7 +265,6 @@ def generate_sql(
     *,
     output: SqlOutput = "job",
     dry_run: bool = False,
-    force: bool = False,
 ) -> SqlGenResult:
     """为单个资源生成 add / loot 两个 SQL 文件。
 
@@ -274,7 +272,6 @@ def generate_sql(
         ctx: 任务上下文（含现场构建的 SQL 计划）。
         output: ``job`` 写任务目录（调试构建）；``module`` 写模块目录（发布构建）。
         dry_run: 为 True 时只比对现状、返回预期路径与状态，不写文件。
-        force: 保留签名兼容调用方；SQL 侧已按字节比较幂等，不再使用。
 
     Returns:
         每个文件的结果；module 输出且 YAML 已无 drop 而旧 loot 文件存在时，
@@ -318,40 +315,22 @@ def generate_sql(
     return SqlGenResult(files=[r.path for r in results], results=results)
 
 
+# 复合主键表的 DELETE 定位列（loot 表另有按 Item 的整体删除，单列主键表走 _primary_key_column）。
+COMPOSITE_KEY_COLUMNS: dict[str, tuple[str, ...]] = {
+    "creature_template_model": ("CreatureID", "Idx"),
+    "npc_spellclick_spells": ("npc_entry", "spell_id"),
+    # AC 主键为 (entry, seat_id)
+    "vehicle_template_accessory": ("entry", "seat_id"),
+}
+
+
 def build_delete_where_clause(table_name: str, record: dict[str, Any]) -> str | None:
     """根据表名构造 DELETE WHERE 子句；不支持主键推断时返回 None。"""
     if table_name in LOOT_TABLES:
-        item = record.get("Item")
-        # 自定义物品由文件头的按 Item DELETE 覆盖，逐记录再删一次是冗余
-        if item is not None and is_custom_item(item):
-            return None
-        entry = record.get("Entry")
-        if entry is None or item is None:
-            return None
-        return f"`Entry` = {_sql_value(entry)} AND `Item` = {_sql_value(item)}"
-
-    if table_name == "creature_template_model":
-        creature_id = record.get("CreatureID")
-        idx = record.get("Idx")
-        if creature_id is None or idx is None:
-            return None
-        return f"`CreatureID` = {_sql_value(creature_id)} AND `Idx` = {_sql_value(idx)}"
-
-    if table_name == "npc_spellclick_spells":
-        npc_entry = record.get("npc_entry")
-        spell_id = record.get("spell_id")
-        if npc_entry is None or spell_id is None:
-            return None
-        return f"`npc_entry` = {_sql_value(npc_entry)} AND `spell_id` = {_sql_value(spell_id)}"
-
-    # AC 主键为 (entry, seat_id)
-    if table_name == "vehicle_template_accessory":
-        entry = record.get("entry")
-        seat_id = record.get("seat_id")
-        if entry is None or seat_id is None:
-            return None
-        return f"`entry` = {_sql_value(entry)} AND `seat_id` = {_sql_value(seat_id)}"
-
+        return _loot_where_clause(record)
+    key_columns = COMPOSITE_KEY_COLUMNS.get(table_name)
+    if key_columns is not None:
+        return _where_clause(record, key_columns)
     pk_column = _primary_key_column(table_name)
     pk_value = record.get(pk_column)
     if pk_value is None:
@@ -359,8 +338,30 @@ def build_delete_where_clause(table_name: str, record: dict[str, Any]) -> str | 
     return f"`{pk_column}` = {_sql_value(pk_value)}"
 
 
+def _loot_where_clause(record: dict[str, Any]) -> str | None:
+    """Loot 表按 (Entry, Item) 删；自定义物品已由文件头按 Item 整体删除，逐记录再删是冗余。"""
+    item = record.get("Item")
+    if item is not None and is_custom_item(item):
+        return None
+    entry = record.get("Entry")
+    if entry is None or item is None:
+        return None
+    return f"`Entry` = {_sql_value(entry)} AND `Item` = {_sql_value(item)}"
+
+
+def _where_clause(record: dict[str, Any], key_columns: tuple[str, ...]) -> str | None:
+    """按给定列组拼等值 AND 条件；任一列缺失返回 None。"""
+    values = [record.get(column) for column in key_columns]
+    if any(value is None for value in values):
+        return None
+    return " AND ".join(
+        f"`{column}` = {_sql_value(value)}"
+        for column, value in zip(key_columns, values, strict=True)
+    )
+
+
 def _primary_key_column(table_name: str) -> str:
-    """单列主键表的 DELETE 定位列（复合键与 loot 表在 _build_delete_where_clause 有专门分支）。
+    """单列主键表的 DELETE 定位列（复合键与 loot 表在 build_delete_where_clause 有专门分支）。
 
     Raises:
         MountPatchBuilderError: 表未登记——静默回退 ``ID`` 会让 DELETE 漏行，
