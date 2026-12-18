@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu, dialog } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, dialog, shell } from 'electron';
 import { spawn, type ChildProcess } from 'child_process';
 import path from 'path';
 import fs from 'fs';
@@ -11,6 +11,9 @@ const BACKEND_COMMAND =
   process.env.ACORE_BACKEND_COMMAND || 'uv run --project backend uvicorn app.main:app --port 8000';
 const BACKEND_URL = process.env.ACORE_BACKEND_URL || 'http://localhost:8000';
 const FRONTEND_DEV_URL = process.env.ACORE_FRONTEND_URL || 'http://localhost:5173';
+// `/health` 响应里的 app 标识：只有它匹配才算本项目的后端，防止误认别的进程。
+const BACKEND_APP_ID = 'acore-resouces';
+const NAVIGATION_HOSTS = new Set(['localhost', '127.0.0.1']);
 
 function getAppVersion(): string {
   const versionFile = path.join(PROJECT_ROOT, 'VERSION');
@@ -27,18 +30,26 @@ function log(message: string) {
   console.log(`[${ts}] ${message}`);
 }
 
+function isBackendHealth(body: unknown): boolean {
+  if (typeof body !== 'object' || body === null) return false;
+  const { status, app: appId } = body as { status?: unknown; app?: unknown };
+  return status === 'ok' && appId === BACKEND_APP_ID;
+}
+
 async function waitForBackend(timeoutMs = 30000): Promise<void> {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
     try {
       const res = await fetch(`${BACKEND_URL}/health`);
-      if (res.ok) return;
+      if (res.ok && isBackendHealth(await res.json())) return;
     } catch {
       // 后端尚未就绪
     }
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
-  throw new Error(`后端在 ${timeoutMs}ms 内未就绪`);
+  throw new Error(
+    `${timeoutMs}ms 内未发现 ${BACKEND_APP_ID} 后端（${BACKEND_URL}/health 无匹配的 app 身份标识）`,
+  );
 }
 
 function startBackend(): void {
@@ -80,6 +91,33 @@ async function restartBackend(): Promise<void> {
   await waitForBackend();
 }
 
+function isAllowedNavigationUrl(rawUrl: string): boolean {
+  try {
+    const url = new URL(rawUrl);
+    if (url.protocol === 'file:') return true;
+    return (
+      (url.protocol === 'http:' || url.protocol === 'https:') && NAVIGATION_HOSTS.has(url.hostname)
+    );
+  } catch {
+    return false;
+  }
+}
+
+function openExternalUrl(rawUrl: string): void {
+  try {
+    const url = new URL(rawUrl);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+      log(`忽略非 http(s) 外链: ${rawUrl}`);
+      return;
+    }
+    void shell.openExternal(url.toString()).catch((err: unknown) => {
+      log(`打开外链失败: ${err instanceof Error ? err.message : String(err)}`);
+    });
+  } catch {
+    log(`忽略非法外链: ${rawUrl}`);
+  }
+}
+
 function createWindow(): void {
   mainWindow = new BrowserWindow({
     width: 1400,
@@ -89,8 +127,20 @@ function createWindow(): void {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      webSecurity: false,
+      webSecurity: true,
     },
+  });
+
+  // 新窗口请求一律拒绝；http(s) 链接交给系统浏览器。
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    openExternalUrl(url);
+    return { action: 'deny' };
+  });
+  // 页面内导航只允许本机开发服务器与打包后的 file://。
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (isAllowedNavigationUrl(url)) return;
+    event.preventDefault();
+    log(`拒绝导航到外部地址: ${url}`);
   });
 
   if (app.isPackaged) {
