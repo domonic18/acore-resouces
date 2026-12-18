@@ -28,7 +28,7 @@ data/resources/mounts/{id}.yaml 的 mount_type
 本 Skill 的用途是**理解字段语义**——排查构建产物、核对官方坐骑的写法、
 判断某个字段该填什么。
 
-字段模板与生成逻辑见 `backend/app/patches/exporter/__init__.py`：
+字段模板见 `backend/app/patches/exporter/templates.py`，生成逻辑见同包 `dbc_plan.py` 的 `build_dbc_plan()`：
 `SPELL_COMMON_FIELDS`（共同字段）、`SPELL_TYPE_TEMPLATES`（按坐骑类型的差异）、
 `SPELL_SPEED_AURA_FIELDS`（速度光环槽位）。
 
