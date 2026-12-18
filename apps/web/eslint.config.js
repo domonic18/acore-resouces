@@ -1,6 +1,5 @@
 // ESLint 9 flat config。分层规则（boundaries）与 docs/arch/07 §二 对齐：
 // lib（纯函数）← shared ← components ← features ← pages ← app。
-// 唯一待开启的规则是 components ↛ features（现有 6 个组件引用 feature），P7 收编后开启。
 import js from "@eslint/js";
 import boundaries from "eslint-plugin-boundaries";
 import reactHooks from "eslint-plugin-react-hooks";
@@ -78,10 +77,9 @@ export default tseslint.config(
             },
             {
               from: "components",
-              // P7 收编后删除 "feature-{{name}}"，components 不再认识具体业务
-              allow: ["components", "feature-*", "shared", "lib"],
-              disallow: ["app", "pages"],
-              message: "components 只能引用 components / shared / lib",
+              allow: ["components", "shared", "lib"],
+              disallow: ["app", "pages", "feature-*"],
+              message: "components 只能引用 components / shared / lib（不认识具体业务）",
             },
             {
               from: "shared",
