@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
-import { fetchMe, type AuthUser } from "@/shared/auth";
+import { fetchMe, logout, type AuthUser } from "@/shared/auth";
 import {
   clearAccessToken,
   getAccessToken,
@@ -31,7 +31,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(nextUser);
   }, []);
 
-  const signOut = useCallback(() => {
+  const signOut = useCallback((options?: { remote?: boolean }) => {
+    // apiFetch 同步读取令牌，先发请求再清本地；后端不可达时忽略，以本地清理为准
+    if (options?.remote !== false) {
+      void logout().catch(() => undefined);
+    }
     clearAccessToken();
     setUser(null);
   }, []);

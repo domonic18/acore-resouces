@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { KeyRound } from "lucide-react";
 import { Dialog } from "@/shared/components/ui/Dialog";
 import { changeMyPassword } from "@/shared/auth";
+import { useAuth } from "@/features/auth/useAuth";
 
 interface ChangePasswordDialogProps {
   open: boolean;
@@ -11,6 +12,7 @@ interface ChangePasswordDialogProps {
 
 export function ChangePasswordDialog({ open, onClose }: ChangePasswordDialogProps) {
   const navigate = useNavigate();
+  const { signOut } = useAuth();
   const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -40,9 +42,10 @@ export function ChangePasswordDialog({ open, onClose }: ChangePasswordDialogProp
     setSubmitting(true);
     changeMyPassword(oldPassword, newPassword)
       .then(() => {
-        // 改密后旧令牌仍有效（JWT 无状态），重新登录换取新会话更稳妥
+        // 后端已吊销本账号全部令牌（含当前会话），只清本地状态后回登录页重新登录
         resetForm();
         onClose();
+        signOut({ remote: false });
         navigate("/login", { replace: true });
       })
       .catch((err: unknown) => {

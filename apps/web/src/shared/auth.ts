@@ -59,6 +59,11 @@ export async function fetchMe(): Promise<AuthUser> {
   return apiGetJson<AuthUser>("/api/auth/me");
 }
 
+/** 登出：后端吊销该账号全部令牌（含其他设备）。失败不阻断本地登出，由调用方清令牌。 */
+export async function logout(): Promise<void> {
+  await apiFetch("/api/auth/logout", { method: "POST" });
+}
+
 export async function listAccounts(search = "", limit = 50): Promise<LocalAccount[]> {
   const params = new URLSearchParams({ search, limit: String(limit) });
   return apiGetJson<LocalAccount[]>(`/api/auth/accounts?${params}`);
