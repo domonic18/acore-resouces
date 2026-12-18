@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "tsc && electron .",
     "build": "tsc",
+    "type-check": "tsc --noEmit",
     "dist": "tsc && electron-builder"
   },
   "devDependencies": {
