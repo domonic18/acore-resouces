@@ -145,6 +145,17 @@ uv add --group dev <package>
 测试框架 pytest，用例位于 `backend/tests/`（`unit/` + `integration/`）：
 `uv run pytest`，单个用例 `uv run pytest -xvs tests/unit/test_validators.py`。
 
+- **共享工厂** `tests/factories.py`（纯函数）：资源 `make_mount` / `make_pet` / `make_npc` /
+  `write_resource`，任务 `write_job` / `write_resource_job` / `make_job_context`，批次
+  `make_batch_dir`，二进制夹具 `make_wdbc` / `make_m2_bytes` / `write_m2` / `make_skin_bytes` /
+  `write_skin` / `make_anim_record`。**禁止在测试文件里重复定义同类 helper**：机制相同直接调
+  工厂，只补本场景参数的写薄封装并委托工厂，机制确实不同的才自建（见 `docs/arch/07` §六）。
+- **工作区隔离**：`tests/conftest.py` 的 `workspace_dirs`（补丁工作区）与 `resource_workspace`
+  （再隔离 YAML 真相源、registry 与 SQLite 缓存）把 `settings` 指到 `tmp_path`；需要落 YAML 的
+  用例一律用 `resource_workspace`，不要碰仓库 `data/`。
+- **覆盖率棘轮**：`pyproject.toml` `[tool.coverage.report] fail_under = 76`，只升不降（下调需
+  用户裁定）；新模块必须带测试。
+
 ## 6. 鉴权与分发（账号中心：自建账号 + 委托验证 + 玩家下载）
 
 - **账号来源**：本系统自建账号（SQLite `local_user` 表 + bcrypt 哈希），资源系统是
