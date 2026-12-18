@@ -107,8 +107,11 @@ python_version = "3.11"
 mypy_path = "../tools"
 warn_return_any = true
 warn_unused_configs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+warn_unreachable = true
 disallow_untyped_defs = true
-disallow_any_generics = false
+disallow_any_generics = true
 
 [[tool.mypy.overrides]]
 module = ["yaml", "wow_dbc_tool", "wow_dbc_tool.*"]
@@ -128,6 +131,9 @@ omit = [
 ]
 
 [tool.coverage.report]
+# 覆盖率棘轮：只能上调（P5 补测后抬高），下调需用户裁定
+fail_under = 73
+show_missing = true
 exclude_lines = [
     "pragma: no cover",
     "if TYPE_CHECKING:",
