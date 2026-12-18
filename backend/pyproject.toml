@@ -88,7 +88,6 @@ extend-immutable-calls = [
 "app/cli/**" = ["PLR0913"]            # Typer 签名即 CLI 契约，永久
 "app/api/**" = ["PLR0913"]            # FastAPI 路由签名即 HTTP 查询参数契约，永久
 # 临时（P4 拆分 / 参数对象收口完成后删除，清单见 docs/arch/07 §九）：
-"app/patches/dbc_merge/__init__.py" = ["C901", "PLR0912", "PLR0913", "PLR0915"]
 "app/audit/mount.py" = ["C901", "PLR0913"]
 "app/patches/publisher.py" = ["C901", "PLR0912", "PLR0915"]
 "app/resources/update.py" = ["C901", "PLR0911", "PLR0912", "PLR0915"]
