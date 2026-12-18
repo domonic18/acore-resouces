@@ -153,7 +153,7 @@ def test_every_json_route_declares_a_response_model() -> None:
 
 def test_health_shape() -> None:
     body = client.get("/health").json()
-    assert body == {"status": "ok"}
+    assert body == {"status": "ok", "app": "acore-resouces"}
 
 
 def test_system_info_shape() -> None:

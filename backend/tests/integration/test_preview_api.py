@@ -27,7 +27,7 @@ _requires_model_source = pytest.mark.skipif(
 def test_health() -> None:
     response = client.get("/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+    assert response.json() == {"status": "ok", "app": "acore-resouces"}
 
 
 @_requires_blp_source

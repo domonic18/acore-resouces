@@ -2319,7 +2319,7 @@ export interface components {
         };
         /**
          * HealthOut
-         * @description 存活探针响应。
+         * @description 存活探针响应：`app` 标识后端身份，桌面端据此拒绝任意占用端口的进程。
          */
         HealthOut: {
             /**
@@ -2327,6 +2327,12 @@ export interface components {
              * @constant
              */
             status: "ok";
+            /**
+             * App
+             * @default acore-resouces
+             * @constant
+             */
+            app?: "acore-resouces";
         };
         /**
          * IconUpdateRequest
