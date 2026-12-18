@@ -11,10 +11,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from app.core import paths
 from app.core.json_io import load_json
+from app.core.path_display import project_abs
 from app.schemas.patch import ValidationReportOut
-from app.services import patch_paths, patch_store
-from app.services.path_display import project_abs
+from app.services import patch_store
 
 
 @dataclass
@@ -40,9 +41,9 @@ def load_validation_report_by_batch(batch: str) -> ValidationReportOut:
     Raises:
         FileNotFoundError: 批次格式非法或报告不存在。
     """
-    if not patch_paths.is_batch_name(batch):
+    if not paths.is_batch_name(batch):
         raise FileNotFoundError(f"批次 {batch} 无校验报告")
-    report_path = patch_paths.reports_dir() / batch / "validation-report.json"
+    report_path = paths.reports_dir() / batch / "validation-report.json"
     if not report_path.exists():
         raise FileNotFoundError(f"批次 {batch} 无校验报告")
     return _to_report(load_json(report_path), batch=batch, path=report_path)
@@ -66,7 +67,7 @@ def find_batch_for_job(job_id: str) -> str | None:
 
 def _job_batch_index() -> dict[str, str]:
     """构建「任务 ID → 批次号」索引（按 reports 目录路径与 mtime 缓存）。"""
-    reports_dir = patch_paths.reports_dir()
+    reports_dir = paths.reports_dir()
     if not reports_dir.exists():
         return {}
 

@@ -16,6 +16,8 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.core.config import settings
+from app.resources import store
+from app.resources.store import save_resource
 from app.schemas.resource import (
     ADDED_STATUS_LABELS,
     DEBUG_STATUS_LABELS,
@@ -23,8 +25,6 @@ from app.schemas.resource import (
     DebugStatus,
     Mount,
 )
-from app.services import resource_store
-from app.services.resource_store import save_resource
 
 
 def test_debug_status_three_states_are_exclusive() -> None:
@@ -64,8 +64,8 @@ def resources_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     # resource_store 的 engine/SessionLocal 在 import 时绑定真实缓存库，
     # 不隔离会把测试资源写进 workspace/data/acore_resource.db
     test_engine = create_engine(f"sqlite:///{tmp_path / 'cache.db'}")
-    monkeypatch.setattr(resource_store, "engine", test_engine)
-    monkeypatch.setattr(resource_store, "SessionLocal", sessionmaker(bind=test_engine))
+    monkeypatch.setattr(store, "engine", test_engine)
+    monkeypatch.setattr(store, "SessionLocal", sessionmaker(bind=test_engine))
     return tmp_path
 
 

@@ -11,8 +11,8 @@ from pathlib import Path
 
 from app.core.config import settings
 from app.preview.icon_index import find_icon_path
+from app.preview.texture_variations import TEXTURE_VARIATION_FIELDS
 from app.schemas.resource import Resource
-from app.services.dbc_registry import TEXTURE_VARIATION_FIELDS
 
 RESOURCE_TYPE_TO_SOURCE_DIR = {
     "mount": "mounts",

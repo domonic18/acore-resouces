@@ -13,11 +13,11 @@ from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.core.security import AuthError, AuthUser, get_current_user, require_admin
-from app.db.session import get_db
-from app.services import auth_service
-from app.services.auth_service import AccountNotFoundError, AuthServiceError, LocalAccount
-from app.services.login_throttle import LoginThrottledError
+from app.api.deps import get_current_user, get_db, require_admin
+from app.auth import service
+from app.auth.security import AuthError, AuthUser
+from app.auth.service import AccountNotFoundError, AuthServiceError, LocalAccount
+from app.auth.throttle import LoginThrottledError
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -111,7 +111,7 @@ def _service_error(exc: AuthServiceError) -> HTTPException:
 def login(payload: LoginRequest, db: Session = Depends(get_db)) -> LoginResponse:
     """系统账号登录，签发 JWT；同一用户名失败次数超限返回 429（带 Retry-After）。"""
     try:
-        token, user = auth_service.login(db, payload.username, payload.password)
+        token, user = service.login(db, payload.username, payload.password)
     except AuthError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
     except LoginThrottledError as exc:
@@ -141,9 +141,7 @@ def verify(
 
     密钥不符或验密失败统一返回 valid=false，不区分具体原因。
     """
-    result = auth_service.verify_credentials(
-        db, payload.username, payload.password, x_delegation_key
-    )
+    result = service.verify_credentials(db, payload.username, payload.password, x_delegation_key)
     if result is None:
         return {"valid": False}
     return {"valid": True, **result}
@@ -155,7 +153,7 @@ def logout(
 ) -> dict[str, str]:
     """登出：吊销该账号全部已签发令牌（含其他设备），客户端随后丢弃本地令牌。"""
     try:
-        auth_service.logout(db, user.account_id)
+        service.logout(db, user.account_id)
     except AuthServiceError as exc:
         raise _service_error(exc) from exc
     return {"detail": f"{user.username} 已登出"}
@@ -180,7 +178,7 @@ def list_accounts(
     _admin: AuthUser = Depends(require_admin),
 ) -> list[AccountResponse]:
     """列出本地账号（仅管理员）。"""
-    accounts = auth_service.list_users(db, search=search, limit=min(limit, 200))
+    accounts = service.list_users(db, search=search, limit=min(limit, 200))
     return [_account_response(a) for a in accounts]
 
 
@@ -192,7 +190,7 @@ def create_account(
 ) -> AccountResponse:
     """新建本地账号（仅管理员）。"""
     try:
-        account = auth_service.create_user(
+        account = service.create_user(
             db, payload.username, payload.password, payload.role, payload.permissions
         )
     except AuthServiceError as exc:
@@ -209,7 +207,7 @@ def set_account_permissions(
 ) -> AccountResponse:
     """修改账号查看权限（仅管理员）。"""
     try:
-        account = auth_service.set_permissions(db, account_id, payload.permissions)
+        account = service.set_permissions(db, account_id, payload.permissions)
     except AuthServiceError as exc:
         raise _service_error(exc) from exc
     return _account_response(account)
@@ -224,9 +222,7 @@ def set_account_role(
 ) -> AccountResponse:
     """修改账号角色（仅管理员，不能改自己）。"""
     try:
-        account = auth_service.set_role(
-            db, account_id, payload.role, acting_username=admin.username
-        )
+        account = service.set_role(db, account_id, payload.role, acting_username=admin.username)
     except AuthServiceError as exc:
         raise _service_error(exc) from exc
     return _account_response(account)
@@ -241,7 +237,7 @@ def reset_account_password(
 ) -> AccountResponse:
     """管理员重置账号密码（仅管理员）。"""
     try:
-        account = auth_service.reset_password(db, account_id, payload.password)
+        account = service.reset_password(db, account_id, payload.password)
     except AuthServiceError as exc:
         raise _service_error(exc) from exc
     return _account_response(account)
@@ -255,7 +251,7 @@ def delete_account(
 ) -> dict[str, str]:
     """删除本地账号（仅管理员，不能删自己）。"""
     try:
-        auth_service.delete_user(db, account_id, acting_username=admin.username)
+        service.delete_user(db, account_id, acting_username=admin.username)
     except AuthServiceError as exc:
         raise _service_error(exc) from exc
     return {"detail": "账号已删除"}
@@ -269,9 +265,7 @@ def change_own_password(
 ) -> dict[str, str]:
     """修改自己的密码（仅需登录，验旧密码）。"""
     try:
-        auth_service.change_own_password(
-            db, user.account_id, payload.old_password, payload.new_password
-        )
+        service.change_own_password(db, user.account_id, payload.old_password, payload.new_password)
     except AuthServiceError as exc:
         raise _service_error(exc) from exc
     return {"detail": "密码已更新"}

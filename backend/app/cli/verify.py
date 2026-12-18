@@ -15,9 +15,9 @@ from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
 
+from app.resources.store import list_resources, load_resource
 from app.schemas.resource import Mount
 from app.services import mount_audit, mount_db_verifier
-from app.services.resource_store import list_resources, load_resource
 
 app = typer.Typer(help="闭环验证（坐骑资源闭包静态审计）")
 console = Console()

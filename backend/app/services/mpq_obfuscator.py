@@ -23,7 +23,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from app.services import mpq_inspector, patch_paths, patch_store
+from app.core import paths
+from app.services import mpq_inspector, patch_store
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +40,7 @@ def _run(args: list[str]) -> subprocess.CompletedProcess[str]:
     """执行 mpqcli 并捕获输出，超时/启动失败统一转 MpqObfuscationError。"""
     try:
         return subprocess.run(
-            [str(patch_paths.mpqcli_path()), *args],
+            [str(paths.mpqcli_path()), *args],
             capture_output=True,
             text=True,
             timeout=OBFUSCATION_TIMEOUT,

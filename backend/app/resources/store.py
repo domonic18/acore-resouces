@@ -12,8 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.db.session import Base, SessionLocal, engine
-from app.schemas.resource import Resource
-from app.services.resource_repository import (
+from app.resources.repository import (
     RESOURCE_TYPE_MAP,
     TYPE_TO_DIR,
     file_timestamps,
@@ -21,6 +20,7 @@ from app.services.resource_repository import (
     list_resources_cached,
     load_yaml,
 )
+from app.schemas.resource import Resource
 
 
 def _ensure_dirs() -> None:

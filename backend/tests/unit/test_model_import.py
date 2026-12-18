@@ -16,9 +16,9 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.core.config import settings
-from app.schemas.resource import AddedStatus, DebugStatus
-from app.services import resource_store
-from app.services.model_import import (
+from app.resources import store
+from app.resources.import_check import run_prechecks
+from app.resources.importer import (
     ModelImportError,
     allocate_id,
     build_model_name,
@@ -26,7 +26,7 @@ from app.services.model_import import (
     pick_main_m2,
     resolve_source,
 )
-from app.services.model_import_check import run_prechecks
+from app.schemas.resource import AddedStatus, DebugStatus
 
 
 @pytest.fixture()
@@ -343,8 +343,8 @@ def test_import_resource_execute_saves_yaml(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     test_engine = create_engine(f"sqlite:///{tmp_path / 'cache.db'}")
-    monkeypatch.setattr(resource_store, "engine", test_engine)
-    monkeypatch.setattr(resource_store, "SessionLocal", sessionmaker(bind=test_engine))
+    monkeypatch.setattr(store, "engine", test_engine)
+    monkeypatch.setattr(store, "SessionLocal", sessionmaker(bind=test_engine))
     model_dir = _make_model_dir(import_env.sources / "mounts" / "Saved已存")
 
     result = import_resource(model_dir, "mount", execute=True)
@@ -352,4 +352,4 @@ def test_import_resource_execute_saves_yaml(
     assert result.resource is not None
     yaml_files = list((import_env.resources / "mounts").glob("0001-*.yaml"))
     assert len(yaml_files) == 1
-    assert resource_store.list_resources("mount")[0].model_folder == "Saved已存"
+    assert store.list_resources("mount")[0].model_folder == "Saved已存"

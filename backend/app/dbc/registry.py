@@ -1,13 +1,14 @@
 """DBC 表注册表：补丁涉及的 DBC 表的单一事实来源。
 
-表名、自定义段修剪下界、发布批次必需打包集合、载具表家族、M2 贴图替换槽
-映射都从这里取；新增表只改本模块与导出计划，不再在修剪 / 打包 / 审计 /
-闭包各处分别登记。
+表名、自定义段修剪下界、发布批次必需打包集合、载具表家族都从这里取；
+新增表只改本模块与导出计划，不再在修剪 / 打包 / 审计 / 闭包各处分别登记。
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+
+from app.dbc.constants import CUSTOM_ITEM_MIN_ENTRY
 
 
 @dataclass(frozen=True)
@@ -34,7 +35,7 @@ CREATURE_DISPLAY_INFO = DbcTableSpec(
     "CreatureDisplayInfo.dbc", prune_min_id=140000, required_in_patch=True
 )
 SPELL = DbcTableSpec("Spell.dbc", prune_min_id=80000, required_in_patch=True)
-ITEM = DbcTableSpec("Item.dbc", prune_min_id=60000, required_in_patch=True)
+ITEM = DbcTableSpec("Item.dbc", prune_min_id=CUSTOM_ITEM_MIN_ENTRY, required_in_patch=True)
 ITEM_EXTENDED_COST = DbcTableSpec("ItemExtendedCost.dbc", required_in_patch=True)
 VEHICLE = DbcTableSpec("Vehicle.dbc", prune_min_id=90000)
 VEHICLE_SEAT = DbcTableSpec("VehicleSeat.dbc", prune_min_id=90000)
@@ -72,19 +73,4 @@ VEHICLE_DBC_FAMILY: tuple[str, ...] = (
     VEHICLE_SEAT.name,
     VEHICLE_UI_INDICATOR.name,
     VEHICLE_UI_IND_SEAT.name,
-)
-
-# M2 贴图类型 → CreatureDisplayInfo 的 TextureVariation 槽位序号
-TEXTURE_VARIATION_SLOTS: dict[int, int] = {11: 1, 12: 2, 13: 3}
-# CreatureDisplayInfo 模型上的贴图变体字段（元组下标 + 1 = 槽位序号）
-TEXTURE_VARIATION_FIELDS: tuple[str, ...] = (
-    "texture_variation_1",
-    "texture_variation_2",
-    "texture_variation_3",
-)
-# 同槽位在 DBC 里的列名（与 TEXTURE_VARIATION_FIELDS 一一对应）
-TEXTURE_VARIATION_DBC_FIELDS: tuple[str, ...] = (
-    "TextureVariation_1",
-    "TextureVariation_2",
-    "TextureVariation_3",
 )

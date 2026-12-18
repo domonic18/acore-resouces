@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Literal
 
-from app.services import wowhead
+from app.wowhead import wowhead
 
 QueryKind = Literal["mount", "pet", "npc"]
 QueryStatus = Literal["pending", "running", "succeeded", "failed"]

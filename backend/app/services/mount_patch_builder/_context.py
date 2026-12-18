@@ -14,13 +14,14 @@ from typing import Any, cast
 import yaml
 
 from app.core.config import settings
+from app.core.paths import sql_link_dir
+from app.resources import store
 from app.schemas.resource import Resource
-from app.services import patch_exporter, patch_store, resource_store
+from app.services import patch_exporter, patch_store
 from app.services.patch_context import JobContext
 from app.services.patch_errors import MountPatchBuilderError
 
 from ._logging import log
-from ._paths import sql_link_dir
 
 # --all-requested 模式下可处理的任务状态（已发布 applied 的不重做）。
 BUILDABLE_STATUSES = ("requested", "generated", "failed")
@@ -94,7 +95,7 @@ def build_job_context(job_dir: Path) -> JobContext:
     resource_type = str(manifest.get("resource_type") or "mount")
     resource_id = int(manifest.get("resource_id") or 0)
 
-    resource = resource_store.load_resource(resource_type, resource_id)
+    resource = store.load_resource(resource_type, resource_id)
     if resource is None:
         raise MountPatchBuilderError(
             f"{job_id} 引用的资源已不存在: {resource_type} ID={resource_id}"

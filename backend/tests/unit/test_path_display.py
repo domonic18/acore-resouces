@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
+from app.core import path_display
 from app.core.config import Settings
-from app.services import path_display
 
 
 @pytest.fixture

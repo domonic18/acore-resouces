@@ -19,7 +19,7 @@ from app.api import (
     system,
     wowhead,
 )
-from app.core.security import AuthMiddleware
+from app.auth.security import AuthMiddleware
 
 app = FastAPI(title="acore-resouces API", version="0.1.0")
 

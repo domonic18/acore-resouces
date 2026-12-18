@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from app.core.config import settings
-from app.services.path_display import display_path
+from app.core.path_display import display_path
 from wow_dbc_tool import DBCFile, DBCRecord, FieldDef, SchemaRegistry
 from wow_dbc_tool.core.exceptions import DBCError, DBCSchemaError
 

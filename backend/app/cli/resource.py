@@ -9,6 +9,14 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
+from app.resources import importer, store
+from app.resources.import_check import ImportCheckReport
+from app.resources.importer import ModelImportError
+from app.resources.validation import (
+    check_duplicate_resource_ids,
+    check_resource_relationships,
+    format_duplicate_issue,
+)
 from app.schemas.resource import (
     ADDED_STATUS_LABELS,
     DEBUG_STATUS_LABELS,
@@ -18,14 +26,6 @@ from app.schemas.resource import (
     Npc,
     Pet,
     Resource,
-)
-from app.services import model_import, resource_store
-from app.services.model_import import ModelImportError
-from app.services.model_import_check import ImportCheckReport
-from app.services.resource_validation import (
-    check_duplicate_resource_ids,
-    check_resource_relationships,
-    format_duplicate_issue,
 )
 
 app = typer.Typer(help="资源管理命令")
@@ -46,7 +46,7 @@ def list_resources(
     ),
 ) -> None:
     """按类型 / 关键词 / 状态筛选资源并以表格列出。"""
-    resources = resource_store.list_resources(type)
+    resources = store.list_resources(type)
 
     if search:
         search_lower = search.lower()
@@ -90,7 +90,7 @@ def get_resource(
     id: int = typer.Argument(..., help="资源 ID"),
 ) -> None:
     """以 JSON 打印单个资源的完整定义。"""
-    resource = resource_store.load_resource(type, id)
+    resource = store.load_resource(type, id)
     if not resource:
         console.print(f"[red]未找到 {type} ID={id}[/red]")
         raise typer.Exit(1)
@@ -105,7 +105,7 @@ def update_resource(
     field: str = typer.Argument(..., help="字段路径，如 official_db.name=新名称"),
 ) -> None:
     """按「路径=值」更新单个字段（值按字符串写入）并回存 YAML。"""
-    resource = resource_store.load_resource(type, id)
+    resource = store.load_resource(type, id)
     if not resource:
         console.print(f"[red]未找到 {type} ID={id}[/red]")
         raise typer.Exit(1)
@@ -124,7 +124,7 @@ def update_resource(
 
     schema_cls = {"mount": Mount, "pet": Pet, "npc": Npc}[type]
     updated = schema_cls(**data)
-    resource_store.save_resource(updated)
+    store.save_resource(updated)
     console.print(f"[green]已更新 {type} ID={id} {key}={value}[/green]")
 
 
@@ -140,7 +140,7 @@ def delete_resource(
         if not confirm:
             raise typer.Abort
 
-    if resource_store.delete_resource(type, id):
+    if store.delete_resource(type, id):
         console.print(f"[green]已删除 {type} ID={id}[/green]")
     else:
         console.print(f"[red]未找到 {type} ID={id}[/red]")
@@ -181,7 +181,7 @@ def import_cmd(
         raise typer.Exit(1)
 
     try:
-        result = model_import.import_resource(
+        result = importer.import_resource(
             source.expanduser(), type, folder=folder, model_name_hint=model_name, rid=id
         )
     except ModelImportError as exc:
@@ -205,7 +205,7 @@ def import_cmd(
     console.print("状态默认 [blue]pending / not_added[/blue]——登记草稿，不是上线")
     if not yes:
         typer.confirm("生成登记草稿 YAML？", abort=True)
-    path = resource_store.save_resource(draft)
+    path = store.save_resource(draft)
     console.print(f"[green]已生成登记草稿：{path}[/green]")
     console.print(
         "[dim]后续：补全 official_db / 星级 / DBC·DB 字段 → /verify-model 调试"
@@ -220,13 +220,13 @@ def validate_resource(
 ) -> None:
     """校验资源必填字段、跨表关系与坐骑 ID 唯一性，有问题以退出码 1 结束。"""
     if type and id:
-        found = resource_store.load_resource(type, id)
+        found = store.load_resource(type, id)
         if found is None:
             console.print(f"[red]未找到 {type} ID={id}[/red]")
             raise typer.Exit(1)
         resources = [found]
     else:
-        resources = resource_store.list_resources(type)
+        resources = store.list_resources(type)
 
     errors, relationship_issues, pet_missing_notes = _collect_resource_issues(resources)
     mount_resources = [r for r in resources if isinstance(r, Mount)]

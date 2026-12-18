@@ -10,6 +10,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query
 
+from app.resources.store import load_resource
 from app.schemas.patch import (
     BatchCompareResult,
     JobArtifactsOut,
@@ -36,7 +37,6 @@ from app.services.patch_reports import (
     load_validation_report_by_batch,
     load_validation_report_by_job,
 )
-from app.services.resource_store import load_resource
 
 router = APIRouter(prefix="/api/patches", tags=["patches"])
 

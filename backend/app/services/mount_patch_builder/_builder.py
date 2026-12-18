@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from app.core.config import settings
-from app.services import changelog_writer
+from app.resources import changelog
 from app.services.patch_audit import write_audit_report
 from app.services.patch_context import JobContext
 from app.services.patch_errors import DBCConflictError, MountPatchBuilderError
@@ -255,7 +255,7 @@ def _write_changelog(
     """生成批次变更日志（AI 起草，失败回退模板）。"""
     phase("changelog")
     log("生成变更日志（changelog.md）...")
-    changelog_ctx = changelog_writer.build_context(contexts, sql_files, mpq_manifest, report_path)
-    changelog_source = changelog_writer.write_changelog(batch_dir, changelog_ctx)
+    changelog_ctx = changelog.build_context(contexts, sql_files, mpq_manifest, report_path)
+    changelog_source = changelog.write_changelog(batch_dir, changelog_ctx)
     changelog_path = batch_dir / "changelog.md"
     log(f"  {changelog_path}（{'AI 起草' if changelog_source == 'ai' else '模板生成'}）\n")

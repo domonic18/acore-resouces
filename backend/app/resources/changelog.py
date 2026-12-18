@@ -13,13 +13,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from app.ai.service import EffectiveAiConfig, chat_completions, load_effective_config
 from app.core.config import settings
 from app.schemas.resource import AddedStatus
-from app.services.ai_config_service import (
-    EffectiveAiConfig,
-    chat_completions,
-    load_effective_config,
-)
 
 logger = logging.getLogger(__name__)
 

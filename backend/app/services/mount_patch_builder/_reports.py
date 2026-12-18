@@ -7,11 +7,12 @@ from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 
+from app.core import paths
 from app.core.config import settings
 from app.core.json_io import save_json
-from app.services import patch_paths, patch_store, workspace_cleaner
+from app.core.path_display import project_rel
+from app.services import patch_store, workspace_cleaner
 from app.services.patch_context import JobContext
-from app.services.path_display import project_rel
 
 from ._checks import JobValidation
 from ._context import write_yaml
@@ -27,7 +28,7 @@ def write_validation_report(
     dry_run: bool = False,
 ) -> Path:
     """生成并写入校验报告。"""
-    report_dir = patch_paths.reports_dir() / timestamp
+    report_dir = paths.reports_dir() / timestamp
     report_path = report_dir / "validation-report.json"
     if dry_run:
         return report_path

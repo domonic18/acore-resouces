@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.services.login_throttle import (
+from app.auth.throttle import (
     DEFAULT_MAX_FAILURES,
     DEFAULT_WINDOW_SECONDS,
     LoginThrottle,

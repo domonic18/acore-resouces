@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import typer
 
-from app.services import wowhead
+from app.wowhead import wowhead
 
 app = typer.Typer(help="Wowhead 官方数据查询")
 

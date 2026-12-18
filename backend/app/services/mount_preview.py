@@ -13,6 +13,14 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.resources.store import list_resources
+from app.resources.validation import (
+    check_duplicate_resource_ids,
+    check_resource_relationships,
+    compute_required_fields,
+    duplicate_issues_to_out,
+    relationship_checks_to_out,
+)
 from app.schemas.flow import DuplicateIssueOut, RelationshipCheckOut, RequiredFieldsReport
 from app.schemas.patch import (
     DBCPlan,
@@ -31,14 +39,6 @@ from app.services.patch_exporter import (
     build_dbc_plan,
     build_sql_plan,
     scan_zero_ref_warnings,
-)
-from app.services.resource_store import list_resources
-from app.services.resource_validation import (
-    check_duplicate_resource_ids,
-    check_resource_relationships,
-    compute_required_fields,
-    duplicate_issues_to_out,
-    relationship_checks_to_out,
 )
 
 

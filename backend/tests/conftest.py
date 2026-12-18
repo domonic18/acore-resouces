@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from app.auth.security import AuthMiddleware
 from app.core.config import settings
-from app.core.security import AuthMiddleware
 
 
 @pytest.fixture(autouse=True)
@@ -30,7 +30,7 @@ def _disable_auth_middleware():
 def workspace_dirs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
     """补丁工作区目录整体指向临时目录，展示路径相对 tmp_path。
 
-    服务层经 ``app.services.patch_paths`` 在调用时读 ``settings``，所以这里
+    服务层经 ``app.core.paths`` 在调用时读 ``settings``，所以这里
     打在共享的 settings 对象上（不要给模块换一份新的 Settings）。
     ``project_root`` 一并指向 tmp_path：``project_rel`` 产出的相对路径与
     批次目录名拼接后就是断言里的 ``mpq/{批次}`` 形态。依赖真实 mpqcli

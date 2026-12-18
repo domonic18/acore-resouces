@@ -9,11 +9,11 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from app.core.security import AuthUser
+from app.auth import service
+from app.auth.security import AuthUser
+from app.auth.service import AuthServiceError
+from app.auth.throttle import LoginThrottledError
 from app.main import app
-from app.services import auth_service
-from app.services.auth_service import AuthServiceError
-from app.services.login_throttle import LoginThrottledError
 
 client = TestClient(app)
 
@@ -24,7 +24,7 @@ def test_login_returns_token_and_sorted_permissions(monkeypatch: pytest.MonkeyPa
     user = AuthUser(
         account_id=7, username="player", role="viewer", permissions=frozenset({"mount", "dist"})
     )
-    monkeypatch.setattr(auth_service, "login", lambda db, username, password: ("jwt-token", user))
+    monkeypatch.setattr(service, "login", lambda db, username, password: ("jwt-token", user))
     response = client.post("/api/auth/login", json=PAYLOAD)
     assert response.status_code == 200
     assert response.json() == {
@@ -40,7 +40,7 @@ def test_login_throttled_maps_to_429_with_retry_after(monkeypatch: pytest.Monkey
     def throttled(db, username, password):
         raise LoginThrottledError(42)
 
-    monkeypatch.setattr(auth_service, "login", throttled)
+    monkeypatch.setattr(service, "login", throttled)
     response = client.post("/api/auth/login", json=PAYLOAD)
     assert response.status_code == 429
     assert response.headers["retry-after"] == "42"
@@ -51,7 +51,7 @@ def test_login_bad_credentials_maps_to_401(monkeypatch: pytest.MonkeyPatch) -> N
     def bad_credentials(db, username, password):
         raise AuthServiceError("账号或密码错误")
 
-    monkeypatch.setattr(auth_service, "login", bad_credentials)
+    monkeypatch.setattr(service, "login", bad_credentials)
     response = client.post("/api/auth/login", json=PAYLOAD)
     assert response.status_code == 401
     assert response.json()["detail"] == "账号或密码错误"

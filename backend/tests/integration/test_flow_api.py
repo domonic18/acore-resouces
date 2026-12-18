@@ -6,8 +6,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import settings
+from app.dbc import query
 from app.main import app
-from app.services import dbc_query
 
 client = TestClient(app)
 
@@ -20,7 +20,7 @@ _requires_mount = pytest.mark.skipif(
 )
 
 _requires_spell_icon = pytest.mark.skipif(
-    not dbc_query.spell_icon_path().exists(),
+    not query.spell_icon_path().exists(),
     reason="本地 SpellIcon.dbc 不存在",
 )
 

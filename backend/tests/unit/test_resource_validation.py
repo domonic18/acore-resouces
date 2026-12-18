@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import pytest
 
-from app.schemas.resource import Mount
-from app.services.resource_validation import (
+from app.resources.validation import (
     DuplicateIdError,
     check_duplicate_resource_ids,
     format_duplicate_issue,
 )
+from app.schemas.resource import Mount
 
 
 def _mount(

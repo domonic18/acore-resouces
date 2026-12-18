@@ -11,7 +11,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from app.core.security import AuthUser, require_admin
+from app.auth.security import AuthUser, require_admin
+from app.core import paths
 from app.schemas.dist import (
     DistAdminBatchesOut,
     DistBatchDeleteOut,
@@ -19,7 +20,6 @@ from app.schemas.dist import (
     DistChangelogOut,
     DistTreeNode,
 )
-from app.services import patch_paths
 from app.services.dist_site import (
     BatchNotFoundError,
     DistSiteError,
@@ -100,7 +100,7 @@ def dist_admin_batches(_admin: AuthUser = Depends(require_admin)) -> DistAdminBa
 
 
 def _require_valid_batch(batch: str) -> None:
-    if not patch_paths.is_batch_name(batch):
+    if not paths.is_batch_name(batch):
         raise HTTPException(404, f"非法批次名：{batch}")
 
 

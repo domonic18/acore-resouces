@@ -17,24 +17,24 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from app.core import paths
 from app.core.config import settings
 from app.core.json_io import save_json
+from app.core.paths import wow_dbc_dir
+from app.dbc.registry import REQUIRED_DBC_FILES, VEHICLE, VEHICLE_DBC_FAMILY
+from app.resources.store import list_resources
 from app.schemas.patch import BatchMode
 from app.schemas.resource import Resource
-from app.services import patch_paths
 from app.services.client_state import ClientState, get_client_state
 from app.services.dbc_merge import DbcMergeError, RetiredRows, merge_client_table
-from app.services.dbc_registry import REQUIRED_DBC_FILES, VEHICLE, VEHICLE_DBC_FAMILY
 from app.services.icon_infrastructure import stage_icon_infrastructure
 from app.services.mpq_obfuscator import MpqObfuscationError, obfuscate_mpq_file
 from app.services.patch_context import JobContext
 from app.services.patch_errors import MountPatchBuilderError
 from app.services.patch_exporter import SUPPORTED_PATCH_RESOURCE_TYPES
-from app.services.resource_store import list_resources
 
 from ._baseline import stage_patch5_baseline
 from ._logging import log
-from ._paths import wow_dbc_dir
 
 _GAME_ASSET_EXTENSIONS = {".m2", ".blp", ".anim", ".skin", ".phys"}
 _NON_GAME_ASSET_EXTENSIONS = {".png", ".gif", ".jpg", ".jpeg", ".txt", ".md", ".ini"}
@@ -225,13 +225,13 @@ def build_mpq(
         (mpq_path, {job_id: [相对路径列表]}, 批次清单 dict)
     """
     timestamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
-    mpq_dir = patch_paths.mpq_dir() / timestamp
-    mpq_path = mpq_dir / patch_paths.MPQ_FILENAME
+    mpq_dir = paths.mpq_dir() / timestamp
+    mpq_path = mpq_dir / paths.MPQ_FILENAME
     staging = mpq_dir / "staging"
 
     manifest: dict[str, Any] = {
         "batch": timestamp,
-        "mpq": patch_paths.MPQ_FILENAME,
+        "mpq": paths.MPQ_FILENAME,
         "mode": mode,
         "obfuscation": obfuscation,
         "generated_at": datetime.now(UTC).isoformat(),
@@ -335,7 +335,7 @@ def build_mpq(
     # 落到 stdout 会污染 `--json` 的机读输出。
     subprocess.run(
         [
-            str(patch_paths.mpqcli_path()),
+            str(paths.mpqcli_path()),
             "create",
             str(staging),
             "--output",
@@ -363,7 +363,7 @@ def build_mpq(
     mount_names = ", ".join(ctx.resource.official_db.name or ctx.job_id for ctx in contexts)
     sql_section = "\n".join(f"SQL: {f}" for f in sql_files) or "SQL: (无新增)"
     readme.write_text(
-        f"Patch: {patch_paths.MPQ_FILENAME}\n"
+        f"Patch: {paths.MPQ_FILENAME}\n"
         f"Generated: {datetime.now(UTC).isoformat()}\n"
         f"Mode: {mode}\n"
         f"Baseline: patch-zhCN-5.mpq（全量内容基线，本补丁已含其全部内容）\n"

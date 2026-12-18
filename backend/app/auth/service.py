@@ -22,11 +22,11 @@ import bcrypt
 from sqlalchemy import func, text
 from sqlalchemy.orm import Session
 
+from app.auth.security import PERMISSION_CODES, AuthError, AuthUser, create_token
+from app.auth.throttle import login_throttle
 from app.core.config import settings
-from app.core.security import PERMISSION_CODES, AuthError, AuthUser, create_token
 from app.db.session import Base
 from app.models.local_user import LocalUser
-from app.services.login_throttle import login_throttle
 
 BOOTSTRAP_MISSING = (
     "账号尚未初始化：请在 backend/.env 设置 AUTH_BOOTSTRAP_ADMIN_PASSWORD 后重启，"

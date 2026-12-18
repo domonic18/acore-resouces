@@ -26,11 +26,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from app.core import paths as patch_paths
 from app.core.config import settings
-from app.services import patch_paths, patch_store
+from app.core.path_display import display_path, project_rel_strict
+from app.services import patch_store
 from app.services.patch_exporter import get_patch_job, update_patch_job_status
 from app.services.patch_store import BatchManifest
-from app.services.path_display import display_path, project_rel_strict
 
 logger = logging.getLogger(__name__)
 

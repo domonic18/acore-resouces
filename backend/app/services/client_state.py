@@ -40,9 +40,10 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
+from app.core import paths
 from app.core.config import settings
-from app.services import patch_paths, patch_store
-from app.services.dbc_reader import WDBC_HEADER_SIZE
+from app.dbc.reader import WDBC_HEADER_SIZE
+from app.services import patch_store
 
 logger = logging.getLogger(__name__)
 
@@ -127,7 +128,7 @@ def mpq_listing(archive_path: Path) -> dict[str, str]:
     """列举 MPQ 档案内容：归一化路径 → 原始路径。"""
     try:
         proc = subprocess.run(
-            [str(patch_paths.mpqcli_path()), "list", str(archive_path)],
+            [str(paths.mpqcli_path()), "list", str(archive_path)],
             capture_output=True,
             text=True,
             timeout=MPQCLI_TIMEOUT,
@@ -151,7 +152,7 @@ def mpq_read(archive_path: Path, inner_path: str) -> bytes:
     """读取 MPQ 档案内文件的原始字节。"""
     try:
         proc = subprocess.run(
-            [str(patch_paths.mpqcli_path()), "read", inner_path, str(archive_path)],
+            [str(paths.mpqcli_path()), "read", inner_path, str(archive_path)],
             capture_output=True,
             timeout=MPQCLI_TIMEOUT,
             check=False,
@@ -220,11 +221,11 @@ class ClientState:
         """
         if self._published is None:
             archives: list[ClientArchive] = []
-            snapshot = patch_paths.baseline_dir() / BASELINE_MPQ_NAME
+            snapshot = paths.baseline_dir() / BASELINE_MPQ_NAME
             if snapshot.is_file():
                 number = 0
                 label = BASELINE_MPQ_NAME
-                meta_path = patch_paths.baseline_dir() / BASELINE_META_NAME
+                meta_path = paths.baseline_dir() / BASELINE_META_NAME
                 if meta_path.is_file():
                     try:
                         meta = json.loads(meta_path.read_text(encoding="utf-8"))
@@ -234,9 +235,7 @@ class ClientState:
                         number = int(meta.get("patch_number") or 0)
                         label = str(meta.get("patch_file") or label)
                 archives.append(ClientArchive(snapshot, ArchiveRole.OURS, number, label))
-            for manifest_path in sorted(
-                patch_paths.dist_dir().glob(f"*/{patch_store.MANIFEST_JSON}")
-            ):
+            for manifest_path in sorted(paths.dist_dir().glob(f"*/{patch_store.MANIFEST_JSON}")):
                 manifest = patch_store.load_batch_manifest(manifest_path.parent)
                 if manifest.patch_file is None or manifest.patch_number is None:
                     continue

@@ -15,15 +15,15 @@ from datetime import date
 from pathlib import Path
 
 from app.core.config import settings
-from app.schemas.resource import Mount, Npc, Pet, ResourceUnion
-from app.services import resource_store
-from app.services.model_import_check import (
+from app.resources import store
+from app.resources.import_check import (
     LEVEL_INFO,
     LEVEL_WARNING,
     CheckIssue,
     ImportCheckReport,
     run_prechecks,
 )
+from app.schemas.resource import Mount, Npc, Pet, ResourceUnion
 
 SCHEMA_BY_TYPE: dict[str, type[ResourceUnion]] = {"mount": Mount, "pet": Pet, "npc": Npc}
 _UNSUPPORTED_ARCHIVE = (".rar", ".7z")
@@ -172,7 +172,7 @@ def build_model_name(model_dir: Path, m2_path: Path) -> str:
 
 def allocate_id(resource_type: str, explicit: int | None) -> int:
     """显式 id 查重后使用；否则取该类型现有最大 id + 1。"""
-    taken = {r.id for r in resource_store.list_resources(resource_type)}
+    taken = {r.id for r in store.list_resources(resource_type)}
     if explicit is not None:
         if explicit in taken:
             raise ModelImportError(f"ID {explicit} 已被占用（{resource_type}）")
@@ -199,7 +199,7 @@ def build_notes(source: ResolvedSource, report: ImportCheckReport) -> str:
 
 
 def _warn_duplicate_folder(resource_type: str, folder: str, report: ImportCheckReport) -> None:
-    for existing in resource_store.list_resources(resource_type):
+    for existing in store.list_resources(resource_type):
         if existing.model_folder == folder:
             report.issues.append(
                 CheckIssue(
@@ -254,5 +254,5 @@ def import_resource(
     )
     resource.dbc.creature_model_data.model_name = model_name
     if execute:
-        resource_store.save_resource(resource)
+        store.save_resource(resource)
     return ImportResult(report=report, source=resolved, resource=resource)

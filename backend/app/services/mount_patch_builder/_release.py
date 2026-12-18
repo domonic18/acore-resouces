@@ -20,10 +20,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from app.core import paths
 from app.core.config import settings
 from app.core.json_io import save_json
+from app.core.path_display import project_rel
+from app.core.paths import sql_mounts_dir
+from app.resources import changelog
 from app.schemas.resource import Resource
-from app.services import changelog_writer, patch_paths
 from app.services.patch_audit import write_audit_report
 from app.services.patch_context import JobContext
 from app.services.patch_errors import DBCConflictError, ReleasePreflightError
@@ -35,13 +38,11 @@ from app.services.patch_lineup import (
     lineup_job_id,
     load_release_resources,
 )
-from app.services.path_display import project_rel
 
 from ._context import context_from_resource, ensure_sql_symlink
 from ._dbc import apply_dbc_operations, check_conflicts, collect_dbc_operations
 from ._logging import log, phase, progress
 from ._mpq import build_mpq
-from ._paths import sql_mounts_dir
 from ._prune import (
     PRUNE_MIN_IDS,
     PrunePlan,
@@ -201,7 +202,7 @@ def _plan_only(
         "module_cleanup": {**cleanup_plan.to_dict(), "action": action},
         "sql": {**sql_summary, "jobs": sql_entries},
     }
-    plan_path = patch_paths.reports_dir() / f"release-plan-{datetime.now(UTC):%Y%m%d_%H%M%S}.json"
+    plan_path = paths.reports_dir() / f"release-plan-{datetime.now(UTC):%Y%m%d_%H%M%S}.json"
     save_json(plan_path, plan)
     log(f"计划已写入 {plan_path}")
     return {
@@ -290,8 +291,8 @@ def _run_release(
     report_path = write_validation_report(contexts, job_assets, batch)
     changelog_path = mpq_path.parent / "changelog.md"
     log("生成变更日志（changelog.md）...")
-    changelog_writer.write_changelog(
-        mpq_path.parent, changelog_writer.build_context(contexts, sql_files, manifest, report_path)
+    changelog.write_changelog(
+        mpq_path.parent, changelog.build_context(contexts, sql_files, manifest, report_path)
     )
     log("生成审计报告...")
     audit_path = write_audit_report(contexts, dbc_audit, sql_entries, manifest, batch)
@@ -329,7 +330,7 @@ def _run_release(
     }
     release_report_path = mpq_path.parent / "release-report.json"
     save_json(release_report_path, report)
-    save_json(patch_paths.reports_dir() / f"release-{batch}.json", report)
+    save_json(paths.reports_dir() / f"release-{batch}.json", report)
 
     prune_old_builds(batch)
     log("发布构建完成。请核对三棵树的 git 差异后提交：主仓库 YAML、wow-dbc 子模块、MCC 模块。")

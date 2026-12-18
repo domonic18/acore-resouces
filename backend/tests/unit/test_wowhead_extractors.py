@@ -1,6 +1,6 @@
 """Wowhead 页面文本提取函数的单元测试。"""
 
-from app.services.wowhead import (
+from app.wowhead.wowhead import (
     _clean_npc_display_name,
     _extract_creature_type,
     _extract_creature_type_en,
