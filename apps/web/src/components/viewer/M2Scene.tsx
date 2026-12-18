@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from "react";
-import * as THREE from "three";
+import type * as THREE from "three";
 import type { ParsedM2 } from "@/lib/m2/types";
 import { MAX_BONE_INFLUENCES } from "@/lib/m2/constants";
 import { buildSubmeshGeometry, type SubmeshGeometry } from "@/lib/m2/geometry";
@@ -54,13 +54,7 @@ export function M2Scene({
     skeleton?.bones.length,
   );
 
-  useM2AnimationMixer(
-    rootBone,
-    skeleton,
-    animationClip,
-    isPlaying,
-    playbackRate,
-  );
+  useM2AnimationMixer(rootBone, skeleton, animationClip, isPlaying, playbackRate);
 
   useEffect(() => {
     return () => {
@@ -69,10 +63,7 @@ export function M2Scene({
   }, [submeshGeometries]);
 
   return (
-    <group
-      rotation={[MODEL_ROOT_ROTATION_X, 0, 0]}
-      scale={[scale, scale, scale]}
-    >
+    <group rotation={[MODEL_ROOT_ROTATION_X, 0, 0]} scale={[scale, scale, scale]}>
       {rootBone && <primitive object={rootBone} />}
       {skin.submeshes.map((submesh, index) => {
         const item = submeshGeometries[index];
@@ -81,14 +72,11 @@ export function M2Scene({
         }
 
         const submeshBatches = skin.batches.filter(
-          (batch) =>
-            batch.submeshIndex === index || batch.submeshIndex2 === index,
+          (batch) => batch.submeshIndex === index || batch.submeshIndex2 === index,
         );
 
         const batch = submeshBatches[0];
-        const textureUrl = batch
-          ? resolveTextureUrl(m2, batch, textureUrls)
-          : null;
+        const textureUrl = batch ? resolveTextureUrl(m2, batch, textureUrls) : null;
 
         console.log(
           "[M2Scene] submesh",

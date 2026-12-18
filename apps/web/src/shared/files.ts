@@ -32,12 +32,10 @@ const TYPE_MAP: Record<string, string> = {
   npcs: "npc",
 };
 
-export function parseModelPath(
-  path: string,
-): { resourceType: string; modelFolder: string } | null {
+export function parseModelPath(path: string): { resourceType: string; modelFolder: string } | null {
   const parts = path.split("/");
   if (parts.length < 4) return null;
-  const type = TYPE_MAP[parts[1]];
+  const type = TYPE_MAP[parts[1] ?? ""];
   if (!type) return null;
-  return { resourceType: type, modelFolder: parts[2] };
+  return { resourceType: type, modelFolder: parts[2] ?? "" };
 }

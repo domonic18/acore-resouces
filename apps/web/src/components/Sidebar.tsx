@@ -35,10 +35,7 @@ const RESOURCE_TYPE_LABEL: Record<string, string> = {
   npc: "NPC",
 };
 
-function buildViewerNavGroups(
-  hasPerm: (code: string) => boolean,
-  perms: string[],
-): NavGroup[] {
+function buildViewerNavGroups(hasPerm: (code: string) => boolean, perms: string[]): NavGroup[] {
   const groups: NavGroup[] = [];
   if (perms.length > 0) {
     groups.push({
@@ -46,9 +43,7 @@ function buildViewerNavGroups(
       items: [
         {
           label:
-            perms.length === 1
-              ? `${RESOURCE_TYPE_LABEL[perms[0]] ?? ""}资源`
-              : "全部资源",
+            perms.length === 1 ? `${RESOURCE_TYPE_LABEL[perms[0] ?? ""] ?? ""}资源` : "全部资源",
           path: "/resources",
           icon: <Boxes className="h-[18px] w-[18px]" />,
         },
@@ -142,10 +137,7 @@ function isActive(path: string, pathname: string): boolean {
   if (path === "/") return pathname === "/";
   if (pathname === path) return true;
   if (path === "/resources") {
-    return (
-      pathname.startsWith("/resources/") &&
-      !pathname.startsWith("/resources/folders")
-    );
+    return pathname.startsWith("/resources/") && !pathname.startsWith("/resources/folders");
   }
   return pathname.startsWith(`${path}/`);
 }
@@ -172,16 +164,10 @@ export function Sidebar() {
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5">
-            <div className="text-[15px] font-bold tracking-tight truncate">
-              探险者宝库
-            </div>
-            <span className="text-[10px] font-medium text-text-tertiary">
-              {SHORT_VERSION}
-            </span>
+            <div className="text-[15px] font-bold tracking-tight truncate">探险者宝库</div>
+            <span className="text-[10px] font-medium text-text-tertiary">{SHORT_VERSION}</span>
           </div>
-          <div className="text-[10px] text-text-tertiary">
-            资源典藏与补丁工坊
-          </div>
+          <div className="text-[10px] text-text-tertiary">资源典藏与补丁工坊</div>
         </div>
       </div>
 

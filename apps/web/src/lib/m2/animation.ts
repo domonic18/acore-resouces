@@ -40,15 +40,11 @@ import {
   SUB_ANIM_ID_PADDING,
   VECTOR_VALUE_SIZE_BYTES,
 } from "./constants";
+import { atOrThrow, typedAt } from "./access";
 import { convertM2Position } from "./coordinates";
 
-export function buildAnimFileName(
-  modelName: string,
-  animId: number,
-  subAnimId: number,
-): string {
-  const base =
-    modelName.replace(/\\/g, "/").split("/").pop()?.replace(/\.m2$/i, "") ?? "";
+export function buildAnimFileName(modelName: string, animId: number, subAnimId: number): string {
+  const base = modelName.replace(/\\/g, "/").split("/").pop()?.replace(/\.m2$/i, "") ?? "";
   return `${base}${String(animId).padStart(ANIM_ID_PADDING, "0")}-${String(subAnimId).padStart(SUB_ANIM_ID_PADDING, "0")}${ANIM_FILE_EXTENSION}`;
 }
 
@@ -63,14 +59,11 @@ interface ResolvedSequence {
   sequence: M2Sequence;
 }
 
-function resolveSequence(
-  m2: ParsedM2["m2"],
-  animId: number,
-): ResolvedSequence | null {
+function resolveSequence(m2: ParsedM2["m2"], animId: number): ResolvedSequence | null {
   let sequenceIndex = -1;
 
   if (animId >= 0 && animId < m2.animationLookup.length) {
-    sequenceIndex = m2.animationLookup[animId];
+    sequenceIndex = atOrThrow(m2.animationLookup, animId);
   }
 
   if (sequenceIndex < 0 || sequenceIndex >= m2.sequences.length) {
@@ -91,7 +84,7 @@ function resolveSequence(
   }
 
   let resolvedIndex = sequenceIndex;
-  let sequence = m2.sequences[resolvedIndex];
+  let sequence = atOrThrow(m2.sequences, resolvedIndex);
   const visited = new Set<number>();
   visited.add(resolvedIndex);
   while (
@@ -101,7 +94,7 @@ function resolveSequence(
     !visited.has(sequence.aliasNext)
   ) {
     resolvedIndex = sequence.aliasNext;
-    sequence = m2.sequences[resolvedIndex];
+    sequence = atOrThrow(m2.sequences, resolvedIndex);
     visited.add(resolvedIndex);
   }
 
@@ -116,11 +109,7 @@ function readUint32(buffer: ArrayBuffer, offset: number): number {
   return new DataView(buffer).getUint32(offset, true);
 }
 
-function hasMagicAt(
-  buffer: ArrayBuffer,
-  offset: number,
-  magic: number,
-): boolean {
+function hasMagicAt(buffer: ArrayBuffer, offset: number, magic: number): boolean {
   if (offset + BYTES_PER_UINT32 > buffer.byteLength) return false;
   return readUint32(buffer, offset) === magic;
 }
@@ -163,10 +152,7 @@ function parseModernAnimHeader(
   return { version, entries };
 }
 
-function readModernVectorValues(
-  reader: BufferReader,
-  count: number,
-): Float32Array {
+function readModernVectorValues(reader: BufferReader, count: number): Float32Array {
   const result = new Float32Array(count * COMPONENTS_PER_VECTOR);
   for (let i = 0; i < count * COMPONENTS_PER_VECTOR; i++) {
     result[i] = reader.readFloat32();
@@ -174,10 +160,7 @@ function readModernVectorValues(
   return result;
 }
 
-function readModernQuaternionValues(
-  reader: BufferReader,
-  count: number,
-): Int16Array {
+function readModernQuaternionValues(reader: BufferReader, count: number): Int16Array {
   const result = new Int16Array(count * COMPONENTS_PER_QUATERNION);
   for (let i = 0; i < count * COMPONENTS_PER_QUATERNION; i++) {
     result[i] = reader.readInt16();
@@ -224,10 +207,7 @@ class BufferReader {
   }
 }
 
-function readModernTimestamps(
-  reader: BufferReader,
-  count: number,
-): Uint32Array {
+function readModernTimestamps(reader: BufferReader, count: number): Uint32Array {
   const result = new Uint32Array(count);
   for (let i = 0; i < count; i++) {
     result[i] = reader.readUint32();
@@ -378,16 +358,11 @@ function readTrackTimestamps(
   sequenceIndex: number,
 ): Uint32Array {
   const outerView = new DataView(outerBuffer);
-  if (
-    sequenceIndex < 0 ||
-    track.timestampsCount <= 0 ||
-    sequenceIndex >= track.timestampsCount
-  ) {
+  if (sequenceIndex < 0 || track.timestampsCount <= 0 || sequenceIndex >= track.timestampsCount) {
     return new Uint32Array(0);
   }
 
-  const outerOffset =
-    outerBaseOffset + track.timestampsOffset + sequenceIndex * 8;
+  const outerOffset = outerBaseOffset + track.timestampsOffset + sequenceIndex * 8;
   if (outerOffset + 8 > outerBuffer.byteLength) {
     console.warn(
       "[readTrackTimestamps] outer offset out of bounds",
@@ -434,14 +409,8 @@ function readTrackValues(
   valueSizeBytes: number,
 ): Float32Array | Int16Array {
   const outerView = new DataView(outerBuffer);
-  if (
-    sequenceIndex < 0 ||
-    track.valuesCount <= 0 ||
-    sequenceIndex >= track.valuesCount
-  ) {
-    return valueSizeBytes === QUATERNION_VALUE_SIZE_BYTES
-      ? new Int16Array(0)
-      : new Float32Array(0);
+  if (sequenceIndex < 0 || track.valuesCount <= 0 || sequenceIndex >= track.valuesCount) {
+    return valueSizeBytes === QUATERNION_VALUE_SIZE_BYTES ? new Int16Array(0) : new Float32Array(0);
   }
 
   const outerOffset = outerBaseOffset + track.valuesOffset + sequenceIndex * 8;
@@ -451,18 +420,14 @@ function readTrackValues(
       outerOffset,
       outerBuffer.byteLength,
     );
-    return valueSizeBytes === QUATERNION_VALUE_SIZE_BYTES
-      ? new Int16Array(0)
-      : new Float32Array(0);
+    return valueSizeBytes === QUATERNION_VALUE_SIZE_BYTES ? new Int16Array(0) : new Float32Array(0);
   }
 
   const count = outerView.getUint32(outerOffset, true);
   const offset = outerView.getUint32(outerOffset + BYTES_PER_UINT32, true);
 
   if (count === 0 || offset === 0 || count > MAX_TRACK_ENTRY_COUNT) {
-    return valueSizeBytes === QUATERNION_VALUE_SIZE_BYTES
-      ? new Int16Array(0)
-      : new Float32Array(0);
+    return valueSizeBytes === QUATERNION_VALUE_SIZE_BYTES ? new Int16Array(0) : new Float32Array(0);
   }
 
   const dataView = new DataView(dataBuffer);
@@ -540,30 +505,31 @@ function readM2SequenceTrackData(
 export function decompressM2Quaternion(
   values: Int16Array,
   index: number,
-): number[] {
-  const offset = index * 4;
+): [number, number, number, number] {
+  const offset = index * COMPONENTS_PER_QUATERNION;
   return [
-    decompressComponent(values[offset]),
-    decompressComponent(values[offset + 1]),
-    decompressComponent(values[offset + 2]),
-    decompressComponent(values[offset + 3]),
+    decompressComponent(typedAt(values, offset)),
+    decompressComponent(typedAt(values, offset + 1)),
+    decompressComponent(typedAt(values, offset + 2)),
+    decompressComponent(typedAt(values, offset + 3)),
   ];
 }
 
 function decompressComponent(value: number): number {
   return (
-    (value < 0
-      ? value + QUATERNION_INT16_OFFSET
-      : value - QUATERNION_INT16_MAX) / QUATERNION_INT16_MAX
+    (value < 0 ? value + QUATERNION_INT16_OFFSET : value - QUATERNION_INT16_MAX) /
+    QUATERNION_INT16_MAX
   );
 }
 
-function convertM2Scale(scale: Float32Array): [number, number, number] {
+function convertM2Scale(scale: ArrayLike<number>): [number, number, number] {
   // M2 Y/Z axes are swapped when mapped to the skinning coordinate space.
-  return [scale[0], scale[2], scale[1]];
+  return [typedAt(scale, 0), typedAt(scale, 2), typedAt(scale, 1)];
 }
 
-function convertM2Quaternion(q: number[]): [number, number, number, number] {
+function convertM2Quaternion(
+  q: readonly [number, number, number, number],
+): [number, number, number, number] {
   // M2 -> Three.js is a -90 degree rotation around X:
   //   (x, y, z) -> (x, z, -y)
   // Apply the same rotation to the quaternion vector part.
@@ -578,36 +544,30 @@ interface VectorKeyframe {
 function buildVectorKeyframes(
   timestamps: Uint32Array,
   values: Float32Array,
-  converter?: (v: Float32Array) => [number, number, number],
+  converter?: (v: readonly [number, number, number]) => [number, number, number],
 ): number[] | null {
   if (values.length < timestamps.length * 3) {
-    console.warn(
-      "[buildVectorKeyframes] values count mismatch",
-      values.length,
-      timestamps.length,
-    );
+    console.warn("[buildVectorKeyframes] values count mismatch", values.length, timestamps.length);
     return null;
   }
 
   const keyframes: VectorKeyframe[] = [];
   for (let i = 0; i < timestamps.length; i++) {
-    const time = timestamps[i] / MILLISECONDS_PER_SECOND;
+    const time = typedAt(timestamps, i) / MILLISECONDS_PER_SECOND;
     if (!Number.isFinite(time)) {
       console.warn("[buildVectorKeyframes] non-finite timestamp at", i, time);
       continue;
     }
 
-    const x = values[i * 3];
-    const y = values[i * 3 + 1];
-    const z = values[i * 3 + 2];
+    const x = typedAt(values, i * COMPONENTS_PER_VECTOR);
+    const y = typedAt(values, i * COMPONENTS_PER_VECTOR + 1);
+    const z = typedAt(values, i * COMPONENTS_PER_VECTOR + 2);
     if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
       console.warn("[buildVectorKeyframes] non-finite value at", i, x, y, z);
       continue;
     }
 
-    const converted = converter
-      ? converter(new Float32Array([x, y, z]))
-      : ([x, y, z] as [number, number, number]);
+    const converted: [number, number, number] = converter ? converter([x, y, z]) : [x, y, z];
     keyframes.push({ time, value: converted });
   }
 
@@ -629,10 +589,7 @@ interface QuaternionKeyframe {
   value: [number, number, number, number];
 }
 
-function buildQuaternionKeyframes(
-  timestamps: Uint32Array,
-  values: Int16Array,
-): number[] | null {
+function buildQuaternionKeyframes(timestamps: Uint32Array, values: Int16Array): number[] | null {
   if (values.length < timestamps.length * 4) {
     console.warn(
       "[buildQuaternionKeyframes] values count mismatch",
@@ -644,13 +601,9 @@ function buildQuaternionKeyframes(
 
   const keyframes: QuaternionKeyframe[] = [];
   for (let i = 0; i < timestamps.length; i++) {
-    const time = timestamps[i] / MILLISECONDS_PER_SECOND;
+    const time = typedAt(timestamps, i) / MILLISECONDS_PER_SECOND;
     if (!Number.isFinite(time)) {
-      console.warn(
-        "[buildQuaternionKeyframes] non-finite timestamp at",
-        i,
-        time,
-      );
+      console.warn("[buildQuaternionKeyframes] non-finite timestamp at", i, time);
       continue;
     }
 
@@ -659,14 +612,17 @@ function buildQuaternionKeyframes(
       console.warn("[buildQuaternionKeyframes] non-finite value at", i, q);
       continue;
     }
-    const magnitude = Math.sqrt(
-      q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3],
-    );
+    const magnitude = Math.sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
     if (magnitude <= NORMALIZATION_EPSILON) {
       console.warn("[buildQuaternionKeyframes] zero quaternion at", i, q);
       continue;
     }
-    const converted = convertM2Quaternion(q.map((v) => v / magnitude));
+    const converted = convertM2Quaternion([
+      q[0] / magnitude,
+      q[1] / magnitude,
+      q[2] / magnitude,
+      q[3] / magnitude,
+    ]);
     keyframes.push({ time, value: converted });
   }
 
@@ -691,9 +647,7 @@ function findModernSection(
   return animData.sections.find((section) => section.id === sectionId) ?? null;
 }
 
-function getFirstModernSection(
-  animData: AnimFileData | null,
-): AnimSectionData | null {
+function getFirstModernSection(animData: AnimFileData | null): AnimSectionData | null {
   if (animData?.format !== "modern") return null;
   return animData.sections[0] ?? null;
 }
@@ -766,19 +720,13 @@ export function buildAnimationClip(
   // track offsets point into this blob. For AFM2-wrapped files the chunk
   // header is 8 bytes, so the track offsets are relative to byte 8.
   const legacyAnimBaseOffset =
-    animBuffer &&
-    animData?.format === "legacy" &&
-    hasMagicAt(animBuffer, 0, ANIM_FILE_MAGIC)
+    animBuffer && animData?.format === "legacy" && hasMagicAt(animBuffer, 0, ANIM_FILE_MAGIC)
       ? ANIM_FILE_HEADER_SIZE
       : 0;
 
   const useModernAnim = external && animData?.format === "modern";
-  const modernSection = useModernAnim
-    ? findModernSection(animData, sequence.id)
-    : null;
-  const fallbackSection = useModernAnim
-    ? getFirstModernSection(animData)
-    : null;
+  const modernSection = useModernAnim ? findModernSection(animData, sequence.id) : null;
+  const fallbackSection = useModernAnim ? getFirstModernSection(animData) : null;
   const activeSection = modernSection ?? fallbackSection;
 
   const tracks: THREE.KeyframeTrack[] = [];
@@ -817,21 +765,19 @@ export function buildAnimationClip(
   }
 
   for (let boneIndex = 0; boneIndex < m2.bones.length; boneIndex++) {
-    const bone = m2.bones[boneIndex];
+    const bone = atOrThrow(m2.bones, boneIndex);
     const boneName = `bone_${boneIndex}`;
 
     const rawPivot = bone.pivotPoint;
-    const parentPivot =
+    const parentPivot: ArrayLike<number> =
       bone.parentID >= 0 && bone.parentID < m2.bones.length
-        ? m2.bones[bone.parentID].pivotPoint
-        : new Float32Array([0, 0, 0]);
-    const basePosition = convertM2Position(
-      new Float32Array([
-        rawPivot[0] - parentPivot[0],
-        rawPivot[1] - parentPivot[1],
-        rawPivot[2] - parentPivot[2],
-      ]),
-    );
+        ? atOrThrow(m2.bones, bone.parentID).pivotPoint
+        : [0, 0, 0];
+    const basePosition = convertM2Position([
+      typedAt(rawPivot, 0) - typedAt(parentPivot, 0),
+      typedAt(rawPivot, 1) - typedAt(parentPivot, 1),
+      typedAt(rawPivot, 2) - typedAt(parentPivot, 2),
+    ]);
 
     let translationData: SequenceTrackData | null = null;
     let rotationData: SequenceTrackData | null = null;
@@ -845,8 +791,7 @@ export function buildAnimationClip(
         scalingData = boneAnim.scaling;
       }
     } else {
-      const useExternalAnimBuffer =
-        external && animData?.format === "legacy" && animBuffer;
+      const useExternalAnimBuffer = external && animData?.format === "legacy" && animBuffer;
       const outerBuffer = m2Buffer;
       const dataBuffer = useExternalAnimBuffer ? animBuffer : m2Buffer;
       const dataBaseOffset = useExternalAnimBuffer ? legacyAnimBaseOffset : 0;
@@ -894,9 +839,9 @@ export function buildAnimationClip(
         // bind-pose local position so Three.js keyframes are absolute local
         // positions relative to the parent bone.
         for (let i = 1; i < keyframes.length; i += 4) {
-          keyframes[i] += basePosition[0];
-          keyframes[i + 1] += basePosition[1];
-          keyframes[i + 2] += basePosition[2];
+          keyframes[i] = atOrThrow(keyframes, i) + basePosition[0];
+          keyframes[i + 1] = atOrThrow(keyframes, i + 1) + basePosition[1];
+          keyframes[i + 2] = atOrThrow(keyframes, i + 2) + basePosition[2];
         }
         tracks.push(
           new THREE.VectorKeyframeTrack(
@@ -909,11 +854,7 @@ export function buildAnimationClip(
       }
     }
 
-    if (
-      rotationData &&
-      rotationData.timestamps.length > 0 &&
-      rotationData.values.length > 0
-    ) {
+    if (rotationData && rotationData.timestamps.length > 0 && rotationData.values.length > 0) {
       const keyframes = buildQuaternionKeyframes(
         rotationData.timestamps,
         rotationData.values as Int16Array,
@@ -945,11 +886,7 @@ export function buildAnimationClip(
       );
     }
 
-    if (
-      scalingData &&
-      scalingData.timestamps.length > 0 &&
-      scalingData.values.length > 0
-    ) {
+    if (scalingData && scalingData.timestamps.length > 0 && scalingData.values.length > 0) {
       const keyframes = buildVectorKeyframes(
         scalingData.timestamps,
         scalingData.values as Float32Array,

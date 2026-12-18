@@ -10,7 +10,7 @@ export function resolveTextureUrl(
     return null;
   }
   const textureIndex = m2.textureLookups[lookupIndex];
-  if (textureIndex < 0 || textureIndex >= m2.textures.length) {
+  if (textureIndex === undefined || textureIndex < 0 || textureIndex >= m2.textures.length) {
     return null;
   }
   return textureUrls[textureIndex] ?? null;

@@ -43,11 +43,7 @@ const STATUS_DASH = {
   missing: "4 4",
 };
 
-function formatEdgeLabel(
-  fromField: string,
-  toField: string,
-  value: unknown,
-): string {
+function formatEdgeLabel(fromField: string, toField: string, value: unknown): string {
   const valueText = value === null || value === undefined ? "—" : String(value);
   return `${fromField} → ${toField}: ${valueText}`;
 }
@@ -62,19 +58,14 @@ function getNodeValueLabel(
     );
     if (field) {
       const valueText =
-        field.value === null || field.value === undefined
-          ? "—"
-          : String(field.value);
+        field.value === null || field.value === undefined ? "—" : String(field.value);
       return `${field.field}: ${valueText}`;
     }
   }
   return "—";
 }
 
-export function RelationshipGraph({
-  results,
-  onSelectTab,
-}: RelationshipGraphProps) {
+export function RelationshipGraph({ results, onSelectTab }: RelationshipGraphProps) {
   const [hoveredNode, setHoveredNode] = useState<string | null>(null);
   const [hoveredEdge, setHoveredEdge] = useState<string | null>(null);
 
@@ -92,12 +83,11 @@ export function RelationshipGraph({
     }[] = [];
 
     results.forEach((result) => {
-      result.values.forEach((field) =>
-        nodeIds.add(`${field.source}:${field.table}`),
-      );
+      result.values.forEach((field) => nodeIds.add(`${field.source}:${field.table}`));
       for (let i = 0; i < result.values.length - 1; i++) {
         const from = result.values[i];
         const to = result.values[i + 1];
+        if (!from || !to) continue;
         edgesData.push({
           id: `${result.rule.key}-${i}`,
           from: `${from.source}:${from.table}`,
@@ -114,7 +104,7 @@ export function RelationshipGraph({
     const nodesData = Array.from(nodeIds).map((id) => {
       const layout = NODE_LAYOUT[id];
       const pos = getNodePosition(id);
-      const [source, table] = id.split(":");
+      const [source = "", table = ""] = id.split(":");
       return {
         id,
         source: source as "dbc" | "db",
@@ -148,8 +138,7 @@ export function RelationshipGraph({
 
   const isEdgeHighlighted = (edge: { from: string; to: string }) =>
     hoveredEdge === `${edge.from}-${edge.to}` ||
-    (hoveredNode !== null &&
-      (edge.from === hoveredNode || edge.to === hoveredNode));
+    (hoveredNode !== null && (edge.from === hoveredNode || edge.to === hoveredNode));
 
   return (
     <div className="relative overflow-x-auto rounded-md border border-border bg-bg-surface">
@@ -209,12 +198,7 @@ export function RelationshipGraph({
                     const fromPos = getNodePosition(edge.from);
                     const toPos = getNodePosition(edge.to);
                     const midX = (fromPos.x + NODE_WIDTH + toPos.x) / 2;
-                    const midY =
-                      (fromPos.y +
-                        NODE_HEIGHT / 2 +
-                        toPos.y +
-                        NODE_HEIGHT / 2) /
-                      2;
+                    const midY = (fromPos.y + NODE_HEIGHT / 2 + toPos.y + NODE_HEIGHT / 2) / 2;
                     return (
                       <>
                         <rect
@@ -253,13 +237,9 @@ export function RelationshipGraph({
                   (e.to === hoveredNode && e.from === node.id),
               ));
           const status = (() => {
-            const relatedEdges = edges.filter(
-              (e) => e.from === node.id || e.to === node.id,
-            );
-            if (relatedEdges.some((e) => e.status === "mismatch"))
-              return "mismatch";
-            if (relatedEdges.some((e) => e.status === "missing"))
-              return "missing";
+            const relatedEdges = edges.filter((e) => e.from === node.id || e.to === node.id);
+            if (relatedEdges.some((e) => e.status === "mismatch")) return "mismatch";
+            if (relatedEdges.some((e) => e.status === "missing")) return "missing";
             if (relatedEdges.every((e) => e.status === "ok")) return "ok";
             return "missing";
           })();
@@ -290,11 +270,7 @@ export function RelationshipGraph({
                   width={node.source === "dbc" ? 32 : 28}
                   height={16}
                   rx={8}
-                  fill={
-                    node.source === "dbc"
-                      ? "rgba(168,85,247,0.15)"
-                      : "rgba(59,130,246,0.15)"
-                  }
+                  fill={node.source === "dbc" ? "rgba(168,85,247,0.15)" : "rgba(59,130,246,0.15)"}
                 />
                 <text
                   x={node.source === "dbc" ? 16 : 14}

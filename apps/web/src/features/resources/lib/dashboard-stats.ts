@@ -1,9 +1,6 @@
 import type { Resource } from "@/shared/types";
 import { resourceCategory, resourceTier } from "@/shared/resource-types";
-import {
-  hasMissingRequired,
-  hasOfficialItemData,
-} from "@/features/resources/lib/resource-list";
+import { hasMissingRequired, hasOfficialItemData } from "@/features/resources/lib/resource-list";
 
 export interface StatRow {
   label: string;
@@ -22,6 +19,10 @@ const BAR_COLORS = [
   "bg-pink-500",
   "bg-cyan-500",
 ];
+
+function barColor(index: number): string {
+  return BAR_COLORS[index % BAR_COLORS.length] ?? "bg-border";
+}
 
 function mountFilterUrl(params: Record<string, string>): string {
   const query = new URLSearchParams({ type: "mount", ...params });
@@ -49,7 +50,7 @@ function groupByField(
       label,
       value,
       to: mountFilterUrl({ [urlParam]: label }),
-      colorClass: BAR_COLORS[i % BAR_COLORS.length],
+      colorClass: barColor(i),
     }));
   if (unlabeled > 0) {
     rows.push({
@@ -83,7 +84,7 @@ function groupStarRating(mounts: Resource[]): StatRow[] {
       label,
       value,
       to: mountFilterUrl({ tier: label }),
-      colorClass: BAR_COLORS[i % BAR_COLORS.length],
+      colorClass: barColor(i),
     }));
   if (unlabeled > 0) {
     rows.push({
@@ -172,9 +173,7 @@ export function computeMountStats(mounts: Resource[]): {
       },
       {
         label: "数据冲突",
-        value: mounts.filter(
-          (r) => (r.duplicate_issues?.length ?? 0) > 0,
-        ).length,
+        value: mounts.filter((r) => (r.duplicate_issues?.length ?? 0) > 0).length,
         to: mountFilterUrl({ status: "conflict" }),
         colorClass: "bg-amber-500",
       },
