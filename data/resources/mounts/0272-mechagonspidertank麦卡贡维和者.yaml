@@ -23,7 +23,7 @@ drop:
   entry: 31538
   instance: 闪电大厅
   boss: 洛肯（英雄）
-  rate: 0.02
+  rate: 0.01
 official_db:
   name: 废铁机甲蛛
   spell_icon_name: inv_mechagonspidertank_silver

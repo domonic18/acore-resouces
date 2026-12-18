@@ -15,7 +15,7 @@ drop:
   entry: 31561
   instance: 魔环
   boss: 埃雷苟斯（英雄）
-  rate: 0.02
+  rate: 0.01
 official_db:
   name: 玉蕾，青龙之女
   spell_icon_name: ability_monk_summonserpentstatue

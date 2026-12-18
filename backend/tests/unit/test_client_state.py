@@ -13,6 +13,7 @@ from app.services.client_state import (
     ArchiveRole,
     ClientArchive,
     ClientState,
+    ResolvedFile,
     dbc_ids,
     dbc_row_digests,
     dbc_shape,
@@ -61,7 +62,12 @@ class _FakeState(ClientState):
         return self._injected_listings.get(archive.label, {})
 
     def read_archive_file(self, archive_path: Path, inner_path: str) -> bytes:  # type: ignore[override]
-        return self._contents[inner_path]
+        try:
+            return self._contents[inner_path]
+        except KeyError:
+            raise client_state.ClientStateError(
+                f"读取档案文件失败：{inner_path}（[!] Failed: File doesn't exist）"
+            ) from None
 
 
 class TestNormalizePath:
@@ -331,3 +337,144 @@ class TestPublishedBaseline:
         self._patched_roots(monkeypatch, tmp_path)
         state = _FakeState([], {})
         assert state.baseline_table_copies("Item.dbc") == []
+
+    def test_baseline_table_probed_when_listing_obfuscated(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        # 混淆基线：剥了 (listfile) 后清单只剩占位名，按路径形态显式探测
+        # 仍要能取到表——否则合并丢行、行保全校验空转（2026-12-13 实锤）
+        baseline, _ = self._patched_roots(monkeypatch, tmp_path)
+        _write_baseline_snapshot(baseline, number=6, patch_file="patch-zhCN-6.mpq")
+        state = _FakeState(
+            [],
+            {"patch-zhCN-6.mpq": {"file00000001.dbc": "File00000001.dbc"}},
+            contents={"DBFilesClient\\Item.dbc": _wdbc([_item_row(1)])},
+        )
+        copies = state.baseline_table_copies("Item.dbc")
+        assert [(c.archive.label, c.form, c.inner_path) for c in copies] == [
+            ("patch-zhCN-6.mpq", "path", "DBFilesClient\\Item.dbc")
+        ]
+
+    def test_probe_miss_when_obfuscated_archive_lacks_table(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        baseline, _ = self._patched_roots(monkeypatch, tmp_path)
+        _write_baseline_snapshot(baseline, number=6, patch_file="patch-zhCN-6.mpq")
+        state = _FakeState([], {"patch-zhCN-6.mpq": {"file00000001.blp": "File00000001.blp"}})
+        assert state.baseline_table_copies("Item.dbc") == []
+
+
+def _cache_listing_name(archive: ClientArchive) -> str:
+    stat = archive.path.stat()
+    return f"{archive.label}-{stat.st_mtime_ns}-{stat.st_size}.txt"
+
+
+class TestCacheEviction:
+    """缓存变体淘汰：槽位重发后档案同名但磁盘身份已变，旧键永远不再命中。"""
+
+    def test_listing_evicts_stale_variants_of_same_label(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        listings = tmp_path / "listings"
+        listings.mkdir()
+        stale = listings / "patch-zhCN-5.mpq-1-1.txt"
+        stale.write_text("stale", encoding="utf-8")
+        other_label = listings / "patch-zhCN-6.mpq-1-1.txt"
+        other_label.write_text("keep", encoding="utf-8")
+        unrelated = listings / "notes.txt"
+        unrelated.write_text("keep", encoding="utf-8")
+        monkeypatch.setattr(client_state, "LISTING_CACHE_DIR", listings)
+        monkeypatch.setattr(
+            client_state, "mpq_listing", lambda _p: {"dbfilesclient\\item.dbc": "X"}
+        )
+        mpq = tmp_path / "patch-zhCN-5.mpq"
+        mpq.write_bytes(b"MPQ\x1a baseline")
+
+        state = ClientState(full_baseline_mpq=mpq)
+        archive = state.archives()[0]
+        state.listing(archive)
+
+        assert (listings / _cache_listing_name(archive)).is_file()
+        assert not stale.exists()
+        assert other_label.exists()
+        assert unrelated.exists()
+
+    def test_same_label_archives_keep_their_own_variants(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        # 快照 baseline.mpq 与 dist 批次的 label 都是 patch-zhCN-6.mpq：
+        # 两者的现行缓存都要保住，只淘汰哪个都对不上的旧键
+        baseline = tmp_path / "workspace" / "baseline"
+        dist = tmp_path / "workspace" / "dist"
+        monkeypatch.setattr(client_state, "BASELINE_DIR", baseline)
+        monkeypatch.setattr(client_state, "DIST_DIR", dist)
+        _write_baseline_snapshot(baseline, number=6, patch_file="patch-zhCN-6.mpq")
+        _write_dist_batch(dist, 6)
+        listings = tmp_path / "listings"
+        listings.mkdir()
+        stale = listings / "patch-zhCN-6.mpq-1-1.txt"
+        stale.write_text("stale", encoding="utf-8")
+        monkeypatch.setattr(client_state, "LISTING_CACHE_DIR", listings)
+        monkeypatch.setattr(client_state, "mpq_listing", lambda _p: {"x": "X"})
+
+        state = ClientState()
+        archives = state.published_archives()
+        assert len(archives) == 2
+        for archive in archives:
+            state.listing(archive)
+
+        for archive in archives:
+            assert (listings / _cache_listing_name(archive)).is_file()
+        assert not stale.exists()
+
+    def test_preexisting_live_variants_survive_eviction(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        """两份现行缓存都已落盘（进程重启后的真实形态）：读一份不得删掉另一份。
+
+        回归用例——淘汰端曾漏掉 listing 的 ``.txt`` 后缀，把链上另一份同名
+        档案的现行缓存当成旧变体删掉，害得每次重启都要重新列举几百 MB 档案。
+        """
+        baseline = tmp_path / "workspace" / "baseline"
+        dist = tmp_path / "workspace" / "dist"
+        monkeypatch.setattr(client_state, "BASELINE_DIR", baseline)
+        monkeypatch.setattr(client_state, "DIST_DIR", dist)
+        _write_baseline_snapshot(baseline, number=6, patch_file="patch-zhCN-6.mpq")
+        _write_dist_batch(dist, 6)
+        listings = tmp_path / "listings"
+        listings.mkdir()
+        monkeypatch.setattr(client_state, "LISTING_CACHE_DIR", listings)
+        monkeypatch.setattr(client_state, "mpq_listing", lambda _p: {"x": "X"})
+
+        state = ClientState()
+        archives = state.published_archives()
+        cached = [listings / _cache_listing_name(archive) for archive in archives]
+        for path in cached:
+            path.write_text("cached", encoding="utf-8")
+
+        state.listing(archives[0])
+
+        assert all(path.is_file() for path in cached)
+
+    def test_extract_table_evicts_stale_table_dirs(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        tables = tmp_path / "tables"
+        stale = tables / "patch-zhCN-5.mpq-1-1"
+        stale.mkdir(parents=True)
+        (stale / "Item.dbc").write_bytes(b"old")
+        legacy = tables / "patch-zhCN-5.mpq"  # 早期不带磁盘身份的缓存目录
+        legacy.mkdir()
+        monkeypatch.setattr(client_state, "TABLE_CACHE_DIR", tables)
+        monkeypatch.setattr(client_state, "mpq_read", lambda _p, _inner: _wdbc([_item_row(1)]))
+        mpq = tmp_path / "patch-zhCN-5.mpq"
+        mpq.write_bytes(b"MPQ\x1a baseline")
+
+        state = ClientState(full_baseline_mpq=mpq)
+        archive = state.archives()[0]
+        target = state.extract_table(ResolvedFile(archive, "DBFilesClient\\Item.dbc", "path"))
+
+        assert target.parent.name.startswith("patch-zhCN-5.mpq-")
+        assert target.read_bytes() == _wdbc([_item_row(1)])
+        assert not stale.exists()
+        assert not legacy.exists()

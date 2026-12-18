@@ -163,16 +163,38 @@ uv add --group dev <package>
   （豁免清单 `WRITE_EXEMPTS`：wowhead 搜索、AI 连通性测试、改自己密码）。
   **必须在 CORS 之前 `add_middleware`**，让 CORS 保持最外层（Starlette 后加者在最外层）。
 - **补丁分发**（`services/dist_site.py` + `api/dist.py`）：发布即上架——`publish`
-  把 MPQ 移入 `workspace/dist/{批次}/` 并写 manifest 补丁编号，`GET /api/dist/tree`
+  把 MPQ 移入 `workspace/dist/{批次}/` 并写 manifest 补丁编号（正式补丁统一
+  `patch-zhCN-6.mpq`，严禁 7/8/9；`publish` 只接受 `patch build --release` 产出的
+  `mode: production` 批次，调试批次与无 mode 的历史批次一律拒绝；未发布的发布批次
+  多于一个必须 `--batch` 指定；dist 里
+  同号/高号旧批次自动归档到 `workspace/dist-superseded/`，`patch clean` 只保留最近
+  2 份），`GET /api/dist/tree`
   即列出该批次；下载走 `GET /api/dist/download/{path}`（resolve 后限 dist 目录、
   仅 `.mpq`、`FileResponse` 附件下载）。管理操作（批次列表/改公告/下线）要求 admin。
   调试补丁（构建产物 `workspace/mpq/{批次}/patch-mounts.mpq`）经
   `GET /api/dist/debug/batches` + `/api/dist/debug/download/{batch}?filename=`
   下载（dist 权限，`filename` 仅接受 `patch-zhCN-[1-9].mpq` 槽位名）；
+  构建收尾自动修剪：`patch build` 完成后只保留最新 `patch_keep_builds`（缺省 3）
+  个未发布批次，更旧的直接删（`workspace_cleaner.prune_build_batches`）；
+  `patch clean` 默认不含任务记录、保留最新 1 个未发布批次；任务记录只保留
+  `requested`、阵容（`patch lineup`，= 调试通过且 testing/official）内、以及所在
+  调试批次本次仍被保留的 `generated` job（`generated` 是构建终态，不单独算在调），
+  其余可删，发布批次（production）永不清理；
   档案链自存不依赖客户端卷（卷加载已移除）：发行方基线 =
   `workspace/patch5-baseline/patch-zhCN-5.mpq`（打包整包铺底 + DBC 合并基线），
   正式补丁基线 = `workspace/baseline/` publish 滚动快照 + dist 现存批次，
+  `client_state` 的 listing/表缓存按标签自动淘汰旧变体（不随发版累积），
   全链路见 `docs/arch/05DBC维护与同步方案.md` §16.2。
+- **调试/发布分层**（`mount_patch_builder`，`docs/arch/06`）：YAML 状态是唯一的门——
+  调试构建（`patch build`）只产出 staging 批次，SQL 只落
+  `workspace/patch-jobs/<job>/sql/`，经 `patch db-apply --job mount_NNNN --execute`
+  直连测试库（`--revert` 回滚）；发布区（模块 `mounts/` SQL、wow-dbc 工作区、阵容）
+  只由 `patch build --release` 重建为阵容的纯函数（先 `--dry-run --json` 看计划；
+  现役补丁含非阵容 job 时预检中止，确认后 `--accept-lineup-shrink`），非阵容自定义
+  DBC 行被修剪并以批次 manifest `retired_auto` 自动退役（含发行方基线行保护）。
+  `--release` 缺省 `basic` 混淆（正式补丁默认混淆，`--obfuscation none|basic` 覆盖；
+  调试构建缺省 `none`），`publish` 拒绝 manifest `obfuscation != basic` 的批次
+  （`--allow-unobfuscated` 显式放行，HTTP 不暴露）。
 - **测试**：`tests/conftest.py` 的 autouse fixture 会剥离 AuthMiddleware，
   中间件行为由 `tests/unit/test_auth_middleware.py` 单独用最小 app 覆盖。
 

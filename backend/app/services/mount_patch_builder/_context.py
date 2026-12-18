@@ -154,6 +154,38 @@ def build_job_context(job_dir: Path) -> JobContext:
     )
 
 
+def context_from_resource(resource: Resource, job_dir: Path) -> JobContext:
+    """直接以资源为输入现场构建 JobContext，不要求任务目录已有 job.json。
+
+    发布构建（``--release``）的输入是 YAML 阵容而非任务列表：任务目录只是
+    产物的登记处。dry-run 不建任务，缺 job.json 时合成最小 manifest；
+    已有 job.json 则沿用它（保留状态与产物登记，供报告/状态回写沿用）。
+
+    Raises:
+        MountPatchBuilderError: job.json 损坏。
+    """
+    from app.services.patch_exporter import build_assets_json, build_dbc_plan, build_sql_plan
+
+    job_json = job_dir / "job.json"
+    manifest: dict[str, Any] = {"job_id": job_dir.name, "status": "requested"}
+    if job_json.exists():
+        try:
+            manifest.update(load_json(job_json))
+        except json.JSONDecodeError as exc:
+            raise MountPatchBuilderError(f"job.json 损坏: {job_json}") from exc
+    manifest.setdefault("job_id", job_dir.name)
+
+    return JobContext(
+        job_dir=job_dir,
+        job_id=str(manifest["job_id"]),
+        manifest=manifest,
+        resource=resource,
+        dbc_plan=build_dbc_plan(resource),
+        sql_plan=build_sql_plan(resource),
+        assets=build_assets_json(resource),
+    )
+
+
 def find_jobs(
     patch_jobs_dir: Path,
     all_requested: bool,

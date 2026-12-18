@@ -1,6 +1,6 @@
 # DBC 维护职责迁移与同步方案
 
-> **状态**：方案已落地。`patch` 命令组（export / build / publish / distro-push / list / get / update / audit / delete / clean / db-apply）与 `dbc` 只读命令组（files / query / get / icon-id）均已实现（CLI 与 HTTP 端点双入口，Web 导出页 `/export` 提供全流程可视化）。分发站能力已并入本系统：发布落盘即上架，玩家经 `/api/dist/*` 下载；补丁分调试/正式两类并可转正，正式补丁基线自存于 `workspace/baseline/`（行保全与 DBC 合并不依赖挂载客户端卷，见 §十六）。落库走 `patch db-apply`（见 §6.2）。
+> **状态**：方案已落地。`patch` 命令组（export / build / publish / distro-push / list / get / update / audit / delete / clean / db-apply / lineup / status）与 `dbc` 只读命令组（files / query / get / icon-id）均已实现（CLI 与 HTTP 端点双入口，Web 导出页 `/export` 提供全流程可视化）。分发站能力已并入本系统：发布落盘即上架，玩家经 `/api/dist/*` 下载；补丁分调试（`mode: staging`）/发布（`mode: production`）两类，只有 `patch build --release` 产出的发布批次可 `publish`（2026-12-18 起「转正」废止，见 §16.1），正式补丁基线自存于 `workspace/baseline/`（行保全与 DBC 合并不依赖挂载客户端卷，见 §十六）。落库走 `patch db-apply`（见 §6.2）。
 
 ## 一、背景与问题
 
@@ -45,6 +45,7 @@ acore-resouces/                          # 资源与 DBC 编辑主仓库
 │   ├── patch-jobs/{job_id}/        # 运行时补丁任务（不入 Git）
 │   ├── mpq/{timestamp}/            # 批次构建产物（调试补丁，/api/dist/debug/* 可下载）
 │   ├── dist/{timestamp}/           # ✅ 正式补丁分发目录（发布落盘即上架，玩家下载真相源）
+│   ├── dist-superseded/{batch}/    # ✅ 发布时自动归档的同号/高号旧批次（回滚点，保留最近 2 份）
 │   ├── baseline/                   # ✅ 正式补丁基线快照（publish 滚动写入，见 §16.2）
 │   └── reports/{timestamp}/        # 批次校验/审计报告
 └── docs/arch/              # 维护方案文档
@@ -88,13 +89,16 @@ uv run --project backend python -m app.cli patch <command> [options]
 | 命令 | 用途 | 关键参数 |
 |------|------|---------|
 | `patch export` | 为单个资源创建补丁任务 | `--type`、`--id` |
-| `patch build` | 批量构建 DBC/SQL/MPQ | `--all-requested` 或 `--jobs` 多次；`--dry-run`；`--force`（已存在 DBC 记录强制重写、SQL 跳过历史条目检查） |
-| `patch publish` | 发布转正到 `workspace/dist/`（落盘即上架） | `--batch`（推荐）、`--start-number`（缺省 6，实际自动续接 dist 现有最大序号，见 §16.3）、`--dry-run` |
+| `patch build` | 调试构建：批量构建 DBC/SQL/MPQ，批次 `mode: staging`；SQL 只写 `workspace/patch-jobs/{job}/sql/`，不进模块 | `--all-requested` 或 `--jobs`（可重复或逗号分隔）；`--dry-run`；`--force`（已存在 DBC 记录按计划重写）；`--json` |
+| `patch build --release` | 发布构建：按 YAML 发布阵容（`debug passed ∧ added testing/official`）重建发布区——模块 SQL 重生成、模块 `mounts/` 非阵容目录清理、wow-dbc 非阵容行修剪——并产出 `mode: production` 批次（[arch/06](./06坐骑调试与发布分层方案.md)） | `--dry-run`（结构化计划 `workspace/reports/release-plan-<时间>.json`，零写入）；`--accept-lineup-shrink`（预检「现役补丁 − 阵容」非空时确认收缩）；`--json`；退出码 3 = 预检未过 |
+| `patch publish` | 发布到 `workspace/dist/`（落盘即上架）。**只接受 `mode: production` 批次**；调试批次与分层前无 `mode` 的历史批次一律拒绝（显式 `--batch` 也拒） | `--batch`（未发布的发布批次多于一个时必填）、`--start-number`（缺省 6，正式补丁统一占 6 号槽位，见 §16.3）、`--dry-run`、`--json` |
 | `patch distro-push` | 推送 dist MPQ 到分发端（不可逆、对玩家可见） | `--all`、`--batch`、`--base-url`、`--api-key`（见 §十六） |
 | `patch audit` | 查看批次审计报告 | `{job_id\|timestamp}`、`--json` |
 | `patch delete` | 删除补丁任务记录 | `{job_id}`、`--yes`（默认二次确认，见 §十三） |
-| `patch clean` | 清理任务与中间产物（默认 dry-run） | `--execute`、`--older-than N`、`--include-published`（见 §十三） |
-| `patch db-apply` | 对比仓库 SQL 与线上 `updates` 并导入（默认 dry-run） | `--id`、`--execute`、`--include-changed`（见 §6.2） |
+| `patch clean` | 清理任务与中间产物（默认 dry-run） | `--execute`、`--older-than N`、`--include-published`、`--include-jobs`（默认不含任务记录）、`--keep-latest N`（默认 1，见 §十三） |
+| `patch db-apply` | 模块 SQL：对比仓库与线上 `updates` 并导入（默认 dry-run）。`--job mount_NNNN`：直连导入调试任务的 `sql/`（不登记 `updates`）；`--revert` 只执行各文件 DELETE、文件倒序 | `--id`、`--job`、`--revert`、`--execute`、`--include-changed`、`--json`（见 §6.2） |
+| `patch lineup` | 只读：列出发布阵容内外坐骑与判定依据 | `--json` |
+| `patch status` | 只读：一只坐骑在哪一层——stage、所在批次 mode、是否在现役发布批次、测试服 SQL 是否已导入、DBC 行在工作区还是子模块 HEAD | `--id N`、`--json` |
 | `patch list` | 分页列出补丁任务 | `--status`、`--type`、`--limit` |
 | `patch get` | 查看单个补丁任务详情 | `{job_id}` |
 | `patch update` | 更新任务状态 | `{job_id}`、`{status}` |
@@ -110,30 +114,36 @@ uv run --project backend python -m app.cli resource validate --type mount --id 3
 # 2. 创建补丁任务（仅写 job.json，资源以 data/resources/ 真相源为准）
 uv run --project backend python -m app.cli patch export --type mount --id 3
 
-# 3. 批量构建（处理所有 requested 状态的任务）
-uv run --project backend python -m app.cli patch build --all-requested
+# 3. 调试构建（批次 mode=staging；SQL 写 workspace/patch-jobs/<job>/sql/，不进模块；
+#    DBC 就地写 wow-dbc 工作区，不提交）
+uv run --project backend python -m app.cli patch build --jobs mount_0003,mount_0004
+uv run --project backend python -m app.cli patch db-apply --job mount_0003 --execute
+#   调试不通过：patch db-apply --job mount_0003 --revert --execute（只跑 DELETE）
+#   实测通过：YAML 翻 debug_status=passed + added_status=testing（进发布阵容）
 
-# 或指定任务 ID
-uv run --project backend python -m app.cli patch build --jobs mount_0003 --jobs mount_0004
+# 4. 发布构建：先看计划（零写入），再实跑；预检列出「现役补丁里有、阵容里没有」
+#    的坐骑并中止，逐只确认后加 --accept-lineup-shrink 重跑
+uv run --project backend python -m app.cli patch build --release --dry-run --json
+uv run --project backend python -m app.cli patch build --release
+#    → 模块 SQL / wow-dbc 工作区 / 模块 mounts/ 目录 == 发布阵容；
+#      核对三棵树的 git 差异与 reports/release-<批次>.json 一致后提交
 
-# 仅校验冲突，现场生成的计划写入各任务 plans/ 子目录供审查
-uv run --project backend python -m app.cli patch build --all-requested --dry-run
+# 5. 发布（只接受 --release 产出的 production 批次；正式补丁统一 6 号槽位，
+#    dist 里的同号/高号旧批次自动归档到 dist-superseded/，详见 §16.2/§16.3）
+uv run --project backend python -m app.cli patch publish --dry-run
+uv run --project backend python -m app.cli patch publish
 
-# 4. 发布转正（workspace/dist/，落盘即上架；调试补丁经此转为正式补丁，
-#    编号自动续接 dist 现有最大序号，详见 §16.3）
-uv run --project backend python -m app.cli patch publish --batch {batch_dir}
-
-# 4b.（可选）推送外部分发站；系统内 dist 已是玩家下载终态
+# 5b.（可选）推送外部分发站；系统内 dist 已是玩家下载终态
 uv run --project backend python -m app.cli patch distro-push --batch {batch_dir}
 
-# 5. 落库与部署（人工执行）
+# 6. 落库与部署（人工执行）
 # - SQL：uv run --project backend python -m app.cli patch db-apply --execute
 #   （经 acore-update-db.sh 导入并登记 updates 表；不可用时手工导入：
 #   docker exec -i -e MYSQL_PWD=<密码> acore-mysql mysql -h127.0.0.1 -uacore_test acore_world < <sql>）
 # - DBC：同步源 DBC 到测试服 data/dbc 并重启 worldserver
 #   （bash acore-deploy/scripts/acore-update-dbc.sh --local-path data/wow-dbc/src/dbc）
 # - MPQ：玩家经「补丁下载」页（/api/dist/*）下载 patch-zhCN-*.mpq 放入客户端 Data/
-#   （编号规则与下线见 §16.3；测试者可经 /api/dist/debug/* 下载未发布构建产物）
+#   （编号规则与下线见 §16.3；测试者可经 /api/dist/debug/* 下载未发布的调试构建产物）
 ```
 
 ## 五、`workspace/patch-jobs/` 目录结构
@@ -151,11 +161,17 @@ uv run --project backend python -m app.cli patch distro-push --batch {batch_dir}
 ```text
 workspace/patch-jobs/mount_0003/
 ├── job.json                   # 任务元数据、状态、产物路径（patch export 仅写此文件）
+├── sql/                       # 调试构建（patch build --jobs）生成的 add/loot SQL；不入 git、不进模块
+│   ├── 0003_mount_add.sql
+│   └── 0003_mount_loot.sql    #   导入：patch db-apply --job mount_0003 --execute
 └── plans/                     # 仅 patch build --dry-run 生成，供审查；正式 build 会清理
     ├── dbc-plan.yaml          # 现场生成的 DBC add/edit 计划
     ├── sql-plan.yaml          # 现场生成的目标表与记录
     └── assets.json            # 现场生成的模型/贴图/图标文件清单
 ```
+
+调试构建的 SQL 只落这里；模块 `updates/mounts/` 里的 SQL 由 `patch build --release`
+按发布阵容重生成（文件头不带日期，内容不变则字节不变），两条路径互不写入。
 
 ### 5.3 与 Agent 的关系
 
@@ -179,7 +195,7 @@ requested ──patch build──▶ generated ──人工应用 SQL/MPQ──�
 | `requested` | `patch export` / Web 导出页创建任务后。 |
 | `generated` | `patch build` 成功生成该任务的 DBC/SQL 产物后。 |
 | `failed` | 构建过程出错（如 DBC 冲突、资源校验失败）后。 |
-| `applied` | 人工将 SQL 应用到 `acore-world`、MPQ 放入客户端后手动标记（CLI `patch update` / Web 任务列表）。 |
+| `applied` | `patch publish` 发布该任务所在批次后自动标记（重新构建会退回 `generated`）；也可手动 `patch update` / Web 任务列表。 |
 
 ## 六、DBC 与落库命令现状
 
@@ -193,9 +209,15 @@ requested ──patch build──▶ generated ──人工应用 SQL/MPQ──�
 | 更新子模块到远程最新 | `git submodule update --remote data/wow-dbc` |
 | 查看已修改的 DBC 摘要 | `git -C data/wow-dbc status -s` |
 
-### 6.2 落库：`patch db-apply` 入口存在，本机不可用
+### 6.2 落库：调试 SQL 直连导入，模块 SQL 走更新脚本（本机不可用时手工）
 
-`patch db-apply` CLI 已注册，但依赖的 updates 自动加载机制与本机容器环境不匹配，**本机落库一律手工导入**：
+| 范围 | 命令 | 行为 |
+|------|------|------|
+| 调试任务 SQL | `patch db-apply --job mount_NNNN --execute` | 直连 `docker exec -i acore-mysql mysql` 导入 `workspace/patch-jobs/<job>/sql/*.sql`，**不登记 `updates` 账本**；默认 dry-run 只列待导入清单 |
+| 调试回滚 | `patch db-apply --job mount_NNNN --revert --execute` | 只执行各文件的 DELETE 行、按文件倒序；add 文件里 `item_template` entry < 60000（复用官方物品）时拒绝并提示需从备份恢复 |
+| 模块 SQL | `patch db-apply [--id N] --execute` | 经 `acore-update-db.sh` 导入并登记 `updates`；依赖的 updates 自动加载机制与本机容器环境不匹配，**本机不可用时一律手工导入** |
+
+手工导入（模块 SQL 的兜底）：
 
 ```bash
 docker exec -i -e MYSQL_PWD=<密码> acore-mysql mysql -h127.0.0.1 -uacore_test acore_world < <sql>
@@ -308,14 +330,26 @@ DBC 同步到部署侧沿用 `acore-update-dbc.sh --local-path data/wow-dbc/src/
 
 ### 13.2 中间产物清理
 
-- **服务** `backend/app/services/workspace_cleaner.py` `clean_workspace(execute, older_than_days, include_published)`：
-  - 清理目标：`workspace/patch-jobs/{job_id}/`（含遗留 `plans/`）、`workspace/mpq/{batch}/`、`workspace/reports/{batch}/`（仅 `YYYYMMDD_HHMMSS` 批次目录）
-  - 预览与执行同形响应：`targets`（路径 + 体积 + 原因）/ `skipped`（已发布批次 / 非批次目录 / 未到期）/ `total_size_bytes` / `errors`（逐目录容错）
-  - 守卫：构建运行中抛 `WorkspaceCleanerError` 拒绝；只扫描三个白名单父目录，真相源与 `workspace/dist/` 永不在范围；已发布批次（`patch_publisher.is_batch_published`）默认跳过，`include_published=True` 才包含；`older_than_days` 按目录 mtime 过滤
+- **服务** `backend/app/services/workspace_cleaner.py` `clean_workspace(execute, older_than_days, include_published, include_jobs, keep_latest)`：
+  - 清理目标：`workspace/patch-jobs/{job_id}/`（含遗留 `plans/`，仅 `include_jobs=True`）、`workspace/mpq/{batch}/`、`workspace/reports/{batch}/`（仅 `YYYYMMDD_HHMMSS` 批次目录）、`workspace/dist-superseded/{batch}/`（超出留存数的归档批次，其报告同留存）
+  - 预览与执行同形响应：`targets`（路径 + 体积 + 原因）/ `skipped`（已发布批次 / 非批次目录 / 未到期 / 受保护）/ `total_size_bytes` / `errors`（逐目录容错）
+  - 守卫：构建运行中抛 `WorkspaceCleanerError` 拒绝；只扫描四个白名单父目录，真相源与 `workspace/dist/` 永不在范围；**发布批次（manifest `mode: production`）永不清理**，`include_published=True` 也不行——它是 `patch publish` 的唯一来源；已发布批次（`patch_publisher.is_batch_published`）默认跳过，`include_published=True` 才包含；任务记录默认不在范围（`include_jobs=True` 才含），且**进行中（`requested`/`generated`）与发布阵容内的任务永不删除**（阵容由 `patch_lineup.derive_lineup()` 从 YAML 推导，`--release` 直接以这些任务目录为输入；`applied` 只代表导入过测试服，不再承担「已上线」语义），状态不可读的任务同样跳过
+  - `keep_latest`（默认 1）：`workspace/mpq/` 里最新的 N 个未发布调试批次（待部署/验证）连同其报告受保护，`0` 表示不保留；发布批次不占名额，由上一条独立保护
+  - 归档留存：`dist-superseded/` 只保留最近 `SUPERSEDED_RETAIN = 2` 份（`patch_publisher.py` 常量），更早的归档批次及其报告为清理目标
+  - `older_than_days` 按目录 mtime 过滤，对全部目标类别（含归档）一致生效
 - 入口：
-  - CLI `patch clean [--execute] [--older-than N] [--include-published]`——**默认 dry-run 预览**，`--execute` 前再次确认（对应风险应对「全部先 dry-run」）
-  - API `POST /api/patches/clean`（body `{execute, older_than_days, include_published}`，默认仅预览；构建运行中 409）
-  - Web 导出页任务列表卡「清理工作区」按钮：打开即 dry-run 预览，确认后执行
+  - CLI `patch clean [--execute] [--older-than N] [--include-published] [--include-jobs] [--keep-latest N]`——**默认 dry-run 预览**，`--execute` 前再次确认（对应风险应对「全部先 dry-run」）
+  - API `POST /api/patches/clean`（body `{execute, older_than_days, include_published, include_jobs, keep_latest}`，默认仅预览；构建运行中 409）
+  - Web 导出页任务列表卡「清理工作区」按钮：打开即 dry-run 预览（三个选项与 API 同名），确认后执行
+
+### 13.3 构建收尾自动修剪
+
+每份调试批次约 700 MB，不修剪会堆满磁盘。非 dry-run 的 `patch build` 在 MPQ 打包完成后调用
+`prune_build_batches(settings.patch_keep_builds, current_batch)`（`workspace_cleaner.py`）：
+
+- 只保留最新 N 个未发布**调试**批次（含本次刚构建的批次，N 缺省 `patch_keep_builds = 3`，`config.py`），更旧的未发布调试批次及其报告直接删除（**不经过 dry-run 确认**）。
+- 与 `clean_workspace` 共用同一套判定：发布批次（production）、已发布批次、非批次目录、归档与 dist 永不触碰；发布批次不占 keep_latest 名额；删除失败只记警告，不影响已完成的构建。
+- 不检查构建状态（此时状态仍为 `running`），也不会删本次批次；`patch_keep_builds <= 0` 关闭自动修剪。
 
 ## 十四、规划：MPQ 加密与混淆（不改子模块路线）🚧
 
@@ -342,8 +376,9 @@ DBC 同步到部署侧沿用 `acore-update-dbc.sh --local-path data/wow-dbc/src/
 
 **配置面**：
 
-- HTTP：`POST /api/patches/build` 请求体可选 `obfuscation: none | basic | encrypted`（默认 `none`，`basic` 验证稳定后迁移默认值）。
-- CLI：`patch build --obfuscation <level>`。
+- HTTP：`POST /api/patches/build` 请求体可选 `obfuscation: none | basic`（调试构建，默认 `none`；HTTP 不提供发布构建）。`encrypted` 等级未实现。
+- CLI：`patch build [--release] [--obfuscation none|basic]`——缺省按构建身份取值：**`--release` 为 `basic`（正式补丁默认混淆）**，调试构建 `none`（本地要抽查清单）。`build_mount_patches(obfuscation=None)` 按同一规则解析，非法等级直接报错。
+- publish 守卫（`patch_publisher`）：manifest `obfuscation != basic` 的 production 批次拒绝发布（2026-12-18 首个 `--release` 批次因 CLI 无混淆参数而未混淆），确需发未混淆包必须显式 `--allow-unobfuscated`（CLI 独有，HTTP 不暴露）。
 - `build_mpq`（`mount_patch_builder.py`）按该参数在 `mpqcli create` 追加对应参数（见 14.1 等级表）。
 
 **产物标记**：
@@ -358,7 +393,7 @@ DBC 同步到部署侧沿用 `acore-update-dbc.sh --local-path data/wow-dbc/src/
 
 1. 先启用 `basic`（文件内容不变、客户端无感，无验证依赖）。
 2. `encrypted` 需测试服实测通过后才开放，checklist：① `DBFilesClient` 的 DBC 正常加载 → ② `Interface` 图标 BLP 正常显示 → ③ creature 模型/贴图正常渲染 → ④ 骑乘后进入世界无崩溃；逐项记录环境与结果。
-3. 回滚：同批次 `patch build --force --obfuscation none` 重建并重新发布。
+3. 回滚：`patch build --release --obfuscation none` 重建，发布时需 `patch publish --allow-unobfuscated`（默认拦截未混淆批次）。
 
 ## 十五、DBC 数据查看器（只读）（已实现，Phase 4.4）
 
@@ -428,12 +463,23 @@ DBC 同步到部署侧沿用 `acore-update-dbc.sh --local-path data/wow-dbc/src/
 | **调试补丁**（构建产物） | `workspace/mpq/{批次}/` | `patch-mounts.mpq` | 玩家不可见 | `GET /api/dist/debug/batches` + `GET /api/dist/debug/download/{batch}?filename=patch-zhCN-N.mpq`（dist 权限：admin + viewer；`filename` 可选保存名，仅接受客户端会加载的 `patch-zhCN-[1-9].mpq` 槽位名） |
 | **正式补丁**（已发布） | `workspace/dist/{批次}/` | `patch-zhCN-{N}.mpq` | 玩家可见（发布即上架） | `GET /api/dist/tree` + `GET /api/dist/download/{batch}/patch-zhCN-N.mpq`（dist 权限） |
 
-- **转正**：`patch publish --batch {batch}`——MPQ 移动改名（不重复占磁盘），
-  manifest/readme/changelog 随附复制，dist 侧 manifest 回写发布信息
-  （patch_number/patch_file/size/sha256/md5），批次内任务标记 `applied` 并更新产物
-  登记路径，构建侧目录清理。
+- **发布**：`patch publish [--batch {batch}]`——**只接受 `mode: production` 的批次**
+  （唯一来源是 `patch build --release`，见 [06](06坐骑调试与发布分层方案.md)）。
+  调试批次（`mode: staging`）与无 mode 的历史批次显式 `--batch` 选中即拒绝（提示用
+  `--release` 重建），未指定时忽略；未指定的发布批次多于一个时必须 `--batch`（防止
+  把历史发布批次一并上架）；一个都没有时报错并列出被跳过的调试批次。「转正」
+  （调试批次直接上架）已废止。流程：发布前行保全校验（`check_client_preservation`，
+  见 §16.2，在批次 manifest `retired_auto` 的自动退役作用域内执行）→ dist 里编号 ≥
+  目标编号的旧批次自动归档到 `workspace/dist-superseded/{batch}/`（同卷改名，回滚点
+  不删；归档目录已有同名批次则中止，需手工处理）→ MPQ 移动改名（不重复占磁盘），
+  manifest/readme/changelog 随附复制，dist 侧 manifest 回写发布信息（patch_number/
+  patch_file/size/sha256/md5），批次内任务标记 `applied` 并更新产物登记路径，构建侧
+  目录清理。`--dry-run` 只打印「将归档 / 将发布」清单，不动任何文件。响应 `next_number`
+  为本次占用的槽位（槽位复用，下次发布仍用它）。
 - **下线**：`DELETE /api/dist/batches/{batch}`（admin）——删除 dist 批次目录，
-  玩家立即不可见；复用槽位流程 = 先下线再发布。
+  玩家立即不可见。同号重发不再需要先下线：publish 会自动归档旧批次。
+- **回滚**：`dist-superseded/` 里的上一版批次可手工移回 `dist/` 恢复上架
+  （玩家公告等元数据随批次目录保留）。
 - **玩家公告**：批次目录 `changelog.md` 是真相源，`PATCH /api/dist/batches/{batch}` 改写。
 
 ### 16.2 自存档案链（客户端卷加载已移除）
@@ -459,23 +505,73 @@ DBC 合并（补丁表必须是客户端生效表的超集，否则整表覆盖�
 - **发布守卫**（`check_client_preservation`）：新补丁不得比档案链上任何副本
   少行；patch-5 基线与正式补丁基线双缺才拒绝（此时可显式
   `--allow-missing-client-state` 放行）。
+- **混淆档案**（`basic` 起，正式补丁基线全是混淆包）：`(listfile)` 被剥除后
+  `mpqcli list` 只剩占位名，按清单找不到表——但按路径哈希 `read`/`extract`
+  仍然有效（[04 §9.2](04模型与贴图渲染架构.md)）。`client_state.baseline_table_copies`
+  在清单落空时按 `DBFilesClient\<表名>` 显式探测（只吞「文件不存在」，其余读取
+  错误照抛）；表缓存键含档案 mtime/大小（同槽位重发后档案同名，不串档）；同标签
+  的旧变体缓存（listing 与表目录）在该标签每次进程内首次被读取时自动清除，只保留
+  档案链上现存副本（`client_state` 快照 + dist 批次）各自的变体，缓存不随发版次数
+  累积；
+  发布守卫对混淆包必须显式传表名清单（`_shipped_tables` 取自批次 manifest 的
+  `files[].path`），未传则报错而非放行。
+  > 2026-12-13 丢行事故：切混淆后的第一个包正常（当时链上基线还是上一版未混淆包），
+  > 第二个包起合并与守卫同时失明——已剔除坐骑 #139 四件套等 8 行静默丢失，
+  > 无任何报错。**守卫失明不报错**，重建后仍须人工比对新旧包 DBC 行集。
 - 构建产物 `manifest.json` 的 `patch5_baseline` 段（sha256/文件数）与
   `client_state` 段（发行方档案 + 正式补丁基线）记录本次构建依据，供审计。
+- **退役行名单**（`data/dbc-retired.yaml`，2026-12-17 起）：行保全只补不删，已发布过的
+  坐骑退场后其四件套行会经档案链（快照 + dist）永远并回下一次构建。名单按表列出
+  **我们发布过、现已退场**的行 ID，是删除这些行的唯一合法通道：
+  1. `merge_table` 不再从任何档案副本并回名单内的 ID（manifest `client_state.tables[].retired_skipped`
+     记录本次跳过的行）；
+  2. 行保全守卫（`verify_row_preservation` / `verify_mpq_preserves_client_rows`）对名单内 ID 豁免；
+  3. 源表 `data/wow-dbc` 仍含名单内行时合并直接报错——源行必须同步删除
+     （`DBCFile.delete(ID=)` 就地保存，K 编号随之作废、不得复用）；
+  4. **发行方行禁止入名单**（加入前逐个确认该 ID 不在 patch-5 发行方基线里——枚举残留时
+     每张表都要减去 publisher ID，否则等于主动删玩家客户端的既有内容）。patch-5 是一年前
+     的全量内容包，混有早期历史坐骑的 Spell/CDI/CMD 行（0012/0020/0023、0028–0043、
+     0146–0453 等），这些行随铺底保留、不退役；早期 failed 坐骑只退役我们独有发布的行
+     （如 0012/0020/0023 的 Item 行）。
+  退场操作序：测试库删四件套（服务端召唤闸门）→ 源表删行 → 名单加 ID → 同一次构建出包。
+  现役名单 35 行：0110/0466（2026-12-16 删列表）与 0111/0201/0364/0397/0429/0454
+  （2026-12-17 调试不通过退场）的四件套 32 行 + 0012/0020/0023 的 Item 行 3 条。
+- **自动退役**（2026-12-18 起，`--release` 构建，`_prune.py`）：发布构建按阵容修剪源表——
+  待删 = 非阵容 YAML 声明的 ID − 阵容 YAML 声明的 ID − 官方段（`PRUNE_MIN_IDS` 以下）
+  − **发行方基线行**（patch-5 里有的只报告、不删、不入作用域，同「发行方行禁止入名单」）。
+  阵容外坐骑声明的**全部**自定义 ID（本次删掉的 + 源表本就没有的）按表写入批次 manifest
+  `retired_auto`；构建合并与 publish 行保全守卫都在 `dbc_merge.auto_retired_scope(retired_auto)`
+  内执行，对这些 ID 豁免。含「源表本就没有」的行是必要的：它们可能还在档案链（上一版
+  发布包 / 快照）里，发布前重跑 `--release` 时若不进作用域会被并回新包。该集合由阵容
+  派生、每次发布重算，不必手写进 `dbc-retired.yaml`；名单仍适用于「不在任何非阵容 YAML
+  声明里」的退场行（如已删 YAML 的 0110/0466）。首次运行（批次 `20261218_010425`）
+  自动退役 #0385 四件套（CMD 104381 / CDI 140381 / Spell 80381 / Item 204091；
+  #0385 pending/testing 自然退出阵容）。
+  > 修剪与名单都看不见「没有 YAML 声明的行」：2026-12-18 清点源表有 43 行自定义 ID 行
+  > 不归属任何 YAML（CDI 7 / Spell 9 / Item 27），其中 42 行是 patch-5 发行方基线里的
+  > 早期历史坐骑行（行保全必须保留、发行方行禁入名单）；Item 90008 只存在于 patch-6 基线，
+  > 它是盲盒「冰封远征补给包」的手写渠道物品行（MCC `2026_12_01_01_mcc_wlk_blind_box_90008.sql`，
+  > 见 `docs/game-design/WLK坐骑掉落.md` §8），**必须保留、禁止入名单**——入名单会让
+  > 补丁删掉玩家客户端的这个物品。
 
 > 历史注记：卷加载时代链上曾含客户端卷里的 patch-5 数字形态档案
 > （整档案重命名 `File%08d.dbc`），为此实现过按 ID 双向重合的数字形态识别；
 > 卷加载移除后链上只有路径形态档案，识别逻辑（`table_identity` 等）一并删除。
 
-### 16.3 编号规则（3.3.5 客户端硬上限 9）
+### 16.3 编号规则（3.3.5 客户端硬上限 9；正式补丁统一 6 号）
 
-- 编号在 publish 时分配：`max(--start-number（缺省 6），dist 现有最大序号 + 1)` 起编，
-  保证新补丁序号始终大于已发布补丁（客户端高编号后加载覆盖低编号）。
-- 编号系列起点 6：5 号是我们 1 年前自制的旧补丁（玩家客户端仍保留）；6-9 共 4 个
-  槽位，9 为 Wow.exe 12340 硬编码加载名单上限（10 号起**静默不加载**——2026-11-24
-  雷龙事故、2026-11-25 载具座位事故两次实锤）。
-- 槽位用尽时先下线旧批次腾位再发布；**要求玩家清理本地旧补丁**（残留的
-  `patch-zhCN-9.mpq` 会按同名文件压过新下载的低号补丁，「重下补丁仍崩」即此因）。
-- 安全值查询：`GET /api/dist/batches`（admin）现有批次的 `patch_number` 取最大值。
+- **2026-12-13 定案：所有正式补丁统一为 `patch-zhCN-6.mpq`，严禁新增 7/8/9 号。**
+  发版 = 全量重建所有未剔除任务（patch-6 以 patch-5 整包打底、单补丁自足，见 §16.2），
+  publish 时 dist 里的同号/高号旧批次自动归档到 `dist-superseded/`，新批次占用 6 号。
+  客户端高编号会压住低编号：一旦发过 7/8/9，之后的 6 号更新在玩家机器上永远不生效，
+  且残留高号包极难让玩家清理干净（「重下补丁仍崩」即此因）。
+- 编号不再自动续接：`--start-number` 缺省 6，直接作为本次发布编号（响应
+  `next_number` 与之相同）；超出 1–9（Wow.exe 12340 硬编码加载名单，10 号起
+  **静默不加载**——2026-11-24 雷龙事故、2026-11-25 载具座位事故两次实锤）直接拒绝。
+- 5 号是 1 年前自制的旧补丁（玩家客户端仍保留），不用作发布槽位。
+- 发版后须公告玩家：**删除客户端 `Data/` 下残留的 `patch-zhCN-7/8/9.mpq`**，只保留 6 号
+  （批次 `changelog.md` 已含此说明）。
+- 安全值查询：`GET /api/dist/batches`（admin）现有批次的 `patch_number`。
 
 ### 16.4 分发端外推（可选，旧两层模型）
 

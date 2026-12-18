@@ -51,6 +51,7 @@ class TestListArchives:
             {
                 "batch": "20260907_024029",
                 "obfuscation": "none",
+                "mode": "production",
                 "files": [{"path": "a.dbc"}, {"path": "b.dbc"}],
             },
         )
@@ -67,10 +68,12 @@ class TestListArchives:
         assert ws["file_count"] == 2
         assert ws["has_manifest"] is True
         assert ws["published"] is False
+        assert ws["mode"] == "production"
         # dist 档案回 workspace/mpq 找 manifest
         dist = by_rel["dist/20260907_024029/patch-zhCN-4.mpq"]
         assert dist["published"] is True
         assert dist["obfuscation"] == "none"
+        assert dist["mode"] == "production"
 
     def test_dist_ignores_non_patch_files(self, env: dict[str, Path]) -> None:
         stray = _make_archive(env["dist"], "20260907_024029", "notes.mpq")
@@ -83,6 +86,15 @@ class TestListArchives:
         assert item["obfuscation"] is None
         assert item["file_count"] is None
         assert item["has_manifest"] is False
+        # 无 mode 的历史批次按 staging 对待，条目上以 None 呈现
+        assert item["mode"] is None
+
+    def test_legacy_manifest_without_mode_is_none(self, env: dict[str, Path]) -> None:
+        _make_archive(env["mpq"], "20260903_010709")
+        _write_manifest(env["mpq"], "20260903_010709", {"obfuscation": "basic"})
+        item = mpq_inspector.list_archives()["items"][0]
+        assert item["has_manifest"] is True
+        assert item["mode"] is None
 
     def test_dist_side_manifest_after_publish(self, env: dict[str, Path]) -> None:
         """发布移动语义后：manifest 随附在 dist，构建侧批次目录已清理。"""

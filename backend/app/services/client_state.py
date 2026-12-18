@@ -27,9 +27,11 @@ MPQ 里的 DBC 是**整文件覆盖**：编号大的补丁里出现同名文件�
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import logging
+import shutil
 import struct
 import subprocess
 from dataclasses import dataclass
@@ -46,7 +48,6 @@ CLIENT_STATE_DIR = settings.project_root / "workspace" / "client-state"
 LISTING_CACHE_DIR = CLIENT_STATE_DIR / "listings"
 TABLE_CACHE_DIR = CLIENT_STATE_DIR / "tables"
 DIST_DIR = settings.project_root / "workspace" / "dist"
-DIST_SUPERSEDED_DIR = settings.project_root / "workspace" / "dist-superseded"
 # 正式补丁基线快照：publish 成功时滚动更新（补丁本体 + 元数据）。
 # dist 批次可能被下线删除（复用槽位流程先删后发），快照保证删除后
 # 行保全校验与补丁合并仍有客户端基线可依。
@@ -180,6 +181,7 @@ class ClientState:
         self._archives: list[ClientArchive] | None = None
         self._listings: dict[Path, dict[str, str]] = {}
         self._published: list[ClientArchive] | None = None
+        self._evicted: set[tuple[str, str]] = set()
 
     # ---------------------------------------------------------------- 档案
 
@@ -256,9 +258,28 @@ class ClientState:
         copies: list[ResolvedFile] = []
         for archive in sorted(self.published_archives(), key=lambda a: a.priority, reverse=True):
             original = self.listing(archive).get(normalize_path(f"DBFilesClient\\{table}"))
+            if original is None:
+                original = self._probe_table(archive, table)
             if original is not None:
                 copies.append(ResolvedFile(archive, original, "path"))
         return copies
+
+    def _probe_table(self, archive: ClientArchive, table: str) -> str | None:
+        """混淆档案按路径形态显式探测表，命中返回档案内路径。
+
+        混淆剥除 (listfile) 后 ``mpqcli list`` 只剩 ``FileXXXXXXXX.*`` 占位名，
+        按清单找表必然落空——但 StormLib 按路径哈希仍能直接读出文件。探测
+        只吞「文件不存在」；档案损坏等真实读取错误照常抛出，不许静默当成
+        「基线没有这张表」（那会让行保全空转、补丁丢行，2026-12-13 实锤）。
+        """
+        inner = f"DBFilesClient\\{table}"
+        try:
+            data = self.read_archive_file(archive.path, inner)
+        except ClientStateError as exc:
+            if "doesn't exist" in str(exc):
+                return None
+            raise
+        return inner if dbc_shape(data) is not None else None
 
     def _discover_archives(self) -> list[ClientArchive]:
         """档案链：patch-5 全量内容基线（发行方，槽位 5）。
@@ -280,6 +301,56 @@ class ClientState:
 
     # ------------------------------------------------------------ 文件清单
 
+    def _variant_name(self, archive: ClientArchive, suffix: str) -> str:
+        """缓存变体名 = 档案 label + 磁盘身份（mtime/大小）+ 缓存形态后缀。
+
+        写入与淘汰必须共用这一处：两处各拼一次字符串，只要淘汰端漏掉后缀
+        （listing 的 ``.txt``），就会把链上另一份同名档案的现行缓存删掉。
+        """
+        try:
+            stat = archive.path.stat()
+            ident = f"{stat.st_mtime_ns}-{stat.st_size}"
+        except OSError:
+            ident = "unknown"
+        return f"{archive.label}-{ident}{suffix}"
+
+    def _evict_stale_variants(self, cache_dir: Path, label: str, keep: str, suffix: str) -> None:
+        """删除同一档案 label 下不再命中的缓存变体，只留 ``keep`` 与链上现行档案的。
+
+        缓存键含磁盘身份（mtime/大小），槽位复用重发后档案同名内容已换，
+        旧键永远不会再命中——不清就无限堆积。链上多个档案可能同名（快照
+        baseline.mpq 与 dist 批次的 label 都是 ``patch-zhCN-N.mpq``），它们
+        各自的现行键都要保住。每个 (缓存目录, label) 每进程只清一次。
+
+        Args:
+            cache_dir: listings 或 tables 缓存目录。
+            label: 档案 label（``patch-zhCN-N.mpq``）。
+            keep: 本次读取要用的变体名，恒保留。
+            suffix: 该缓存的变体名后缀，与写入端保持一致。
+        """
+        key = (str(cache_dir), label)
+        if key in self._evicted:
+            return
+        if not cache_dir.is_dir():
+            return
+        live = {keep}
+        for archive in [*self.archives(), *self.published_archives()]:
+            if archive.label == label:
+                live.add(self._variant_name(archive, suffix))
+        prefix = f"{label}-"
+        for entry in cache_dir.iterdir():
+            if entry.name in live:
+                continue
+            if entry.name != label and not entry.name.startswith(prefix):
+                continue
+            if entry.is_dir():
+                shutil.rmtree(entry, ignore_errors=True)
+            else:
+                with contextlib.suppress(OSError):
+                    entry.unlink()
+        # 清理成功后才记已清——中途异常时下次读取还能重试
+        self._evicted.add(key)
+
     def listing(self, archive: ClientArchive) -> dict[str, str]:
         """档案内文件清单：归一化路径 → 原始路径。
 
@@ -289,8 +360,8 @@ class ClientState:
         cached = self._listings.get(archive.path)
         if cached is not None:
             return cached
-        stat = archive.path.stat()
-        cache_file = LISTING_CACHE_DIR / f"{archive.label}-{stat.st_mtime_ns}-{stat.st_size}.txt"
+        cache_file = LISTING_CACHE_DIR / self._variant_name(archive, ".txt")
+        self._evict_stale_variants(LISTING_CACHE_DIR, archive.label, cache_file.name, ".txt")
         entries: dict[str, str] | None = None
         if cache_file.is_file():
             try:
@@ -396,6 +467,14 @@ class ClientState:
         """读取档案内文件的原始字节（经 mpqcli read）。"""
         return mpq_read(archive_path, inner_path)
 
+    def _table_cache_target(self, archive: ClientArchive, filename: str) -> Path:
+        """表缓存路径：档案 label + 磁盘身份（mtime/大小）。
+
+        同槽位重发后档案同名（dist 批次 label 恒为 ``patch-zhCN-N.mpq``），
+        只按 label 缓存会串档——上一批的旧表被当成现行基线参与合并。
+        """
+        return TABLE_CACHE_DIR / self._variant_name(archive, "") / filename
+
     def extract_table(self, resolved: ResolvedFile, name: str | None = None) -> Path:
         """把客户端生效的表落到本地缓存目录，返回可读文件路径。
 
@@ -403,7 +482,8 @@ class ClientState:
             resolved: 已解析的生效文件。
             name: 落盘文件名（逻辑表名）；缺省用档案内原名。
         """
-        target = TABLE_CACHE_DIR / resolved.archive.label / (name or Path(resolved.inner_path).name)
+        target = self._table_cache_target(resolved.archive, name or Path(resolved.inner_path).name)
+        self._evict_stale_variants(TABLE_CACHE_DIR, resolved.archive.label, target.parent.name, "")
         if target.is_file() and target.stat().st_size > 0:
             return target
         data = self.read_archive_file(resolved.archive.path, resolved.inner_path)

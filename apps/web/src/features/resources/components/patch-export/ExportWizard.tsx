@@ -64,7 +64,7 @@ export function ExportWizard({
   const [force, setForce] = useState(false);
   const [obfuscation, setObfuscation] = useState<"none" | "basic">("none");
   const [buildAll, setBuildAll] = useState(false);
-  const [startNumber, setStartNumber] = useState(5);
+  const [startNumber, setStartNumber] = useState(6);
   const [publishDryRun, setPublishDryRun] = useState(true);
 
   const [searchParams] = useSearchParams();

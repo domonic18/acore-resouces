@@ -2,9 +2,10 @@
 name: verify-model
 description: >
   离线验证模型资源（坐骑/小宠物/NPC），把「模型发白、贴图缺失、坐骑不出现、
-  数据未落地」等问题挡在游戏客户端之前。覆盖三层：verify mounts 静态闭包审计、
-  verify db 测试服落地比对、preview 渲染链端到端检查（M2 元数据 → 文件流 →
-  BLP 解码 → 前端代理）。改 YAML/DBC/SQL/MPQ 后、补丁发布前必跑。
+  数据未落地、3.3.5a 客户端崩溃红线」等问题挡在游戏客户端之前。覆盖四层：
+  verify mounts 静态闭包审计、verify db 测试服落地比对、preview 渲染链端到端检查
+  （M2 元数据 → 文件流 → BLP 解码 → 前端代理）、以及 M2/.skin 客户端崩溃红线体检。
+  改 YAML/DBC/SQL/M2/MPQ 后、补丁发布前必跑。
 argument-hint: [mount|pet|npc] [resource-id-or-model-folder]
 allowed-tools: [Read, Bash, Grep, Glob]
 model: sonnet
@@ -12,13 +13,14 @@ model: sonnet
 
 # /verify-model
 
-离线闭环验证模型资源，验证反馈周期远短于开 Windows 客户端。三层各挡一类问题：
+离线闭环验证模型资源，验证反馈周期远短于开 Windows 客户端。四层各挡一类问题：
 
 | 层 | 工具 | 挡什么 | 适用类型 |
 |----|------|--------|----------|
 | A 静态闭包审计 | `verify mounts` CLI | 白模、贴图缺失、模型链断裂 | **仅 mount** |
 | B 落地比对 | `verify db` CLI | SQL/DBC 改动没真正进测试服 | **仅 mount** |
 | C 渲染链 E2E | preview API + curl | 元数据损坏、文件流断裂、贴图解不出来 | mount / pet / npc |
+| D 崩溃红线体检 | `m2conv` + 红线扫描 | 顶点数超限、skin 除零、粒子纹理越界、`0x130` 组头/Stand 缺失、外部 `.anim` 越界 | mount / pet / npc |
 
 ## 执行流程
 
@@ -95,9 +97,76 @@ curl -s -o /dev/null -w "%{http_code}\n" "http://localhost:5173/api/preview/mode
 服务端全部通过后，**浏览器最终成像由用户确认**（不要自己开浏览器/截图），给 URL：
 `http://localhost:5173/preview/<mount|pet|npc>/<resource_id>`
 
-### 4. 汇总报告
+### 4. 层 D：M2 / `.skin` 客户端崩溃红线体检（新导入 / 改模型 / 发布前必跑）
 
-按资源逐只汇总：层 A error/warning 明细、层 B 缺失行、层 C 各环节状态、
+仅跑层 A/C 只能拦截白模和解析失败，拦不住 3.3.5a 客户端运行期崩溃（如 0024 顶点数超限与 `bone_count==0`、#266 粒子纹理索引越界）。对主 `.m2` 及其同名 `0?.skin` 必查以下 5 条红线（全部应为 0 命中）：
+
+1. **`nVertices <= 65535`**（M2 头 `0x3C`）：3.3.5 u16 顶点索引上限；
+2. **`.skin` submesh `bone_count > 0`**（每个 48B submesh `+12` 处 u16）：哪怕是 `vc==0 && ic==0` 的空段，`bone_count == 0` 也会在加载 skin 时触发 `INT_DIVIDE_BY_ZERO`（`Wow.exe+0x436A90`）；
+3. **粒子发射器纹理索引 `< nTextures`**（M2 头 `0x128/0x12C`，stride `0x1DC`，`u16@+0x16`）：越界会导致 `0x47BF7C`/`0x47BF3E` 读堆垃圾（表现为同字节既成功也崩溃）；
+4. **`0x130` 组头完好且存在 Stand 动画（`animID == 0`）**：`python3 tools/m2_repair_anim_stand.py --scan`；
+5. **外部 `.anim` 偏移不越界**：动画记录 `count(+0x0C) == 0` 且 `<stem><animID:04d>-00.anim` 存在时，M2 记录 `ofs(+0x04) < anim_file_size`（客户端仅读 `-00.anim`，忽略 `_00.anim`）。
+
+```bash
+# 快速体检：m2conv 往返自检 + 红线 1/2/3/5 + 0x130/Stand 检查
+PYTHONPATH=tools python3 -m m2conv.cli selftest "<main_m2>" /tmp/verify_selftest.m2i
+python3 tools/m2_repair_anim_stand.py --scan
+
+python3 - "<main_m2>" <<'PY'
+import struct, sys
+from pathlib import Path
+
+p = Path(sys.argv[1])
+data = p.read_bytes()
+assert data[:4] == b"MD20", f"非 MD20 文件: {p}"
+n_anim, ofs_anim = struct.unpack_from("<II", data, 0x1C)
+n_verts = struct.unpack_from("<I", data, 0x3C)[0]
+n_tex = struct.unpack_from("<I", data, 0x50)[0]
+n_part, ofs_part = struct.unpack_from("<II", data, 0x128)
+
+errors = []
+if n_verts > 65535:
+    errors.append(f"nVertices={n_verts} > 65535")
+for skin in sorted(p.parent.glob(f"{p.stem}0?.skin")):
+    sd = skin.read_bytes()
+    if len(sd) >= 48 and sd[:4] == b"SKIN":
+        n_sub, ofs_sub = struct.unpack_from("<II", sd, 0x1C)
+        bc0 = sum(
+            1 for i in range(n_sub)
+            if ofs_sub + i * 48 + 48 <= len(sd)
+            and struct.unpack_from("<H", sd, ofs_sub + i * 48 + 12)[0] == 0
+        )
+        if bc0:
+            errors.append(f"{skin.name}: {bc0}/{n_sub} submesh bone_count==0")
+for i in range(n_part):
+    off = ofs_part + i * 0x1DC
+    tex_idx = struct.unpack_from("<H", data, off + 0x16)[0]
+    if tex_idx >= n_tex:
+        errors.append(f"particle[{i}] tex_idx={tex_idx} >= nTextures={n_tex} (@0x{off+0x16:x})")
+for i in range(n_anim):
+    off = ofs_anim + i * 64
+    anim_id, sub_id = struct.unpack_from("<HH", data, off)
+    anim_ofs = struct.unpack_from("<I", data, off + 0x04)[0]
+    in_count = struct.unpack_from("<I", data, off + 0x0C)[0]
+    if in_count == 0:
+        cand = p.parent / f"{p.stem}{anim_id:04d}-{sub_id:02d}.anim"
+        if cand.is_file() and anim_ofs >= cand.stat().st_size:
+            errors.append(f"{cand.name}: ofs={anim_ofs} >= size={cand.stat().st_size}")
+
+if errors:
+    print("CRASH_REDLINE_FAIL:")
+    for e in errors:
+        print("  -", e)
+    sys.exit(1)
+print(f"CRASH_REDLINE_OK: {p.name} (verts={n_verts}, tex={n_tex}, particles={n_part})")
+PY
+```
+
+> 命中任一红线即属阻断 error；修复配方与实机崩溃转储排查见 `/triage-mount-crash`。
+
+### 5. 汇总报告
+
+按资源逐只汇总：层 A error/warning 明细、层 B 缺失行、层 C 各环节状态、层 D 崩溃红线结果、
 用户浏览器确认 URL。error 为 0 才算通过；有 error 时先修再验，别带着阻断问题进客户端。
 
 ## 判定规则（改审计逻辑或人工裁决时别踩）
@@ -113,19 +182,19 @@ curl -s -o /dev/null -w "%{http_code}\n" "http://localhost:5173/api/preview/mode
 
 ## 已知边界
 
-- 层 A/B 当前**仅支持 mount**（`app/cli/verify.py` 只接 `list_resources("mount")`）；pet/npc 只跑层 C，审计服务扩展前不要假装能审计。
-- `patch db-apply` 本机不可用（db-import 镜像构建失败）→ SQL 导入用手工 `docker exec -i -e MYSQL_PWD=<密码> acore-mysql mysql -h127.0.0.1 -uacore_test acore_world < <sql>`。
+- 层 A/B 当前**仅支持 mount**（`app/cli/verify.py` 只接 `list_resources("mount")`）；pet/npc 跑层 C/D，审计服务扩展前不要假装能审计。
+- `patch db-apply` 本机不可用（db-import 镜像构建失败）→ SQL 导入请用 `/deploy-mount-test`（自动解析 `~/Workspace/acore-deploy/.env` 经 `docker exec acore-mysql` 导入）。
 - `acore_world.updates` 的 hash 不可信（本地重新生成即失配），**只有 `name` 列是「是否已导入」的可靠信号**。
 - 本地没有 3.3.5a 原版文件清单 → 贴图引用指向原版资源时，无法区分「缺失」和「原版自带」，这类报缺失先核对是否原版路径再下结论。
-- 层 C 读的是 `sources/` 原始文件（与 MPQ 打包同源），不能替代「MPQ 打包正确性 + 客户端实际加载」两步——发布前仍要走 `mpqcli list` 抽查和用户客户端实测。
+- 层 C/D 读的是 `sources/` 原始文件（与 MPQ 打包同源），不能替代「MPQ 打包正确性 + 客户端实际加载」两步——发布前仍要走 `mpqcli list` 抽查和用户客户端实测。
 - 模型贴图槽损坏（type 0 名称被清零）的修复配方与不可修复案例（如 shreddermount.m2）见记忆 `project_mount_verification_loop.md`。
 - SQL 文件头带 `-- Date:` 行，每次重建内容必变 → updates 表 hash 必失配，属预期现象，不是问题。
 
 ## 示例
 
 ```
-/verify-model                        # 全部坐骑三层验证
+/verify-model                        # 全部坐骑四层验证
 /verify-model mount 466              # 单只坐骑全链路
 /verify-model mount                  # 全量审计 + 抽样渲染链
-/verify-model pet 12                 # 小宠物渲染链（层 A/B 不支持，自动只跑层 C）
+/verify-model pet 12                 # 小宠物渲染链 + 崩溃红线（层 A/B 不支持，自动跑层 C/D）
 ```

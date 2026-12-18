@@ -27,7 +27,10 @@ export function WizardCompletedView({
             构建：处理 {buildResult.jobs.length} 个任务
             {buildResult.dry_run ? "（干跑）" : ""}，新增 SQL{" "}
             {buildResult.sql_files.length} 个文件，耗时{" "}
-            {formatDuration(status?.started_at ?? null, status?.finished_at ?? null)}
+            {formatDuration(
+              status?.started_at ?? null,
+              status?.finished_at ?? null,
+            )}
           </li>
           {buildResult.mpq_path && (
             <li className="break-all font-mono text-xs">
@@ -38,7 +41,7 @@ export function WizardCompletedView({
             <li>
               发布：
               {publishResult.published.length > 0
-                ? `已发布 ${publishResult.published.length} 个批次，下一个编号 ${publishResult.next_number}`
+                ? `已发布 ${publishResult.published.length} 个批次，补丁 #${publishResult.next_number}（槽位复用，下次发布仍用它）`
                 : "无可发布批次"}
             </li>
           )}
@@ -58,9 +61,7 @@ export function WizardCompletedView({
                 data/sql/azerothcore-updates/mounts/
               </code>{" "}
               下的补丁需导入{" "}
-              <code className="font-mono text-text-primary">
-                acore_world
-              </code>
+              <code className="font-mono text-text-primary">acore_world</code>
               。该目录不在 AzerothCore 的更新追踪表里，
               <b>worldserver 重启才会自动加载</b>
               ，否则需手工导入
@@ -88,7 +89,9 @@ export function WizardCompletedView({
                 World of Warcraft/Data/
               </code>
               ，删除 <code className="font-mono">Data/cache/</code>{" "}
-              后重启客户端。补丁编号必须大于客户端已有的最大编号
+              后重启客户端。正式补丁固定为 6 号，客户端
+              <code className="font-mono">Data/</code> 下残留的 7/8/9
+              号旧补丁必须删掉
             </span>
           </li>
           <li className="flex gap-2">
@@ -106,11 +109,7 @@ export function WizardCompletedView({
         <button type="button" className="btn" onClick={onReset}>
           <RotateCcw className="h-3.5 w-3.5" /> 再制作一批
         </button>
-        <button
-          type="button"
-          className="btn btn-sm"
-          onClick={onGoToResources}
-        >
+        <button type="button" className="btn btn-sm" onClick={onGoToResources}>
           去资源管理标记「调试通过」
         </button>
       </div>

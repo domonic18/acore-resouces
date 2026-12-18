@@ -1,8 +1,13 @@
 id: 423
 model_folder: Triceratops冰蓝原始恐角龙
-debug_status: pending
+debug_status: passed
 added_status: testing
 notes: |-
+  ## ✅ 调试通过（2026-12-15 用户实机确认）
+  - 2026-12-14 的「TV1 改身体图 + 环境反射槽恢复」修复经用户在测试机实机验证外观正常，`debug_status` 由 `failed` 改 `passed`。
+  ## 🔧 贴图不好看根因修复（2026-12-14，待实机复测）
+  - 与 #0421 同模型同根因：原 YAML 把鞍具图 `triceratopsmountred2` 同时填进 TV1/TV2/TV3。已改为 TV1 = `triceratopsred`（身体 `sub[0]`）、TV2 = `triceratopsmountred2`（鞍具 `sub[1]`/`sub[2]`）、TV3 留空；M2 环境反射槽 TEX[1]/TEX[3] 已就地恢复（详见 #0421 备注）。保留 `debug_status: failed`，待实机确认外观正常后再标 `passed`。
+  ## ⛔ 调试不通过（2026-12-13 实机验证定案）：贴图不好看
   ## 官方信息
   - **版本**：熊猫人之谜（5.0）
   - **获取**：商人出售（雷神岛）
@@ -27,9 +32,8 @@ dbc:
     extra_display_information_id: 0
     scale: 1.0
     opacity: 255
-    texture_variation_1: triceratopsmountred2
+    texture_variation_1: triceratopsred
     texture_variation_2: triceratopsmountred2
-    texture_variation_3: triceratopsmountred2
   spell:
     id: 80419
     visual_id: 9140419

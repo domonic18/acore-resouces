@@ -395,14 +395,15 @@ def _audit_texture_variation(
 
 
 def _is_deployed(mount_id: int) -> bool:
-    """判断坐骑是否已生成过上线 SQL。
+    """判断坐骑是否已生成过 SQL（模块发布区或任务目录的调试 SQL）。
 
-    上线 SQL 落在 AzerothCore 的 updates 目录里，目录名以坐骑 ID 开头。
-    已上线却没有 DBC 行属于阻断性问题，尚未上线则只提示。
+    发布 SQL 落在 AzerothCore 的 updates 目录（目录名以坐骑 ID 开头），调试 SQL
+    落在 workspace/patch-jobs/mount_NNNN/sql/。两者任一存在即视为已构建：
+    已构建却没有 DBC 行属于阻断性问题，尚未构建则只提示。
     """
-    if not SQL_MOUNTS_DIR.is_dir():
-        return False
-    return any(SQL_MOUNTS_DIR.glob(f"{mount_id:04d}_*"))
+    if SQL_MOUNTS_DIR.is_dir() and any(SQL_MOUNTS_DIR.glob(f"{mount_id:04d}_*")):
+        return True
+    return any((settings.patch_jobs_dir / f"mount_{mount_id:04d}" / "sql").glob("*.sql"))
 
 
 def _audit_assets(

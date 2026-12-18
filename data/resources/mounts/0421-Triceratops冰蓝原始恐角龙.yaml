@@ -1,8 +1,16 @@
 id: 421
 model_folder: Triceratops冰蓝原始恐角龙
-debug_status: pending
+debug_status: passed
 added_status: testing
 notes: |-
+  ## ✅ 调试通过（2026-12-15 用户实机确认）
+  - 2026-12-14 的「TV1 改身体图 + 环境反射槽恢复」修复经用户在测试机实机验证外观正常，`debug_status` 由 `failed` 改 `passed`。
+  ## 🔧 贴图不好看根因修复（2026-12-14，待实机复测）
+  - 根因一（通体鞍具纹路）：原 YAML 把 512×256 鞍具图 `triceratopsmountblue2` 同时填进 TV1/TV2/TV3。M2 批次实测：身体 `sub[0]` 绑定 TEX[0]（type 11 = TV1），鞍具 `sub[1]`/`sub[2]` 绑定 TEX[2]（type 12 = TV2），模型无 type 13 槽；UV 叠加实证 `sub[0]` 与 1024×512 身体图 `triceratopsblue` 严丝合缝、`sub[1]`/`sub[2]` 与 `triceratopsmountblue2` 匹配。已改为 TV1 = `triceratopsblue`、TV2 = `triceratopsmountblue2`、TV3 留空。
+  - 根因二（身体/鞍具泛白）：`triceratopsmount.m2` 的两张环境反射槽被清空——身体层 TEX[1]、鞍具层 TEX[3] 均被批次引用（combo `[TEX0, TEX1]` / `[TEX2, TEX3]`），空名槽被客户端渲成白色。修复：备份 `.m2.orig`；在文件尾部 83 B 零区（原字符串槽，TEX[1].ofs 仍指向 0x1a0250）就地恢复 `creature\triceratops\orbreflect_rainbow.blp`（44 B，与同目录 NPC `triceratops.m2` 同款）与 `creature\triceratops\armorreflect4.blp`（39 B），两者长度之和恰等于零区宽度，文件大小（1,704,619 B）不变。
+  - 三只同模型坐骑（#0421 冰蓝 / #0422 翡翠 / #0423 深红）共用该 M2，一次修复覆盖；颜色映射按官方预览图核对为 blue / green / red。保留 `debug_status: failed`，待实机确认外观正常后再标 `passed`。
+  ## ⛔ 调试不通过（2026-12-13 实机验证定案）：贴图不好看
+  - 2026-12-14 已定位为上述「TV1 填错 + 环境反射槽被清空」两类根因。
   ## 官方信息
   - **版本**：熊猫人之谜（5.0）
   - **获取**：待查
@@ -27,9 +35,8 @@ dbc:
     extra_display_information_id: 0
     scale: 1.0
     opacity: 255
-    texture_variation_1: triceratopsmountblue2
+    texture_variation_1: triceratopsblue
     texture_variation_2: triceratopsmountblue2
-    texture_variation_3: triceratopsmountblue2
   spell:
     id: 80417
     visual_id: 9140417

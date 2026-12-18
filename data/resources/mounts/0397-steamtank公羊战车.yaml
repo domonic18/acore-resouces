@@ -1,11 +1,11 @@
 id: 397
 model_folder: steamtank公羊战车
 debug_status: failed
-added_status: testing
+added_status: not_added
 notes: |-
   ## ⛔ 调试不通过（2026-11-27 召唤崩溃；2026-11-28 登录崩溃未定位）
   ## 状态
-  - **调试不通过**：`debug_status: failed`，**已上架但禁止正式投放**（掉落/商人不出货）。
+  - **调试不通过**：`debug_status: failed`，**不添加**（2026-12-17 用户定案：`added_status: not_added`，退出补丁阵容，后续构建不再打包）；禁止正式投放。
   - 2026-11-28 用户反馈：角色登录即崩溃，怀疑仍与本坐骑有关（见下方「登录崩溃」）。
   ## 光环已删除（2026-11-28）
   - 模型贴图表第 1 槽 `creature\steamtank\orbreflectbright.blp`（32×32 亮球贴图）即用户看到的「光环」。

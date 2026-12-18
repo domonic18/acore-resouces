@@ -10,7 +10,9 @@ MPQ 的 DBC 是**整文件覆盖**：我们发布的表必须包含客户端当�
 * 两边都有但内容不同 → 保留我们的值，并把 ID 记入冲突清单供人工核对；
 * 客户端行全部已在我们表里 → **原样拷贝我们的文件**（不重写，避免无谓的
   字符串块重排）；
-* 写盘前按 ID 升序（客户端按 ID 列二分查找，乱序会查不到）。
+* 写盘前按 ID 升序（客户端按 ID 列二分查找，乱序会查不到）；
+* 退役行名单（``data/dbc-retired.yaml``）里的 ID 例外：这些行我们发布过、现已随
+  坐骑退场，**不并回**、行保全守卫豁免；源表仍含退役行则报错（必须先删源行）。
 
 比较在**原始字节层**完成（同一张表的字符串块由 wow-dbc-tool 规范化重建，
 偏移一致，记录字节可直接逐字节比对；实现上只留每行 8 字节摘要，避免
@@ -26,15 +28,18 @@ from __future__ import annotations
 
 import logging
 import shutil
-from collections.abc import Sequence
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+import yaml
 from wow_dbc_tool import DBCFile
 from wow_dbc_tool.core.exceptions import DBCError
 from wow_dbc_tool.schema.registry import SchemaRegistry
 
+from app.core.config import settings
 from app.services.client_state import (
     ClientState,
     ResolvedFile,
@@ -68,6 +73,7 @@ class TableMergeResult:
         merged_rows: 合并后写出的行数。
         restored_ids: 客户端有、我们没有 → 补回的 ID。
         conflict_ids: 同 ID 内容不同（保留我们的值）的 ID。
+        retired_skipped: 档案里有、按退役行名单**没有**补回的 ID。
         missing_ids: 合并后仍然缺失的客户端行（必须为空）。
     """
 
@@ -80,6 +86,7 @@ class TableMergeResult:
     merged_rows: int = 0
     restored_ids: list[int] = field(default_factory=list)
     conflict_ids: list[int] = field(default_factory=list)
+    retired_skipped: list[int] = field(default_factory=list)
     missing_ids: list[int] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
@@ -96,6 +103,7 @@ class TableMergeResult:
             "restored_ids": self.restored_ids[:200],
             "conflict_count": len(self.conflict_ids),
             "conflict_ids": self.conflict_ids[:200],
+            "retired_skipped": self.retired_skipped[:200],
             "missing_ids": self.missing_ids[:200],
         }
 
@@ -137,6 +145,79 @@ def _sort_records_by_id(dbc: DBCFile) -> None:
         return
 
 
+def load_retired_ids(path: Path | None = None) -> dict[str, frozenset[int]]:
+    """读取退役行名单（我们发布过、现已退场的行）。
+
+    Args:
+        path: 名单文件路径；缺省取 ``settings.dbc_retired_file``。
+
+    Returns:
+        表名（小写）→ 退役行 ID 集合；名单文件不存在时为空映射。
+
+    Raises:
+        DbcMergeError: 名单无法读取或格式不合法（顶层须为 表名 → 整数 ID 列表）。
+    """
+    path = path or settings.dbc_retired_file
+    if not path.is_file():
+        return {}
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except (OSError, yaml.YAMLError) as exc:
+        raise DbcMergeError(f"无法读取退役行名单 {path}：{exc}") from exc
+    if not isinstance(data, dict):
+        raise DbcMergeError(f"退役行名单 {path} 格式错误：顶层必须是 表名 → ID 列表 的映射")
+    retired: dict[str, frozenset[int]] = {}
+    for table, ids in data.items():
+        try:
+            retired[str(table).lower()] = frozenset(int(item) for item in (ids or []))
+        except (TypeError, ValueError) as exc:
+            raise DbcMergeError(
+                f"退役行名单 {path} 表 {table} 的 ID 必须是整数列表：{exc}"
+            ) from exc
+    return retired
+
+
+def retired_ids(table: str) -> frozenset[int]:
+    """表的退役行 ID = 名单文件 ∪ 自动推导（发布修剪）。
+
+    名单很小，每次读取、不缓存——改名单无需重启进程。
+    """
+    key = table.lower()
+    return load_retired_ids().get(key, frozenset()) | _auto_retired.get(key, frozenset())
+
+
+# 发布构建（patch build --release）修剪非阵容行时注入：{表名: 将删 ID}。
+# 退役集合 = 文件 ∪ 自动，只在 retired_ids 这一处合并；构建合并与发布行保全校验
+# 都在 auto_retired_scope 内执行，否则刚剪掉的行会被当成「客户端有而我们没有」并回。
+_auto_retired: dict[str, frozenset[int]] = {}
+
+
+def set_auto_retired_ids(mapping: Mapping[str, Sequence[int]] | None) -> None:
+    """设置自动退役集合（表名大小写不敏感）。"""
+    global _auto_retired
+    _auto_retired = {
+        str(table).lower(): frozenset(int(item) for item in ids or [])
+        for table, ids in (mapping or {}).items()
+    }
+
+
+def clear_auto_retired_ids() -> None:
+    """清空自动退役集合。"""
+    set_auto_retired_ids(None)
+
+
+@contextmanager
+def auto_retired_scope(mapping: Mapping[str, Sequence[int]] | None) -> Iterator[None]:
+    """作用域内把 ``mapping`` 并入退役集合，退出时恢复原值。"""
+    global _auto_retired
+    previous = dict(_auto_retired)
+    set_auto_retired_ids(mapping)
+    try:
+        yield
+    finally:
+        _auto_retired = previous
+
+
 def merge_table(
     table: str,
     our_path: Path,
@@ -162,9 +243,16 @@ def merge_table(
         合并结果摘要。
 
     Raises:
-        DbcMergeError: 表无法装载、缺 schema 无法补行或写出失败。
+        DbcMergeError: 源表仍含退役行、表无法装载、缺 schema 无法补行或写出失败。
     """
     ours = _read_rows(our_path, table)
+    retired = retired_ids(table)
+    stale = sorted(retired & ours.ids)
+    if stale:
+        raise DbcMergeError(
+            f"表 {table} 源文件仍含退役行 {stale[:10]}（名单 {settings.dbc_retired_file.name}）："
+            "退役行必须先从 data/wow-dbc 源表删除再构建"
+        )
     result = TableMergeResult(
         table=table,
         client_source=client_source,
@@ -205,6 +293,9 @@ def merge_table(
     client_ids: set[int] = set()
     for _path, rows in mergeable:
         client_ids |= rows.ids
+    # 退役行：我们发布过、现已退场，档案里有也不并回（源表残留已在入口报错）。
+    result.retired_skipped = sorted(retired & client_ids)
+    client_ids -= retired
     # 冲突只跟**生效的那份**比：被盖住的旧副本是更老的值，拿它们比会得到
     # 一大堆「冲突」，但那些行本来就轮不到生效，比了也没意义。
     effective = theirs[0]
@@ -246,7 +337,7 @@ def merge_table(
             if rid is None:
                 continue
             rid = int(rid)
-            if rid in our_ids:
+            if rid in our_ids or rid in retired:
                 continue
             our_dbc.add(**record.to_dict())
             our_ids.add(rid)
@@ -347,19 +438,25 @@ def merge_client_table(
     )
 
 
-def verify_row_preservation(merged_path: Path, client_path: Path) -> list[int]:
+def verify_row_preservation(
+    merged_path: Path, client_path: Path, *, table: str | None = None
+) -> list[int]:
     """校验合并结果是否覆盖客户端全部行。
 
     Args:
         merged_path: 合并后的表路径。
         client_path: 客户端生效的表路径。
+        table: 逻辑表名；给出时退役行名单内的 ID 不算缺失。
 
     Returns:
         合并结果里缺失的客户端行 ID（空列表表示通过）。
     """
     merged = _read_rows(merged_path, "合并结果")
     client = _read_rows(client_path, "客户端")
-    return sorted(client.ids - merged.ids)
+    missing = client.ids - merged.ids
+    if table is not None:
+        missing -= retired_ids(table)
+    return sorted(missing)
 
 
 def merge_with_client_state(
@@ -398,7 +495,7 @@ def merge_with_client_state(
             client_form=copies[0].form if copies else None,
         )
         for client_path in client_paths:
-            result.missing_ids = verify_row_preservation(out_dir / table, client_path)
+            result.missing_ids = verify_row_preservation(out_dir / table, client_path, table=table)
             if result.missing_ids:
                 raise DbcMergeError(
                     f"{table} 合并后仍缺客户端行 {len(result.missing_ids)} 条"
@@ -408,7 +505,9 @@ def merge_with_client_state(
     return results
 
 
-def verify_mpq_preserves_client_rows(mpq_path: Path, state: ClientState) -> list[str]:
+def verify_mpq_preserves_client_rows(
+    mpq_path: Path, state: ClientState, tables: Sequence[str] | None = None
+) -> list[str]:
     """校验补丁 MPQ 里的表是否覆盖客户端生效表的全部行。
 
     发布前的最后一道闸：MPQ 里我们发布的表必须是客户端表的超集。
@@ -416,9 +515,15 @@ def verify_mpq_preserves_client_rows(mpq_path: Path, state: ClientState) -> list
     Args:
         mpq_path: 待校验的 MPQ 路径。
         state: 客户端状态视图。
+        tables: 补丁里 DBFilesClient 表名清单（如 ``["Item.dbc", ...]``）。
+            混淆包剥除 (listfile) 后无法从清单枚举表名，必须显式传入；
+            非混淆包可省略（按清单自动发现）。
 
     Returns:
         问题描述列表（空列表表示通过）。
+
+    Raises:
+        DbcMergeError: 混淆包未传 tables（无法枚举表名，空转放行等于丢行）。
     """
     problems: list[str] = []
     listing = mpq_listing(mpq_path)
@@ -428,12 +533,27 @@ def verify_mpq_preserves_client_rows(mpq_path: Path, state: ClientState) -> list
             continue
         shipped[normalized[len(DBFilesClient_PREFIX) :]] = original
 
+    if not shipped and tables is None:
+        if any(name.endswith(".dbc") for name in listing):
+            # 清单里有 .dbc 却一个 DBFilesClient 路径都没有 = 混淆包。
+            # 静默返回空会让行保全校验空转（2026-12-13 补丁丢行实锤）。
+            raise DbcMergeError(
+                f"{mpq_path.name} 是混淆包，无法从清单枚举表名；"
+                "请传入 tables（构建 manifest 的 DBFilesClient 清单）再校验"
+            )
+        return []
+
+    for table in tables or []:
+        shipped.setdefault(table.lower(), f"DBFilesClient\\{table}")
+
     for table in sorted(shipped):
         merged_bytes = mpq_read(mpq_path, shipped[table])
         merged_shape = dbc_shape(merged_bytes)
         if merged_shape is None:
             problems.append(f"{table} 在 MPQ 中不是有效的 WDBC 文件")
             continue
+        # 退役行是我们主动撤回的，不算「比已发布补丁少行」。
+        retired = retired_ids(table)
         copies = state.resolve_dbc_copies(table, scope="publisher")
         # 正式补丁基线（自存快照 + dist 现存批次）：客户端卷不可用时校验
         # 仍有依据——新补丁不得比我们已发布的补丁少任何行。
@@ -449,7 +569,7 @@ def verify_mpq_preserves_client_rows(mpq_path: Path, state: ClientState) -> list
             if client_shape is None or client_shape[1:] != merged_shape[1:]:
                 # 字段布局不同的是更老的表版本，本来就轮不到生效
                 continue
-            missing = sorted(dbc_ids(client_bytes) - merged_ids)
+            missing = sorted(dbc_ids(client_bytes) - merged_ids - retired)
             if missing:
                 problems.append(
                     f"{table} 缺少客户端的 {len(missing)} 行（来源 {copy.archive.label}，"
@@ -461,11 +581,13 @@ def verify_mpq_preserves_client_rows(mpq_path: Path, state: ClientState) -> list
 __all__ = [
     "DbcMergeError",
     "TableMergeResult",
+    "load_retired_ids",
     "merge_client_table",
     "merge_table",
     "merge_with_client_state",
     "resolve_client_tables",
     "resolve_merge_copies",
+    "retired_ids",
     "verify_mpq_preserves_client_rows",
     "verify_row_preservation",
 ]

@@ -1,8 +1,21 @@
 id: 234
 model_folder: hunterkillership锈栓抵抗者
-debug_status: pending
+debug_status: passed
 added_status: testing
 notes: |-
+  ## ✅ 调试通过（2026-12-14 绿色特效修复实机验证）
+  - 已随批次 `20261213_122230` 发布（`patch-zhCN-6.mpq`，MD5 `3923e2269361db1970f80fb2ae06ce0e`），
+    测试机客户端 2026-12-14 替换后实机验证：喷口/粒子绿色色块消失、机身 UV 配色正确，
+    `debug_status` 标为 `passed`。
+  ## 绿色特效与贴图修复（2026-12-13）
+  - 实机绿色显示根因同 #0233：`hunterkillership.m2` 引用的 9 张编号特效贴图在目录内
+    仅以原名+同 FDID 存在，漏进 MPQ 导致喷口与粒子渲染成纯绿；已按 FDID 复制补齐。
+  - 连带修正 UV 错配贴图：M2 仅有 TEX[0]（type 11 = TV1），原 YAML 设
+    `hunterkillership_head_yellow`（256×256，与模型 UV 完全错位）且冗余填 TV2
+    `hunterkillership_body_blue`。UV 叠加实证 `hunterkillership_body_yellow`
+    （512×512）逐块贴合且与 `R-21X型空中单位.png` 金黄/钢蓝机身一致，已改为
+    TV1 = `hunterkillership_body_yellow` 并清空无效 TV2。
+
   ## 官方信息
   - **版本**：争霸艾泽拉斯（8.3）
   - **获取**：掉落（麦卡贡国王）
@@ -27,8 +40,7 @@ dbc:
     extra_display_information_id: 0
     scale: 1.0
     opacity: 255
-    texture_variation_1: hunterkillership_head_yellow
-    texture_variation_2: hunterkillership_body_blue
+    texture_variation_1: hunterkillership_body_yellow
   spell:
     id: 80230
     visual_id: 9140230

@@ -115,10 +115,11 @@ export const PATCH_FLOW_STEPS: PatchFlowStep[] = [
   {
     id: "create-jobs",
     index: 6,
-    title: "创建补丁任务",
+    title: "创建调试构建任务",
     phase: "build",
     automation: "auto",
-    summary: "为每只候选坐骑创建 workspace/patch-jobs/mount_XXXX/job.json。",
+    summary:
+      "为每只待调试坐骑创建 workspace/patch-jobs/mount_XXXX/job.json；发布构建不需要逐只建任务。",
     entryCriteria: "步骤 5 通过。",
     exitCriteria: ["每个候选都有 job.json 且 status 为 requested"],
     outputs: ["workspace/patch-jobs/{job_id}/job.json"],
@@ -127,10 +128,11 @@ export const PATCH_FLOW_STEPS: PatchFlowStep[] = [
   {
     id: "build-patch",
     index: 7,
-    title: "构建补丁",
+    title: "调试构建",
     phase: "build",
     automation: "auto",
-    summary: "批量写入 DBC 记录、生成 SQL、打包 MPQ 并产出校验/审计报告。",
+    summary:
+      "写入 DBC 记录、生成 SQL 到任务目录、打包 MPQ 并产出校验/审计报告；产物只落 workspace，不进模块 SQL。",
     entryCriteria: "步骤 6 完成。",
     exitCriteria: [
       "job.json status 为 generated",
@@ -138,7 +140,7 @@ export const PATCH_FLOW_STEPS: PatchFlowStep[] = [
     ],
     outputs: [
       "data/wow-dbc/src/dbc/*.dbc",
-      "data/sql/azerothcore-updates/mounts/{id:04d}_{slug}/*.sql",
+      "workspace/patch-jobs/{job_id}/sql/*.sql",
       "workspace/mpq/{batch}/patch-mounts.mpq",
       "workspace/reports/{batch}/validation-report.json",
       "workspace/reports/{batch}/audit-report.json",
@@ -166,10 +168,12 @@ export const PATCH_FLOW_STEPS: PatchFlowStep[] = [
     title: "发布部署与验收",
     phase: "ship",
     automation: "manual",
-    summary: "发布 MPQ 到 dist，部署 SQL 与客户端补丁，实测后标记调试通过/正式添加。",
-    entryCriteria: "步骤 8 通过。",
+    summary:
+      "实测通过后把 YAML 状态翻到 testing/official 进入发布阵容，patch build --release 按阵容自动构建，再 patch publish 上架。",
+    entryCriteria:
+      "步骤 8 通过。发布阵容由 patch build --release 自动执行（debug passed 且 added testing/official），不逐只建任务；调试批次（mode=staging）不可发布。",
     exitCriteria: [
-      "workspace/dist/{batch}/patch-zhCN-{N}.mpq 存在",
+      "workspace/dist/{batch}/patch-zhCN-{N}.mpq 存在（批次 mode=production）",
       "job.json status 为 applied",
       "资源 YAML 的 debug_status 为 passed 且 added_status 为 official",
     ],
@@ -222,5 +226,4 @@ export function getWizardFlowSteps(): PatchFlowStep[] {
 }
 
 /** 全流程文档地址，供界面提供「查看完整流程」入口 */
-export const FLOW_DOC_URL =
-  "docs/workflows/01坐骑生产流程总纲.md";
+export const FLOW_DOC_URL = "docs/workflows/01坐骑生产流程总纲.md";

@@ -1,11 +1,12 @@
 id: 290
 model_folder: nightmareroc夜鸦坐骑
-debug_status: pending
+debug_status: passed
 added_status: testing
 notes: |-
-  ## ⏳ 改为飞行坐骑（2026-11-30）
-  - 召唤法术改用飞行模板：飞行速度光环 207（+280%）、`SpellVisualID_1` 用模板默认
+  ## ✅ 调试通过（2026-12-13 飞行形态实机验证）
+  - 2026-11-30 召唤法术改用飞行模板：飞行速度光环 207（+280%）、`SpellVisualID_1` 用模板默认
     7644（本条目未声明 `spell_visual_id`），地面速度光环 32 在第三效果槽位。
+  - 2026-12-13 实机确认飞行形态正常，`debug_status` 标为 `passed`。
 
   ## 官方信息
   - **版本**：待查

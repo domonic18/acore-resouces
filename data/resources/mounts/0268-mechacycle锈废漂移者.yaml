@@ -4,6 +4,7 @@ debug_status: passed
 added_status: official
 notes: |-
   - **多人骑乘挂点**：19/20（位置未实测，启用前需客户端验证乘客落座点）
+  - 2026-12-14：共用模型 `mechacycle.m2` 的粒子贴图槽 TEX[3]/TEX[4]/TEX[10] 已就地恢复（排气火焰/余烬火花/烟雾，原为空名槽渲成白色），详见 #0269 备注；待实机复测。
 drop:
   entry: 18728
   instance: 地狱火半岛

@@ -106,21 +106,21 @@ def get_mount_flow_state(resource: Mount) -> ResourceFlowState:
         }
     )
 
-    # 6 创建补丁任务
+    # 6 创建调试构建任务
     job_created = job is not None
     steps.append(
         {
             "completed": job_created,
-            "message": f"任务 {job_id}" if job_created else "尚未创建补丁任务",
+            "message": f"任务 {job_id}" if job_created else "尚未创建调试构建任务",
         }
     )
 
-    # 7 构建补丁
+    # 7 调试构建（产物只落 workspace/patch-jobs/<job>/sql/，不进模块与 wow-dbc）
     built = job_status in ("generated", "applied")
     steps.append(
         {
             "completed": built,
-            "message": f"任务状态：{job_status}" if job_status else "尚未构建",
+            "message": f"任务状态：{job_status}" if job_status else "尚未调试构建",
         }
     )
 
@@ -145,17 +145,19 @@ def get_mount_flow_state(resource: Mount) -> ResourceFlowState:
             )
     steps.append({"completed": bool(validation_passed), "message": review_message})
 
-    # 9 发布部署与验收
+    # 9 发布部署与验收：发布阵容 = passed ∧ testing/official，由 patch build --release 自动执行
     published = job_status == "applied"
     accepted = resource.debug_passed and resource.added_status is AddedStatus.OFFICIAL
     deploy_ready = published and accepted
     deploy_message_parts = []
-    if not published:
-        deploy_message_parts.append("尚未发布")
+    if not resource.in_lineup:
+        deploy_message_parts.append("未进发布阵容（需 passed 且 testing/official）")
     if not resource.debug_passed:
         deploy_message_parts.append(f"调试状态：{DEBUG_STATUS_LABELS[resource.debug_status]}")
-    if resource.added_status is not AddedStatus.OFFICIAL:
+    elif resource.added_status is not AddedStatus.OFFICIAL:
         deploy_message_parts.append(f"添加状态：{ADDED_STATUS_LABELS[resource.added_status]}")
+    if resource.in_lineup and not published:
+        deploy_message_parts.append("尚未发布")
     steps.append(
         {
             "completed": deploy_ready,

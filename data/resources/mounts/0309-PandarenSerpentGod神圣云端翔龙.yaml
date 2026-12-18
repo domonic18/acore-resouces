@@ -1,15 +1,17 @@
 id: 309
 model_folder: PandarenSerpentGod神圣云端翔龙
-debug_status: failed
+debug_status: passed
 added_status: testing
 notes: |-
-  ## ⛔ 调试不通过（2026-11-26 用户定案）：模型上有白色挂件（占位/未加载的挂件模型）
-  ## 排查结论（层 A 审计通过，M2 贴图表手工解析定位）
-  - M2（pandarenserpentgodmount.m2）8 个贴图槽中，type 0 硬编码槽含 bigglow.blp / Flare.blp —— 白色 glow 卡片，3.3.5 无动画驱动渲染为不透明白件（即「白色挂件」）
-  - 磁盘上有每只颜色专属 `pandarenserpentgod_<color>_glow.blp` 与鞍具 `pandarenserpentgodmountsaddle_<color>.blp`，均未挂入 CDI 替换槽（当前 TV1/2/3 全是身体贴图）
-  - 黑底上白件最刺眼，其余三色兄弟（0306/0307/0310）白件不显眼故通过 —— 属同族通病
-  - 用户定案：翔龙系此类问题太多，整类暂不调试（同批 0312-0316 一并判不通过）
-  - 翻案路径（未验证）：TV3 → `_glow` 贴图、TV2 → saddle 贴图，或 M2 手术剔除 bigglow/Flare 表面
+  ## ✅ 调试通过（2026-12-13 鞍具白模修复实机验证）
+  - 已随批次 `20261213_064916` 发布（`patch-zhCN-6.mpq`，MD5 `970365208b4e835082036ff9d8d4206a`），客户端副本已替换；
+    2026-12-13 实机复验通过，白色挂件已修复，`debug_status` 标为 `passed`。
+  - 根因修订（推翻 2026-11-26 旧结论）：bigglow/Flare 仅挂在粒子发射器上（同粒子配置的 0089 星光云端翔龙
+    实机无异常），不是白件来源。真因：`pandarenserpentgodmount.m2` 的鞍具/灯笼/光晕网格绑定 `TEX[3]`
+    （type 13 = TV3），而 YAML 把 TV1/2/3 全填成无 alpha 的身体贴图 → 光晕面片采到身体贴图的白色区域 →「白色挂件」。
+  - 修复：TV3 改挂专属鞍具 `pandarenserpentgodmountsaddle_black`（含 alpha 通道）；
+    TV2 改挂 `pandarenserpentgod_black_glow`（type 12 槽未被任何 batch 引用，占位）。
+  - 同模已通过的 0306/0307/0308/0310 存在同样的鞍具错贴（浅色底上白件不显眼），本次未动。
   ## 官方信息
   - **版本**：熊猫人之谜（5.x）
   - **获取**：待查
@@ -35,8 +37,8 @@ dbc:
     scale: 1.0
     opacity: 255
     texture_variation_1: pandarenserpentgod_black
-    texture_variation_2: pandarenserpentgod_black
-    texture_variation_3: pandarenserpentgod_black
+    texture_variation_2: pandarenserpentgod_black_glow
+    texture_variation_3: pandarenserpentgodmountsaddle_black
   spell:
     id: 80305
     visual_id: 9140305

@@ -1,8 +1,9 @@
 id: 456
 model_folder: WaterStrider水黾
-debug_status: pending
+debug_status: passed
 added_status: testing
 notes: |-
+  ## ✅ 调试通过（2026-12-13 实机验证）
   ## 官方信息
   - **版本**：熊猫人之谜（5.0，卡朗卡垂钓者声望）
   - **获取**：商人出售（卡桑琅丛林）

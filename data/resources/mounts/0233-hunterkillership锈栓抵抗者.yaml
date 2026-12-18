@@ -1,8 +1,24 @@
 id: 233
 model_folder: hunterkillership锈栓抵抗者
-debug_status: pending
+debug_status: passed
 added_status: testing
 notes: |-
+  ## ✅ 调试通过（2026-12-14 绿色特效修复实机验证）
+  - 已随批次 `20261213_122230` 发布（`patch-zhCN-6.mpq`，MD5 `3923e2269361db1970f80fb2ae06ce0e`），
+    测试机客户端 2026-12-14 替换后实机验证：喷口/粒子绿色色块消失、机身配色正确，
+    `debug_status` 标为 `passed`。
+  ## 绿色特效与贴图修复（2026-12-13）
+  - 实机绿色显示根因：`hunterkillership.m2` 硬编码引用 16 张编号贴图
+    `hunterkillership_<1..16>_<fdid>.blp`，目录内只有 7 张按该命名存放，
+    其余 9 张（含几何体 sub[5]/sub[7]/sub[8]/sub[11] 喷口光效 TEX[3/8/16]
+    及粒子 TEX[5/9/10/11/14]、未用 TEX[13]）仅以原名+同 FDID 存放，导致资产闭包
+    漏打包、3.3.5 客户端缺失贴图退化为纯绿色块。按 FDID 后缀一一复制补齐 9 张
+    编号贴图（不覆盖原文件）。
+  - 连带修正本体配色：M2 仅有 TEX[0]（type 11 = TV1）一个替换槽，原 YAML 误设
+    `hunterkillership_body_yellow`（为 R-21/X 配色）且冗余填了 TV2/TV3。对照
+    `锈栓抵抗者.png` 与 `inv_hunterkillershipred`，改 TV1 = `hunterkillership_body_red`
+    （锈褐/古铜机身），清空无效 TV2/TV3。
+
   ## 官方信息
   - **版本**：争霸艾泽拉斯（8.2，麦卡贡）
   - **获取**：商人出售（失窃的御用贩卖机，需 锈栓抵抗军 崇拜）
@@ -28,9 +44,7 @@ dbc:
     extra_display_information_id: 0
     scale: 1.0
     opacity: 255
-    texture_variation_1: hunterkillership_body_yellow
-    texture_variation_2: hunterkillership_body_yellow
-    texture_variation_3: hunterkillership_body_yellow
+    texture_variation_1: hunterkillership_body_red
   spell:
     id: 80229
     visual_id: 9140229

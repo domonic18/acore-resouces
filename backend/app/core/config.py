@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     registry_file: Path = Path("data/registry.json")
     resources_dir: Path = Path("data/resources")
     schemas_dir: Path = Path("data/schemas")
+    # 退役 DBC 行名单：我们发布过、现已退场的行——合并不并回、行保全守卫豁免。
+    dbc_retired_file: Path = Path("data/dbc-retired.yaml")
 
     # wow-dbc 子模块内的源 DBC 目录（ItemDisplayInfo/SpellIcon 等查询与补丁构建共用）。
     wow_dbc_dir: Path = Path("data/wow-dbc/src/dbc")
@@ -33,6 +35,10 @@ class Settings(BaseSettings):
     # 合并链——产物单补丁自足，玩家删掉 patch-5 不丢内容。客户端卷加载逻辑
     # 已移除：发行方内容只来自这份自存基线，不扫描 /Volumes 客户端目录。
     patch5_baseline_mpq: Path = Path("workspace/patch5-baseline/patch-zhCN-5.mpq")
+
+    # 构建收尾自动修剪：workspace/mpq 与 reports 只保留最新 N 个未发布批次
+    # （更旧的调试批次每份 ~700 MB，不修剪会堆满磁盘）。
+    patch_keep_builds: int = 3
 
     thumbnails_dir: Path = Path("workspace/assets/thumbnails")
     gltf_dir: Path = Path("workspace/assets/gltf")
@@ -80,6 +86,7 @@ class Settings(BaseSettings):
         self.registry_file = self.data_dir / "registry.json"
         self.resources_dir = self.data_dir / "resources"
         self.schemas_dir = self.data_dir / "schemas"
+        self.dbc_retired_file = self.data_dir / "dbc-retired.yaml"
         self.wow_dbc_dir = self.data_dir / "wow-dbc" / "src" / "dbc"
 
         if not self.patch5_baseline_mpq.is_absolute():

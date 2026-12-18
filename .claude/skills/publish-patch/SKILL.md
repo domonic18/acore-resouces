@@ -1,111 +1,112 @@
 ---
 name: publish-patch
 description: >
-  两层发布已构建的坐骑补丁：先 patch publish 本地发布到 workspace/dist/
-  （可反悔），再 patch distro-push 推送到分发端（不可逆，玩家可见）。
-  包含补丁编号规则（必须显式指定且避开官方 5 号）、发布状态核对与
-  分发端下线/改号入口。
-argument-hint: [--batch <批次>] [--start-number N] [--push]
+  将已构建的坐骑 MPQ 补丁发布上架到 workspace/dist/（发布即上架，玩家「补丁下载」页
+  立即生效，无独立分发站）。遵循单槽位 patch-zhCN-6.mpq 策略（publish 自动把 dist 旧
+  批次归档到 workspace/dist-superseded/，显式传 --batch 与 --start-number 6 覆盖发布，
+  严禁新增 7/8/9 号），包含行保全校验、失败回滚与线上批次管理入口。
+argument-hint: --batch <批次> [--dry-run] [--allow-missing-client-state]
 allowed-tools: [Read, Bash]
 model: sonnet
 ---
 
 # /publish-patch
 
-发布已构建的坐骑补丁 MPQ。**发布分两层，是两个独立动作**：
+发布已构建的坐骑补丁 MPQ。**发布即上架**：`patch publish` 把 MPQ 从 `workspace/mpq/<批次>/` 移动改名到 `workspace/dist/<批次>/patch-zhCN-6.mpq`，并回写 `manifest.json`（含编号/大小/SHA256/MD5）与滚动 `workspace/baseline/` 基线快照；玩家在资源系统「补丁下载」页（`/dist`）立即看到最新批次，已无旧版 `patch distro-push` 独立分发站。
 
-| 动作 | 命令 | 可逆性 | 效果 |
-|------|------|--------|------|
-| 本地发布 | `patch publish` | ✅ 可反悔（只是改名移位到 dist/） | 任务 status → `applied` |
-| 推送分发端 | `patch distro-push` | ❌ **不可逆** | 补丁对玩家可见、公告同步发布 |
+> 若需要「重建 + 发布 + 同步测试服 DBC/SQL + 推 Windows 客户端」一站式闭环，改用 `/deploy-mount-test`。
 
-## ⚠️ 编号规则（先读这里）
+## ⚠️ 补丁编号硬规则（2026-12-13 定案，先读这里）
 
-- `--start-number` **默认 5，而客户端 `Data/zhCN/` 已有官方 `patch-zhCN-5.mpq`**——
-  2026-11-22 曾发生新补丁重复领到 5 号、放进客户端即覆盖官方文件的事故。
-- **永远显式传 `--start-number`**，取值必须：
-  1. 大于官方补丁最大号（zhCN 客户端为 5，即 ≥ 6）；
-  2. 大于分发端已在推的所有批次的最大编号（MPQ 同号整文件覆盖，编号大的胜出）。
-- 查分发端现有编号：
-
-```bash
-curl -s http://localhost:8000/api/patches/distro/status | python3 -m json.tool
-# pushed_details 里带每个批次的 patch_number；安全取值 = 最大编号 + 1
-```
+1. **所有补丁统一单槽位 `patch-zhCN-6.mpq`，严禁新增 `7/8/9` 号**：
+   - `patch-zhCN-6.mpq` 由 `workspace/patch5-baseline/patch-zhCN-5.mpq` 整包打底、单补丁自足；
+   - 3.3.5a 客户端硬上限为 `9`（`patch-zhCN-10` 起静默不加载），且 MPQ 按编号大覆盖小，测试期随手产生的 `patch-zhCN-7/8/9.mpq` 会在客户端残留并静默压过后续所有 6 号包。
+   - 后端拒收 `--start-number` 超出 1–9（ValueError），`10` 起直接报错。
+2. **复用 6 号槽位：旧 dist 批次由 publish 自动归档，不要再手工 `mv`**：
+   - 发布前 `patch_publisher.archive_superseded` 把 `workspace/dist/` 里编号 ≥ 目标编号的批次移入 `workspace/dist-superseded/<批次>/`（同卷改名，回滚点不删）；`--dry-run` 会打印「将归档旧批次」清单。
+   - 归档目录已有同名批次时发布中止（「归档目录已存在同名批次」），需手工处理后再发。
+   - `dist-superseded/` 只保留最近 2 份（`patch clean` 清更早的），回滚用 `mv workspace/dist-superseded/<旧批次> workspace/dist/`。
+3. **永远显式传 `--batch <批次时间戳>`**：
+   - 未发布批次多于一个而后端未收到 `--batch` 时直接拒绝并列出候选（「待发布批次多于一个」）；只有恰好一个未发布批次时可省略。
+   - 调试过程中的历史构建批次用 `patch clean` 清理，不要靠发布扫入。
+4. **必须全量构建后再发布**：
+   - MPQ 的 DBC 是整表覆盖，`patch publish` 内置 `check_client_preservation` 行保全校验——若新包少了客户端基线行（`workspace/patch5-baseline/` + `workspace/baseline/`）会直接拦截发布。校验在归档之前执行，校验失败不会移动任何 dist 批次。
 
 ## 输入格式
 
-- `--batch <时间戳>`：只发布指定批次（**推荐始终指定**，避免把 workspace/mpq/ 里
-  遗留旧批次一起编进低编号发出去）；可重复传多个。
-- `--start-number N`：补丁编号起始值（必传，见上）。
-- `--push`：本地发布后立即推送分发端（等效 publish + distro-push，跳过中间确认）。
-- 无参数时发布 `workspace/mpq/` 下所有未发布批次——**慎用**，先用
-  `ls workspace/mpq/` 确认没有夹带旧批次。
+- `--batch <时间戳>`：待发布批次目录名（位于 `workspace/mpq/<批次>/`）；未发布批次多于一个时必传。
+- `--dry-run`：仅预览将归档的旧批次与目标编号/路径，不移动文件、不改状态。
+- `--allow-missing-client-state`：仅在无任何基线时放行校验（正常环境不要传）。
 
 ## 执行流程
 
 ### 0. 前置检查
 
-- 确认验证已通过：补丁内资源跑过 `/verify-model`（至少层 A 静态审计无 error）。
-- 确认批次内含哪些任务：`cd backend && uv run python -m app.cli patch list`。
-- 确认没有夹带旧批次：`ls workspace/mpq/`。
+1. 确认本次改动的坐骑已过 `/verify-model`（至少层 A 静态审计无 error、改模型时过层 D 崩溃红线）。
+2. 确认待发布批次存在且是全量构建（对照现役 `workspace/dist/*/manifest.json` 的任务数）：
+   ```bash
+   ls -la workspace/mpq/ workspace/dist/ workspace/dist-superseded/
+   ```
+3. **向用户确认发布**（发布即上架，玩家下载页立即可见；dist 现有批次会被归档）。
 
-### 1. 本地发布（可反悔）
-
-```bash
-cd backend
-uv run python -m app.cli patch publish --batch <批次时间戳> --start-number <N>
-# 预览不执行：加 --dry-run
-```
-
-效果：`workspace/mpq/<批次>/patch-mounts.mpq` → 移动改名为
-`workspace/dist/<批次>/patch-zhCN-<N>.mpq`（manifest/readme/changelog 随附），
-参与任务 status → `applied`。改编号可反悔重发（见「下线/改号」）。
-
-### 2. 推送分发端（不可逆——推送前必须向用户确认）
+### 1. 预览归档与目标路径（推荐）
 
 ```bash
-cd backend
-uv run python -m app.cli patch distro-push --batch <批次时间戳>
+uv run --project backend python -m app.cli patch publish --batch <新批次> --start-number 6 --dry-run
 ```
 
-推送成功后**自动删除本地 dist 的 MPQ 副本**（保留 manifest/changelog/readme）——
-分发端是玩家下载源，本地留一份是 300MB+ 的双份存储；**推送失败时本地副本保留**，
-那是重试的唯一来源。推送不去重，payload 编号从 dist manifest 读取。
+输出应含「[干跑] 将归档旧批次： <旧批次> -> dist-superseded/」与「[干跑] 将发布： <新批次> -> ...patch-zhCN-6.mpq」。
 
-### 3. 核对发布状态
+### 2. 单槽位发布 `patch-zhCN-6.mpq`（自动归档旧批次）
 
 ```bash
-# 对比「本地已发布」与「分发端已推送」，发现漏推批次
-curl -s http://localhost:8000/api/patches/distro/status | python3 -m json.tool
+uv run --project backend python -m app.cli patch publish --batch <新批次> --start-number 6
 ```
 
-## 下线 / 改号（分发端已推送的批次）
+成功效果：
+- 先打印「已归档旧批次： <旧批次>」（dist 同号/高号批次移入 `workspace/dist-superseded/`）；
+- `workspace/mpq/<新批次>/patch-mounts.mpq` 移动改名为 `workspace/dist/<新批次>/patch-zhCN-6.mpq`（同时复制 `manifest.json`/`readme.txt`/`listfile.txt`/`changelog.md`）；
+- 回写 `manifest.json` 的 `patch_number`/`patch_file`/`patch_size_bytes`/`patch_sha256`/`patch_md5`；
+- 自动滚动更新 `workspace/baseline/baseline.mpq` + `baseline.json`；
+- 清理构建侧 `workspace/mpq/<新批次>/`，并将参与的补丁任务状态标为 `applied`。
+
+**若 `publish` 报错**：
+- 行保全校验拦截（输出未出现「已归档旧批次」）：dist 未被动过，无需回滚，修构建后重发。
+- 归档之后的步骤失败（已打印「已归档旧批次」，dist 缺 `patch-zhCN-*.mpq`）：立即回滚旧 dist 避免玩家下载页空白，修复原因后重跑即可自愈：
+  ```bash
+  mv "workspace/dist-superseded/$OLD_BATCH" "workspace/dist/$OLD_BATCH"
+  ```
+
+### 3. 核对上架状态
+
+```bash
+ls -lh workspace/dist/<新批次>/
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print({k:d.get(k) for k in ("batch","patch_number","patch_file","patch_size_bytes","patch_sha256","patch_md5")}); print("jobs:", len(d.get("jobs",[])))' \
+  workspace/dist/<新批次>/manifest.json
+```
+
+并提醒玩家/测试：**下载最新 `patch-zhCN-6.mpq` 覆盖原文件，并删除客户端 `Data/zhCN/` 下任何残留的 `patch-zhCN-7/8/9.mpq`**（保留官方 `patch-zhCN.MPQ`~`-4`；`-5` 可留可删）。
+
+## 线上批次管理接口（admin 鉴权）
 
 | 需求 | 入口 |
 |------|------|
-| 从分发端下线批次 | `DELETE /api/patches/distro/batches/{batch}` |
-| 修改分发端元数据（含改号） | `PATCH /api/patches/distro/batches/{batch}` |
-| 改号完整语义 | 删分发端批次 → 本地改 MPQ 文件名与 dist manifest 的 `patch_number`/`patch_file` → 重推 |
-| 只清本地 MPQ 文件（元数据保留，任务退回待构建） | Web `/mpq` 页 |
+| 查看玩家下载树 | `GET /api/dist/tree` |
+| 查看全部批次与孤立目录 | `GET /api/dist/batches` |
+| 修改批次公告/元数据（不动 MPQ） | `PATCH /api/dist/batches/{batch}` |
+| 下线批次（删 dist 下批次目录） | `DELETE /api/dist/batches/{batch}` |
 
 ## 失败处理
 
-- **无批次可发布**：`workspace/mpq/ 中没有可发布的批次` → 先跑 build。
-- **批次缺少 MPQ**：报错并跳过该批次。
-- **本地发布失败**：dist 侧不完整（判定未发布），重跑自愈。
-- **推送失败**：本地 MPQ 副本保留，排查网络/分发端后用同一 `--batch` 重推。
-
-## 依赖
-
-- `uv`（backend 环境）
-- `workspace/mpq/` 下已构建批次（由 `/build-mount-patch` 产出）
-- 分发端容器 `acore-patch-distro-web` 在运行（推送时）
+- **无批次可发布**：`workspace/mpq/ 中没有可发布的批次` → 先用 `/build-mount-patch` 或 `/deploy-mount-test` 构建。
+- **待发布批次多于一个**：加 `--batch <批次>` 指定；历史调试批次用 `patch clean`（默认保留最新 1 个未发布批次）清掉。
+- **归档目录已存在同名批次**：`dist-superseded/` 有残留同名目录，确认后删除或改名再发。
+- **行保全校验阻止发布**：检查构建任务清单是否遗漏现役坐骑，或 `data/wow-dbc` 是否有缺失自定义行；dist 未被动过。
+- **发布中途失败**（归档后）：见步骤 2 的回滚命令；dist 侧缺少 `patch-zhCN-*.mpq`（`is_batch_published` 判未发布），修复原因后重跑即可自愈。
 
 ## 示例
 
 ```
-/publish-patch --batch 20261123_043339 --start-number 7
-/publish-patch --batch 20261123_043339 --start-number 7 --push
-/publish-patch --dry-run
+/publish-patch --batch 20261213_022119 --dry-run
+/publish-patch --batch 20261213_022119
 ```

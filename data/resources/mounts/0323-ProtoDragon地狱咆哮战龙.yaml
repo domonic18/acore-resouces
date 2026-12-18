@@ -4,6 +4,14 @@ debug_status: passed
 added_status: testing
 notes: |-
   ## ✅ 调试通过（2026-11-26 实机验证）
+  ## 🔧 修复（2026-12-12）：煽翅时绿色方块（粒子贴图缺失）
+  - 实机煽翅时翅膀周围出现绿色方块 → M2 的 7 个粒子发射器引用的 TEX[7]
+    `CREATURE\SHAHAUNT\SHAHAUNTFLAKES01.BLP` 在 3.3.5 客户端全部 MPQ 中不存在
+    （0 命中，大灾变之后才有的贴图）；两张 SKIN 的渲染批次均不引用 TEX[7]
+    （批次只用 TEX 0/3/4），该槽仅被粒子系统消费 → 缺贴图粒子渲染为绿色方块。
+  - 处置：M2 字符串区手术，TEX[7]（ofs 0x5f870）改指 `SPELLS\CLOUDS8X8.BLP`
+    （客户端 patch-2 自带、本模型 TEX[2] 同款在用，flags 均为 0x0），
+    m2conv probe 复核全表完好。备份：/tmp/KorKronProtodrakeMount.m2.bak-20261212。
   ## 官方信息
   - **版本**：待查
   - **获取**：待查（未找到确定的官方物品）

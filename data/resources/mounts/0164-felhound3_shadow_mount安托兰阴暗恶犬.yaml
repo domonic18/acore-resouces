@@ -16,7 +16,7 @@ drop:
   entry: 31464
   instance: 安卡赫特：古城
   boss: 传令官沃拉兹（英雄）
-  rate: 0.02
+  rate: 0.01
 official_db:
   name: 安托兰阴暗恶犬
   spell_icon_name: inv_felhound3_shadow_mount

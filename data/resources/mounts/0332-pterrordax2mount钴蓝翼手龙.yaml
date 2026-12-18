@@ -1,8 +1,26 @@
 id: 332
 model_folder: pterrordax2mount钴蓝翼手龙
-debug_status: pending
+debug_status: passed
 added_status: testing
 notes: |-
+  ## ✅ 调试通过（2026-12-14 白模修复实机验证）
+  - 已随批次 `20261213_122230` 发布（`patch-zhCN-6.mpq`，MD5 `3923e2269361db1970f80fb2ae06ce0e`），
+    测试机客户端 2026-12-14 替换后实机验证：鞍具/护甲白模消失、本体与护甲反光正常，
+    `debug_status` 标为 `passed`。
+  ## 白模与反光贴图槽修复（2026-12-13）
+  - 实机白模双根因：
+    1. 鞍具/黄金护甲子网格（sub[1/4/5/6]）绑定 TEX[2]（type 12 = TV2），原 CDI 140328
+       TV2 为空导致护甲全白且漏打包。UV 叠加确认 `pterrordaxmount_red`（金色赞达拉
+       护甲 + 蓝色鳞片/红边鞍垫，贴合钴蓝本体与珊瑚红翼膜）逐块吻合，已补
+       TV2 = `pterrordaxmount_red`。
+    2. `pterrordax2mount.m2` 尾部字符串区（4479984..4480082，共 98 字节，紧接
+       0x134 表头前）被清零，导致 TEX[1]（绑定本体双层反光）与 TEX[3]（绑定护甲双层
+       反光）文件名为空。对照无甲版 `pterrordax2.m2`（TEX[1] 原值即
+       `smoothreflect_round.blp`）及精确长度匹配（50 + 48 = 98 字节），原位写回：
+       TEX[1]@4479984 = `creature\pterrordax2mount\smoothreflect_round.blp`（50B）、
+       TEX[3]@4480034 = `creature\pterrordax2mount\armorreflectgold5.blp`（48B）；
+       文件大小 4,480,090 B 不变，原件已备份为 `pterrordax2mount.m2.orig`。
+
   ## 官方信息
   - **版本**：争霸艾泽拉斯（8.0）
   - **获取**：商人出售（纳塔哈卡塔，祖达萨，需 赞达拉帝国 崇拜）
@@ -29,6 +47,7 @@ dbc:
     scale: 1.0
     opacity: 255
     texture_variation_1: pterrordax2_blue
+    texture_variation_2: pterrordaxmount_red
   spell:
     id: 80328
     visual_id: 9140328

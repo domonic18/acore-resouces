@@ -20,7 +20,7 @@ drop:
   entry: 31610
   instance: 阿兹欧-奈鲁布
   boss: 阿努巴拉克（英雄）
-  rate: 0.02
+  rate: 0.01
 official_db:
   name: 酸液喷射者
   spell_icon_name: inv_argusfelstalkermountgrey

@@ -49,8 +49,13 @@ _progress: dict[str, Any] = {
 # 构建阶段 → 中文标签，供界面直接显示
 PHASE_LABELS: dict[str, str] = {
     "load": "读取任务与计划",
+    "lineup": "推导发布阵容",
+    "plan": "计算发布计划",
+    "jobs": "创建阵容任务",
     "validate": "检查 ID 冲突",
     "apply_dbc": "写入 DBC",
+    "prune": "修剪非阵容 DBC 行",
+    "module_cleanup": "分流模块目录",
     "gen_sql": "生成 SQL",
     "build_mpq": "打包 MPQ",
     "report": "生成校验报告",

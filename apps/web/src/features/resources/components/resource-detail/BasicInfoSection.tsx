@@ -1,5 +1,6 @@
 import { SectionCard } from "@/components/form/SectionCard";
 import { FormGroup } from "@/components/form/FormGroup";
+import { ResourceStageBadge } from "@/components/badges/ResourceStatusBadge";
 import { cn } from "@/shared/utils";
 import { ExternalLink } from "lucide-react";
 import {
@@ -262,6 +263,7 @@ export function BasicInfoSection({
                 </option>
               ))}
             </select>
+            <ResourceStageBadge resource={resource} />
           </div>
         </FormGroup>
       </div>

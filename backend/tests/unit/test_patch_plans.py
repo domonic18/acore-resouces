@@ -10,6 +10,7 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
+from app.core.config import settings
 from app.schemas.resource import AddedStatus, DebugStatus, DropInfo, Mount
 from app.schemas.vehicle import VehicleAccessory, VehicleConfig
 from app.services import dbc_query
@@ -796,6 +797,19 @@ def test_build_sql_plan_item_template_batch1_fields(sample_mount: Mount) -> None
     assert record["description"] == " 教你学会召唤这种坐骑。这是一种非常快速的坐骑。"
 
 
+def test_build_sql_plan_item_template_flags_passthrough(sample_mount: Mount) -> None:
+    """item_template.Flags 仅在 YAML 显式设置时输出（传家宝 0x08000000 同账号可邮寄）。"""
+    default_plan = build_sql_plan(sample_mount)
+    default_record = next(t for t in default_plan.tables if t.name == "item_template").records[0]
+    assert "Flags" not in default_record
+
+    sample_mount.db.item_template.Flags = 0x08000000
+    plan = build_sql_plan(sample_mount)
+    record = next(t for t in plan.tables if t.name == "item_template").records[0]
+    assert record["Flags"] == 134217728
+    assert record["bonding"] == 1
+
+
 def test_build_sql_plan_respects_yaml_overrides_for_new_fields(sample_mount: Mount) -> None:
     """YAML 中显式设置的新字段应保留用户值，而非使用默认。"""
     sample_mount.db.creature_template.speed_run = 1.0  # 慢速坐骑
@@ -950,67 +964,143 @@ def _make_job_context(
 
 
 def _patch_sql_dirs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]:
-    """把 mount_patch_builder 的 SQL 输出目录指向 tmp_path。"""
+    """把 mount_patch_builder 的 SQL 输出目录指向 tmp_path（模块侧与任务侧都隔离）。"""
     sql_link_dir = tmp_path / "sql" / "azerothcore-updates"
     sql_mounts_dir = sql_link_dir / "mounts"
     sql_link_dir.mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(mpb, "SQL_LINK_DIR", sql_link_dir)
     monkeypatch.setattr(mpb, "SQL_MOUNTS_DIR", sql_mounts_dir)
     monkeypatch.setattr(mpb, "ensure_sql_symlink", lambda: None)
+    monkeypatch.setattr(settings, "patch_jobs_dir", tmp_path / "patch-jobs")
     return sql_link_dir, sql_mounts_dir
 
 
-def test_generate_sql_writes_to_mount_subdir(
+def _sql_paths(result: mpb.SqlGenResult) -> list[Path]:
+    return [r.path for r in result.results]
+
+
+def _sql_status(result: mpb.SqlGenResult, path: Path) -> str:
+    return next(r.status for r in result.results if r.path == path)
+
+
+def test_generate_sql_module_output_writes_to_mount_subdir(
     sample_mount: Mount,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """单 job 调用 generate_sql 写入 mounts/{id:04d}_{slug}/ 子目录。"""
+    """module 输出写模块 mounts/{id:04d}_{slug}/，文件头不带 Job/Date。"""
     _, sql_mounts_dir = _patch_sql_dirs(tmp_path, monkeypatch)
 
     job_dir = tmp_path / "patch-jobs" / "mount_0003"
     ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
 
-    written = mpb.generate_sql(ctx)
-
-    assert len(written) == 1
-    add_file = written[0]
+    result = mpb.generate_sql(ctx, output="module")
+    assert result.files == _sql_paths(result)
+    add_file = result.files[0]
     assert add_file.parent == sql_mounts_dir / "0003_ardenwealdstagmount_test"
     assert add_file.name == "0003_mount_add.sql"
+    assert _sql_status(result, add_file) == "written"
 
     content = add_file.read_text(encoding="utf-8")
     assert "INSERT INTO `item_template`" in content
     assert "INSERT INTO `creature_template`" in content
     assert "INSERT INTO `creature_model_info`" in content
+    assert "-- Job:" not in content
+    assert "-- Date:" not in content
+    assert "-- Resource ID: 0003" in content
 
 
-def test_generate_sql_writes_loot_when_drop_present(
+def test_generate_sql_job_output_stays_in_job_dir(
     sample_mount: Mount,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """DropInfo.entry 存在时同时生成 _mount_add.sql 与 _mount_loot.sql。"""
+    """默认（调试构建）SQL 只落任务目录 sql/，不碰模块目录。"""
     _, sql_mounts_dir = _patch_sql_dirs(tmp_path, monkeypatch)
     sample_mount.drop = DropInfo(entry=1853, instance="通灵学院", boss="黑暗院长加丁", rate=0.01)
 
     job_dir = tmp_path / "patch-jobs" / "mount_0003"
     ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
 
-    written = mpb.generate_sql(ctx)
+    result = mpb.generate_sql(ctx)
 
-    assert len(written) == 2
-    add_file, loot_file = written
+    assert [p.name for p in result.files] == ["0003_mount_add.sql", "0003_mount_loot.sql"]
+    assert all(p.parent == job_dir / "sql" for p in result.files)
+    assert all(p.exists() for p in result.files)
+    assert not sql_mounts_dir.exists() or not any(sql_mounts_dir.iterdir())
+
+
+def test_generate_sql_is_byte_stable(
+    sample_mount: Mount,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """内容不变则字节不变：第二次生成全部 unchanged，不重写文件。"""
+    _patch_sql_dirs(tmp_path, monkeypatch)
+    sample_mount.drop = DropInfo(entry=1853, rate=0.02)
+
+    job_dir = tmp_path / "patch-jobs" / "mount_0003"
+    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+    first = mpb.generate_sql(ctx, output="module")
+    snapshots = {p: p.read_bytes() for p in first.files}
+    mtimes = {p: p.stat().st_mtime_ns for p in first.files}
+
+    second = mpb.generate_sql(ctx, output="module")
+
+    assert [r.status for r in second.results] == ["unchanged", "unchanged"]
+    assert {p: p.read_bytes() for p in second.files} == snapshots
+    assert {p: p.stat().st_mtime_ns for p in second.files} == mtimes
+
+
+def test_generate_sql_custom_item_loot_deletes_by_item(
+    sample_mount: Mount,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """自定义物品（≥60000）的掉落对三张 loot 表按 Item 删，挂点变更不遗留旧行。"""
+    _patch_sql_dirs(tmp_path, monkeypatch)
+    sample_mount.drop = DropInfo(entry=1853, instance="通灵学院", boss="黑暗院长加丁", rate=0.01)
+
+    job_dir = tmp_path / "patch-jobs" / "mount_0003"
+    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+
+    result = mpb.generate_sql(ctx)
+    add_file, loot_file = result.files
     assert add_file.name == "0003_mount_add.sql"
     assert loot_file.name == "0003_mount_loot.sql"
-    assert add_file.parent == loot_file.parent
 
     loot_content = loot_file.read_text(encoding="utf-8")
     assert "INSERT INTO `creature_loot_template`" in loot_content
-    assert "`Entry` = 1853 AND `Item` = 91000" in loot_content
+    for table in ("creature_loot_template", "gameobject_loot_template", "item_loot_template"):
+        assert f"DELETE FROM `{table}` WHERE `Item` = 91000;" in loot_content
+    assert "`Entry` = 1853 AND `Item` = 91000" not in loot_content
+    # 按 Item 的 DELETE 必须出现在 INSERT 之前
+    assert loot_content.index("WHERE `Item` = 91000;") < loot_content.index("INSERT INTO")
 
-    # add.sql 不应包含 loot 表
     add_content = add_file.read_text(encoding="utf-8")
     assert "creature_loot_template" not in add_content
+
+
+def test_generate_sql_official_item_loot_keeps_entry_item_delete(
+    sample_mount: Mount,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """复用官方物品（<60000）保持 (Entry, Item)，不碰官方在其他 Entry 下的行。"""
+    _patch_sql_dirs(tmp_path, monkeypatch)
+    sample_mount.db.item_template.entry = 44151
+    sample_mount.drop = DropInfo(entry=1853, rate=0.02)
+
+    job_dir = tmp_path / "patch-jobs" / "mount_0003"
+    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+
+    loot_file = mpb.generate_sql(ctx).files[1]
+    content = loot_file.read_text(encoding="utf-8")
+    assert (
+        "DELETE FROM `creature_loot_template` WHERE `Entry` = 1853 AND `Item` = 44151;" in content
+    )
+    assert "WHERE `Item` = 44151;" not in content
+    assert "gameobject_loot_template" not in content
 
 
 def test_generate_sql_routes_gameobject_loot_to_loot_file(
@@ -1018,90 +1108,130 @@ def test_generate_sql_routes_gameobject_loot_to_loot_file(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """source=gameobject 的掉落写入 _mount_loot.sql，DELETE 子句使用 Entry+Item。"""
-    _, sql_mounts_dir = _patch_sql_dirs(tmp_path, monkeypatch)
+    """source=gameobject 的掉落写入 _mount_loot.sql。"""
+    _patch_sql_dirs(tmp_path, monkeypatch)
     sample_mount.drop = DropInfo(source="gameobject", entry=21764, rate=0.02)
 
     job_dir = tmp_path / "patch-jobs" / "mount_0003"
     ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
 
-    written = mpb.generate_sql(ctx)
-
-    assert len(written) == 2
-    add_file, loot_file = written
+    result = mpb.generate_sql(ctx)
+    assert len(result.files) == 2
+    add_file, loot_file = result.files
     loot_content = loot_file.read_text(encoding="utf-8")
-    assert "INSERT INTO `gameobject_loot_template`" in loot_content
-    assert "`Entry` = 21764 AND `Item` = 91000" in loot_content
+    assert (
+        "INSERT INTO `gameobject_loot_template` (`Entry`, `Item`, `Reference`, `Chance`"
+        in loot_content
+    )
+    assert "21764" in loot_content and "91000" in loot_content
+    assert "INSERT INTO `creature_loot_template`" not in loot_content
 
     add_content = add_file.read_text(encoding="utf-8")
     assert "gameobject_loot_template" not in add_content
 
 
-def test_generate_sql_skips_when_item_entry_exists(
+def test_generate_sql_tombstone_when_drop_removed(
     sample_mount: Mount,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """item_template entry 已在历史 SQL 中时跳过生成。"""
-    sql_link_dir, sql_mounts_dir = _patch_sql_dirs(tmp_path, monkeypatch)
-
-    historical = sql_link_dir / "2024_01_01_00_mcc_custom_mounts_batch1.sql"
-    historical.write_text(
-        "INSERT INTO `item_template` (`entry`, `name`) VALUES (91000, '历史坐骑');",
-        encoding="utf-8",
-    )
-
-    job_dir = tmp_path / "patch-jobs" / "mount_0003"
-    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
-
-    written = mpb.generate_sql(ctx)
-
-    assert written == []
-    assert not (sql_mounts_dir / "0003_ardenwealdstagmount_test").exists()
-
-
-def test_collect_existing_sql_entries_scans_subdirs(
-    sample_mount: Mount,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """_collect_existing_sql_entries 递归扫描根目录历史批次与 mounts/ 子目录。"""
-    sql_link_dir, sql_mounts_dir = _patch_sql_dirs(tmp_path, monkeypatch)
-
-    (sql_link_dir / "2024_01_01_00_mcc_custom_mounts_batch1.sql").write_text(
-        "INSERT INTO `item_template` (`entry`) VALUES (91000);",
-        encoding="utf-8",
-    )
-    sub = sql_mounts_dir / "0005_other_mount"
-    sub.mkdir(parents=True)
-    (sub / "0005_mount_add.sql").write_text(
-        "INSERT INTO `item_template` (`entry`) VALUES (91005);",
-        encoding="utf-8",
-    )
-
-    entries = mpb._collect_existing_sql_entries()
-    assert 91000 in entries
-    assert 91005 in entries
-
-
-def test_generate_sql_dry_run_returns_expected_paths(
-    sample_mount: Mount,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """dry_run 模式下返回预期路径但不创建文件。"""
-    _, sql_mounts_dir = _patch_sql_dirs(tmp_path, monkeypatch)
+    """module 输出：YAML 已无 drop 而旧 loot 文件存在 → 重写为仅含 DELETE 的墓碑。"""
+    _patch_sql_dirs(tmp_path, monkeypatch)
     sample_mount.drop = DropInfo(entry=1853, rate=0.02)
+    job_dir = tmp_path / "patch-jobs" / "mount_0003"
+    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+    loot_file = mpb.generate_sql(ctx, output="module").files[1]
 
+    sample_mount.drop = DropInfo()
+    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+    result = mpb.generate_sql(ctx, output="module")
+
+    assert loot_file in result.files
+    assert _sql_status(result, loot_file) == "tombstone"
+    tombstone = loot_file.read_text(encoding="utf-8")
+    assert "INSERT" not in tombstone
+    for table in ("creature_loot_template", "gameobject_loot_template", "item_loot_template"):
+        assert f"DELETE FROM `{table}` WHERE `Item` = 91000;" in tombstone
+    # 墓碑一旦产生长期保留：再次生成 unchanged
+    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+    assert _sql_status(mpb.generate_sql(ctx, output="module"), loot_file) == "unchanged"
+
+
+def test_tombstone_from_legacy_file_keeps_official_pair_deletes(
+    sample_mount: Mount,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """旧格式 loot 文件（含 Date 头与 (Entry, Item) DELETE）→ 墓碑保留旧 DELETE 并按 Item 删。"""
+    sql_mounts_dir = _patch_sql_dirs(tmp_path, monkeypatch)[1]
+    job_dir = tmp_path / "patch-jobs" / "mount_0003"
+    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+    legacy = (
+        "-- ============================================================\n"
+        "-- mod-custom-content: 坐骑掉落：测试符文牡鹿\n"
+        "-- Date: 2024-01-01\n"
+        "-- ============================================================\n"
+        "\n"
+        "DELETE FROM `creature_loot_template` WHERE `Entry` = 1853 AND `Item` = 91000;\n"
+        "INSERT INTO `creature_loot_template` (`Entry`, `Item`, `Chance`)\n"
+        "VALUES (1853, 91000, 1.0);\n"
+        "\n"
+        "DELETE FROM `creature_loot_template` WHERE `Entry` = 1853 AND `Item` = 33977;\n"
+        "INSERT INTO `creature_loot_template` (`Entry`, `Item`, `Chance`)\n"
+        "VALUES (1853, 33977, 1.0);\n"
+    )
+    loot_file = sql_mounts_dir / "0003_ardenwealdstagmount_test" / "0003_mount_loot.sql"
+    loot_file.parent.mkdir(parents=True)
+    loot_file.write_text(legacy, encoding="utf-8")
+
+    result = mpb.generate_sql(ctx, output="module")
+
+    assert _sql_status(result, loot_file) == "tombstone"
+    content = loot_file.read_text(encoding="utf-8")
+    assert "-- Date:" not in content
+    assert "INSERT" not in content
+    assert (
+        content.count(
+            "DELETE FROM `creature_loot_template` WHERE `Entry` = 1853 AND `Item` = 91000;"
+        )
+        == 1
+    )
+    assert (
+        "DELETE FROM `creature_loot_template` WHERE `Entry` = 1853 AND `Item` = 33977;" in content
+    )
+    assert content.count("WHERE `Item` = 91000;") == 3
+    assert "WHERE `Item` = 33977;" not in content
+
+
+def test_generate_sql_dry_run_reports_status_without_writing(
+    sample_mount: Mount,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """dry_run 只比对：new/changed/unchanged，不落盘。"""
+    _patch_sql_dirs(tmp_path, monkeypatch)
+    sample_mount.drop = DropInfo(entry=1853, rate=0.02)
     job_dir = tmp_path / "patch-jobs" / "mount_0003"
     ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
 
-    written = mpb.generate_sql(ctx, dry_run=True)
+    planned = mpb.generate_sql(ctx, output="module", dry_run=True)
+    assert [p.name for p in planned.files] == ["0003_mount_add.sql", "0003_mount_loot.sql"]
+    assert [r.status for r in planned.results] == ["new", "new"]
+    assert all(not p.exists() for p in planned.files)
 
-    assert len(written) == 2
-    assert all(not f.exists() for f in written)
-    assert written[0].name == "0003_mount_add.sql"
-    assert written[1].name == "0003_mount_loot.sql"
+    mpb.generate_sql(ctx, output="module")
+    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+    assert [r.status for r in mpb.generate_sql(ctx, output="module", dry_run=True).results] == [
+        "unchanged",
+        "unchanged",
+    ]
+
+    sample_mount.drop.rate = 0.05
+    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+    assert [r.status for r in mpb.generate_sql(ctx, output="module", dry_run=True).results] == [
+        "unchanged",
+        "changed",
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -1497,9 +1627,9 @@ def test_generate_sql_writes_vehicle_tables(
     job_dir = tmp_path / "patch-jobs" / "mount_0003"
     ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
 
-    written = mpb.generate_sql(ctx)
-    assert len(written) == 1
-    content = written[0].read_text(encoding="utf-8")
+    result = mpb.generate_sql(ctx)
+    assert len(result.files) == 1
+    content = result.files[0].read_text(encoding="utf-8")
     assert (
         "DELETE FROM `npc_spellclick_spells` WHERE `npc_entry` = 9140000 AND `spell_id` = 46598;"
         in content

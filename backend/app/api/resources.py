@@ -37,6 +37,9 @@ def _resource_to_dict(
     data = resource.model_dump(by_alias=True)
     data["name"] = resource.official_db.name or resource.model_folder
     data["duplicate_issues"] = duplicate_issues or []
+    data["in_lineup"] = resource.in_lineup
+    data["stage"] = resource.stage
+    data["stage_label"] = resource.stage_label
     return data
 
 

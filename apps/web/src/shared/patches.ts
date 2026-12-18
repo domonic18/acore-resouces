@@ -103,10 +103,13 @@ export function compareBatches(
  * 前后端版本可能错配（前端 dist 是 bind mount、后端进程需重启才生效），
  * 旧版后端不返回 preview 字段。缺字段补空数组，避免界面读到 undefined.length 崩掉。
  */
-function normalizePublishResult(raw: Partial<PublishResult> | null): PublishResult {
+function normalizePublishResult(
+  raw: Partial<PublishResult> | null,
+): PublishResult {
   return {
     published: raw?.published ?? [],
     skipped: raw?.skipped ?? [],
+    archived: raw?.archived ?? [],
     preview: raw?.preview ?? [],
     next_number: raw?.next_number ?? 0,
   };
@@ -115,7 +118,7 @@ function normalizePublishResult(raw: Partial<PublishResult> | null): PublishResu
 export function publishPatches(body: {
   start_number?: number;
   dry_run?: boolean;
-  /** 指定要发布的批次；为空则发布所有未发布批次 */
+  /** 指定要发布的批次（一次一个）；未发布批次多于一个时必填 */
   batch_ids?: string[];
 }): Promise<PublishResult> {
   return apiFetch("/api/patches/publish", {
@@ -135,7 +138,14 @@ export function deletePatchBatch(batchId: string): Promise<{
 }> {
   return apiFetch(`/api/patches/batches/${batchId}`, {
     method: "DELETE",
-  }).then((res) => res.json() as Promise<{ deleted: string[]; batch: string; total: number }>);
+  }).then(
+    (res) =>
+      res.json() as Promise<{
+        deleted: string[];
+        batch: string;
+        total: number;
+      }>,
+  );
 }
 
 /** 产物文件的预览/下载链接（复用预览端点，已做路径穿越防护） */
@@ -144,9 +154,7 @@ export function artifactUrl(relativePath: string): string {
 }
 
 /** 删除一个 MPQ 档案及其批次元数据 */
-export function deleteMpqArchive(
-  archive: string,
-): Promise<{
+export function deleteMpqArchive(archive: string): Promise<{
   deleted: string;
   batch: string;
   source: string;
@@ -204,9 +212,15 @@ export interface WorkspaceCleanRequest {
   execute?: boolean;
   older_than_days?: number;
   include_published?: boolean;
+  /** 包含任务记录；已发布上线（applied）的任务永不删除 */
+  include_jobs?: boolean;
+  /** 保留最新 N 个未发布批次（待部署/验证），0 不保留；缺省 1 */
+  keep_latest?: number;
 }
 
-export function cleanWorkspace(body: WorkspaceCleanRequest): Promise<CleanResult> {
+export function cleanWorkspace(
+  body: WorkspaceCleanRequest,
+): Promise<CleanResult> {
   return apiFetch("/api/patches/clean", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -234,7 +248,10 @@ export function previewPatchBatch(
   return apiFetch("/api/patches/preview/batch", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ resource_ids: resourceIds, resource_type: resourceType }),
+    body: JSON.stringify({
+      resource_ids: resourceIds,
+      resource_type: resourceType,
+    }),
   }).then((res) => res.json() as Promise<MountPatchPreview[]>);
 }
 

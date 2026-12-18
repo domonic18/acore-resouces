@@ -164,6 +164,7 @@ def cleaner_dirs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, P
         "mpq": tmp_path / "mpq",
         "reports": tmp_path / "reports",
         "dist": tmp_path / "dist",
+        "superseded": tmp_path / "dist-superseded",
     }
     for d in dirs.values():
         d.mkdir(parents=True)
@@ -171,6 +172,23 @@ def cleaner_dirs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, P
     monkeypatch.setattr(workspace_cleaner, "MPQ_DIR", dirs["mpq"])
     monkeypatch.setattr(workspace_cleaner, "REPORTS_DIR", dirs["reports"])
     monkeypatch.setattr(workspace_cleaner, "DIST_DIR", dirs["dist"])
+    monkeypatch.setattr(workspace_cleaner, "DIST_SUPERSEDED_DIR", dirs["superseded"])
+    # 发布阵容钉死为 mount_0003：任务保留规则不依赖真实 YAML 状态
+    from app.schemas.resource import AddedStatus, DebugStatus, Mount
+    from app.services import patch_lineup
+
+    lineup_mount = Mount(
+        id=3,
+        model_folder="m3",
+        debug_status=DebugStatus.PASSED,
+        added_status=AddedStatus.TESTING,
+        official_db={"name": "阵容坐骑"},
+    )
+    monkeypatch.setattr(
+        patch_lineup,
+        "derive_lineup",
+        lambda: patch_lineup.LineupSnapshot(resources=(lineup_mount,), excluded=()),
+    )
     return dirs
 
 
@@ -408,26 +426,55 @@ def test_delete_patch_job_while_building(
 def test_clean_workspace_dry_run_and_execute(
     client: TestClient, cleaner_dirs: dict[str, Path]
 ) -> None:
-    """测试工作区清理：默认 dry-run 预览，execute=True 执行。"""
-    job_dir = cleaner_dirs["patch_jobs"] / "mount_0003"
-    job_dir.mkdir()
-    (job_dir / "job.json").write_text("{}", encoding="utf-8")
+    """测试工作区清理：默认 dry-run 预览，execute=True 执行。
+
+    默认不碰任务记录、最新未发布批次受保护——要清它们得显式
+    include_jobs / keep_latest=0。任务只删「不在发布阵容且不在调」的：
+    requested 进行中、阵容成员都跳过（generated 是否在调看所在批次是否保留，
+    见 test_workspace_cleaner）。
+    """
+    open_dir = cleaner_dirs["patch_jobs"] / "mount_0002"
+    open_dir.mkdir()
+    (open_dir / "job.json").write_text('{"status": "requested"}', encoding="utf-8")
+    lineup_dir = cleaner_dirs["patch_jobs"] / "mount_0003"
+    lineup_dir.mkdir()
+    (lineup_dir / "job.json").write_text('{"status": "applied"}', encoding="utf-8")
+    stale_dir = cleaner_dirs["patch_jobs"] / "mount_0004"
+    stale_dir.mkdir()
+    (stale_dir / "job.json").write_text('{"status": "applied"}', encoding="utf-8")
     batch_dir = cleaner_dirs["mpq"] / "20260101_120000"
     batch_dir.mkdir()
     (batch_dir / "patch-mounts.mpq").write_bytes(b"x" * 10)
 
-    preview = client.post("/api/patches/clean", json={})
+    default_preview = client.post("/api/patches/clean", json={})
+    assert default_preview.status_code == 200
+    assert default_preview.json()["targets"] == []
+
+    scope = {"include_jobs": True, "keep_latest": 0}
+    preview = client.post("/api/patches/clean", json=scope)
     assert preview.status_code == 200
     data = preview.json()
     assert data["dry_run"] is True
     assert len(data["targets"]) == 2
-    assert job_dir.exists()  # 预览不删除
+    assert {t["path"].rsplit("/", 1)[-1] for t in data["targets"]} == {
+        "mount_0004",
+        "20260101_120000",
+    }
+    skipped = {s["path"].rsplit("/", 1)[-1]: s["reason"] for s in data["skipped"]}
+    assert "进行中" in skipped["mount_0002"] and "阵容" in skipped["mount_0003"]
+    assert stale_dir.exists()  # 预览不删除
 
-    executed = client.post("/api/patches/clean", json={"execute": True})
+    executed = client.post("/api/patches/clean", json={**scope, "execute": True})
     assert executed.status_code == 200
     assert executed.json()["dry_run"] is False
-    assert not job_dir.exists()
+    assert open_dir.exists() and lineup_dir.exists()
+    assert not stale_dir.exists()
     assert not batch_dir.exists()
+
+
+def test_clean_workspace_rejects_negative_keep_latest(client: TestClient) -> None:
+    """keep_latest 为负数是 422（字段 ge=0），不会当成「全部清理」。"""
+    assert client.post("/api/patches/clean", json={"keep_latest": -1}).status_code == 422
 
 
 def test_clean_workspace_negative_older_than(

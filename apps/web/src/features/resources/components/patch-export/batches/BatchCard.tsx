@@ -8,6 +8,7 @@ import {
   UploadCloud,
 } from "lucide-react";
 import { useCanWrite } from "@/features/auth/useAuth";
+import { BatchModeBadge } from "@/components/badges/BatchModeBadge";
 import { STATUS_BADGE, STATUS_LABEL } from "./batchStatus";
 import { BatchDetail } from "./BatchDetail";
 import type { BatchCardProps } from "./types";
@@ -51,6 +52,7 @@ export function BatchCard({
             <span className={`badge ${STATUS_BADGE[batch.status]}`}>
               {STATUS_LABEL[batch.status]}
             </span>
+            {!isPending && <BatchModeBadge mode={batch.mode} />}
             <span className="badge badge-gray">{batch.job_count} 只</span>
           </div>
           <div
@@ -130,8 +132,14 @@ export function BatchCard({
           <button
             type="button"
             className="btn btn-sm"
-            disabled={!canWrite}
-            title={!canWrite ? "仅管理员可发布补丁" : "发布这个批次到分发目录"}
+            disabled={!canWrite || batch.mode !== "production"}
+            title={
+              !canWrite
+                ? "仅管理员可发布补丁"
+                : batch.mode !== "production"
+                  ? "只有发布构建（patch build --release 产出的批次）可以发布；调试批次用于测试服验证"
+                  : "发布这个批次到分发目录"
+            }
             onClick={() => onPublish(batch)}
           >
             <UploadCloud className="h-3.5 w-3.5" />

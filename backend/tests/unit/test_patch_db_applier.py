@@ -116,3 +116,228 @@ def test_apply_sql_files_dry_run_does_not_import(
 
     assert len(report.pending) == 1
     assert report.imported == []
+
+
+# ------------------------------------------------------------ 调试任务 SQL 直连导入
+
+_ADD_SQL = (
+    "-- header\n"
+    "DELETE FROM `creature_template` WHERE `entry` = 914001;\n"
+    "INSERT INTO `creature_template` (`entry`, `name`)\n"
+    "VALUES (914001, '测试坐骑, 有逗号');\n"
+    "\n"
+    "DELETE FROM `item_template` WHERE `entry` = 91001;\n"
+    "INSERT INTO `item_template` (`entry`, `name`)\n"
+    "VALUES (91001, '缰绳 ''test''');\n"
+)
+_LOOT_SQL = (
+    "DELETE FROM `creature_loot_template` WHERE `Item` = 91001;\n"
+    "DELETE FROM `gameobject_loot_template` WHERE `Item` = 91001;\n"
+    "DELETE FROM `item_loot_template` WHERE `Item` = 91001;\n"
+    "INSERT INTO `creature_loot_template` (`Entry`, `Item`, `Chance`)\n"
+    "VALUES (914001, 91001, 100);\n"
+)
+
+
+def _job_sql_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, add: str = _ADD_SQL) -> Path:
+    jobs = tmp_path / "patch-jobs"
+    monkeypatch.setattr(applier.settings, "patch_jobs_dir", jobs)
+    sql_dir = jobs / "mount_0001" / "sql"
+    sql_dir.mkdir(parents=True)
+    (sql_dir / "0001_mount_add.sql").write_text(add, encoding="utf-8")
+    (sql_dir / "0001_mount_loot.sql").write_text(_LOOT_SQL, encoding="utf-8")
+    return sql_dir
+
+
+def test_collect_job_sql_files_sorted_and_validated(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sql_dir = _job_sql_dir(tmp_path, monkeypatch)
+
+    files = applier.collect_job_sql_files("mount_0001")
+
+    assert [p.name for p in files] == ["0001_mount_add.sql", "0001_mount_loot.sql"]
+    assert all(p.parent == sql_dir for p in files)
+    assert applier.collect_job_sql_files("mount_0002") == []
+    for bad in ("../mount_0001", "mount_1", "Mount_0001", ""):
+        with pytest.raises(applier.DbApplyError, match="非法任务 ID"):
+            applier.collect_job_sql_files(bad)
+
+
+def test_extract_delete_statements_skips_inserts_and_comments(tmp_path: Path) -> None:
+    sql = tmp_path / "a.sql"
+    sql.write_text(_ADD_SQL, encoding="utf-8")
+
+    assert applier.extract_delete_statements(sql) == [
+        "DELETE FROM `creature_template` WHERE `entry` = 914001;",
+        "DELETE FROM `item_template` WHERE `entry` = 91001;",
+    ]
+
+
+def test_run_mysql_file_feeds_stdin_without_ledger(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """直连导入：文件经 stdin 喂 docker exec -i mysql，不登记 updates 账本。"""
+    sql = tmp_path / "a.sql"
+    sql.write_text("SELECT 1;", encoding="utf-8")
+    monkeypatch.setattr(
+        applier, "load_db_credentials", lambda: ("acore_test", "secret", "acore_world")
+    )
+    captured: dict[str, object] = {}
+
+    class _Proc:
+        returncode = 0
+        stdout = ""
+        stderr = ""
+
+    def _fake_run(args: list[str], **kwargs: object) -> _Proc:
+        captured["args"] = args
+        stdin = kwargs["stdin"]
+        assert hasattr(stdin, "read")
+        captured["stdin"] = stdin.read()  # type: ignore[attr-defined]
+        return _Proc()
+
+    monkeypatch.setattr(applier.subprocess, "run", _fake_run)
+    ledgers: list[str] = []
+    monkeypatch.setattr(applier, "record_applied", lambda *a: ledgers.append(str(a)))
+
+    applier.run_mysql_file(sql)
+
+    args = captured["args"]
+    assert args[:5] == ["docker", "exec", "-i", "-e", "MYSQL_PWD=secret"]
+    assert "--default-character-set=utf8mb4" in args
+    assert args[-3:] == ["-u", "acore_test", "acore_world"]
+    assert b"SELECT 1;" in captured["stdin"]  # type: ignore[operator,arg-type]
+    assert ledgers == []
+
+
+def test_run_mysql_file_raises_on_failure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    sql = tmp_path / "a.sql"
+    sql.write_text("SELECT 1;", encoding="utf-8")
+    monkeypatch.setattr(applier, "load_db_credentials", lambda: ("u", "p", "d"))
+
+    class _Proc:
+        returncode = 1
+        stdout = ""
+        stderr = "ERROR 1064: syntax"
+
+    monkeypatch.setattr(applier.subprocess, "run", lambda *a, **k: _Proc())
+
+    with pytest.raises(applier.DbApplyError, match="a.sql 失败.*ERROR 1064"):
+        applier.run_mysql_file(sql)
+
+
+def test_apply_job_sql_import_dry_run_lists_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _job_sql_dir(tmp_path, monkeypatch)
+
+    def _fail(path: Path) -> str:
+        raise AssertionError("dry-run 不应触发导入")
+
+    monkeypatch.setattr(applier, "run_mysql_file", _fail)
+
+    report = applier.apply_job_sql("mount_0001", dry_run=True)
+
+    assert [p.name for p, _ in report.files] == ["0001_mount_add.sql", "0001_mount_loot.sql"]
+    assert report.applied == [] and report.failed == []
+    payload = report.to_dict()
+    assert payload["action"] == "import" and payload["dry_run"] is True
+    assert payload["files"][0] == {"path": str(report.files[0][0]), "statements": []}
+
+
+def test_apply_job_sql_import_runs_each_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _job_sql_dir(tmp_path, monkeypatch)
+    ran: list[str] = []
+    monkeypatch.setattr(applier, "run_mysql_file", lambda path: ran.append(path.name) or "")
+
+    report = applier.apply_job_sql("mount_0001", dry_run=False)
+
+    assert ran == ["0001_mount_add.sql", "0001_mount_loot.sql"]
+    assert [p.name for p in report.applied] == ran and report.failed == []
+
+
+def test_apply_job_sql_import_collects_failure_and_continues(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _job_sql_dir(tmp_path, monkeypatch)
+
+    def _run(path: Path) -> str:
+        if path.name.endswith("_add.sql"):
+            raise applier.DbApplyError("ERROR 1064")
+        return ""
+
+    monkeypatch.setattr(applier, "run_mysql_file", _run)
+
+    report = applier.apply_job_sql("mount_0001", dry_run=False)
+
+    assert [p.name for p in report.applied] == ["0001_mount_loot.sql"]
+    assert [(p.name, err) for p, err in report.failed] == [("0001_mount_add.sql", "ERROR 1064")]
+
+
+def test_apply_job_sql_revert_dry_run_lists_deletes_in_reverse_order(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _job_sql_dir(tmp_path, monkeypatch)
+
+    def _fail(*_a: object) -> str:
+        raise AssertionError("dry-run 不应执行任何 SQL")
+
+    monkeypatch.setattr(applier, "run_mysql", _fail)
+
+    report = applier.apply_job_sql("mount_0001", revert=True, dry_run=True)
+
+    assert [p.name for p, _ in report.files] == ["0001_mount_loot.sql", "0001_mount_add.sql"]
+    loot_deletes, add_deletes = (stmts for _, stmts in report.files)
+    assert loot_deletes == [
+        "DELETE FROM `creature_loot_template` WHERE `Item` = 91001;",
+        "DELETE FROM `gameobject_loot_template` WHERE `Item` = 91001;",
+        "DELETE FROM `item_loot_template` WHERE `Item` = 91001;",
+    ]
+    assert add_deletes == [
+        "DELETE FROM `creature_template` WHERE `entry` = 914001;",
+        "DELETE FROM `item_template` WHERE `entry` = 91001;",
+    ]
+    assert report.to_dict()["action"] == "revert"
+
+
+def test_apply_job_sql_revert_runs_only_deletes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _job_sql_dir(tmp_path, monkeypatch)
+    scripts: list[str] = []
+    monkeypatch.setattr(applier, "run_mysql", lambda sql: scripts.append(sql) or "")
+
+    def _fail(path: Path) -> str:
+        raise AssertionError("回滚不应整文件导入")
+
+    monkeypatch.setattr(applier, "run_mysql_file", _fail)
+
+    report = applier.apply_job_sql("mount_0001", revert=True, dry_run=False)
+
+    assert len(scripts) == 2
+    assert "creature_loot_template" in scripts[0] and "INSERT" not in scripts[0]
+    assert "`entry` = 914001" in scripts[1] and "INSERT" not in scripts[1]
+    assert [p.name for p in report.applied] == ["0001_mount_loot.sql", "0001_mount_add.sql"]
+
+
+def test_apply_job_sql_revert_refused_when_add_reuses_official_item(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """add 文件 INSERT 了官方物品（entry < 60000）：回滚整体拒绝，提示从备份恢复。"""
+    _job_sql_dir(
+        tmp_path,
+        monkeypatch,
+        add=_ADD_SQL.replace("91001", "44151"),
+    )
+    ran: list[str] = []
+    monkeypatch.setattr(applier, "run_mysql", lambda sql: ran.append(sql) or "")
+
+    with pytest.raises(applier.DbApplyError, match="44151.*备份"):
+        applier.apply_job_sql("mount_0001", revert=True, dry_run=False)
+
+    assert ran == []
+    with pytest.raises(applier.DbApplyError):
+        applier.apply_job_sql("mount_0001", revert=True, dry_run=True)

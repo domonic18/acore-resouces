@@ -140,6 +140,8 @@ class ItemTemplate(SQLRecord):
     RequiredSkill: int | None = Field(default=762)
     RequiredSkillRank: int | None = Field(default=150)
     bonding: int | None = Field(default=1)
+    # 0x08000000 = ITEM_FLAG_IS_BOUND_TO_ACCOUNT（传家宝：已绑定物品可同账号邮寄）；None 不写出
+    Flags: int | None = Field(default=None)
     Material: int | None = Field(default=4)
     sheath: int | None = Field(default=0)
     stackable: int | None = Field(default=1)

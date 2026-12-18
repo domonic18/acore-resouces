@@ -18,11 +18,8 @@ docs/
 ├── requirement/                    # 需求文档：对系统的需求（做什么）
 │   └── 资源管理系统需求v1.0.md
 ├── game-design/                    # 策划文档：游戏玩法/投放/运营方案
-│   ├── WLK自定义坐骑获取策划方案.md
-│   ├── WLK自定义坐骑扩展获取渠道方案.md
-│   ├── WLK坐骑掉落.md              # 玩家公告：WLK 六渠道掉落全表
+│   ├── WLK坐骑掉落.md              # WLK 坐骑掉落唯一真相源（掉落全表 + 设计口径 + 落地清单 + 待决；含 TBC 存量附录）
 │   ├── WLK坐骑测试计划.md          # 论坛测试计划（patch-zhCN-6）
-│   ├── 坐骑掉落.md                 # 玩家公告：TBC 坐骑掉落全表
 │   └── 坐骑功能玩法策略方案.md
 ├── arch/                           # 架构文档：描述“怎么做”
 │   ├── 01整体架构设计.md
@@ -47,13 +44,15 @@ docs/
 | **怎么加一只新坐骑** | **[`workflows/01坐骑生产流程总纲.md`](./workflows/01坐骑生产流程总纲.md)** |
 | 特殊功能坐骑怎么做（多人骑乘/水面/水下/采集/变色/拍卖行/商人修理） | [`workflows/02坐骑特性附录.md`](./workflows/02坐骑特性附录.md) |
 | 系统需要实现哪些功能 | [`requirement/资源管理系统需求v1.0.md`](./requirement/资源管理系统需求v1.0.md) |
-| 哪些坐骑适合放进 WLK 副本尾王掉落、日常盲盒怎么配 | [`game-design/WLK自定义坐骑获取策划方案.md`](./game-design/WLK自定义坐骑获取策划方案.md) |
+| WLK 坐骑掉落安排、掉率口径与待决事项 | [`game-design/WLK坐骑掉落.md`](./game-design/WLK坐骑掉落.md) |
 | 坐骑玩法还能怎么扩展 | [`game-design/坐骑功能玩法策略方案.md`](./game-design/坐骑功能玩法策略方案.md) |
 | 系统的技术选型、模块划分、部署架构 | [`arch/01整体架构设计.md`](./arch/01整体架构设计.md) |
 | 数据模型、字段映射、数据库表结构 | [`arch/02数据存储设计.md`](./arch/02数据存储设计.md) |
 | Agent 如何读取和操作资源、CLI/REST 接口设计 | [`arch/03Agent交互架构.md`](./arch/03Agent交互架构.md) |
 | `.m2`/`.blp` 渲染与 3D 预览方案 | [`arch/04模型与贴图渲染架构.md`](./arch/04模型与贴图渲染架构.md) |
+| 使用 Blender + `m2conv` 编辑 `.m2` 模型（挂点/骨骼/顶点） | [`tools/m2conv/README.md`](../tools/m2conv/README.md) |
 | DBC 维护职责划分、补丁生成、两层发布与部署同步 | [`arch/05DBC维护与同步方案.md`](./arch/05DBC维护与同步方案.md) |
+| 坐骑调试构建与发布构建分层：YAML 状态门、产物归属、loot 删除语义（已实施，设计依据） | [`arch/06坐骑调试与发布分层方案.md`](./arch/06坐骑调试与发布分层方案.md) |
 | 坐骑/宠物/NPC 所需的 DBC 文件、字段与 SQL 实现清单 | [`references/06资源DBC与SQL实现参考.md`](./references/06资源DBC与SQL实现参考.md) |
 
 ## 流程文档与代码的对应关系
@@ -78,4 +77,5 @@ docs/
 - `wow-dbc`（原始 DBC 仓库）：`data/wow-dbc`
 - `wow-dbc-tool`：`tools/wow-dbc-tool`
 - `wow-mpq-cli`：`tools/wow-mpq-cli`
+- `m2conv`（M2↔m2i / Blender 模型编辑工具）：[`tools/m2conv/README.md`](../tools/m2conv/README.md)
 - `acore-deploy`：`/Users/deadwalk/Workspace/acore-deploy`

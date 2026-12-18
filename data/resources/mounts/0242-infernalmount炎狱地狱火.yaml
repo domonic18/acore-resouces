@@ -3,6 +3,12 @@ model_folder: infernalmount炎狱地狱火
 debug_status: passed
 added_status: testing
 notes: |-
+  ## ✅ 调试通过（2026-12-17 实机确认，第四轮）：整体塑料质感
+  - 根因（12-17 用户反馈「整体像塑料」）：① 身体两层 pass（金属 batch[0]/岩石 batch[2]）texN=2 带全权重 armorreflect 环境贴图 → WotLK 走 VS_Diffuse_T1_Env 球面高光，均匀光泽盖在贴图上即塑料感；② 表面贴合贴花层（sub3，additive）采样的是金属漫反射贴图 → 泛白冲刷
+  - 修法（仅改 skin，00/01 两份同改，M2/DBC/BLP 不动）：batch[0]/[2] texN 2→1 去环境贴图光泽；batch[4] texCombo 6→0 改采 type13 槽（=TV3 fx_lava）→ 贴花变为稀疏橙红发光纹路
+  ## ✅ 调试通过（2026-12-17 实机确认，第三轮）：粒子火焰配色
+  - 模型 4 个粒子发射器均 particleColorIndex=11（走 CreatureDisplayInfo.ParticleColorID → ParticleColor.dbc 取色），此前 ID=0 只能回落模型自带色轨（字节级浮点 162,255,0，钳制后为纯黄），与炎狱红岩不搭
+  - ParticleColorID 0→330（官方 FireElemental 行：橙 240,113,19 → 橙红 → 红），仅改 DBC、不动模型
   ## ✅ 调试通过（2026-11-26 实机验证）
   ## 官方信息
   - **版本**：军团再临（7.x）
@@ -14,7 +20,7 @@ drop:
   entry: 37613
   instance: 萨伦之渊
   boss: 加弗斯特（英雄，泰兰努斯无刷怪行实际挂点）
-  rate: 0.02
+  rate: 0.01
 official_db:
   name: 炎狱地狱火
   spell_icon_name: inv_infernalmountred
@@ -36,6 +42,7 @@ dbc:
     texture_variation_1: infernalmount_rock_red
     texture_variation_2: infernalmount_metal_red
     texture_variation_3: infernalmount_fx_lava
+    particle_color_id: 330
   spell:
     id: 80238
     visual_id: 9140238

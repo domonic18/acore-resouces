@@ -1,13 +1,15 @@
 id: 313
 model_folder: PandarenSerpent云端翔龙
-debug_status: failed
+debug_status: passed
 added_status: testing
 notes: |-
-  ## ⛔ 调试不通过（2026-11-26 用户定案）：白色挂件（翔龙系通病，整类暂停调试）
-  ## 根因（与 0309 同族病例，见 0309 notes）
-  - M2 硬编码 type 0 贴图槽 bigglow.blp / Flare.blp 是白色 glow 卡片，3.3.5 无动画驱动渲染为不透明白件
-  - 磁盘上每只颜色有专属 `_glow` 贴图但未挂入 CDI 替换槽，黑色底上白件最刺眼
-  - 用户定案：此类翔龙坐骑太多，整类暂不调试
+  ## ✅ 调试通过（2026-12-13 鞍具白模修复实机验证）
+  - 已随批次 `20261213_064916` 发布（`patch-zhCN-6.mpq`，MD5 `970365208b4e835082036ff9d8d4206a`），客户端副本已替换；
+    2026-12-13 实机复验通过，白色挂件已修复，`debug_status` 标为 `passed`。
+  - 根因修订（推翻 2026-11-26 旧结论，详见 0309 notes）：`PandarenSerpentMount.m2` 的鞍具/灯笼网格
+    绑定 `TEX[2]`（type 13 = TV3），而 YAML 把鞍具贴图误填进 TV2、TV3 留空 → 整套鞍具白模（即「白色挂件」）。
+  - 修复：鞍具贴图移至 TV3（`PandarenSerpentMountSaddle_Green`）；
+    TV2 改挂 `pandarenserpentspec_jade`（type 12 槽未被任何 batch 引用，占位）。
   ## 官方信息
   - **版本**：熊猫人之谜（5.x）
   - **获取**：商人出售（需 云端翔龙骑士团 崇拜 声望）
@@ -33,7 +35,8 @@ dbc:
     scale: 1.0
     opacity: 255
     texture_variation_1: pandarenserpent_green
-    texture_variation_2: PandarenSerpentMountSaddle_Green
+    texture_variation_2: pandarenserpentspec_jade
+    texture_variation_3: PandarenSerpentMountSaddle_Green
   spell:
     id: 80309
     visual_id: 9140309

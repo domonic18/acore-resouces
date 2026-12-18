@@ -1,8 +1,9 @@
 id: 363
 model_folder: Seahorse瓦丝琪尔海马
-debug_status: pending
+debug_status: passed
 added_status: testing
 notes: |-
+  ## ✅ 调试通过（2026-12-13 实机验证）
   ## 官方信息
   - **版本**：大地的裂变（4.0，瓦丝琪尔任务坐骑）
   - **获取**：待查

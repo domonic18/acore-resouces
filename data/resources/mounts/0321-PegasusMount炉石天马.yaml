@@ -1,9 +1,16 @@
 id: 321
 model_folder: PegasusMount炉石天马
-debug_status: failed
+debug_status: passed
 added_status: testing
 notes: |-
+  ## ✅ 调试通过（2026-12-15 用户实机确认）
+  - 2026-12-14 的「TV2/TV3 对调 + 两张 MoP 缺图补齐」修复经用户在测试机实机验证外观正常，`debug_status` 由 `failed` 改 `passed`。
+  ## 🔧 观感不佳根因修复（2026-12-14，待实机复测）
+  - 根因一（双翼渲染成淡蓝色块）：YAML TV2/TV3 贴反。M2 批次实测（texture_lookup 已解析）：双翼 `sub[3]` 绑定 TEX[6]（type 13 = TV3），而原 YAML 把纯色底图 `PegasusMount01_glow` 填进 TV3、把 `PegasusMount01_Wings` 填进了无任何批次引用的 TV2（TEX[2]）；UV 叠加实证 `sub[3]` 与 `PegasusMount01_Wings` 严丝合缝。已对调为 TV3 = `PegasusMount01_Wings`、TV2 = `PegasusMount01_glow`。
+  - 根因二（鬃毛层与 16 个粒子发绿）：模型内嵌两张 MoP 贴图在 3.3.5 客户端全部 MPQ 中均缺失，缺图被客户端 fallback 染绿——鬃毛 `sub[2]` 第二层 TEX[4] = `WORLD\EXPANSION04\DOODADS\VALLEYOFFOURWINDS\SOUTHERNTEMPLE\CAUSTIC_MEDFREQ.BLP`，粒子 TEX[3] = `ITEM\OBJECTCOMPONENTS\SHOULDER\CLOTH_CHALLENGEMAGE_D_01FX.BLP`。修复：备份 `PegasusMount.m2.orig`；从已调试通过的坐骑目录复制同名 BLP 至本目录（`caustic_medfreq.blp` ← Horse2 纯心骏马，`cloth_challengemage_d_01fx.blp` ← PaladinMount 大领主的英勇战马），并在 TEX[3]/TEX[4] 原字符串槽内就地改写路径为 `CREATURE\PEGASUSMOUNT\CLOTH_CHALLENGEMAGE_D_01FX.BLP` / `CREATURE\PEGASUSMOUNT\CAUSTIC_MEDFREQ.BLP`，文件大小（1,084,528 B）与其它偏移均不变。
+  - 其余贴图槽（本体 TV1 `PegasusMount01`、鞍具 TEX[5] `PegasusMount01_Saddle`、粒子 TEX[7] `ITEM\OBJECTCOMPONENTS\HEAD\HELM_PLATERAIDWARRIOR_H_01PARTICLE.BLP`）均为客户端原生自带路径，无需改动。保留 `debug_status: failed`，待实机确认外观正常后再标 `passed`。
   ## ⛔ 调试不通过（2026-11-26 用户定案）：观感不佳（样子不好看）
+  - 2026-12-14 已定位为上述「TV3 贴反 + 两张 MoP 缺图」两类根因，非模型本身问题。
   ## 官方信息
   - **版本**：熊猫人之谜（5.4，炉石传说活动赠品）
   - **获取**：待查
@@ -29,8 +36,8 @@ dbc:
     scale: 1.0
     opacity: 255
     texture_variation_1: PegasusMount01
-    texture_variation_2: PegasusMount01_Wings
-    texture_variation_3: PegasusMount01_glow
+    texture_variation_2: PegasusMount01_glow
+    texture_variation_3: PegasusMount01_Wings
   spell:
     id: 80317
     visual_id: 9140317

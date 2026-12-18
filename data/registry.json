@@ -1,7 +1,7 @@
 {
   "version": "1.0",
   "counts": {
-    "mounts": 431,
+    "mounts": 429,
     "pets": 107,
     "npcs": 226
   },
@@ -179,8 +179,8 @@
       "name": "雄壮商队雷龙",
       "model_folder": "brontosauruspack蛇颈龙坐骑",
       "file": "data/resources/mounts/0024-brontosaurusmount雄壮商队雷龙.yaml",
-      "debug_status": "failed",
-      "added_status": "not_added"
+      "debug_status": "passed",
+      "added_status": "testing"
     },
     {
       "id": 25,
@@ -595,7 +595,7 @@
       "name": "钢铁碎天兽",
       "model_folder": "chimera2钢铁碎天兽",
       "file": "data/resources/mounts/0090-chimera2钢铁碎天兽.yaml",
-      "debug_status": "pending",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -751,19 +751,11 @@
       "added_status": "testing"
     },
     {
-      "id": 110,
-      "name": "燃烬巨龙",
-      "model_folder": "deathwingdungeon死亡飞龙坐骑",
-      "file": "data/resources/mounts/0110-deathwingdungeon死亡飞龙坐骑.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
-    },
-    {
       "id": 111,
       "name": "黑曜石灭世者",
       "model_folder": "deathwing死亡志龙坐骑",
       "file": "data/resources/mounts/0111-deathwing死亡志龙坐骑.yaml",
-      "debug_status": "pending",
+      "debug_status": "failed",
       "added_status": "not_added"
     },
     {
@@ -1075,16 +1067,16 @@
       "name": "大理石暴风之爪",
       "model_folder": "encrypted21大理石暴风之爪",
       "file": "data/resources/mounts/0152-encrypted21大理石暴风之爪.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
+      "debug_status": "passed",
+      "added_status": "testing"
     },
     {
       "id": 153,
       "name": "大理石雷霆之翼",
       "model_folder": "encrypted22大理石雷霆之翼",
       "file": "data/resources/mounts/0153-encrypted22大理石雷霆之翼.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
+      "debug_status": "passed",
+      "added_status": "testing"
     },
     {
       "id": 154,
@@ -1291,7 +1283,7 @@
       "name": "艾特洛之魂",
       "model_folder": "GhostlyMoose大角鹿坐骑",
       "file": "data/resources/mounts/0181-GhostlyMoose大角鹿坐骑.yaml",
-      "debug_status": "pending",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -1379,8 +1371,8 @@
       "name": "嗜血恐翼蝠",
       "model_folder": "giantvampirebatmount嗜血恐翼蝠",
       "file": "data/resources/mounts/0193-giantvampirebatmount嗜血恐翼蝠.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
+      "debug_status": "passed",
+      "added_status": "testing"
     },
     {
       "id": 194,
@@ -1444,7 +1436,7 @@
       "model_folder": "goblinhotairballoonvehicle热气球坐骑",
       "file": "data/resources/mounts/0201-goblinhotairballoonvehicle热气球坐骑.yaml",
       "debug_status": "failed",
-      "added_status": "testing"
+      "added_status": "not_added"
     },
     {
       "id": 202,
@@ -1515,7 +1507,7 @@
       "name": "魔羽角鹰兽",
       "model_folder": "Hippogryph_Arcane魔羽角鹰兽",
       "file": "data/resources/mounts/0211-Hippogryph_Arcane魔羽角鹰兽.yaml",
-      "debug_status": "pending",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -1563,7 +1555,7 @@
       "name": "督军的死亡之轮",
       "model_folder": "hordechopper督军的死亡之轮",
       "file": "data/resources/mounts/0217-hordechopper督军的死亡之轮.yaml",
-      "debug_status": "pending",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -1603,16 +1595,16 @@
       "name": "迅捷厄蹄马",
       "model_folder": "horse2ardenwealdmount迅捷厄蹄马",
       "file": "data/resources/mounts/0223-horse2ardenwealdmount迅捷厄蹄马.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
+      "debug_status": "passed",
+      "added_status": "testing"
     },
     {
       "id": 224,
       "name": "日舞者",
-      "model_folder": "horse2ardenwealdmount迅捷厄蹄马",
+      "model_folder": "horse2bastionmount白马缰绳",
       "file": "data/resources/mounts/0224-horse2ardenwealdmount迅捷厄蹄马.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
+      "debug_status": "passed",
+      "added_status": "testing"
     },
     {
       "id": 225,
@@ -1675,7 +1667,7 @@
       "name": "锈栓抵抗者",
       "model_folder": "hunterkillership锈栓抵抗者",
       "file": "data/resources/mounts/0233-hunterkillership锈栓抵抗者.yaml",
-      "debug_status": "pending",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -1683,7 +1675,7 @@
       "name": "R-21/X型空中单位",
       "model_folder": "hunterkillership锈栓抵抗者",
       "file": "data/resources/mounts/0234-hunterkillership锈栓抵抗者.yaml",
-      "debug_status": "pending",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -1747,7 +1739,7 @@
       "name": "霜裂地狱火",
       "model_folder": "infernalmount炎狱地狱火",
       "file": "data/resources/mounts/0243-infernalmount炎狱地狱火.yaml",
-      "debug_status": "failed",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -1779,8 +1771,8 @@
       "name": "加氏灭世机甲",
       "model_folder": "kezancrowdpummeler_gallywix加氏灭世机甲",
       "file": "data/resources/mounts/0247-kezancrowdpummeler_gallywix加氏灭世机甲.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
+      "debug_status": "passed",
+      "added_status": "testing"
     },
     {
       "id": 248,
@@ -1803,7 +1795,7 @@
       "name": "烬鬃战马",
       "model_folder": "lavahorse烬鬃战马",
       "file": "data/resources/mounts/0250-lavahorse烬鬃战马.yaml",
-      "debug_status": "pending",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -1931,7 +1923,7 @@
       "name": "机轮车W型",
       "model_folder": "mechacycle锈废漂移者",
       "file": "data/resources/mounts/0269-mechacycle锈废漂移者.yaml",
-      "debug_status": "pending",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -1971,7 +1963,7 @@
       "name": "X-995型机械猫",
       "model_folder": "mechanicaltigerX-995型机械猫",
       "file": "data/resources/mounts/0275-mechanicaltigerX-995型机械猫.yaml",
-      "debug_status": "pending",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -2019,8 +2011,8 @@
       "name": "丝柔烁光蛾",
       "model_folder": "mothardenwealdmount丝柔烁光蛾",
       "file": "data/resources/mounts/0281-mothardenwealdmount丝柔烁光蛾.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
+      "debug_status": "passed",
+      "added_status": "testing"
     },
     {
       "id": 282,
@@ -2091,7 +2083,7 @@
       "name": "梦魇巨鸦",
       "model_folder": "nightmareroc夜鸦坐骑",
       "file": "data/resources/mounts/0290-nightmareroc夜鸦坐骑.yaml",
-      "debug_status": "pending",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -2235,7 +2227,7 @@
       "name": "神圣玛瑙云端翔龙",
       "model_folder": "PandarenSerpentGod神圣云端翔龙",
       "file": "data/resources/mounts/0309-PandarenSerpentGod神圣云端翔龙.yaml",
-      "debug_status": "failed",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -2251,7 +2243,7 @@
       "name": "玛瑙云端翔龙",
       "model_folder": "PandarenSerpent云端翔龙",
       "file": "data/resources/mounts/0311-PandarenSerpent云端翔龙.yaml",
-      "debug_status": "pending",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -2259,7 +2251,7 @@
       "name": "碧蓝云端翔龙",
       "model_folder": "PandarenSerpent云端翔龙",
       "file": "data/resources/mounts/0312-PandarenSerpent云端翔龙.yaml",
-      "debug_status": "failed",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -2267,7 +2259,7 @@
       "name": "翠绿云端翔龙",
       "model_folder": "PandarenSerpent云端翔龙",
       "file": "data/resources/mounts/0313-PandarenSerpent云端翔龙.yaml",
-      "debug_status": "failed",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -2275,7 +2267,7 @@
       "name": "皎白云端翔龙",
       "model_folder": "PandarenSerpent云端翔龙",
       "file": "data/resources/mounts/0314-PandarenSerpent云端翔龙.yaml",
-      "debug_status": "failed",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -2283,7 +2275,7 @@
       "name": "金色云端翔龙",
       "model_folder": "PandarenSerpent云端翔龙",
       "file": "data/resources/mounts/0315-PandarenSerpent云端翔龙.yaml",
-      "debug_status": "failed",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -2291,7 +2283,7 @@
       "name": "莱加尼战争翔龙",
       "model_folder": "PandarenSerpent云端翔龙",
       "file": "data/resources/mounts/0316-PandarenSerpent云端翔龙.yaml",
-      "debug_status": "failed",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -2331,7 +2323,7 @@
       "name": "炉石天马",
       "model_folder": "PegasusMount炉石天马",
       "file": "data/resources/mounts/0321-PegasusMount炉石天马.yaml",
-      "debug_status": "failed",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -2363,7 +2355,7 @@
       "name": "红色始祖幼龙",
       "model_folder": "protodrakegladiatormount始祖幼龙",
       "file": "data/resources/mounts/0325-protodrakegladiatormount始祖幼龙.yaml",
-      "debug_status": "pending",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -2371,7 +2363,7 @@
       "name": "蓝色始祖幼龙",
       "model_folder": "protodrakegladiatormount始祖幼龙",
       "file": "data/resources/mounts/0326-protodrakegladiatormount始祖幼龙.yaml",
-      "debug_status": "pending",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -2379,7 +2371,7 @@
       "name": "绿色始祖幼龙",
       "model_folder": "protodrakegladiatormount始祖幼龙",
       "file": "data/resources/mounts/0327-protodrakegladiatormount始祖幼龙.yaml",
-      "debug_status": "pending",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -2387,7 +2379,7 @@
       "name": "迷时始祖幼龙",
       "model_folder": "protodrakegladiatormount始祖幼龙",
       "file": "data/resources/mounts/0328-protodrakegladiatormount始祖幼龙.yaml",
-      "debug_status": "pending",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -2395,7 +2387,7 @@
       "name": "铁箍始祖幼龙",
       "model_folder": "protodrakegladiatormount始祖幼龙",
       "file": "data/resources/mounts/0329-protodrakegladiatormount始祖幼龙.yaml",
-      "debug_status": "pending",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -2403,7 +2395,7 @@
       "name": "铁锈始祖幼龙",
       "model_folder": "protodrakegladiatormount始祖幼龙",
       "file": "data/resources/mounts/0330-protodrakegladiatormount始祖幼龙.yaml",
-      "debug_status": "pending",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -2411,7 +2403,7 @@
       "name": "紫色始祖幼龙",
       "model_folder": "protodrakegladiatormount始祖幼龙",
       "file": "data/resources/mounts/0331-protodrakegladiatormount始祖幼龙.yaml",
-      "debug_status": "pending",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -2419,7 +2411,7 @@
       "name": "钴蓝翼手龙",
       "model_folder": "pterrordax2mount钴蓝翼手龙",
       "file": "data/resources/mounts/0332-pterrordax2mount钴蓝翼手龙.yaml",
-      "debug_status": "pending",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -2531,7 +2523,7 @@
       "name": "恐惧渡鸦",
       "model_folder": "RavenLord恐惧渡鸦",
       "file": "data/resources/mounts/0346-RavenLord恐惧渡鸦.yaml",
-      "debug_status": "pending",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -2659,7 +2651,7 @@
       "name": "瓦丝琪尔海马",
       "model_folder": "Seahorse瓦丝琪尔海马",
       "file": "data/resources/mounts/0363-Seahorse瓦丝琪尔海马.yaml",
-      "debug_status": "pending",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -2667,8 +2659,8 @@
       "name": "法比乌斯",
       "model_folder": "Seahorse瓦丝琪尔海马",
       "file": "data/resources/mounts/0364-Seahorse瓦丝琪尔海马.yaml",
-      "debug_status": "pending",
-      "added_status": "testing"
+      "debug_status": "failed",
+      "added_status": "not_added"
     },
     {
       "id": 365,
@@ -2683,7 +2675,7 @@
       "name": "微光逐星者",
       "model_folder": "ShadowStalkerPantherMount微光逐星者",
       "file": "data/resources/mounts/0366-ShadowStalkerPantherMount微光逐星者.yaml",
-      "debug_status": "pending",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -2787,7 +2779,7 @@
       "name": "飞天魔像",
       "model_folder": "Shredder飞天魔像",
       "file": "data/resources/mounts/0379-Shredder飞天魔像.yaml",
-      "debug_status": "pending",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -2803,7 +2795,7 @@
       "name": "幽灵虎",
       "model_folder": "SIBERIANTIGERGOD狮子2",
       "file": "data/resources/mounts/0381-SIBERIANTIGERGOD狮子2.yaml",
-      "debug_status": "failed",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -2932,7 +2924,7 @@
       "model_folder": "steamtank公羊战车",
       "file": "data/resources/mounts/0397-steamtank公羊战车.yaml",
       "debug_status": "failed",
-      "added_status": "testing"
+      "added_status": "not_added"
     },
     {
       "id": 398,
@@ -2971,8 +2963,8 @@
       "name": "萨伊尔，海妖之目",
       "model_folder": "stormcrowmountbase风暴乌蕥2",
       "file": "data/resources/mounts/0402-stormcrowmountbase风暴乌蕥2.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
+      "debug_status": "passed",
+      "added_status": "testing"
     },
     {
       "id": 403,
@@ -3011,8 +3003,8 @@
       "name": "奥术师的魔刃豹",
       "model_folder": "suramarmount奥术师的魔刃豹",
       "file": "data/resources/mounts/0407-suramarmount奥术师的魔刃豹.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
+      "debug_status": "passed",
+      "added_status": "testing"
     },
     {
       "id": 408,
@@ -3123,7 +3115,7 @@
       "name": "冰蓝原始恐角龙",
       "model_folder": "Triceratops冰蓝原始恐角龙",
       "file": "data/resources/mounts/0421-Triceratops冰蓝原始恐角龙.yaml",
-      "debug_status": "pending",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -3131,7 +3123,7 @@
       "name": "翡翠原始恐角龙",
       "model_folder": "Triceratops冰蓝原始恐角龙",
       "file": "data/resources/mounts/0422-Triceratops冰蓝原始恐角龙.yaml",
-      "debug_status": "pending",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -3139,7 +3131,7 @@
       "name": "深红原始恐角龙",
       "model_folder": "Triceratops冰蓝原始恐角龙",
       "file": "data/resources/mounts/0423-Triceratops冰蓝原始恐角龙.yaml",
-      "debug_status": "pending",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -3188,7 +3180,7 @@
       "model_folder": "viciousalliancespider邪恶战蛛",
       "file": "data/resources/mounts/0429-viciousalliancespider邪恶战蛛.yaml",
       "debug_status": "failed",
-      "added_status": "testing"
+      "added_status": "not_added"
     },
     {
       "id": 430,
@@ -3371,7 +3363,7 @@
       "name": "冰川狂潮",
       "model_folder": "waterelemental2水元素坐骑",
       "file": "data/resources/mounts/0454-waterelemental2水元素坐骑.yaml",
-      "debug_status": "pending",
+      "debug_status": "failed",
       "added_status": "not_added"
     },
     {
@@ -3379,7 +3371,7 @@
       "name": "猩红水黾",
       "model_folder": "WaterStrider水黾",
       "file": "data/resources/mounts/0455-WaterStrider水黾.yaml",
-      "debug_status": "pending",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -3387,7 +3379,7 @@
       "name": "天蓝水黾",
       "model_folder": "WaterStrider水黾",
       "file": "data/resources/mounts/0456-WaterStrider水黾.yaml",
-      "debug_status": "pending",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -3403,8 +3395,8 @@
       "name": "柳魔幼兽",
       "model_folder": "wickerbeastpet恶魔犬2",
       "file": "data/resources/mounts/0458-wickerbeastpet恶魔犬2.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
+      "debug_status": "passed",
+      "added_status": "testing"
     },
     {
       "id": 459,
@@ -3419,8 +3411,8 @@
       "name": "装甲霜狼",
       "model_folder": "WolfDraenor霜狼",
       "file": "data/resources/mounts/0460-WolfDraenor霜狼.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
+      "debug_status": "passed",
+      "added_status": "testing"
     },
     {
       "id": 462,
@@ -3439,20 +3431,12 @@
       "added_status": "testing"
     },
     {
-      "id": 466,
-      "name": "幼年商队雷龙",
-      "model_folder": "brontosaurus蛇颈龙坐骑1",
-      "file": "data/resources/mounts/0466-brontosaurus蛇颈龙坐骑1.yaml",
-      "debug_status": "failed",
-      "added_status": "not_added"
-    },
-    {
       "id": 467,
-      "name": "MurlocMount鱼人坐骑",
+      "name": "奔波尔鲲",
       "model_folder": "MurlocMount鱼人坐骑",
       "file": "data/resources/mounts/0467-MurlocMount鱼人坐骑.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
+      "debug_status": "passed",
+      "added_status": "testing"
     }
   ],
   "pets": [

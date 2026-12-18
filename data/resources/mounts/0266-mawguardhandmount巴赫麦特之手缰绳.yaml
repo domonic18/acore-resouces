@@ -3,7 +3,25 @@ model_folder: mawguardhandmount巴赫麦特之手缰绳
 debug_status: passed
 added_status: testing
 notes: |-
-  ## ✅ 调试通过（2026-11-26 实机验证）
+  ## ✅ 调试通过（2026-11-26 初验；2026-12-13 粒子越界修复后实机复验通过）
+  ## 🔧 加固（2026-12-12/13 定案并实机通过）：召唤/登录崩溃 = 粒子发射器纹理索引越界（第5轮，最终根因）
+  - 根因（四份转储+全函数反汇编+全语料实证）：M2 粒子记录（0x128 表，0x1DC/条，唯一 1 条）
+    +0x16 处纹理索引 = 1056，而 nTextures=4。客户端 bind（0x832EA0）粒子循环按
+    `表[ctx+0x174][word[记录+0x16]]` 取纹理对象 → tbl[1056] 越界读堆垃圾
+    （0x9F1600/.rdata、0x3、"lbat"）→ RefAdd `add [垃圾+4],1`（0x47BF7C）写崩。
+    垃圾偶尔落在可写堆 → RefAdd 静默成功 → 「同字节既成功也崩」的会话依赖假象。
+    22:15 销毁崩溃同根：成功绑定时垃圾指针已存 [obj+0x128]，销毁 Release 走
+    `mov edx,[eax]; call edx`（0x47BF3E）读垃圾虚表崩。
+  - 证据链：①容器内粒子记录完好（字节=磁盘），esi 在故障点是 SwapMember 的 this
+    （push esi;mov esi,ecx），= [ebp-8]-0x244 = 渲染对象基址，非记录——此前
+    「idx 恒 0」「粒子记录堆错位」皆误读；②全语料 1025 个 M2 带粒子的索引全部
+    < nTextures，唯一越界文件就是本模型；③09:42 登录崩（永久光环复现路径）同栈同值。
+  - 修复：粒子记录 u16@0xA6E36 1056→0（TEX[0]=creature\mawguardhandmount\
+    smoke_generic_paintymask01_blend.blp，模型专属烟雾贴图；TEX[1]=借用全局
+    8fx_explosionsmoke 是备选）。M2 .orig 已备份，文件大小不变。
+  - 保留修复：skin batch +22 全 0（官方全语料唯一惯例值）。lookup 含 65535 非雷。
+  - 进客户端：全量重建（220 只）并替换发布为 `patch-zhCN-6.mpq`（批次 20261213_022119，MD5 a5a2ec64，旧 20261212_124957 归档至 dist-superseded）。
+    2026-12-13 实机复验不再崩溃，`debug_status` 已置回 `passed`。
   ## 官方信息
   - **版本**：暗影国度（9.1）
   - **获取**：掉落（托加斯特的折磨者，噬渊）
