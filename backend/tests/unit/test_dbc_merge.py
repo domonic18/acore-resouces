@@ -6,12 +6,18 @@ import struct
 from pathlib import Path
 
 import pytest
+import yaml
 
+from app.core.config import settings
+from app.services import dbc_merge
 from app.services.client_state import dbc_ids
 from app.services.dbc_merge import (
     DbcMergeError,
+    auto_retired_scope,
+    load_retired_ids,
     merge_table,
     resolve_merge_copies,
+    retired_ids,
     verify_mpq_preserves_client_rows,
     verify_row_preservation,
 )
@@ -360,3 +366,155 @@ class TestResolveMergeCopies:
             ("patch-zhCN-9.mpq", "DBFilesClient\\Item.dbc"),
             ("patch-zhCN-9.mpq", "DBFilesClient\\Item_old.dbc"),
         ]
+
+
+@pytest.fixture(autouse=True)
+def _retired_list(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    """每个用例的退役行名单指向空文件路径（= 空名单）；需要的用例自己写入。"""
+    path = tmp_path / "dbc-retired.yaml"
+    monkeypatch.setattr(settings, "dbc_retired_file", path)
+    return path
+
+
+def _retire(path: Path, table: str, ids: list[int]) -> None:
+    path.write_text(yaml.safe_dump({table: ids}), encoding="utf-8")
+
+
+class TestRetiredRows:
+    """退役行名单：已发布后退场的行不并回、守卫豁免、源表残留报错。"""
+
+    def test_missing_list_file_means_no_retired(self, tmp_path: Path) -> None:
+        assert load_retired_ids() == {}
+        assert retired_ids("Item.dbc") == frozenset()
+
+    def test_table_name_lookup_is_case_insensitive(self, tmp_path: Path) -> None:
+        _retire(tmp_path / "dbc-retired.yaml", "Item.dbc", [90007])
+        assert retired_ids("item.dbc") == {90007}
+
+    def test_non_mapping_list_raises(self, tmp_path: Path) -> None:
+        (tmp_path / "dbc-retired.yaml").write_text("- not-a-mapping\n", encoding="utf-8")
+        with pytest.raises(DbcMergeError, match="退役行名单"):
+            load_retired_ids()
+
+    def test_non_integer_ids_raise(self, tmp_path: Path) -> None:
+        (tmp_path / "dbc-retired.yaml").write_text("Item.dbc: [90007, abc]\n", encoding="utf-8")
+        with pytest.raises(DbcMergeError, match="整数列表"):
+            load_retired_ids()
+
+    def test_auto_retired_unions_with_file_and_is_case_insensitive(self, tmp_path: Path) -> None:
+        _retire(tmp_path / "dbc-retired.yaml", "Item.dbc", [90007])
+        dbc_merge.set_auto_retired_ids({"item.dbc": [91000], "Spell.dbc": [80500]})
+        assert retired_ids("Item.dbc") == {90007, 91000}
+        assert retired_ids("spell.dbc") == {80500}
+        dbc_merge.clear_auto_retired_ids()
+        assert retired_ids("Item.dbc") == {90007}
+
+    def test_auto_retired_scope_restores_previous_value_even_on_error(self) -> None:
+        with auto_retired_scope({"Item.dbc": [91000]}):
+            assert retired_ids("Item.dbc") == {91000}
+            with pytest.raises(RuntimeError):
+                with auto_retired_scope({"Item.dbc": [91001]}):
+                    assert retired_ids("Item.dbc") == {91001}
+                    raise RuntimeError("boom")
+            assert retired_ids("Item.dbc") == {91000}
+        assert retired_ids("Item.dbc") == frozenset()
+
+    def test_merge_does_not_restore_auto_retired_rows(self, tmp_path: Path) -> None:
+        ours = _write(tmp_path, "Item.dbc", _wdbc([_item_row(1), _item_row(2)]))
+        client = _write(
+            tmp_path,
+            Path("client") / "Item.dbc",
+            _wdbc([_item_row(1), _item_row(2), _item_row(91000)]),
+        )
+        out = tmp_path / "out" / "Item.dbc"
+        with auto_retired_scope({"Item.dbc": [91000]}):
+            result = merge_table("Item.dbc", ours, out, [client])
+        assert out.read_bytes() == ours.read_bytes()
+        assert result.restored_ids == []
+        assert result.retired_skipped == [91000]
+        assert retired_ids("Item.dbc") == frozenset()
+
+    def test_merge_does_not_restore_retired_rows(self, tmp_path: Path) -> None:
+        # 客户端（已发布基线）有、我们撤回了：既不补回，也不触发重写
+        _retire(tmp_path / "dbc-retired.yaml", "Item.dbc", [90007])
+        ours = _write(tmp_path, "Item.dbc", _wdbc([_item_row(1), _item_row(2)]))
+        client = _write(
+            tmp_path,
+            Path("client") / "Item.dbc",
+            _wdbc([_item_row(1), _item_row(2), _item_row(90007)]),
+        )
+        out = tmp_path / "out" / "Item.dbc"
+        result = merge_table("Item.dbc", ours, out, [client])
+        assert out.read_bytes() == ours.read_bytes()
+        assert result.restored_ids == []
+        assert result.retired_skipped == [90007]
+        assert result.to_dict()["retired_skipped"] == [90007]
+
+    def test_merge_restores_only_non_retired_rows(self, tmp_path: Path) -> None:
+        _retire(tmp_path / "dbc-retired.yaml", "Item.dbc", [90007])
+        ours = _write(tmp_path, "Item.dbc", _wdbc([_item_row(1)]))
+        client = _write(
+            tmp_path,
+            Path("client") / "Item.dbc",
+            _wdbc([_item_row(1), _item_row(90007), _item_row(90008)]),
+        )
+        out = tmp_path / "out" / "Item.dbc"
+        result = merge_table("Item.dbc", ours, out, [client])
+        assert result.restored_ids == [90008]
+        assert result.retired_skipped == [90007]
+        assert dbc_ids(out.read_bytes()) == {1, 90008}
+
+    def test_stale_retired_row_in_source_raises(self, tmp_path: Path) -> None:
+        # 名单是「撤回」的承诺：源表还留着这行就是操作序漏了一步，不能带着出包
+        _retire(tmp_path / "dbc-retired.yaml", "Item.dbc", [90007])
+        ours = _write(tmp_path, "Item.dbc", _wdbc([_item_row(1), _item_row(90007)]))
+        with pytest.raises(DbcMergeError, match="退役行"):
+            merge_table("Item.dbc", ours, tmp_path / "out.dbc", None)
+
+    def test_verify_row_preservation_exempts_retired_only_with_table(self, tmp_path: Path) -> None:
+        _retire(tmp_path / "dbc-retired.yaml", "Item.dbc", [90007])
+        merged = _write(tmp_path, Path("merged") / "Item.dbc", _wdbc([_item_row(1)]))
+        client = _write(
+            tmp_path, Path("client") / "Item.dbc", _wdbc([_item_row(1), _item_row(90007)])
+        )
+        assert verify_row_preservation(merged, client) == [90007]
+        assert verify_row_preservation(merged, client, table="Item.dbc") == []
+
+    def test_verify_mpq_exempts_retired_rows(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        _retire(tmp_path / "dbc-retired.yaml", "Item.dbc", [90007])
+        baseline_table = _write(
+            tmp_path, Path("baseline") / "Item.dbc", _wdbc([_item_row(1), _item_row(90007)])
+        )
+        baseline_copy = TestVerifyMpqPreservesClientRows._copy(
+            "/b/baseline.mpq", "patch-zhCN-6.mpq", "DBFilesClient\\Item.dbc"
+        )
+
+        class _State:
+            available = False
+
+            def resolve_dbc_copies(self, _table: str, *, scope: str = "publisher") -> list:
+                return []
+
+            def baseline_table_copies(self, _table: str) -> list:
+                return [baseline_copy]
+
+            def extract_table(self, _resolved: object, name: str | None = None) -> Path:
+                return baseline_table
+
+        from app.services import dbc_merge
+
+        monkeypatch.setattr(
+            dbc_merge,
+            "mpq_listing",
+            lambda _path: {"dbfilesclient\\item.dbc": "DBFilesClient\\Item.dbc"},
+        )
+        monkeypatch.setattr(dbc_merge, "mpq_read", lambda _path, _inner: _wdbc([_item_row(1)]))
+        mpq = Path("fake-patch.mpq")
+        assert verify_mpq_preserves_client_rows(mpq, _State()) == []  # type: ignore[arg-type]
+        # 名单撤掉后同一包必须被拦下（守卫仍有效，豁免只来自名单）
+        (tmp_path / "dbc-retired.yaml").unlink()
+        problems = verify_mpq_preserves_client_rows(mpq, _State())  # type: ignore[arg-type]
+        assert len(problems) == 1
+        assert "90007" in problems[0]

@@ -11,6 +11,11 @@
 `workspace/mpq/` 下有多个未发布批次而不指定 `--batch` 时直接拒绝，避免把
 调试过程中的历史批次连号发出去。
 
+批次身份（docs/arch/06）：只有 ``patch build --release`` 产出的 production
+批次可发布；调试构建（``mode=staging``）与分层上线前的历史批次（无 mode）
+一律拒绝——显式 ``--batch`` 选中即报错，未指定时只在 production 批次里挑选。
+YAML 状态是唯一的发布门，调试批次绕过 ``--release`` 发出去等于绕过这道门。
+
 发布为移动语义：`.mpq` 大文件移动（不重复占用磁盘），`manifest.json`、
 `readme.txt`、`listfile.txt`、`changelog.md` 等元数据随发布复制到 dist
 （MPQ 查看器依赖 manifest 提供混淆等级与文件清单、changelog 提供变更
@@ -28,6 +33,7 @@ from pathlib import Path
 from typing import Any
 
 from app.core.config import settings
+from app.services.patch_lineup import batch_mode, load_batch_manifest
 
 logger = logging.getLogger(__name__)
 
@@ -311,16 +317,22 @@ def _rollback_publish(batch_name: str, archived: list[str]) -> None:
 MAX_CLIENT_PATCH_NUMBER = 9
 
 
+def _staging_refused(batches: list[str]) -> PatchPublisherError:
+    """调试批次（或无 mode 的历史批次）不可发布——必须走 ``--release`` 重建。"""
+    return PatchPublisherError(
+        "以下批次不是发布构建（mode=staging，或分层上线前无 mode 的历史批次），"
+        "拒绝发布：" + ", ".join(batches) + "。调试补丁只供本地测试客户端；"
+        "正式发布请先 patch build --release 重建发布批次，再 patch publish。"
+    )
+
+
 def _shipped_tables(batch_dir: Path) -> list[str] | None:
     """从构建 manifest 取补丁里的 DBFilesClient 表名清单。
 
     混淆包剥除 (listfile) 后无法从 MPQ 清单枚举表名，行保全校验需要这份
     显式清单；manifest 缺失或不可解析时返回 None（退回按清单自动发现）。
     """
-    try:
-        data = json.loads((batch_dir / "manifest.json").read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return None
+    data = load_batch_manifest(batch_dir)
     tables = sorted(
         {
             entry["path"].split("/", 1)[1]
@@ -330,6 +342,18 @@ def _shipped_tables(batch_dir: Path) -> list[str] | None:
         }
     )
     return tables or None
+
+
+def _manifest_retired_auto(batch_dir: Path) -> dict[str, list[int]] | None:
+    """构建 manifest 登记的自动退役集合（``--release`` 修剪掉的非阵容行）。"""
+    retired = load_batch_manifest(batch_dir).get("retired_auto")
+    if not isinstance(retired, dict):
+        return None
+    return {
+        str(table): [int(item) for item in ids]
+        for table, ids in retired.items()
+        if isinstance(ids, list)
+    }
 
 
 def check_client_preservation(
@@ -354,7 +378,11 @@ def check_client_preservation(
         PatchPublisherError: 校验不通过，或客户端状态不可用且未放行。
     """
     from app.services.client_state import ClientStateError, get_client_state
-    from app.services.dbc_merge import DbcMergeError, verify_mpq_preserves_client_rows
+    from app.services.dbc_merge import (
+        DbcMergeError,
+        auto_retired_scope,
+        verify_mpq_preserves_client_rows,
+    )
 
     state = get_client_state()
     if not state.available and not state.has_baseline():
@@ -373,8 +401,14 @@ def check_client_preservation(
     mpq = next(batch_dir.glob("patch-*.mpq"), None)
     if mpq is None:
         return []
+    # --release 修剪掉的非阵容行仍在客户端现行补丁里：不按 manifest 登记为退役，
+    # 校验会把刚剪掉的行误报成「补丁丢行」；作用域退出即恢复，不污染后续校验。
+    retired_auto = _manifest_retired_auto(batch_dir)
     try:
-        problems = verify_mpq_preserves_client_rows(mpq, state, tables=_shipped_tables(batch_dir))
+        with auto_retired_scope(retired_auto):
+            problems = verify_mpq_preserves_client_rows(
+                mpq, state, tables=_shipped_tables(batch_dir)
+            )
     except ClientStateError as exc:
         raise PatchPublisherError(f"无法读取补丁内容，无法校验行保全：{exc}") from exc
     except DbcMergeError as exc:
@@ -400,6 +434,7 @@ def publish_patches(
             ≥ 该值的现存批次先归档到 dist-superseded，再以该编号发布。
         dry_run: 为 True 时只预览（含将要归档的旧批次），不执行。
         batch_ids: 指定要发布的批次；未发布批次多于一个时必须指定。
+            选中的批次必须是 production 构建，调试批次直接拒绝。
         allow_missing_client_state: 发行方基线不可用时是否跳过行保全校验
             （默认否——校验不通过就不许出包）。
 
@@ -409,7 +444,8 @@ def publish_patches(
 
     Raises:
         ValueError: 编号超出 1..9（3.3.5 客户端加载名单范围）。
-        PatchPublisherError: 待发布批次多于一个，或归档/发布失败。
+        PatchPublisherError: 选中调试批次、只有调试批次、待发布批次多于一个，
+            或归档/发布失败。
     """
     if not 1 <= start_number <= MAX_CLIENT_PATCH_NUMBER:
         raise ValueError(
@@ -427,6 +463,14 @@ def publish_patches(
                 f"workspace/mpq/ 下可用批次：{', '.join(sorted(available)) or '（无）'}"
             )
         batches = [b for b in batches if b.name in wanted]
+        staging = [b.name for b in batches if batch_mode(b) != "production"]
+        if staging:
+            raise _staging_refused(staging)
+    else:
+        production = [b for b in batches if batch_mode(b) == "production"]
+        if batches and not production:
+            raise _staging_refused([b.name for b in batches])
+        batches = production
     pending: list[Path] = []
     skipped: list[str] = []
     for batch_dir in batches:

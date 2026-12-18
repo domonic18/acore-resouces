@@ -193,7 +193,7 @@ def test_generate_sql_writes_to_pet_subdir(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """pet 任务 SQL 写入 pets/{id:04d}_{slug}/ 子目录，文件名带类型。"""
+    """pet 任务 SQL：调试构建落任务目录 sql/，发布构建落 pets/{id:04d}_{slug}/。"""
     sql_link_dir = tmp_path / "sql" / "azerothcore-updates"
     sql_link_dir.mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(mpb, "SQL_LINK_DIR", sql_link_dir)
@@ -205,17 +205,23 @@ def test_generate_sql_writes_to_pet_subdir(
     monkeypatch.setattr("app.services.resource_store.load_resource", lambda t, i: sample_pet)
     ctx = mpb.build_job_context(job_dir)
 
-    written = mpb.generate_sql(ctx)
+    result = mpb.generate_sql(ctx)
 
-    assert len(written) == 1
-    add_file = written[0]
-    assert add_file.parent == sql_link_dir / "pets" / "0001_babycow_test"
+    assert [item.status for item in result.results] == ["written"]
+    add_file = result.files[0]
+    assert add_file.parent == job_dir / "sql"
     assert add_file.name == "0001_pet_add.sql"
 
     content = add_file.read_text(encoding="utf-8")
     assert "-- Resource ID: 0001" in content
     assert "自定义小宠物：测试小奶牛" in content
     assert "INSERT INTO `item_template`" in content
+
+    module = mpb.generate_sql(ctx, output="module")
+    assert [item.path for item in module.results] == [
+        sql_link_dir / "pets" / "0001_babycow_test" / "0001_pet_add.sql"
+    ]
+    assert module.results[0].path.read_text(encoding="utf-8") == content
 
 
 def test_scan_zero_ref_warnings_flags_missing_refs(sample_pet: Pet) -> None:

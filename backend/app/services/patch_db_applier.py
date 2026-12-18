@@ -14,18 +14,27 @@ UpdateFetcher 以**文件名**为主键、以**文件内容的 SHA1** 判断是�
 导入动作本身委托给 acore-deploy 仓库的 ``acore-update-db.sh``（与
 docs/arch/03Agent交互架构.md 的约定一致），导入成功后把文件登记进 ``updates``
 表，保持与 AzerothCore 自动更新器的状态一致，避免下次 dbimport 重复重放。
+
+调试构建（docs/arch/06）的 SQL 只落任务目录 ``workspace/patch-jobs/<job>/sql/``，
+实机调试前经 ``apply_job_sql`` 直连导入测试库：不经过导入脚本、不登记
+``updates``（账本按 basename 记模块文件，登记了会搅乱正式导入的状态）；
+``revert`` 只跑文件里的 DELETE 语句、按文件倒序。
 """
 
 from __future__ import annotations
 
 import hashlib
 import logging
+import re
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from app.core.config import settings
+from app.services.mount_patch_builder import CUSTOM_ITEM_MIN_ENTRY
+from app.services.mount_patch_builder._sql import _INSERT_RE, _split_sql_values
+from app.services.workspace_cleaner import JOB_ID_PATTERN
 
 logger = logging.getLogger(__name__)
 
@@ -328,4 +337,162 @@ def apply_sql_files(
         record_applied(state.name, state.content_hash)
         report.imported.append(state)
 
+    return report
+
+
+# ---------------------------------------------------------- 调试任务 SQL 直连导入
+
+_DELETE_LINE_RE = re.compile(r"^(DELETE FROM [^\n]+;)[ \t]*$", re.MULTILINE)
+
+
+@dataclass
+class JobApplyReport:
+    """调试任务 SQL 导入 / 回滚结果。
+
+    ``files`` 为 (文件, 将执行或已执行的语句)：导入是整文件喂给 mysql，语句清单
+    为空；回滚只跑 DELETE 语句，清单即回滚内容（dry-run 预览用）。
+    """
+
+    job_id: str
+    revert: bool
+    dry_run: bool
+    files: list[tuple[Path, list[str]]]
+    applied: list[Path] = field(default_factory=list)
+    failed: list[tuple[Path, str]] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "job_id": self.job_id,
+            "action": "revert" if self.revert else "import",
+            "dry_run": self.dry_run,
+            "files": [
+                {"path": str(path), "statements": statements} for path, statements in self.files
+            ],
+            "applied": [str(path) for path in self.applied],
+            "failed": [{"path": str(path), "error": error} for path, error in self.failed],
+        }
+
+
+def run_mysql_file(path: Path) -> str:
+    """把 SQL 文件经 stdin 喂给容器内 mysql 执行（直连导入，不登记账本）。
+
+    Args:
+        path: SQL 文件路径。
+
+    Returns:
+        mysql 客户端的标准输出。
+
+    Raises:
+        DbApplyError: 容器不存在或 SQL 执行失败。
+    """
+    user, password, database = load_db_credentials()
+    with path.open("rb") as source:
+        result = subprocess.run(
+            [
+                "docker",
+                "exec",
+                "-i",
+                "-e",
+                f"MYSQL_PWD={password}",
+                settings.acore_mysql_container,
+                "mysql",
+                "--default-character-set=utf8mb4",
+                "-u",
+                user,
+                database,
+            ],
+            stdin=source,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    if result.returncode != 0:
+        raise DbApplyError(
+            f"MySQL 导入 {path.name} 失败：{result.stderr.strip() or result.stdout.strip()}"
+        )
+    return result.stdout
+
+
+def extract_delete_statements(path: Path) -> list[str]:
+    """提取 SQL 文件里逐行的 DELETE 语句（回滚只跑这些，不跑 INSERT）。"""
+    return _DELETE_LINE_RE.findall(path.read_text(encoding="utf-8"))
+
+
+def collect_job_sql_files(job_id: str) -> list[Path]:
+    """调试任务目录 ``patch-jobs/<job>/sql/`` 下的 SQL 文件（按文件名排序）。
+
+    Raises:
+        DbApplyError: 任务 ID 非法（同时防路径穿越）。
+    """
+    if not JOB_ID_PATTERN.match(job_id):
+        raise DbApplyError(f"非法任务 ID：{job_id!r}（形如 mount_0001）")
+    sql_dir = settings.patch_jobs_dir / job_id / "sql"
+    if not sql_dir.is_dir():
+        return []
+    return sorted((path for path in sql_dir.glob("*.sql") if path.is_file()), key=lambda p: p.name)
+
+
+def _reused_official_items(path: Path) -> list[int]:
+    """add 文件里 INSERT 的官方物品 entry（低于自定义段 = 复用的官方物品）。"""
+    entries: set[int] = set()
+    for match in _INSERT_RE.finditer(path.read_text(encoding="utf-8")):
+        if match.group("table") != "item_template":
+            continue
+        columns = [c.strip().strip("`") for c in match.group("columns").split(",")]
+        if "entry" not in columns:
+            continue
+        index = columns.index("entry")
+        values = _split_sql_values(match.group("values"))
+        if index < len(values) and values[index].isdigit():
+            entry = int(values[index])
+            if entry < CUSTOM_ITEM_MIN_ENTRY:
+                entries.add(entry)
+    return sorted(entries)
+
+
+def apply_job_sql(job_id: str, *, revert: bool = False, dry_run: bool = True) -> JobApplyReport:
+    """把调试任务的 SQL 直连导入测试库；``revert=True`` 只跑 DELETE、文件倒序。
+
+    回滚遇到复用官方物品的 add 文件时整体拒绝（零写入）：官方行已被调试 SQL
+    的 INSERT 覆盖，原值不在文件里，只跑 DELETE 会把官方物品删没，只能从备份恢复。
+
+    Args:
+        job_id: 任务 ID（形如 ``mount_0001``）。
+        revert: True 为回滚：按文件倒序只执行各文件的 DELETE 语句。
+        dry_run: 只列计划不执行。
+
+    Returns:
+        导入 / 回滚结果。
+
+    Raises:
+        DbApplyError: 任务 ID 非法，或回滚会删到复用的官方物品行。
+    """
+    files = collect_job_sql_files(job_id)
+    if revert:
+        for path in files:
+            if path.name.endswith("_add.sql"):
+                official = _reused_official_items(path)
+                if official:
+                    raise DbApplyError(
+                        f"回滚 {job_id} 被拒绝：add 文件复用了官方物品（item_template entry: "
+                        f"{', '.join(str(entry) for entry in official)}），官方行已被覆盖、"
+                        "原值不在文件里，只跑 DELETE 会把官方物品删没。请从备份恢复该行后手工处理。"
+                    )
+        plan = [(path, extract_delete_statements(path)) for path in reversed(files)]
+    else:
+        plan = [(path, []) for path in files]
+    report = JobApplyReport(job_id=job_id, revert=revert, dry_run=dry_run, files=plan)
+    if dry_run:
+        return report
+    for path, statements in plan:
+        try:
+            if statements:
+                run_mysql("\n".join(statements))
+            elif not revert:
+                run_mysql_file(path)
+        except DbApplyError as exc:
+            logger.error("%s %s 失败：%s", "回滚" if revert else "导入", path.name, exc)
+            report.failed.append((path, str(exc)))
+            continue
+        report.applied.append(path)
     return report

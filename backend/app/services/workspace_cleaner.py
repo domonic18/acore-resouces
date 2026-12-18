@@ -2,7 +2,9 @@
 
 清理目标限定为白名单目录，真相源与 `workspace/dist/` 永不在范围内：
 - `workspace/patch-jobs/{job_id}/`（任务记录）——默认不碰，`include_jobs=True`
-  才纳入，且已发布上线（status=applied）的任务永不删除；
+  才纳入；进行中（requested/generated）与发布阵容的任务永不删除——阵容是
+  `patch_lineup.derive_lineup()` 从 YAML 推出的，``patch build --release``
+  直接以这些任务目录为输入，删了下次发布就得重建；
 - `workspace/mpq/{batch}/`（未发布的批次构建产物）
 - `workspace/reports/{batch}/`（未发布的批次校验报告）——已归档批次的报告
   跟随归档留存；构建收尾的自动修剪（`prune_build_batches`）不碰归档相关
@@ -13,8 +15,10 @@
 安全约定：
 - 默认 dry-run（`execute=False` 只预览不删除）；
 - 构建运行中拒绝清理（`build_runner.get_build_status`）；
+- 发布批次（manifest ``mode=production``）永不清理，`include_published=True`
+  也不行——它是 ``patch publish`` 的唯一来源；
 - 已发布批次（dist 中存在对应产物）默认跳过，需 `include_published=True` 才包含；
-- 最新 `keep_latest` 个未发布批次受保护（待部署/实机验证，默认 1）；
+- 最新 `keep_latest` 个未发布调试批次受保护（待部署/实机验证，默认 1）；
 - 删除逐目录容错，单个目录失败不中断整体清理。
 """
 
@@ -30,6 +34,7 @@ from pathlib import Path
 from typing import Any
 
 from app.core.config import settings
+from app.services import patch_lineup
 from app.services.build_runner import get_build_status
 from app.services.patch_publisher import SUPERSEDED_RETAIN, is_batch_published
 
@@ -47,6 +52,10 @@ JOB_ID_PATTERN = re.compile(r"^[a-z]+_\d{4}$")
 BATCH_DIR_PATTERN = re.compile(r"^\d{8}_\d{6}$")
 
 PROTECTED_REASON = "保留最新批次（待部署/验证）"
+PRODUCTION_REASON = "发布批次（production）"
+OPEN_JOB_STATUSES = frozenset({"requested", "generated"})
+OPEN_JOB_REASON = "任务进行中（requested/generated）"
+LINEUP_JOB_REASON = "发布阵容任务"
 
 
 class WorkspaceCleanerError(Exception):
@@ -101,11 +110,29 @@ def _batch_dirs(parent: Path, *, reverse: bool = False) -> list[Path]:
     return sorted(found, key=lambda d: d.name, reverse=reverse)
 
 
+def _is_production_batch(batch_dir: Path) -> bool:
+    """批次 manifest 声明 ``mode=production``（``--release`` 构建）。
+
+    manifest 落在 mpq/{批次}/，reports/{批次}/ 下没有同名文件时沿 mpq/ 与
+    dist/ 回查，保证同一批次在三处的判定一致。
+    """
+    candidates = (batch_dir, MPQ_DIR / batch_dir.name, DIST_DIR / batch_dir.name)
+    return any(patch_lineup.batch_mode(candidate) == "production" for candidate in candidates)
+
+
 def _protected_latest(keep_latest: int) -> set[str]:
-    """mpq/ 下最新 keep_latest 个未发布批次的目录名。"""
+    """mpq/ 下最新 keep_latest 个未发布调试批次的目录名。
+
+    发布批次不占名额也不需要名额：它们由 ``_is_production_batch`` 独立保护，
+    keep_latest 只决定留几份待验证的调试构建。
+    """
     if keep_latest <= 0:
         return set()
-    pending = [d for d in _batch_dirs(MPQ_DIR) if not is_batch_published(d, DIST_DIR)]
+    pending = [
+        d
+        for d in _batch_dirs(MPQ_DIR)
+        if not is_batch_published(d, DIST_DIR) and not _is_production_batch(d)
+    ]
     return {d.name for d in pending[-keep_latest:]}
 
 
@@ -141,7 +168,7 @@ def _collect_batch_targets(
     Args:
         parent: mpq/ 或 reports/。
         older_than_cutoff: 仅清理 mtime 早于该时刻的批次；None 不限。
-        include_published: 是否包含已发布批次。
+        include_published: 是否包含已发布批次（发布批次 production 仍永不包含）。
         protected: 受保护的批次名（最新未发布批次）。
         superseded: 批次名 → 是否仍在回滚留存内；只对 reports/ 传入，
             让已归档批次的报告跟随归档留存（留存内跳过、超出则清理）。
@@ -168,6 +195,9 @@ def _collect_batch_targets(
                 skipped.append({"path": _display_path(batch_dir), "reason": "未到期"})
                 continue
             targets.append(_target(batch_dir, "已归档批次的报告"))
+            continue
+        if _is_production_batch(batch_dir):
+            skipped.append({"path": _display_path(batch_dir), "reason": PRODUCTION_REASON})
             continue
         if not include_published and is_batch_published(batch_dir, DIST_DIR):
             skipped.append({"path": _display_path(batch_dir), "reason": "已发布批次"})
@@ -219,9 +249,7 @@ def _remove_targets(targets: list[dict[str, Any]]) -> list[dict[str, str]]:
     return errors
 
 
-def _emit(
-    log: Callable[[str], None] | None, message: str, *, level: int = logging.INFO
-) -> None:
+def _emit(log: Callable[[str], None] | None, message: str, *, level: int = logging.INFO) -> None:
     """修剪消息优先走调用方注入的构建日志，缺省落到模块 logger。"""
     if log is not None:
         log(message)
@@ -241,8 +269,9 @@ def clean_workspace(
     Args:
         execute: False（默认）仅预览；True 执行删除。
         older_than_days: 仅清理目录 mtime 早于 N 天前的产物。
-        include_published: 是否包含已发布批次（默认跳过）。
-        include_jobs: 是否包含任务记录（默认不碰）；applied 任务永不删除。
+        include_published: 是否包含已发布批次（默认跳过；发布批次 production 永不包含）。
+        include_jobs: 是否包含任务记录（默认不碰）；进行中（requested/generated）
+            与发布阵容的任务永不删除。
         keep_latest: 受保护的最新未发布批次数（mpq/ 与 reports/ 同步保护）。
 
     Returns:
@@ -261,8 +290,10 @@ def clean_workspace(
     targets: list[dict[str, Any]] = []
     skipped: list[dict[str, Any]] = []
 
-    # 1) 任务记录：默认不在范围内；显式包含时 applied（已发布上线）仍不删
+    # 1) 任务记录：默认不在范围内；进行中与阵容任务不删——`--release` 以阵容
+    #    任务目录为输入，applied 只代表导入过测试服，不再承担「已上线」语义
     if include_jobs and PATCH_JOBS_DIR.exists():
+        lineup_job_ids = patch_lineup.derive_lineup().job_ids
         for job_dir in sorted(PATCH_JOBS_DIR.iterdir()):
             if not job_dir.is_dir():
                 continue
@@ -270,11 +301,14 @@ def clean_workspace(
                 skipped.append({"path": _display_path(job_dir), "reason": "非任务目录"})
                 continue
             status = _job_status(job_dir)
-            if status == "applied":
-                skipped.append({"path": _display_path(job_dir), "reason": "已发布上线"})
-                continue
             if status is None:
                 skipped.append({"path": _display_path(job_dir), "reason": "任务状态不可读"})
+                continue
+            if status in OPEN_JOB_STATUSES:
+                skipped.append({"path": _display_path(job_dir), "reason": OPEN_JOB_REASON})
+                continue
+            if job_dir.name in lineup_job_ids:
+                skipped.append({"path": _display_path(job_dir), "reason": LINEUP_JOB_REASON})
                 continue
             if not _expired(job_dir, cutoff):
                 skipped.append({"path": _display_path(job_dir), "reason": "未到期"})

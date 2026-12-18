@@ -13,13 +13,21 @@ from pathlib import Path
 from typing import Any, cast
 
 from app.core.config import settings
-from app.schemas.patch import PatchBatch, PatchBatchJob, PatchBatchJobAudit, PatchJobStatus
+from app.schemas.patch import (
+    BatchMode,
+    PatchBatch,
+    PatchBatchJob,
+    PatchBatchJobAudit,
+    PatchJobStatus,
+)
 from app.services.mount_patch_builder import (
     MPQ_FILENAME,
     MPQ_OUTPUT_DIR,
     REPORTS_DIR,
     load_json,
 )
+from app.services.patch_lineup import batch_mode
+from app.services.patch_publisher import DIST_DIR
 from app.services.patch_reports import find_batch_for_job
 
 PENDING_BATCH_ID = "pending"
@@ -106,6 +114,16 @@ def _aggregate_status(jobs: list[dict[str, Any]]) -> PatchJobStatus:
     if statuses and statuses <= {"generated", "applied"}:
         return "generated"
     return "requested"
+
+
+def _batch_mode(key: str) -> BatchMode | None:
+    """批次身份：构建侧 mpq/ 优先，发布后目录已清理则读 dist/ 的副本；
+    分层上线前的历史批次无 mode → None（按 staging 对待）。"""
+    for root in (MPQ_OUTPUT_DIR, DIST_DIR):
+        mode = batch_mode(root / key)
+        if mode is not None:
+            return mode
+    return None
 
 
 def _batch_output(key: str, jobs: list[dict[str, Any]]) -> dict[str, Any]:
@@ -229,6 +247,7 @@ def list_patch_batches(status: PatchJobStatus | None = None) -> list[PatchBatch]
                 created_at=_batch_created_at(key, jobs),
                 status=batch_status,
                 job_count=len(jobs),
+                mode=None if key == PENDING_BATCH_ID else _batch_mode(key),
                 output=_batch_output(key, jobs),
                 jobs=batch_jobs,
             )

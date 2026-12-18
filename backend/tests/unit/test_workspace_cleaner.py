@@ -10,7 +10,8 @@ from pathlib import Path
 import pytest
 
 from app.core.config import settings
-from app.services import workspace_cleaner
+from app.schemas.resource import AddedStatus, DebugStatus, Mount
+from app.services import patch_lineup, workspace_cleaner
 from app.services.workspace_cleaner import (
     WorkspaceCleanerError,
     clean_workspace,
@@ -20,9 +21,25 @@ from app.services.workspace_cleaner import (
 PROTECT_REASON = workspace_cleaner.PROTECTED_REASON
 
 
+def _lineup(*mount_ids: int) -> patch_lineup.LineupSnapshot:
+    """指定 id 的坐骑组成阵容快照（其余均为空）。"""
+    mounts = tuple(
+        Mount(
+            id=mount_id,
+            model_folder=f"m{mount_id}",
+            debug_status=DebugStatus.PASSED,
+            added_status=AddedStatus.TESTING,
+            official_db={"name": f"坐骑{mount_id}"},
+            db={"item_template": {"entry": 90001}},
+        )
+        for mount_id in mount_ids
+    )
+    return patch_lineup.LineupSnapshot(resources=mounts, excluded=())
+
+
 @pytest.fixture
 def cleaner_dirs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Path]:
-    """把清理范围五目录指向临时目录，展示路径相对 tmp_path。"""
+    """把清理范围五目录指向临时目录，展示路径相对 tmp_path；阵容默认为空。"""
     dirs = {
         "patch_jobs": tmp_path / "patch-jobs",
         "mpq": tmp_path / "mpq",
@@ -38,6 +55,7 @@ def cleaner_dirs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, P
     monkeypatch.setattr(workspace_cleaner, "DIST_DIR", dirs["dist"])
     monkeypatch.setattr(workspace_cleaner, "DIST_SUPERSEDED_DIR", dirs["superseded"])
     monkeypatch.setattr(settings, "project_root", tmp_path)
+    monkeypatch.setattr(patch_lineup, "derive_lineup", lambda: _lineup())
     return dirs
 
 
@@ -45,6 +63,15 @@ def _batch(parent: Path, name: str, size: int = 100) -> Path:
     batch = parent / name
     batch.mkdir()
     (batch / "patch-mounts.mpq").write_bytes(b"x" * size)
+    return batch
+
+
+def _production_batch(parent: Path, name: str) -> Path:
+    """--release 构建的批次：manifest 带 mode=production。"""
+    batch = _batch(parent, name)
+    (batch / "manifest.json").write_text(
+        json.dumps({"batch": name, "mode": "production"}), encoding="utf-8"
+    )
     return batch
 
 
@@ -142,19 +169,38 @@ def test_execute_removes_targets_keeps_protected(cleaner_dirs: dict[str, Path]) 
     assert all("dist" not in Path(t["path"]).parts for t in result["targets"])
 
 
-def test_include_jobs_cleans_generated_but_never_applied(
-    cleaner_dirs: dict[str, Path],
+def test_include_jobs_keeps_open_and_lineup_jobs(
+    cleaner_dirs: dict[str, Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """include_jobs=True 才删任务记录；applied（已发布上线）的任务永不删除。"""
+    """include_jobs=True 才删任务记录；进行中与阵容任务永不删除，applied 不再豁免。"""
     _make_tree(cleaner_dirs)
+    _job(cleaner_dirs["patch_jobs"], "mount_0005", "failed")
+    _job(cleaner_dirs["patch_jobs"], "mount_0006", "requested")
+    monkeypatch.setattr(patch_lineup, "derive_lineup", lambda: _lineup(4))
+
     result = clean_workspace(execute=True, include_jobs=True)
 
-    assert not (cleaner_dirs["patch_jobs"] / "mount_0003").exists()
-    assert (cleaner_dirs["patch_jobs"] / "mount_0004").exists()
+    assert (cleaner_dirs["patch_jobs"] / "mount_0003").exists()  # generated：进行中
+    assert (cleaner_dirs["patch_jobs"] / "mount_0004").exists()  # applied + 阵容
+    assert (cleaner_dirs["patch_jobs"] / "mount_0006").exists()  # requested：进行中
+    assert not (cleaner_dirs["patch_jobs"] / "mount_0005").exists()  # failed 且不在阵容
     assert (cleaner_dirs["patch_jobs"] / "not-a-job").exists()
-    assert _reasons(result)["patch-jobs/mount_0003"] == "任务记录"
-    assert _reasons(result, skipped=True)["patch-jobs/mount_0004"] == "已发布上线"
-    assert _reasons(result, skipped=True)["patch-jobs/not-a-job"] == "非任务目录"
+    assert _reasons(result)["patch-jobs/mount_0005"] == "任务记录"
+    skipped = _reasons(result, skipped=True)
+    assert skipped["patch-jobs/mount_0003"] == workspace_cleaner.OPEN_JOB_REASON
+    assert skipped["patch-jobs/mount_0006"] == workspace_cleaner.OPEN_JOB_REASON
+    assert skipped["patch-jobs/mount_0004"] == workspace_cleaner.LINEUP_JOB_REASON
+    assert skipped["patch-jobs/not-a-job"] == "非任务目录"
+
+
+def test_include_jobs_cleans_applied_job_outside_lineup(cleaner_dirs: dict[str, Path]) -> None:
+    """applied 只代表导入过测试服：不在阵容的 applied 任务可清理。"""
+    _make_tree(cleaner_dirs)
+
+    result = clean_workspace(execute=True, include_jobs=True)
+
+    assert not (cleaner_dirs["patch_jobs"] / "mount_0004").exists()
+    assert _reasons(result)["patch-jobs/mount_0004"] == "任务记录"
 
 
 def test_unreadable_job_status_is_skipped(cleaner_dirs: dict[str, Path]) -> None:
@@ -194,7 +240,7 @@ def test_keep_latest_two_protects_two_newest(cleaner_dirs: dict[str, Path]) -> N
 
 
 def test_include_published_cleans_published_batch(cleaner_dirs: dict[str, Path]) -> None:
-    """include_published=True 时已发布批次的构建侧残留纳入清理。"""
+    """include_published=True 时已发布调试批次的构建侧残留纳入清理。"""
     _make_tree(cleaner_dirs)
     clean_workspace(execute=True, include_published=True)
 
@@ -202,6 +248,71 @@ def test_include_published_cleans_published_batch(cleaner_dirs: dict[str, Path])
     # dist 中的发布产物仍然保留；最新未发布批次仍受保护
     assert (cleaner_dirs["dist"] / "20260102_130000" / "patch-zhCN-6.mpq").exists()
     assert (cleaner_dirs["mpq"] / "20260101_120000").exists()
+
+
+def test_production_batch_is_never_cleaned(cleaner_dirs: dict[str, Path]) -> None:
+    """发布批次（mode=production）是 publish 的唯一来源：include_published 也不删。"""
+    _make_tree(cleaner_dirs)
+    _production_batch(cleaner_dirs["mpq"], "20260103_140000")
+    (cleaner_dirs["reports"] / "20260103_140000").mkdir()
+    # 已发布到 dist 的发布批次同样受保护
+    published = _production_batch(cleaner_dirs["mpq"], "20260104_150000")
+    (cleaner_dirs["reports"] / "20260104_150000").mkdir()
+    dist_batch = cleaner_dirs["dist"] / "20260104_150000"
+    dist_batch.mkdir()
+    (dist_batch / "patch-zhCN-6.mpq").write_bytes(b"z")
+
+    result = clean_workspace(execute=True, include_published=True, keep_latest=0)
+
+    assert (cleaner_dirs["mpq"] / "20260103_140000").exists()
+    assert (cleaner_dirs["reports"] / "20260103_140000").exists()
+    assert published.exists()
+    assert (cleaner_dirs["reports"] / "20260104_150000").exists()
+    # 调试批次不受影响：keep_latest=0 + include_published 全清
+    assert not (cleaner_dirs["mpq"] / "20260101_120000").exists()
+    assert not (cleaner_dirs["mpq"] / "20260102_130000").exists()
+    skipped = _reasons(result, skipped=True)
+    for path in (
+        "mpq/20260103_140000",
+        "reports/20260103_140000",
+        "mpq/20260104_150000",
+        "reports/20260104_150000",
+    ):
+        assert skipped[path] == workspace_cleaner.PRODUCTION_REASON
+
+
+def test_production_batch_detected_via_dist_manifest(cleaner_dirs: dict[str, Path]) -> None:
+    """mpq/ 侧批次目录没有 manifest 时沿 dist/ 回查，三处判定一致。"""
+    dist_batch = cleaner_dirs["dist"] / "20260103_140000"
+    dist_batch.mkdir()
+    (dist_batch / "patch-zhCN-6.mpq").write_bytes(b"z")
+    (dist_batch / "manifest.json").write_text(
+        json.dumps({"batch": "20260103_140000", "mode": "production"}), encoding="utf-8"
+    )
+    _batch(cleaner_dirs["mpq"], "20260103_140000")
+
+    result = clean_workspace(execute=True, include_published=True, keep_latest=0)
+
+    assert (cleaner_dirs["mpq"] / "20260103_140000").exists()
+    assert (
+        _reasons(result, skipped=True)["mpq/20260103_140000"] == workspace_cleaner.PRODUCTION_REASON
+    )
+
+
+def test_keep_latest_counts_only_staging_batches(cleaner_dirs: dict[str, Path]) -> None:
+    """keep_latest 只数调试批次：发布批次不占名额，也不依赖名额。"""
+    _batch(cleaner_dirs["mpq"], "20260101_090000")
+    _production_batch(cleaner_dirs["mpq"], "20260103_140000")
+
+    clean_workspace(execute=True, keep_latest=1)
+
+    assert (cleaner_dirs["mpq"] / "20260101_090000").exists()
+    assert (cleaner_dirs["mpq"] / "20260103_140000").exists()
+
+    clean_workspace(execute=True, keep_latest=0)
+
+    assert not (cleaner_dirs["mpq"] / "20260101_090000").exists()
+    assert (cleaner_dirs["mpq"] / "20260103_140000").exists()
 
 
 def test_archived_batch_reports_follow_retention(cleaner_dirs: dict[str, Path]) -> None:
@@ -238,7 +349,7 @@ def test_older_than_filters_recent_dirs(cleaner_dirs: dict[str, Path]) -> None:
     assert not any("20260101_120000" in p for p in paths)
 
     skipped = [s["reason"] for s in result["skipped"]]
-    # 任务 / 最新批次的 mpq 与报告 / 最新归档，共 4 项
+    # 非阵容 applied 任务 / 旧批次的报告（未改 mtime）/ 最新批次的 mpq 与报告，共 4 项
     assert skipped.count("未到期") == 4
 
 
@@ -284,6 +395,30 @@ def test_prune_build_batches_keeps_current_and_latest(
     assert (cleaner_dirs["mpq"] / "20260102_130000").exists()
     assert (cleaner_dirs["patch_jobs"] / "mount_0003").exists()
     assert (cleaner_dirs["superseded"] / "20260101_080000").exists()
+
+
+def test_prune_build_batches_keeps_production(
+    cleaner_dirs: dict[str, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """构建收尾自动修剪不碰发布批次：只修剪更旧的调试批次。"""
+    _make_tree(cleaner_dirs)
+    _production_batch(cleaner_dirs["mpq"], "20260103_140000")
+    (cleaner_dirs["reports"] / "20260103_140000").mkdir()
+    current = _batch(cleaner_dirs["mpq"], "20260104_150000")
+    monkeypatch.setattr(
+        "app.services.workspace_cleaner.get_build_status", lambda: {"running": True}
+    )
+
+    pruned = prune_build_batches(2, current.name)
+
+    assert sorted(pruned) == [
+        "mpq/20260101_090000",
+        "reports/20260101_090000",
+    ]
+    assert (cleaner_dirs["mpq"] / "20260103_140000").exists()
+    assert (cleaner_dirs["reports"] / "20260103_140000").exists()
+    # 调试名额不被发布批次占用：keep_latest=2 = 当前批次 + 最新一份调试批次
+    assert (cleaner_dirs["mpq"] / "20260101_120000").exists()
 
 
 def test_prune_build_batches_disabled_when_keep_zero(

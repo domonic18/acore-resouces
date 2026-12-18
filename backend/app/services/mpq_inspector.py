@@ -149,7 +149,8 @@ def list_archives() -> dict[str, Any]:
     Returns:
         {"total", "items": [{"name", "batch", "source", "rel_path", "abs_path",
         "size", "mtime", "obfuscation", "file_count", "has_manifest",
-        "published"}]}，按 mtime 降序。
+        "published", "mode"}]}，按 mtime 降序；mode 为 staging / production，
+        分层上线前的历史批次为 None。
     """
     items: list[dict[str, Any]] = []
     for key, root in ARCHIVE_ROOTS.items():
@@ -161,6 +162,7 @@ def list_archives() -> dict[str, Any]:
             batch = mpq.parent.name
             manifest = _load_manifest(batch)
             stat = mpq.stat()
+            raw_mode = manifest.get("mode") if manifest else None
             items.append(
                 {
                     "name": mpq.name,
@@ -175,6 +177,7 @@ def list_archives() -> dict[str, Any]:
                     "has_manifest": manifest is not None,
                     "has_changelog": _find_batch_file(batch, "changelog.md") is not None,
                     "published": key == "dist",
+                    "mode": raw_mode if raw_mode in ("staging", "production") else None,
                 }
             )
     items.sort(key=lambda item: item["mtime"], reverse=True)

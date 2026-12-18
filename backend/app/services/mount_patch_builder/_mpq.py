@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import shutil
 import subprocess
+import sys
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
@@ -18,6 +19,7 @@ from typing import Any
 
 import app.services.mount_patch_builder as _facade
 from app.core.config import settings
+from app.schemas.patch import BatchMode
 from app.schemas.resource import Resource
 from app.services.client_state import ClientState, get_client_state
 from app.services.dbc_merge import DbcMergeError, merge_client_table
@@ -192,6 +194,8 @@ def build_mpq(
     resources: Sequence[Resource] | None = None,
     obfuscation: str = "none",
     client_state: ClientState | None = None,
+    mode: BatchMode = "staging",
+    manifest_extra: dict[str, Any] | None = None,
 ) -> tuple[Path, dict[str, list[Path]], dict[str, Any]]:
     """构建批次 MPQ 并持久化 manifest.json。
 
@@ -205,6 +209,10 @@ def build_mpq(
         client_state: 客户端状态视图；缺省取进程级单例。用于把客户端生效的
             DBC 行并入我们发布的表（补丁不能让客户端内容变少），以及跳过
             客户端已有的图标。
+        mode: 批次身份——staging（调试构建）/ production（``--release``，唯一可
+            publish 的来源）；写入 manifest，无 mode 的历史批次按 staging 对待。
+        manifest_extra: 追加进 manifest 的字段（发布构建用它记录自动退役行与
+            阵容收缩，publish 时据此执行行保全校验）。
 
     Returns:
         (mpq_path, {job_id: [相对路径列表]}, 批次清单 dict)
@@ -217,11 +225,13 @@ def build_mpq(
     manifest: dict[str, Any] = {
         "batch": timestamp,
         "mpq": _facade.MPQ_FILENAME,
+        "mode": mode,
         "obfuscation": obfuscation,
         "generated_at": datetime.now(UTC).isoformat(),
         "jobs": [ctx.job_id for ctx in contexts],
         "files": [],
     }
+    manifest.update(manifest_extra or {})
     if dry_run:
         return mpq_path, {}, manifest
 
@@ -319,6 +329,8 @@ def build_mpq(
 
     manifest["files"] = _manifest_files(staging)
 
+    # mpqcli 的逐文件进度走 stderr：子进程直接写 fd，redirect_stdout 管不到它，
+    # 落到 stdout 会污染 `--json` 的机读输出。
     subprocess.run(
         [
             str(_facade.MPQCLI),
@@ -330,6 +342,7 @@ def build_mpq(
             "wow-wotlk",
         ],
         check=True,
+        stdout=sys.stderr,
     )
     shutil.rmtree(staging, ignore_errors=True)
 
@@ -350,6 +363,7 @@ def build_mpq(
     readme.write_text(
         f"Patch: {_facade.MPQ_FILENAME}\n"
         f"Generated: {datetime.now(UTC).isoformat()}\n"
+        f"Mode: {mode}\n"
         f"Baseline: patch-zhCN-5.mpq（全量内容基线，本补丁已含其全部内容）\n"
         f"{sql_section}\n"
         f"Jobs: {', '.join(ctx.job_id for ctx in contexts)}\n"

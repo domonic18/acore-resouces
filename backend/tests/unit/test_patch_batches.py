@@ -28,6 +28,7 @@ def batch_dirs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
 
     monkeypatch.setattr("app.services.patch_batches.settings", _patch_settings())
     monkeypatch.setattr(patch_batches, "MPQ_OUTPUT_DIR", tmp_path / "mpq")
+    monkeypatch.setattr(patch_batches, "DIST_DIR", tmp_path / "dist")
     monkeypatch.setattr(patch_batches, "REPORTS_DIR", tmp_path / "reports")
     return jobs_dir
 
@@ -73,7 +74,13 @@ def _write_batch_artifacts() -> None:
     mpq_dir.mkdir(parents=True, exist_ok=True)
     reports_dir.mkdir(parents=True, exist_ok=True)
     (mpq_dir / "manifest.json").write_text(
-        json.dumps({"batch": BATCH_TS, "generated_at": "2026-09-06T01:05:00+00:00"}),
+        json.dumps(
+            {
+                "batch": BATCH_TS,
+                "generated_at": "2026-09-06T01:05:00+00:00",
+                "mode": "production",
+            }
+        ),
         encoding="utf-8",
     )
     audit = {
@@ -134,12 +141,34 @@ def test_groups_jobs_by_mpq_batch(batch_dirs: Path) -> None:
     assert real.output["mpq"] == f"{batch_dir}/patch-mounts.mpq"
     assert real.output["manifest"] == f"{batch_dir}/manifest.json"
     assert real.output["changelog"] == f"{batch_dir}/changelog.md"
+    assert real.mode == "production"
 
     pending = by_id["pending"]
     assert pending.job_count == 1
     assert pending.status == "requested"
+    assert pending.mode is None
     assert pending.output.get("mpq") is None
     assert pending.jobs[0].audit is None
+
+
+def test_batch_mode_reads_dist_fallback_and_legacy_is_none(batch_dirs: Path) -> None:
+    """发布后构建侧目录已清理：mode 回退读 dist/ 的 manifest 副本；
+    分层上线前的历史批次（无 mode）→ None，按 staging 对待。"""
+    _write_job(batch_dirs, "mount_0003", mpq=f"workspace/dist/{BATCH_TS}/patch-zhCN-6.mpq")
+    _write_batch_artifacts()
+    (patch_batches.MPQ_OUTPUT_DIR / BATCH_TS / "manifest.json").unlink()
+    dist_manifest = patch_batches.DIST_DIR / BATCH_TS / "manifest.json"
+    dist_manifest.parent.mkdir(parents=True)
+    dist_manifest.write_text(
+        json.dumps({"batch": BATCH_TS, "mode": "production"}), encoding="utf-8"
+    )
+
+    batches = patch_batches.list_patch_batches()
+
+    assert [b.mode for b in batches if b.batch_id == BATCH_TS] == ["production"]
+
+    dist_manifest.write_text(json.dumps({"batch": BATCH_TS}), encoding="utf-8")
+    assert [b.mode for b in patch_batches.list_patch_batches() if b.batch_id == BATCH_TS] == [None]
 
 
 def test_job_audit_summaries(batch_dirs: Path) -> None:

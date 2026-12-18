@@ -8,6 +8,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 PatchJobStatus = Literal["requested", "generated", "applied", "failed"]
 
+# 批次身份：staging = 调试构建（只能直连导入测试服）；production = 发布构建（唯一可 publish 的来源）
+BatchMode = Literal["staging", "production"]
+
 
 class PatchArtifacts(BaseModel):
     """补丁任务产物清单。"""
@@ -267,6 +270,8 @@ class PatchBatch(BaseModel):
     created_at: str | None = None
     status: PatchJobStatus
     job_count: int
+    # None = 分层上线前的历史批次，一律按 staging 对待
+    mode: BatchMode | None = None
     output: dict[str, Any] = Field(default_factory=dict)
     jobs: list[PatchBatchJob] = Field(default_factory=list)
 

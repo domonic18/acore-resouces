@@ -27,6 +27,8 @@ def build_mount_patches(
     dry_run: bool = False,
     force: bool = False,
     obfuscation: str = "none",
+    release: bool = False,
+    accept_lineup_shrink: bool = False,
     log: Callable[[str], None] | None = None,
     progress: Callable[[int, int, str | None], None] | None = None,
     phase: Callable[[str], None] | None = None,
@@ -37,21 +39,35 @@ def build_mount_patches(
         all_requested: 处理所有可处理状态的任务。
         job_ids: 指定任务 ID 列表。
         dry_run: 为 True 时只做校验并把计划写入任务目录 plans/，不修改任何源文件。
-        force: 为 True 时已存在的 DBC 记录按计划强制重写，SQL 跳过历史条目检查，用于全量重建。
+        force: 为 True 时已存在的 DBC 记录按计划强制重写（SQL 按字节比较幂等，不受此开关影响）。
         obfuscation: MPQ 混淆等级，"none" 或 "basic"（剥除档案内清单）。
+        release: 走发布流水线（``patch build --release``）：输入是 YAML 阵容而非
+            任务列表，发布区重建为阵容的纯函数，批次 mode=production；
+            all_requested / job_ids / force 被忽略。
+        accept_lineup_shrink: 发布预检发现现役补丁含非阵容 job 时，为 True 才放行。
         log: 可选日志回调，接收构建进度文本（如 web 端构建日志缓冲）。
         progress: 可选进度回调，签名 (current, total, job_id)。
         phase: 可选阶段回调，签名 (phase_name)，上报整体构建阶段。
 
     Returns:
-        包含 jobs, sql_files, mpq_path, report_path 的字典。
+        包含 jobs, sql_files, mpq_path, report_path, mode 的字典；发布构建另含
+        release_report_path。
 
     Raises:
+        ReleasePreflightError: 发布预检未通过（尚未改动任何文件）。
         DBCConflictError: 检测到 DBC ID 冲突。
         MountPatchBuilderError: 其他构建错误。
     """
     set_callbacks(log, progress, phase)
     try:
+        if release:
+            from ._release import run_release_pipeline
+
+            return run_release_pipeline(
+                dry_run=dry_run,
+                obfuscation=obfuscation,
+                accept_lineup_shrink=accept_lineup_shrink,
+            )
         return _build_mount_patches_impl(all_requested, job_ids, dry_run, force, obfuscation)
     except MountPatchBuilderError as exc:
         # 构建中断时把涉及的任务带出来，调用方据此把任务标记为 failed
@@ -107,22 +123,23 @@ def _build_mount_patches_impl(
     dbc_audit_records = apply_dbc_operations(grouped_ops, dry_run=dry_run, force=force)
 
     _phase("gen_sql")
-    _log("生成资源 SQL（每任务独立目录）...")
+    _log("生成资源 SQL（调试构建：写入任务目录 sql/，不碰模块）...")
     sql_files: list[Path] = []
     sql_entries: list[dict[str, Any]] = []
     _progress(0, len(contexts), None)
     for index, ctx in enumerate(contexts, start=1):
         _progress(index, len(contexts), ctx.job_id)
-        written = generate_sql(ctx, dry_run=dry_run, force=force)
+        sql_result = generate_sql(ctx, output="job", dry_run=dry_run, force=force)
         resource_name = ctx.resource.official_db.name or ctx.resource.model_folder
-        for f in written:
+        for f in sql_result.files:
             _log(f"  {resource_name}：{f}")
             sql_files.append(f)
+        wrote_any = any(r.status == "written" for r in sql_result.results)
         sql_entries.append(
             {
                 "job_id": ctx.job_id,
                 "output_sql_file": ctx.sql_plan.output_sql_file,
-                "status": "written" if written else "already_exists",
+                "status": "written" if wrote_any else "already_exists",
                 "tables": ctx.sql_plan.model_dump()["tables"],
             }
         )
@@ -186,6 +203,7 @@ def _build_mount_patches_impl(
         "audit_path": str(audit_path),
         "manifest_path": str(mpq_path.parent / "manifest.json"),
         "changelog_path": str(changelog_path),
+        "mode": "staging",
         "dry_run": dry_run,
     }
 

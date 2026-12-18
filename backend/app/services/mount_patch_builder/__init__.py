@@ -23,7 +23,9 @@
 - `_feature_checks`  载具/挂件/特性标签一致性校验
 - `_validation`      单任务一致性校验（validate_job）
 - `_reports`         校验报告 / 计划落盘 / 任务状态回写
+- `_prune`           发布修剪：非阵容 DBC 行删除 / 模块目录分流（compute 只算、apply 才动）
 - `_builder`         build_mount_patches 构建入口
+- `_release`         ``--release`` 发布流水线（阵容 → 发布区纯函数）
 
 注意：包内子模块读取可被测试 monkeypatch 的模块级名字（目录常量、
 `_record_by_id`、`ensure_sql_symlink` 等）时统一经包 facade 动态解析，
@@ -38,6 +40,7 @@ from ._checks import JobValidation, ValidationResult
 from ._context import (
     JobContext,
     build_job_context,
+    context_from_resource,
     ensure_sql_symlink,
     find_jobs,
     load_json,
@@ -53,7 +56,7 @@ from ._dbc import (
     find_existing_dbc_records,
     load_dbc_record_ids,
 )
-from ._errors import DBCConflictError, MountPatchBuilderError
+from ._errors import DBCConflictError, MountPatchBuilderError, ReleasePreflightError
 from ._mpq import build_mpq
 from ._paths import (
     MPQ_FILENAME,
@@ -67,15 +70,21 @@ from ._paths import (
 )
 from ._reports import _clear_plans, _dump_plans, update_job_records, write_validation_report
 from ._sql import (
+    CUSTOM_ITEM_MIN_ENTRY,
+    LOOT_TABLES,
+    SqlFileResult,
+    SqlGenResult,
     _build_delete_where_clause,
-    _collect_existing_sql_entries,
     _job_item_entry,
     generate_sql,
+    is_custom_item,
 )
 from ._validation import validate_job
 
 __all__ = [
     # 常量
+    "CUSTOM_ITEM_MIN_ENTRY",
+    "LOOT_TABLES",
     "MPQCLI",
     "MPQ_FILENAME",
     "MPQ_OUTPUT_DIR",
@@ -87,12 +96,16 @@ __all__ = [
     # 错误类型
     "DBCConflictError",
     "MountPatchBuilderError",
+    "ReleasePreflightError",
     # 数据类
     "JobContext",
     "JobValidation",
+    "SqlFileResult",
+    "SqlGenResult",
     "ValidationResult",
     # 上下文与 IO
     "build_job_context",
+    "context_from_resource",
     "ensure_sql_symlink",
     "find_jobs",
     "load_json",
@@ -107,6 +120,7 @@ __all__ = [
     "load_dbc_record_ids",
     # SQL / MPQ / 报告
     "generate_sql",
+    "is_custom_item",
     "build_mpq",
     "update_job_records",
     "validate_job",
@@ -116,7 +130,6 @@ __all__ = [
     # 包内私有助手（单测直接引用）
     "_build_delete_where_clause",
     "_clear_plans",
-    "_collect_existing_sql_entries",
     "_dump_plans",
     "_job_item_entry",
     "_record_by_id",

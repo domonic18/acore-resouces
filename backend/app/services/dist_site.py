@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from app.core.config import settings
+from app.services.patch_lineup import load_batch_manifest
 
 DIST_DIR = settings.workspace_dir / "dist"
 BATCH_NAME_RE = re.compile(r"^\d{8}_\d{6}$")
@@ -287,7 +288,9 @@ def list_debug_batches() -> list[dict[str, Any]]:
     """列出 workspace/mpq/ 下的调试批次摘要（按批次名升序）。
 
     只列带 patch-mounts.mpq 的批次——清单的意义是供测试者下载，
-    没有产物的构建残留列出来只会误导。
+    没有产物的构建残留列出来只会误导。``--release`` 产出的 production
+    批次走 publish 进 dist 对玩家可见，不进调试清单；无 mode 的历史批次
+    按调试批次对待。
     """
     mpq_dir = settings.mpq_output_dir
     if not mpq_dir.exists():
@@ -299,25 +302,21 @@ def list_debug_batches() -> list[dict[str, Any]]:
         mpq = batch_dir / DEBUG_MPQ_FILENAME
         if not mpq.is_file():
             continue
-        meta: dict[str, Any] = {
-            "batch": batch_dir.name,
-            "generated_at": None,
-            "mount_count": None,
-            "file_count": None,
-            "has_mpq": True,
-            "size_bytes": mpq.stat().st_size,
-        }
-        manifest = batch_dir / "manifest.json"
-        if manifest.is_file():
-            try:
-                data = json.loads(manifest.read_text(encoding="utf-8"))
-            except (OSError, json.JSONDecodeError):
-                data = None
-            if isinstance(data, dict):
-                meta["generated_at"] = data.get("generated_at")
-                meta["mount_count"] = data.get("mount_count")
-                meta["file_count"] = data.get("file_count")
-        items.append(meta)
+        manifest = load_batch_manifest(batch_dir)
+        mode = manifest.get("mode")
+        if mode == "production":
+            continue
+        items.append(
+            {
+                "batch": batch_dir.name,
+                "generated_at": manifest.get("generated_at"),
+                "mount_count": manifest.get("mount_count"),
+                "file_count": manifest.get("file_count"),
+                "has_mpq": True,
+                "size_bytes": mpq.stat().st_size,
+                "mode": mode if mode == "staging" else None,
+            }
+        )
     return items
 
 

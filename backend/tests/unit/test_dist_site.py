@@ -223,22 +223,24 @@ def test_resolve_download_rejects_traversal_and_non_mpq(dist_dir: Path) -> None:
 
 
 def _make_debug_batch(
-    mpq_dir: Path, name: str = "20261201_000000", *, with_mpq: bool = True
+    mpq_dir: Path,
+    name: str = "20261201_000000",
+    *,
+    with_mpq: bool = True,
+    mode: str | None = None,
 ) -> Path:
     batch = mpq_dir / name
     batch.mkdir(parents=True)
     if with_mpq:
         (batch / "patch-mounts.mpq").write_bytes(b"MPQ\x1a debug")
-    (batch / "manifest.json").write_text(
-        json.dumps(
-            {
-                "generated_at": "2026-12-01T00:00:00+00:00",
-                "mount_count": 3,
-                "file_count": 42,
-            }
-        ),
-        encoding="utf-8",
-    )
+    manifest: dict[str, object] = {
+        "generated_at": "2026-12-01T00:00:00+00:00",
+        "mount_count": 3,
+        "file_count": 42,
+    }
+    if mode is not None:
+        manifest["mode"] = mode
+    (batch / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     return batch
 
 
@@ -257,6 +259,20 @@ class TestDebugBatches:
         assert meta["size_bytes"] == len(b"MPQ\x1a debug")
         assert meta["mount_count"] == 3
         assert meta["file_count"] == 42
+        # 分层上线前的历史批次无 mode → None（按调试批次对待）
+        assert meta["mode"] is None
+
+    def test_list_debug_batches_marks_staging_mode(self, mpq_dir: Path) -> None:
+        _make_debug_batch(mpq_dir, mode="staging")
+
+        assert [item["mode"] for item in list_debug_batches()] == ["staging"]
+
+    def test_list_debug_batches_excludes_production(self, mpq_dir: Path) -> None:
+        """--release 批次走 publish 进 dist，不进调试下载清单。"""
+        _make_debug_batch(mpq_dir, "20261201_000000", mode="production")
+        _make_debug_batch(mpq_dir, "20261201_000001", mode="staging")
+
+        assert [item["batch"] for item in list_debug_batches()] == ["20261201_000001"]
 
     def test_list_debug_batches_ignores_illegal_and_mpqless(self, mpq_dir: Path) -> None:
         _make_debug_batch(mpq_dir, with_mpq=False)

@@ -40,12 +40,21 @@ def pub_dirs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Path]
     return {"mpq": mpq_dir, "dist": dist_dir, "superseded": superseded_dir}
 
 
-def _make_batch(mpq_dir: Path, name: str = "20260907_024029") -> Path:
-    """构造含 MPQ/manifest/readme/changelog/staging 的批次目录。"""
+def _make_batch(
+    mpq_dir: Path, name: str = "20260907_024029", *, mode: str | None = "production"
+) -> Path:
+    """构造含 MPQ/manifest/readme/changelog/staging 的批次目录。
+
+    mode 缺省 production：publish 只放行 ``--release`` 批次；传 "staging" 或
+    None（分层上线前的历史批次）构造被守卫拒绝的调试批次。
+    """
     batch = mpq_dir / name
     batch.mkdir(parents=True)
     (batch / "patch-mounts.mpq").write_bytes(b"MPQ\x1a fake")
-    (batch / "manifest.json").write_text('{"obfuscation": "basic"}', encoding="utf-8")
+    manifest: dict[str, object] = {"obfuscation": "basic"}
+    if mode is not None:
+        manifest["mode"] = mode
+    (batch / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     (batch / "readme.txt").write_text("readme", encoding="utf-8")
     (batch / "changelog.md").write_text("## 玩家公告", encoding="utf-8")
     (batch / "staging").mkdir()
@@ -212,6 +221,66 @@ def test_publish_refuses_multiple_pending_batches(pub_dirs: dict[str, Path]) -> 
 
     assert not (pub_dirs["dist"] / "20260101_000000").exists()
     assert not (pub_dirs["dist"] / "20260101_000001").exists()
+
+
+class TestBatchModeGuard:
+    """publish 只放行 ``--release`` 产出的 production 批次（docs/arch/06 §五）。
+
+    调试构建只进 workspace，YAML 状态才是发布门；调试批次能绕过 --release
+    直接发出去，等于这道门形同虚设。
+    """
+
+    def test_explicit_staging_batch_is_refused(self, pub_dirs: dict[str, Path]) -> None:
+        batch = _make_batch(pub_dirs["mpq"], "20260101_000000", mode="staging")
+
+        with pytest.raises(PatchPublisherError, match="patch build --release"):
+            publish_patches(start_number=6, batch_ids=[batch.name])
+
+        assert (batch / "patch-mounts.mpq").exists()
+        assert not (pub_dirs["dist"] / batch.name).exists()
+
+    def test_explicit_legacy_batch_without_mode_is_refused(self, pub_dirs: dict[str, Path]) -> None:
+        """分层上线前的历史批次（无 mode）按调试批次对待。"""
+        batch = _make_batch(pub_dirs["mpq"], "20260101_000000", mode=None)
+
+        with pytest.raises(PatchPublisherError, match="拒绝发布"):
+            publish_patches(start_number=6, batch_ids=[batch.name])
+
+        assert (batch / "patch-mounts.mpq").exists()
+
+    def test_staging_only_lists_them_instead_of_publishing(self, pub_dirs: dict[str, Path]) -> None:
+        """未指定 --batch 且只有调试批次：报错并列出批次名，dist 零写入。"""
+        _make_batch(pub_dirs["mpq"], "20260101_000000", mode="staging")
+        _make_batch(pub_dirs["mpq"], "20260101_000001", mode=None)
+
+        with pytest.raises(PatchPublisherError) as exc_info:
+            publish_patches(start_number=6)
+
+        assert "20260101_000000" in str(exc_info.value)
+        assert "20260101_000001" in str(exc_info.value)
+        assert not any(pub_dirs["dist"].iterdir())
+
+    def test_single_production_wins_among_staging(self, pub_dirs: dict[str, Path]) -> None:
+        """未指定 --batch：调试批次不参与挑选，唯一的 production 批次直接放行。"""
+        staging = _make_batch(pub_dirs["mpq"], "20260101_000000", mode="staging")
+        production = _make_batch(pub_dirs["mpq"], "20260101_000001")
+
+        result = publish_patches(start_number=6)
+
+        assert [item["batch"] for item in result["published"]] == [production.name]
+        assert (staging / "patch-mounts.mpq").exists()
+
+    def test_ambiguity_only_counts_production(self, pub_dirs: dict[str, Path]) -> None:
+        """多于一个 production 仍报歧义，调试批次不进歧义清单。"""
+        _make_batch(pub_dirs["mpq"], "20260101_000000", mode="staging")
+        _make_batch(pub_dirs["mpq"], "20260101_000001")
+        _make_batch(pub_dirs["mpq"], "20260101_000002")
+
+        with pytest.raises(PatchPublisherError, match="待发布批次多于一个") as exc_info:
+            publish_patches(start_number=6)
+
+        assert "20260101_000000" not in str(exc_info.value)
+        assert "20260101_000001" in str(exc_info.value)
 
 
 def test_publish_rejects_number_beyond_client_max(pub_dirs: dict[str, Path]) -> None:
@@ -515,6 +584,38 @@ class TestClientPreservation:
         )
         batch = _make_batch(pub_dirs["mpq"])
         assert check_client_preservation(batch) == []
+
+    def test_manifest_retired_auto_scoped_to_check(
+        self, monkeypatch: pytest.MonkeyPatch, pub_dirs: dict[str, Path]
+    ) -> None:
+        """manifest 的 retired_auto 只在行保全校验作用域内生效，退出后恢复。
+
+        --release 修剪掉的非阵容行仍在客户端现行补丁里，不登记为退役就会把
+        刚剪掉的行误报成「补丁丢行」；作用域外不能残留，否则下一次校验失明。
+        """
+        from app.services import dbc_merge
+
+        monkeypatch.setattr(
+            "app.services.client_state.get_client_state", lambda: _FakeClientState()
+        )
+        seen: dict[str, frozenset[int]] = {}
+
+        def fake_verify(_mpq: Path, _state: object, tables: list[str] | None = None) -> list[str]:
+            seen["during"] = dbc_merge.retired_ids("Item.dbc")
+            return []
+
+        monkeypatch.setattr("app.services.dbc_merge.verify_mpq_preserves_client_rows", fake_verify)
+        batch = _make_batch(pub_dirs["mpq"])
+        (batch / "manifest.json").write_text(
+            json.dumps({"mode": "production", "retired_auto": {"Item.dbc": [91003, 91004]}}),
+            encoding="utf-8",
+        )
+        before = dbc_merge.retired_ids("Item.dbc")
+
+        assert check_client_preservation(batch) == []
+
+        assert {91003, 91004} <= seen["during"]
+        assert dbc_merge.retired_ids("Item.dbc") == before
 
 
 class TestBaselineSnapshot:

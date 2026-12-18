@@ -14,3 +14,16 @@ class MountPatchBuilderError(Exception):
 
 class DBCConflictError(MountPatchBuilderError):
     """检测到 DBC 记录 ID 冲突。"""
+
+
+class ReleasePreflightError(MountPatchBuilderError):
+    """发布预检未通过（尚未改动任何文件）。
+
+    Attributes:
+        shrink: 现役补丁里有、但 YAML 状态已不在发布阵容的 job id 列表；
+            为空表示非收缩类预检失败。
+    """
+
+    def __init__(self, message: str, *, shrink: list[str] | None = None) -> None:
+        super().__init__(message)
+        self.shrink = list(shrink or [])

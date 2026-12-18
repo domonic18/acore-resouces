@@ -483,9 +483,7 @@ class ClientState:
             name: 落盘文件名（逻辑表名）；缺省用档案内原名。
         """
         target = self._table_cache_target(resolved.archive, name or Path(resolved.inner_path).name)
-        self._evict_stale_variants(
-            TABLE_CACHE_DIR, resolved.archive.label, target.parent.name, ""
-        )
+        self._evict_stale_variants(TABLE_CACHE_DIR, resolved.archive.label, target.parent.name, "")
         if target.is_file() and target.stat().st_size > 0:
             return target
         data = self.read_archive_file(resolved.archive.path, resolved.inner_path)

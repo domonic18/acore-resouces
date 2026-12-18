@@ -39,6 +39,16 @@ ADDED_STATUS_LABELS: dict[AddedStatus, str] = {
     AddedStatus.OFFICIAL: "正式添加",
 }
 
+ResourceStage = Literal["candidate", "testing", "shipped", "retired", "eliminated"]
+
+STAGE_LABELS: dict[ResourceStage, str] = {
+    "candidate": "候选",
+    "testing": "测试中",
+    "shipped": "已上线",
+    "retired": "已下架",
+    "eliminated": "已淘汰",
+}
+
 
 def _normalize_optional_field(value: Any, hint: Any | None) -> Any:
     """归一化可选字段的空值：空字符串或字符串字段的 0 转为 None。"""
@@ -127,6 +137,28 @@ class ResourceBase(BaseModel):
     def added(self) -> bool:
         """是否已进入补丁包（正式添加与测试添加都算）。"""
         return self.added_status is not AddedStatus.NOT_ADDED
+
+    @property
+    def in_lineup(self) -> bool:
+        """是否在发布阵容：唯一发布门（调试通过 ∧ testing/official）。"""
+        return self.debug_passed and self.added
+
+    @property
+    def stage(self) -> ResourceStage:
+        """资源所处阶段的展示态；发布资格只看 in_lineup，不看本值。"""
+        if self.added_status is AddedStatus.OFFICIAL:
+            return "shipped"
+        if self.added_status is AddedStatus.TESTING:
+            return "testing"
+        if self.debug_status is DebugStatus.PASSED:
+            return "retired"
+        if self.debug_status is DebugStatus.FAILED:
+            return "eliminated"
+        return "candidate"
+
+    @property
+    def stage_label(self) -> str:
+        return STAGE_LABELS[self.stage]
 
     @field_validator("notes")
     @classmethod
