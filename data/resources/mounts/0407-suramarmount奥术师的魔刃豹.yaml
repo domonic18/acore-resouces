@@ -1,11 +1,12 @@
 id: 407
 model_folder: suramarmount奥术师的魔刃豹
 debug_status: passed
-added_status: not_added
+added_status: testing
 notes: |-
   ## ✅ 调试通过（2026-12-13 飞行形态实机验证）
   - 2026-12-12 陆地坐骑 → 飞行坐骑：dbc.spell 补 `flight_speed: 280`（光环 207 飞行速度）；`spell_visual_id` 撤掉 1708 显式值，改用飞行坐骑模板默认 7644。
   - 2026-12-13 实机确认飞行形态正常，`debug_status` 标为 `passed`。
+  - 2026-12-18 补翻 added_status → testing：调试通过时漏翻（arch/06 §八-1）
   ## 官方信息
   - **版本**：军团再临（7.1，苏拉玛起义任务线）
   - **获取**：商人出售（需 堕夜精灵 崇拜 声望）

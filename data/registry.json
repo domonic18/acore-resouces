@@ -1068,7 +1068,7 @@
       "model_folder": "encrypted21大理石暴风之爪",
       "file": "data/resources/mounts/0152-encrypted21大理石暴风之爪.yaml",
       "debug_status": "passed",
-      "added_status": "not_added"
+      "added_status": "testing"
     },
     {
       "id": 153,
@@ -1076,7 +1076,7 @@
       "model_folder": "encrypted22大理石雷霆之翼",
       "file": "data/resources/mounts/0153-encrypted22大理石雷霆之翼.yaml",
       "debug_status": "passed",
-      "added_status": "not_added"
+      "added_status": "testing"
     },
     {
       "id": 154,
@@ -1372,7 +1372,7 @@
       "model_folder": "giantvampirebatmount嗜血恐翼蝠",
       "file": "data/resources/mounts/0193-giantvampirebatmount嗜血恐翼蝠.yaml",
       "debug_status": "passed",
-      "added_status": "not_added"
+      "added_status": "testing"
     },
     {
       "id": 194,
@@ -1436,7 +1436,7 @@
       "model_folder": "goblinhotairballoonvehicle热气球坐骑",
       "file": "data/resources/mounts/0201-goblinhotairballoonvehicle热气球坐骑.yaml",
       "debug_status": "failed",
-      "added_status": "testing"
+      "added_status": "not_added"
     },
     {
       "id": 202,
@@ -1596,7 +1596,7 @@
       "model_folder": "horse2ardenwealdmount迅捷厄蹄马",
       "file": "data/resources/mounts/0223-horse2ardenwealdmount迅捷厄蹄马.yaml",
       "debug_status": "passed",
-      "added_status": "not_added"
+      "added_status": "testing"
     },
     {
       "id": 224,
@@ -1604,7 +1604,7 @@
       "model_folder": "horse2bastionmount白马缰绳",
       "file": "data/resources/mounts/0224-horse2ardenwealdmount迅捷厄蹄马.yaml",
       "debug_status": "passed",
-      "added_status": "not_added"
+      "added_status": "testing"
     },
     {
       "id": 225,
@@ -1772,7 +1772,7 @@
       "model_folder": "kezancrowdpummeler_gallywix加氏灭世机甲",
       "file": "data/resources/mounts/0247-kezancrowdpummeler_gallywix加氏灭世机甲.yaml",
       "debug_status": "passed",
-      "added_status": "not_added"
+      "added_status": "testing"
     },
     {
       "id": 248,
@@ -2012,7 +2012,7 @@
       "model_folder": "mothardenwealdmount丝柔烁光蛾",
       "file": "data/resources/mounts/0281-mothardenwealdmount丝柔烁光蛾.yaml",
       "debug_status": "passed",
-      "added_status": "not_added"
+      "added_status": "testing"
     },
     {
       "id": 282,
@@ -2660,7 +2660,7 @@
       "model_folder": "Seahorse瓦丝琪尔海马",
       "file": "data/resources/mounts/0364-Seahorse瓦丝琪尔海马.yaml",
       "debug_status": "failed",
-      "added_status": "testing"
+      "added_status": "not_added"
     },
     {
       "id": 365,
@@ -2924,7 +2924,7 @@
       "model_folder": "steamtank公羊战车",
       "file": "data/resources/mounts/0397-steamtank公羊战车.yaml",
       "debug_status": "failed",
-      "added_status": "testing"
+      "added_status": "not_added"
     },
     {
       "id": 398,
@@ -2964,7 +2964,7 @@
       "model_folder": "stormcrowmountbase风暴乌蕥2",
       "file": "data/resources/mounts/0402-stormcrowmountbase风暴乌蕥2.yaml",
       "debug_status": "passed",
-      "added_status": "not_added"
+      "added_status": "testing"
     },
     {
       "id": 403,
@@ -3004,7 +3004,7 @@
       "model_folder": "suramarmount奥术师的魔刃豹",
       "file": "data/resources/mounts/0407-suramarmount奥术师的魔刃豹.yaml",
       "debug_status": "passed",
-      "added_status": "not_added"
+      "added_status": "testing"
     },
     {
       "id": 408,
@@ -3180,7 +3180,7 @@
       "model_folder": "viciousalliancespider邪恶战蛛",
       "file": "data/resources/mounts/0429-viciousalliancespider邪恶战蛛.yaml",
       "debug_status": "failed",
-      "added_status": "testing"
+      "added_status": "not_added"
     },
     {
       "id": 430,
@@ -3396,7 +3396,7 @@
       "model_folder": "wickerbeastpet恶魔犬2",
       "file": "data/resources/mounts/0458-wickerbeastpet恶魔犬2.yaml",
       "debug_status": "passed",
-      "added_status": "not_added"
+      "added_status": "testing"
     },
     {
       "id": 459,
@@ -3412,7 +3412,7 @@
       "model_folder": "WolfDraenor霜狼",
       "file": "data/resources/mounts/0460-WolfDraenor霜狼.yaml",
       "debug_status": "passed",
-      "added_status": "not_added"
+      "added_status": "testing"
     },
     {
       "id": 462,

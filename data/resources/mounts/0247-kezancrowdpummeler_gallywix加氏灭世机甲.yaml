@@ -1,9 +1,10 @@
 id: 247
 model_folder: kezancrowdpummeler_gallywix加氏灭世机甲
 debug_status: passed
-added_status: not_added
+added_status: testing
 notes: |-
   ## ✅ 调试通过（2026-12-13 实机验证）
+  - 2026-12-18 补翻 added_status → testing：调试通过时漏翻（arch/06 §八-1）
   - **多人骑乘挂点**：1/2/15/16/19/20/21（位置未实测，启用前需客户端验证乘客落座点）
 drop: {}
 official_db:

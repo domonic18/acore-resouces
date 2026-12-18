@@ -1,9 +1,10 @@
 id: 460
 model_folder: WolfDraenor霜狼
 debug_status: passed
-added_status: not_added
+added_status: testing
 notes: |-
   ## ✅ 调试通过（2026-12-14 用户确认实机验证通过）
+  - 2026-12-18 补翻 added_status → testing：调试通过时漏翻（arch/06 §八-1）
   ## 官方信息
   - **版本**：德拉诺之王（6.x）
   - **获取**：待查

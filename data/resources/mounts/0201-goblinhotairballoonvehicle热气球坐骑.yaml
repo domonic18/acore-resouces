@@ -1,9 +1,10 @@
 id: 201
 model_folder: goblinhotairballoonvehicle热气球坐骑
 debug_status: failed
-added_status: testing
+added_status: not_added
 notes: |-
   ## ⛔ 调试不通过（2026-11-26 用户定案）：召唤后骑手不可见
+  - **2026-12-17 用户定案**：不添加，`added_status` 置 `not_added`，退出补丁阵容（后续构建不再打包）。
   - **症状**：召唤后只有气球没有人物（近景/远景/多角度确认）。世界尺度载具模型
     （真实顶点高 23.5，包围盒 37 是转换器假值），吊篮几何 z 0~2.5，骑手按任何
     已知机制定位都落在吊篮几何内部。

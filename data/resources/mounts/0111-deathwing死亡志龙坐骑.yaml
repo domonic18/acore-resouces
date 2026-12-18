@@ -1,8 +1,9 @@
 id: 111
 model_folder: deathwing死亡志龙坐骑
-debug_status: pending
+debug_status: failed
 added_status: not_added
 notes: |-
+  ## ⛔ 调试不通过（2026-12-12 用户实测定案）：没有飞行姿态（无法飞行）
   ## 官方信息
   - **版本**：争霸艾泽拉斯（8.2.5，15周年纪念）
   - **获取**：待查

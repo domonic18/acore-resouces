@@ -1,9 +1,10 @@
 id: 458
 model_folder: wickerbeastpet恶魔犬2
 debug_status: passed
-added_status: not_added
+added_status: testing
 notes: |-
   ## ✅ 调试通过（2026-12-12 实机验证）
+  - 2026-12-18 补翻 added_status → testing：调试通过时漏翻（arch/06 §八-1）
   ## 官方信息
   - **版本**：待查
   - **获取**：待查
