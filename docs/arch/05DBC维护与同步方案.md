@@ -376,8 +376,9 @@ DBC 同步到部署侧沿用 `acore-update-dbc.sh --local-path data/wow-dbc/src/
 
 **配置面**：
 
-- HTTP：`POST /api/patches/build` 请求体可选 `obfuscation: none | basic | encrypted`（默认 `none`，`basic` 验证稳定后迁移默认值）。
-- CLI：`patch build --obfuscation <level>`。
+- HTTP：`POST /api/patches/build` 请求体可选 `obfuscation: none | basic`（调试构建，默认 `none`；HTTP 不提供发布构建）。`encrypted` 等级未实现。
+- CLI：`patch build [--release] [--obfuscation none|basic]`——缺省按构建身份取值：**`--release` 为 `basic`（正式补丁默认混淆）**，调试构建 `none`（本地要抽查清单）。`build_mount_patches(obfuscation=None)` 按同一规则解析，非法等级直接报错。
+- publish 守卫（`patch_publisher`）：manifest `obfuscation != basic` 的 production 批次拒绝发布（2026-12-18 首个 `--release` 批次因 CLI 无混淆参数而未混淆），确需发未混淆包必须显式 `--allow-unobfuscated`（CLI 独有，HTTP 不暴露）。
 - `build_mpq`（`mount_patch_builder.py`）按该参数在 `mpqcli create` 追加对应参数（见 14.1 等级表）。
 
 **产物标记**：
@@ -392,7 +393,7 @@ DBC 同步到部署侧沿用 `acore-update-dbc.sh --local-path data/wow-dbc/src/
 
 1. 先启用 `basic`（文件内容不变、客户端无感，无验证依赖）。
 2. `encrypted` 需测试服实测通过后才开放，checklist：① `DBFilesClient` 的 DBC 正常加载 → ② `Interface` 图标 BLP 正常显示 → ③ creature 模型/贴图正常渲染 → ④ 骑乘后进入世界无崩溃；逐项记录环境与结果。
-3. 回滚：同批次 `patch build --force --obfuscation none` 重建并重新发布。
+3. 回滚：`patch build --release --obfuscation none` 重建，发布时需 `patch publish --allow-unobfuscated`（默认拦截未混淆批次）。
 
 ## 十五、DBC 数据查看器（只读）（已实现，Phase 4.4）
 
