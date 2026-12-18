@@ -12,6 +12,7 @@ import pytest
 from app.patches.errors import MountPatchBuilderError
 from app.patches.mount_builder import _prune
 from app.schemas.resource import AddedStatus, DebugStatus, Mount
+from tests.factories import make_mount
 from wow_dbc_tool import DBCFile
 from wow_dbc_tool.schema.field_def import FieldDef
 
@@ -28,8 +29,8 @@ def _mount(
 ) -> Mount:
     """构造调试通过的坐骑，added 决定是否在阵容。"""
     name = f"测试坐骑{mount_id}"
-    return Mount(
-        id=mount_id,
+    return make_mount(
+        mount_id,
         model_folder=model_folder,
         preview_image=None,
         debug_status=DebugStatus.PASSED,

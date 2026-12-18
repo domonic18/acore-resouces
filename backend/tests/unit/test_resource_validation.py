@@ -6,27 +6,14 @@ from app.resources.validation import (
     check_duplicate_resource_ids,
     format_duplicate_issue,
 )
-from app.schemas.resource import Mount
-
-
-def _mount(
-    resource_id: int,
-    model_folder: str,
-    **kwargs: object,
-) -> Mount:
-    """构造最小坐骑资源。"""
-    return Mount(
-        id=resource_id,
-        model_folder=model_folder,
-        **kwargs,  # type: ignore[arg-type]
-    )
+from tests.factories import make_mount
 
 
 def test_no_duplicates() -> None:
     resources = [
-        _mount(
+        make_mount(
             1,
-            "a",
+            model_folder="a",
             dbc={
                 "creature_model_data": {"id": 100},
                 "creature_display_info": {"id": 200},
@@ -39,9 +26,9 @@ def test_no_duplicates() -> None:
                 "item_template": {"entry": 700},
             },
         ),
-        _mount(
+        make_mount(
             2,
-            "b",
+            model_folder="b",
             dbc={
                 "creature_model_data": {"id": 101},
                 "creature_display_info": {"id": 201},
@@ -60,8 +47,8 @@ def test_no_duplicates() -> None:
 
 def test_duplicate_creature_display_info_id() -> None:
     resources = [
-        _mount(1, "a", dbc={"creature_display_info": {"id": 200}}),
-        _mount(2, "b", dbc={"creature_display_info": {"id": 200}}),
+        make_mount(1, model_folder="a", dbc={"creature_display_info": {"id": 200}}),
+        make_mount(2, model_folder="b", dbc={"creature_display_info": {"id": 200}}),
     ]
     issues = check_duplicate_resource_ids(resources)
     assert len(issues) == 1
@@ -73,15 +60,15 @@ def test_duplicate_creature_display_info_id() -> None:
 
 def test_multiple_duplicate_fields() -> None:
     resources = [
-        _mount(
+        make_mount(
             1,
-            "a",
+            model_folder="a",
             dbc={"spell": {"id": 300, "visual_id": 400}},
             db={"creature_template": {"entry": 400}},
         ),
-        _mount(
+        make_mount(
             2,
-            "b",
+            model_folder="b",
             dbc={"spell": {"id": 300, "visual_id": 400}},
             db={"creature_template": {"entry": 400}},
         ),
@@ -97,16 +84,20 @@ def test_multiple_duplicate_fields() -> None:
 
 def test_zero_negative_and_empty_ignored() -> None:
     resources = [
-        _mount(1, "a", dbc={"spell": {"id": 0}}, db={"item_template": {"entry": -1}}),
-        _mount(2, "b", dbc={"spell": {"id": None}}, db={"item_template": {"entry": ""}}),
+        make_mount(
+            1, model_folder="a", dbc={"spell": {"id": 0}}, db={"item_template": {"entry": -1}}
+        ),
+        make_mount(
+            2, model_folder="b", dbc={"spell": {"id": None}}, db={"item_template": {"entry": ""}}
+        ),
     ]
     assert check_duplicate_resource_ids(resources) == []
 
 
 def test_focus_resource_filter() -> None:
-    a = _mount(1, "a", dbc={"spell": {"id": 300}})
-    b = _mount(2, "b", dbc={"spell": {"id": 300}})
-    c = _mount(3, "c", dbc={"spell": {"id": 301}})
+    a = make_mount(1, model_folder="a", dbc={"spell": {"id": 300}})
+    b = make_mount(2, model_folder="b", dbc={"spell": {"id": 300}})
+    c = make_mount(3, model_folder="c", dbc={"spell": {"id": 301}})
     issues = check_duplicate_resource_ids([a, b, c], focus_resource=c)
     assert issues == []
 
@@ -119,8 +110,8 @@ def test_format_duplicate_issue() -> None:
 
     issue = check_duplicate_resource_ids(
         [
-            _mount(1, "alpha", dbc={"spell": {"id": 42}}),
-            _mount(2, "beta", dbc={"spell": {"id": 42}}),
+            make_mount(1, model_folder="alpha", dbc={"spell": {"id": 42}}),
+            make_mount(2, model_folder="beta", dbc={"spell": {"id": 42}}),
         ]
     )[0]
     text = format_duplicate_issue(issue)

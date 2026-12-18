@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +21,7 @@ from app.patches.exporter import (
 from app.patches.mount_builder import _feature_checks, _sql, _validation
 from app.schemas.resource import AddedStatus, DebugStatus, DropInfo, Mount
 from app.schemas.vehicle import VehicleAccessory, VehicleConfig
+from tests.factories import make_job_context, write_resource_job
 
 _real_cmd = settings.wow_dbc_dir / "CreatureModelData.dbc"
 _real_vehicle = settings.wow_dbc_dir / "Vehicle.dbc"
@@ -145,7 +145,7 @@ def test_collect_dbc_operations_preserves_yaml_model_name(
 ) -> None:
     """CMD ModelName 采用 YAML 显式值透传，不做代码推导覆盖。"""
     job_dir = tmp_path / "patch-jobs" / "mount_0003"
-    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+    ctx = make_job_context(job_dir, sample_mount, monkeypatch)
 
     grouped = mpb.collect_dbc_operations([ctx])
     cmd_ops = grouped["CreatureModelData.dbc"]
@@ -607,7 +607,7 @@ def test_validate_job_feature_effects_pass(
     )
 
     job_dir = tmp_path / "patch-jobs" / "mount_0003"
-    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+    ctx = make_job_context(job_dir, sample_mount, monkeypatch)
 
     result = mpb.validate_job(ctx, [])
     by_name = {c.name: c for c in result.checks}
@@ -627,7 +627,7 @@ def test_validate_job_feature_effects_tagged_missing_fails(
     _patch_spell_record(monkeypatch, 80000, {"Effect_3": 6, "EffectAura_3": 32})
 
     job_dir = tmp_path / "patch-jobs" / "mount_0003"
-    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+    ctx = make_job_context(job_dir, sample_mount, monkeypatch)
 
     result = mpb.validate_job(ctx, [])
     by_name = {c.name: c for c in result.checks}
@@ -653,7 +653,7 @@ def test_validate_job_feature_effects_swim_base_points_mismatch_fails(
     )
 
     job_dir = tmp_path / "patch-jobs" / "mount_0003"
-    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+    ctx = make_job_context(job_dir, sample_mount, monkeypatch)
 
     result = mpb.validate_job(ctx, [])
     by_name = {c.name: c for c in result.checks}
@@ -686,7 +686,7 @@ def test_validate_job_feature_effects_untagged_present_warns(
     )
 
     job_dir = tmp_path / "patch-jobs" / "mount_0003"
-    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+    ctx = make_job_context(job_dir, sample_mount, monkeypatch)
 
     result = mpb.validate_job(ctx, [Path("creature/ardenwealdstag/ardenwealdstagmount.m2")])
     by_name = {c.name: c for c in result.checks}
@@ -951,34 +951,6 @@ def test_build_sql_plan_unregistered_drop_source_raises(sample_mount: Mount) -> 
 # ---------------------------------------------------------------------------
 
 
-def _write_job_json(job_dir: Path, resource: Mount) -> None:
-    """在任务目录写入 job.json 元数据。"""
-    job_dir.mkdir(parents=True, exist_ok=True)
-    manifest = {
-        "job_id": job_dir.name,
-        "created_at": "2026-01-01T00:00:00+00:00",
-        "created_by": "test",
-        "resource_type": "mount",
-        "resource_id": resource.id,
-        "resource_name": resource.official_db.name or resource.model_folder,
-        "resource_model_folder": resource.model_folder,
-        "status": "requested",
-    }
-    with (job_dir / "job.json").open("w", encoding="utf-8") as f:
-        json.dump(manifest, f, ensure_ascii=False)
-
-
-def _make_job_context(
-    job_dir: Path,
-    resource: Mount,
-    monkeypatch: pytest.MonkeyPatch,
-) -> mpb.JobContext:
-    """构造测试用 patch job 目录并现场构建 JobContext。"""
-    _write_job_json(job_dir, resource)
-    monkeypatch.setattr("app.resources.store.load_resource", lambda t, i: resource)
-    return mpb.build_job_context(job_dir)
-
-
 def _patch_sql_dirs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]:
     """把 app.patches.mount_builder 的 SQL 输出目录指向 tmp_path（模块侧与任务侧都隔离）。"""
     sql_link_dir = tmp_path / "sql" / "azerothcore-updates"
@@ -1008,7 +980,7 @@ def test_generate_sql_module_output_writes_to_mount_subdir(
     _, sql_mounts_dir = _patch_sql_dirs(tmp_path, monkeypatch)
 
     job_dir = tmp_path / "patch-jobs" / "mount_0003"
-    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+    ctx = make_job_context(job_dir, sample_mount, monkeypatch)
 
     result = mpb.generate_sql(ctx, output="module")
     assert result.files == _sql_paths(result)
@@ -1036,7 +1008,7 @@ def test_generate_sql_job_output_stays_in_job_dir(
     sample_mount.drop = DropInfo(entry=1853, instance="通灵学院", boss="黑暗院长加丁", rate=0.01)
 
     job_dir = tmp_path / "patch-jobs" / "mount_0003"
-    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+    ctx = make_job_context(job_dir, sample_mount, monkeypatch)
 
     result = mpb.generate_sql(ctx)
 
@@ -1056,7 +1028,7 @@ def test_generate_sql_is_byte_stable(
     sample_mount.drop = DropInfo(entry=1853, rate=0.02)
 
     job_dir = tmp_path / "patch-jobs" / "mount_0003"
-    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+    ctx = make_job_context(job_dir, sample_mount, monkeypatch)
     first = mpb.generate_sql(ctx, output="module")
     snapshots = {p: p.read_bytes() for p in first.files}
     mtimes = {p: p.stat().st_mtime_ns for p in first.files}
@@ -1078,7 +1050,7 @@ def test_generate_sql_custom_item_loot_deletes_by_item(
     sample_mount.drop = DropInfo(entry=1853, instance="通灵学院", boss="黑暗院长加丁", rate=0.01)
 
     job_dir = tmp_path / "patch-jobs" / "mount_0003"
-    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+    ctx = make_job_context(job_dir, sample_mount, monkeypatch)
 
     result = mpb.generate_sql(ctx)
     add_file, loot_file = result.files
@@ -1108,7 +1080,7 @@ def test_generate_sql_official_item_loot_keeps_entry_item_delete(
     sample_mount.drop = DropInfo(entry=1853, rate=0.02)
 
     job_dir = tmp_path / "patch-jobs" / "mount_0003"
-    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+    ctx = make_job_context(job_dir, sample_mount, monkeypatch)
 
     loot_file = mpb.generate_sql(ctx).files[1]
     content = loot_file.read_text(encoding="utf-8")
@@ -1129,7 +1101,7 @@ def test_generate_sql_routes_gameobject_loot_to_loot_file(
     sample_mount.drop = DropInfo(source="gameobject", entry=21764, rate=0.02)
 
     job_dir = tmp_path / "patch-jobs" / "mount_0003"
-    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+    ctx = make_job_context(job_dir, sample_mount, monkeypatch)
 
     result = mpb.generate_sql(ctx)
     assert len(result.files) == 2
@@ -1155,11 +1127,11 @@ def test_generate_sql_tombstone_when_drop_removed(
     _patch_sql_dirs(tmp_path, monkeypatch)
     sample_mount.drop = DropInfo(entry=1853, rate=0.02)
     job_dir = tmp_path / "patch-jobs" / "mount_0003"
-    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+    ctx = make_job_context(job_dir, sample_mount, monkeypatch)
     loot_file = mpb.generate_sql(ctx, output="module").files[1]
 
     sample_mount.drop = DropInfo()
-    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+    ctx = make_job_context(job_dir, sample_mount, monkeypatch)
     result = mpb.generate_sql(ctx, output="module")
 
     assert loot_file in result.files
@@ -1169,7 +1141,7 @@ def test_generate_sql_tombstone_when_drop_removed(
     for table in ("creature_loot_template", "gameobject_loot_template", "item_loot_template"):
         assert f"DELETE FROM `{table}` WHERE `Item` = 91000;" in tombstone
     # 墓碑一旦产生长期保留：再次生成 unchanged
-    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+    ctx = make_job_context(job_dir, sample_mount, monkeypatch)
     assert _sql_status(mpb.generate_sql(ctx, output="module"), loot_file) == "unchanged"
 
 
@@ -1181,7 +1153,7 @@ def test_tombstone_from_legacy_file_keeps_official_pair_deletes(
     """旧格式 loot 文件（含 Date 头与 (Entry, Item) DELETE）→ 墓碑保留旧 DELETE 并按 Item 删。"""
     sql_mounts_dir = _patch_sql_dirs(tmp_path, monkeypatch)[1]
     job_dir = tmp_path / "patch-jobs" / "mount_0003"
-    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+    ctx = make_job_context(job_dir, sample_mount, monkeypatch)
     legacy = (
         "-- ============================================================\n"
         "-- mod-custom-content: 坐骑掉落：测试符文牡鹿\n"
@@ -1228,7 +1200,7 @@ def test_generate_sql_dry_run_reports_status_without_writing(
     _patch_sql_dirs(tmp_path, monkeypatch)
     sample_mount.drop = DropInfo(entry=1853, rate=0.02)
     job_dir = tmp_path / "patch-jobs" / "mount_0003"
-    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+    ctx = make_job_context(job_dir, sample_mount, monkeypatch)
 
     planned = mpb.generate_sql(ctx, output="module", dry_run=True)
     assert [p.name for p in planned.files] == ["0003_mount_add.sql", "0003_mount_loot.sql"]
@@ -1236,14 +1208,14 @@ def test_generate_sql_dry_run_reports_status_without_writing(
     assert all(not p.exists() for p in planned.files)
 
     mpb.generate_sql(ctx, output="module")
-    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+    ctx = make_job_context(job_dir, sample_mount, monkeypatch)
     assert [r.status for r in mpb.generate_sql(ctx, output="module", dry_run=True).results] == [
         "unchanged",
         "unchanged",
     ]
 
     sample_mount.drop.rate = 0.05
-    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+    ctx = make_job_context(job_dir, sample_mount, monkeypatch)
     assert [r.status for r in mpb.generate_sql(ctx, output="module", dry_run=True).results] == [
         "unchanged",
         "changed",
@@ -1262,7 +1234,7 @@ def test_build_job_context_reads_latest_values(
 ) -> None:
     """资源变更后重新构建上下文，计划应反映最新值（无快照滞留）。"""
     job_dir = tmp_path / "patch-jobs" / "mount_0003"
-    ctx1 = _make_job_context(job_dir, sample_mount, monkeypatch)
+    ctx1 = make_job_context(job_dir, sample_mount, monkeypatch)
     assert mpb.job_item_entry(ctx1) == 91000
 
     sample_mount.db.item_template.entry = 91999
@@ -1278,7 +1250,7 @@ def test_build_job_context_missing_resource_raises(
 ) -> None:
     """job.json 引用的资源不存在时抛出 MountPatchBuilderError。"""
     job_dir = tmp_path / "patch-jobs" / "mount_0003"
-    _write_job_json(job_dir, sample_mount)
+    write_resource_job(job_dir, sample_mount)
     monkeypatch.setattr("app.resources.store.load_resource", lambda t, i: None)
 
     with pytest.raises(mpb.MountPatchBuilderError):
@@ -1292,7 +1264,7 @@ def test_dry_run_dumps_plans(
 ) -> None:
     """dry-run 把计划写入任务目录 plans/，清理函数可移除遗留 plans/。"""
     job_dir = tmp_path / "patch-jobs" / "mount_0003"
-    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+    ctx = make_job_context(job_dir, sample_mount, monkeypatch)
 
     mpb.dump_plans([ctx])
     plans_dir = job_dir / "plans"
@@ -1485,7 +1457,7 @@ def test_validate_job_checks_creature_template_model_link(
 ) -> None:
     """显示信息校验基于 creature_template_model 关联（AC 已无 modelid1 列）。"""
     job_dir = tmp_path / "patch-jobs" / "mount_0003"
-    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+    ctx = make_job_context(job_dir, sample_mount, monkeypatch)
 
     result = mpb.validate_job(ctx, [])
 
@@ -1653,7 +1625,7 @@ def test_generate_sql_writes_vehicle_tables(
     )
 
     job_dir = tmp_path / "patch-jobs" / "mount_0003"
-    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+    ctx = make_job_context(job_dir, sample_mount, monkeypatch)
 
     result = mpb.generate_sql(ctx)
     assert len(result.files) == 1
@@ -1682,7 +1654,7 @@ def test_validate_job_vehicle_official_pass(
     _make_vehicle_mount(sample_mount, vehicle_id=312)
 
     job_dir = tmp_path / "patch-jobs" / "mount_0003"
-    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+    ctx = make_job_context(job_dir, sample_mount, monkeypatch)
 
     result = mpb.validate_job(ctx, [])
     vehicle_checks = {
@@ -1708,7 +1680,7 @@ def test_validate_job_vehicle_custom_missing_dbc_record_fails(
     _make_vehicle_mount(sample_mount, vehicle_id=90099, seat_ids=[2764])
 
     job_dir = tmp_path / "patch-jobs" / "mount_0003"
-    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+    ctx = make_job_context(job_dir, sample_mount, monkeypatch)
 
     result = mpb.validate_job(ctx, [])
     by_name = {c.name: c for c in result.checks}
@@ -1727,7 +1699,7 @@ def test_validate_job_vehicle_seat_count_mismatch_fails(
     _make_vehicle_mount(sample_mount, vehicle_id=90000, seat_ids=[2764, 2765])
 
     job_dir = tmp_path / "patch-jobs" / "mount_0003"
-    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+    ctx = make_job_context(job_dir, sample_mount, monkeypatch)
 
     result = mpb.validate_job(ctx, [])
     by_name = {c.name: c for c in result.checks}
@@ -1737,7 +1709,7 @@ def test_validate_job_vehicle_seat_count_mismatch_fails(
 
     # 无标签：降级 warning，不影响整体通过
     sample_mount.special_features = []
-    ctx2 = _make_job_context(job_dir, sample_mount, monkeypatch)
+    ctx2 = make_job_context(job_dir, sample_mount, monkeypatch)
     result2 = mpb.validate_job(ctx2, [])
     by_name2 = {c.name: c for c in result2.checks}
     assert by_name2["vehicle_seat_count_matches_special_features"].severity == "warning"
@@ -1759,7 +1731,7 @@ def test_validate_job_vehicle_accessory_seat_out_of_range_fails(
     )
 
     job_dir = tmp_path / "patch-jobs" / "mount_0003"
-    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+    ctx = make_job_context(job_dir, sample_mount, monkeypatch)
 
     result = mpb.validate_job(ctx, [])
     by_name = {c.name: c for c in result.checks}
@@ -1784,7 +1756,7 @@ def test_validate_job_accessory_vendor_auctioneer_pass(
     )
 
     job_dir = tmp_path / "patch-jobs" / "mount_0003"
-    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+    ctx = make_job_context(job_dir, sample_mount, monkeypatch)
 
     result = mpb.validate_job(ctx, [])
     by_name = {c.name: c for c in result.checks}
@@ -1812,7 +1784,7 @@ def test_validate_job_accessory_repair_pass(
     )
 
     job_dir = tmp_path / "patch-jobs" / "mount_0003"
-    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+    ctx = make_job_context(job_dir, sample_mount, monkeypatch)
 
     result = mpb.validate_job(ctx, [])
     by_name = {c.name: c for c in result.checks}
@@ -1831,7 +1803,7 @@ def test_validate_job_accessory_tagged_missing_fails(
     _make_vehicle_mount(sample_mount, vehicle_id=312)
 
     job_dir = tmp_path / "patch-jobs" / "mount_0003"
-    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+    ctx = make_job_context(job_dir, sample_mount, monkeypatch)
 
     result = mpb.validate_job(ctx, [])
     by_name = {c.name: c for c in result.checks}
@@ -1854,7 +1826,7 @@ def test_validate_job_accessory_tagged_no_vehicle_fails(
     sample_mount.special_features = ["自带商人", "自带拍卖行"]
 
     job_dir = tmp_path / "patch-jobs" / "mount_0003"
-    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+    ctx = make_job_context(job_dir, sample_mount, monkeypatch)
 
     result = mpb.validate_job(ctx, [])
     by_name = {c.name: c for c in result.checks}
@@ -1893,7 +1865,7 @@ def test_validate_job_accessory_untagged_warns(
     )
 
     job_dir = tmp_path / "patch-jobs" / "mount_0003"
-    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+    ctx = make_job_context(job_dir, sample_mount, monkeypatch)
 
     result = mpb.validate_job(ctx, [Path("creature/ardenwealdstag/ardenwealdstagmount.m2")])
     by_name = {c.name: c for c in result.checks}
@@ -1933,7 +1905,7 @@ def test_validate_job_zero_ref_field_fails(
     _patch_spell_record(monkeypatch, 80000, None)
 
     job_dir = tmp_path / "patch-jobs" / "mount_0003"
-    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+    ctx = make_job_context(job_dir, sample_mount, monkeypatch)
 
     result = mpb.validate_job(ctx, [])
     zero_checks = [c for c in result.checks if c.name == "dbc_zero_ref_field"]
@@ -1957,7 +1929,7 @@ def test_validate_job_zero_ref_skipped_when_record_exists(
     )
 
     job_dir = tmp_path / "patch-jobs" / "mount_0003"
-    ctx = _make_job_context(job_dir, sample_mount, monkeypatch)
+    ctx = make_job_context(job_dir, sample_mount, monkeypatch)
 
     result = mpb.validate_job(ctx, [])
     assert not [c for c in result.checks if c.name == "dbc_zero_ref_field"]

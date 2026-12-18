@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import struct
 from pathlib import Path
 
 import pytest
@@ -22,14 +21,7 @@ from app.patches.client_state import (
 )
 from app.patches.client_state import cache as cs_cache
 from app.patches.client_state import state as cs_state
-
-
-def _wdbc(records: list[tuple[int, ...]], *, field_count: int = 8) -> bytes:
-    """构造一个 WDBC 字节流（每条记录全部为 int32 字段）。"""
-    record_size = field_count * 4
-    body = b"".join(struct.pack(f"<{field_count}I", *record) for record in records)
-    header = b"WDBC" + struct.pack("<4I", len(records), field_count, record_size, 0)
-    return header + body
+from tests.factories import make_wdbc
 
 
 def _item_row(item_id: int) -> tuple[int, ...]:
@@ -85,7 +77,7 @@ class TestNormalizePath:
 
 class TestDbcPrimitives:
     def test_shape_of_valid_file(self) -> None:
-        data = _wdbc([(1, 0, 0, 0, 0, 100, 0, 0), (2, 1, 1, 0, 0, 101, 0, 0)])
+        data = make_wdbc([(1, 0, 0, 0, 0, 100, 0, 0), (2, 1, 1, 0, 0, 101, 0, 0)])
         assert dbc_shape(data) == (2, 8, 32)
 
     def test_shape_of_garbage_is_none(self) -> None:
@@ -93,16 +85,16 @@ class TestDbcPrimitives:
         assert dbc_shape(b"") is None
 
     def test_ids_are_first_field(self) -> None:
-        data = _wdbc([(7, 0, 0, 0, 0, 100, 0, 0), (9, 0, 0, 0, 0, 101, 0, 0)])
+        data = make_wdbc([(7, 0, 0, 0, 0, 100, 0, 0), (9, 0, 0, 0, 0, 101, 0, 0)])
         assert dbc_ids(data) == {7, 9}
 
     def test_row_digests_detect_changed_row(self) -> None:
-        data = _wdbc([(7, 0, 0, 0, 0, 100, 0, 0)])
-        changed = _wdbc([(7, 5, 0, 0, 0, 100, 0, 0)])
+        data = make_wdbc([(7, 0, 0, 0, 0, 100, 0, 0)])
+        changed = make_wdbc([(7, 5, 0, 0, 0, 100, 0, 0)])
         assert dbc_row_digests(data)[7] != dbc_row_digests(changed)[7]
 
     def test_row_digests_stable_for_same_bytes(self) -> None:
-        data = _wdbc([(7, 0, 0, 0, 0, 100, 0, 0)])
+        data = make_wdbc([(7, 0, 0, 0, 0, 100, 0, 0)])
         assert dbc_row_digests(data)[7] == dbc_row_digests(data)[7]
 
 
@@ -350,7 +342,7 @@ class TestPublishedBaseline:
         state = _FakeState(
             [],
             {"patch-zhCN-6.mpq": {"file00000001.dbc": "File00000001.dbc"}},
-            contents={"DBFilesClient\\Item.dbc": _wdbc([_item_row(1)])},
+            contents={"DBFilesClient\\Item.dbc": make_wdbc([_item_row(1)])},
         )
         copies = state.baseline_table_copies("Item.dbc")
         assert [(c.archive.label, c.form, c.inner_path) for c in copies] == [
@@ -462,7 +454,7 @@ class TestCacheEviction:
         (stale / "Item.dbc").write_bytes(b"old")
         legacy = tables / "patch-zhCN-5.mpq"  # 早期不带磁盘身份的缓存目录
         legacy.mkdir()
-        monkeypatch.setattr(cs_state, "mpq_read", lambda _p, _inner: _wdbc([_item_row(1)]))
+        monkeypatch.setattr(cs_state, "mpq_read", lambda _p, _inner: make_wdbc([_item_row(1)]))
         mpq = tmp_path / "patch-zhCN-5.mpq"
         mpq.write_bytes(b"MPQ\x1a baseline")
 
@@ -471,6 +463,6 @@ class TestCacheEviction:
         target = state.extract_table(ResolvedFile(archive, "DBFilesClient\\Item.dbc", "path"))
 
         assert target.parent.name.startswith("patch-zhCN-5.mpq-")
-        assert target.read_bytes() == _wdbc([_item_row(1)])
+        assert target.read_bytes() == make_wdbc([_item_row(1)])
         assert not stale.exists()
         assert not legacy.exists()

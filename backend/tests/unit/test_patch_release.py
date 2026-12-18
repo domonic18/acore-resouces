@@ -22,6 +22,7 @@ from app.patches.dbc_merge import RetiredRows
 from app.patches.mount_builder import _builder, _prune, _release, _reports, _sql
 from app.resources import changelog, store
 from app.schemas.resource import AddedStatus, DebugStatus, Mount
+from tests.factories import write_resource_job
 from tests.unit.test_patch_prune import _mount
 from wow_dbc_tool import DBCFile
 from wow_dbc_tool.schema.registry import SchemaRegistry
@@ -116,23 +117,6 @@ def _fake_build_mpq(env: _Env):
         return batch_dir / "patch-mounts.mpq", {ctx.job_id: [] for ctx in contexts}, manifest
 
     return _build
-
-
-def _write_job_json(job_dir: Path, resource: Mount) -> None:
-    job_dir.mkdir(parents=True, exist_ok=True)
-    (job_dir / "job.json").write_text(
-        json.dumps(
-            {
-                "job_id": job_dir.name,
-                "resource_type": resource.resource_type,
-                "resource_id": resource.id,
-                "resource_name": resource.official_db.name,
-                "status": "requested",
-            },
-            ensure_ascii=False,
-        ),
-        encoding="utf-8",
-    )
 
 
 @pytest.fixture
@@ -407,7 +391,7 @@ def test_release_second_run_is_stable(env: _Env) -> None:
 def test_debug_build_keeps_sql_in_job_dir_and_marks_staging(env: _Env) -> None:
     """调试构建：SQL 只写任务目录 sql/，批次 mode=staging，不碰模块目录与非阵容行。"""
     for mount in env.mounts[:2]:
-        _write_job_json(env.jobs_dir / f"mount_{mount.id:04d}", mount)
+        write_resource_job(env.jobs_dir / f"mount_{mount.id:04d}", mount)
 
     result = mpb.build_mount_patches(mpb.BuildOptions(job_ids=["mount_0001", "mount_0002"]))
 

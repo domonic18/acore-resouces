@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import struct
 from pathlib import Path
 
 import pytest
@@ -11,64 +10,7 @@ from app.audit import mount as mount_audit
 from app.audit import mount_assets
 from app.audit.issues import SEVERITY_WARNING
 from app.schemas.resource import Mount
-
-
-def _write_m2(path: Path, textures: list[tuple[int, str]]) -> None:
-    """写出一个最小可解析的 v264 M2 文件。
-
-    Args:
-        path: 目标路径。
-        textures: [(贴图类型, 文件名)] 列表。
-    """
-    name = path.stem.encode("utf-8") + b"\x00"
-    name_offset = 0x100
-    table_offset = 0x200
-    strings_offset = 0x400
-
-    filename_offsets: list[int] = []
-    filenames = b""
-    for _, filename in textures:
-        filename_offsets.append(strings_offset + len(filenames))
-        filenames += filename.encode("utf-8") + b"\x00"
-
-    entries = b"".join(
-        struct.pack(
-            "<IIII",
-            tex_type,
-            0,
-            len(filename.encode("utf-8")) + 1,
-            filename_offsets[index],
-        )
-        for index, (tex_type, filename) in enumerate(textures)
-    )
-
-    data = bytearray(strings_offset + len(filenames))
-    data[0:4] = b"MD20"
-    struct.pack_into("<I", data, 0x04, 264)
-    struct.pack_into("<II", data, 0x08, len(name), name_offset)
-    struct.pack_into("<II", data, 0x50, len(textures), table_offset)
-    struct.pack_into("<II", data, 0x80, len(textures), 0x300)
-    struct.pack_into(f"<{len(textures)}h", data, 0x300, *range(len(textures)))
-    data[name_offset : name_offset + len(name)] = name
-    data[table_offset : table_offset + len(entries)] = entries
-    data[strings_offset : strings_offset + len(filenames)] = filenames
-    path.write_bytes(bytes(data))
-
-
-def _write_skin(path: Path, texture_lookups: list[int]) -> None:
-    """写出一个最小可解析的 SKIN 文件。
-
-    Args:
-        path: 目标路径。
-        texture_lookups: 每个 batch 的 textureLookup 值。
-    """
-    batches_offset = 0x100
-    data = bytearray(batches_offset + len(texture_lookups) * 24)
-    data[0:4] = b"SKIN"
-    struct.pack_into("<II", data, 0x24, len(texture_lookups), batches_offset)
-    for index, lookup in enumerate(texture_lookups):
-        struct.pack_into("<H", data, batches_offset + index * 24 + 16, lookup)
-    path.write_bytes(bytes(data))
+from tests.factories import make_mount, write_m2, write_skin
 
 
 def _make_mount(
@@ -78,8 +20,8 @@ def _make_mount(
     resource_id: int = 1,
 ) -> Mount:
     """构造一个用于测试的坐骑资源。"""
-    return Mount(
-        id=resource_id,
+    return make_mount(
+        resource_id,
         model_folder=model_folder,
         dbc={
             "creature_model_data": {"id": 104000 + resource_id, "model_name": model_name},
@@ -130,8 +72,8 @@ def test_missing_model_file_is_error(model_dir: Path) -> None:
 def test_empty_type0_texture_used_by_geometry_is_error(model_dir: Path) -> None:
     folder = model_dir / "demo"
     folder.mkdir()
-    _write_m2(folder / "demo.m2", [(0, "")])
-    _write_skin(folder / "demo.skin", [0])
+    write_m2(folder / "demo.m2", [(0, "")])
+    write_skin(folder / "demo.skin", [0])
 
     result = _audit(_make_mount("demo", "creature\\demo\\demo.m2"))
     assert "texture_name_empty" in {issue.code for issue in result.errors}
@@ -140,8 +82,8 @@ def test_empty_type0_texture_used_by_geometry_is_error(model_dir: Path) -> None:
 def test_unused_empty_type0_texture_is_warning(model_dir: Path) -> None:
     folder = model_dir / "demo"
     folder.mkdir()
-    _write_m2(folder / "demo.m2", [(0, ""), (0, "demo.blp")])
-    _write_skin(folder / "demo.skin", [1])
+    write_m2(folder / "demo.m2", [(0, ""), (0, "demo.blp")])
+    write_skin(folder / "demo.skin", [1])
 
     result = _audit(_make_mount("demo", "creature\\demo\\demo.m2"))
     empty = [issue for issue in result.issues if issue.code == "texture_name_empty"]
@@ -152,8 +94,8 @@ def test_unused_empty_type0_texture_is_warning(model_dir: Path) -> None:
 def test_missing_texture_file_is_error(model_dir: Path) -> None:
     folder = model_dir / "demo"
     folder.mkdir()
-    _write_m2(folder / "demo.m2", [(0, "missing.blp")])
-    _write_skin(folder / "demo.skin", [0])
+    write_m2(folder / "demo.m2", [(0, "missing.blp")])
+    write_skin(folder / "demo.skin", [0])
 
     result = _audit(_make_mount("demo", "creature\\demo\\demo.m2"))
     assert "texture_file_missing" in {issue.code for issue in result.errors}
@@ -163,8 +105,8 @@ def test_texture_lookup_is_case_insensitive(model_dir: Path) -> None:
     folder = model_dir / "demo"
     folder.mkdir()
     (folder / "camelmount_white.blp").write_bytes(b"BLP2")
-    _write_m2(folder / "demo.m2", [(0, "CAMELMOUNT_WHITE.blp")])
-    _write_skin(folder / "demo.skin", [0])
+    write_m2(folder / "demo.m2", [(0, "CAMELMOUNT_WHITE.blp")])
+    write_skin(folder / "demo.skin", [0])
 
     result = _audit(_make_mount("demo", "creature\\demo\\demo.m2"))
     assert not [issue for issue in result.issues if issue.code == "texture_file_missing"]
@@ -173,8 +115,8 @@ def test_texture_lookup_is_case_insensitive(model_dir: Path) -> None:
 def test_texture_variation_missing_blp_is_error(model_dir: Path) -> None:
     folder = model_dir / "demo"
     folder.mkdir()
-    _write_m2(folder / "demo.m2", [(11, "")])
-    _write_skin(folder / "demo.skin", [0])
+    write_m2(folder / "demo.m2", [(11, "")])
+    write_skin(folder / "demo.skin", [0])
 
     result = _audit(_make_mount("demo", "creature\\demo\\demo.m2", texture_variation_1="NOT_THERE"))
     assert "texture_variation_missing" in {issue.code for issue in result.errors}
@@ -184,8 +126,8 @@ def test_texture_variation_present_blp_passes(model_dir: Path) -> None:
     folder = model_dir / "demo"
     folder.mkdir()
     (folder / "camelmount_white.blp").write_bytes(b"BLP2")
-    _write_m2(folder / "demo.m2", [(11, "")])
-    _write_skin(folder / "demo.skin", [0])
+    write_m2(folder / "demo.m2", [(11, "")])
+    write_skin(folder / "demo.skin", [0])
 
     result = _audit(
         _make_mount("demo", "creature\\demo\\demo.m2", texture_variation_1="CAMELMOUNT_WHITE")
@@ -196,8 +138,8 @@ def test_texture_variation_present_blp_passes(model_dir: Path) -> None:
 def test_same_model_with_different_variations_is_not_conflict(model_dir: Path) -> None:
     folder = model_dir / "demo"
     folder.mkdir()
-    _write_m2(folder / "demo.m2", [(11, "")])
-    _write_skin(folder / "demo.skin", [0])
+    write_m2(folder / "demo.m2", [(11, "")])
+    write_skin(folder / "demo.skin", [0])
 
     mounts = [
         _make_mount("demo", "creature\\demo\\demo.m2", "CAMELMOUNT_WHITE", resource_id=1),
@@ -210,8 +152,8 @@ def test_same_model_with_different_variations_is_not_conflict(model_dir: Path) -
 def test_same_model_with_same_variations_is_conflict(model_dir: Path) -> None:
     folder = model_dir / "demo"
     folder.mkdir()
-    _write_m2(folder / "demo.m2", [(11, "")])
-    _write_skin(folder / "demo.skin", [0])
+    write_m2(folder / "demo.m2", [(11, "")])
+    write_skin(folder / "demo.skin", [0])
 
     mounts = [
         _make_mount("demo", "creature\\demo\\demo.m2", "CAMELMOUNT_WHITE", resource_id=1),

@@ -8,6 +8,7 @@ from app.audit.mount_view import build_patch_preview
 from app.preview.asset_resolver import _extract_texture_variations, _match_texture_files
 from app.schemas.flow import FLOW_STEP_IDS
 from app.schemas.resource import CreatureDisplayInfo, DbcInfo, Mount, OfficialDbInfo
+from tests.factories import make_mount
 
 
 def _mount(**kwargs) -> Mount:
@@ -26,7 +27,7 @@ def _mount(**kwargs) -> Mount:
         ),
     }
     defaults.update(kwargs)
-    return Mount(**defaults)  # type: ignore[arg-type]
+    return make_mount(defaults.pop("id"), model_folder=defaults.pop("model_folder"), **defaults)
 
 
 def test_flow_step_ids_are_unique_and_ordered() -> None:

@@ -23,14 +23,14 @@ from app.patches.mount_builder import (
 )
 from app.patches.publisher import PatchPublisherError
 from app.schemas.resource import AddedStatus, DebugStatus, Mount
+from tests.factories import make_mount
 
 runner = CliRunner()
 
 
 def _mount(mount_id: int, *, debug: DebugStatus, added: AddedStatus) -> Mount:
-    return Mount(
-        id=mount_id,
-        model_folder=f"m{mount_id}",
+    return make_mount(
+        mount_id,
         debug_status=debug,
         added_status=added,
         official_db={"name": f"坐骑{mount_id}"},

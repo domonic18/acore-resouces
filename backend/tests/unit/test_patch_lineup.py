@@ -11,6 +11,7 @@ from app.core.config import settings
 from app.patches import lineup
 from app.patches.db_applier import DbApplyError
 from app.schemas.resource import AddedStatus, DebugStatus, Mount, Pet
+from tests.factories import make_batch_dir, make_mount
 
 
 def _mount(
@@ -19,9 +20,8 @@ def _mount(
     added: AddedStatus = AddedStatus.TESTING,
     item_entry: int = 90001,
 ) -> Mount:
-    return Mount(
-        id=mount_id,
-        model_folder=f"m{mount_id}",
+    return make_mount(
+        mount_id,
         debug_status=debug,
         added_status=added,
         official_db={"name": f"坐骑{mount_id}"},
@@ -32,15 +32,13 @@ def _mount(
 def _write_batch(
     root: Path, batch_id: str, jobs: list[str], *, mpq: bool = True, mode: str | None = None
 ) -> Path:
-    batch = root / batch_id
-    batch.mkdir(parents=True)
-    if mpq:
-        (batch / "patch-zhCN-6.mpq").write_bytes(b"mpq")
+    """落批次目录：可选补丁包 + 含 jobs / mode 的 manifest。"""
     manifest: dict[str, object] = {"batch": batch_id, "jobs": jobs}
     if mode is not None:
         manifest["mode"] = mode
-    (batch / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
-    return batch
+    return make_batch_dir(
+        root, batch_id, archive="patch-zhCN-6.mpq" if mpq else None, manifest=manifest
+    )
 
 
 def test_derive_lineup_splits_by_gate_and_explains() -> None:

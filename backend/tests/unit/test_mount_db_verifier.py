@@ -7,6 +7,7 @@ import pytest
 from app.patches.constants import SqlTable
 from app.patches.db_applier import verify as verifier
 from app.schemas.resource import Mount
+from tests.factories import make_mount
 
 
 def _make_mount(
@@ -16,8 +17,8 @@ def _make_mount(
     item_entry: int | None = None,
 ) -> Mount:
     """构造一个带数据库记录的坐骑资源。"""
-    return Mount(
-        id=resource_id,
+    return make_mount(
+        resource_id,
         model_folder=f"mount{resource_id:04d}",
         db={
             "creature_template": {

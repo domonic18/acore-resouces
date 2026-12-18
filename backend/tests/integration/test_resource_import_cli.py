@@ -2,53 +2,26 @@
 
 from __future__ import annotations
 
-import struct
 import zipfile
 from pathlib import Path
 
 import pytest
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
 from typer.testing import CliRunner
 
 from app.cli.resource import app
 from app.core.config import settings
 from app.resources import store
+from tests.factories import make_m2_bytes, make_skin_bytes
 
 runner = CliRunner()
 
 
 @pytest.fixture()
-def import_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    sources = tmp_path / "sources"
-    resources = tmp_path / "data" / "resources"
-    (sources / "mounts").mkdir(parents=True)
-    (resources / "mounts").mkdir(parents=True)
-    monkeypatch.setattr(settings, "sources_dir", sources)
-    monkeypatch.setattr(settings, "resources_dir", resources)
-    monkeypatch.setattr(settings, "project_root", tmp_path)
-    monkeypatch.setattr(settings, "registry_file", resources.parent / "registry.json")
-    # save_resource 会同步 SQLite；不隔离会把测试数据写进真实缓存库
-    test_engine = create_engine(f"sqlite:///{tmp_path / 'cache.db'}")
-    monkeypatch.setattr(store, "engine", test_engine)
-    monkeypatch.setattr(store, "SessionLocal", sessionmaker(bind=test_engine))
-    return sources
-
-
-def _m2_bytes() -> bytes:
-    data = bytearray(0x110)
-    data[0:4] = b"MD20"
-    struct.pack_into("<I", data, 0x04, 264)
-    struct.pack_into("<II", data, 0x08, 6, 0x100)
-    data[0x100:0x106] = b"model\x00"
-    return bytes(data)
-
-
-def _skin_bytes() -> bytes:
-    data = bytearray(0x40)
-    data[0:4] = b"SKIN"
-    struct.pack_into("<I", data, 28, 1)
-    return bytes(data)
+def import_env(resource_workspace: dict[str, Path]) -> Path:
+    """目录 + SQLite 一并隔离：save_resource 会同步缓存，不隔离会写进真实缓存库。"""
+    (resource_workspace["sources"] / "mounts").mkdir(parents=True)
+    (resource_workspace["resources"] / "mounts").mkdir(parents=True)
+    return resource_workspace["sources"]
 
 
 def _make_model_dir(root: Path, filenames: list[str]) -> Path:
@@ -57,13 +30,12 @@ def _make_model_dir(root: Path, filenames: list[str]) -> Path:
     for name in filenames:
         path = inner / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        data = bytearray(0x100)
         if path.suffix == ".m2":
-            path.write_bytes(_m2_bytes())
+            path.write_bytes(make_m2_bytes())
         elif path.suffix == ".skin":
-            path.write_bytes(_skin_bytes())
+            path.write_bytes(make_skin_bytes())
         else:
-            path.write_bytes(bytes(data))
+            path.write_bytes(bytes(0x100))
     return root
 
 
@@ -141,8 +113,8 @@ def test_import_zip_with_folder(import_env: Path) -> None:
     staging = import_env.parent / "staging"
     staging.mkdir()
     with zipfile.ZipFile(staging / "pack.zip", "w") as zf:
-        zf.writestr("root/model/model.m2", _m2_bytes())
-        zf.writestr("root/model/model00.skin", _skin_bytes())
+        zf.writestr("root/model/model.m2", make_m2_bytes())
+        zf.writestr("root/model/model00.skin", make_skin_bytes())
 
     result = runner.invoke(
         app, ["import", str(staging / "pack.zip"), "mount", "--folder", "Zipped打包", "--yes"]

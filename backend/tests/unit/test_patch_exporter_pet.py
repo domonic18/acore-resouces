@@ -6,7 +6,6 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import pytest
@@ -17,6 +16,7 @@ from app.patches import mount_builder as mpb
 from app.patches.exporter import build_dbc_plan, build_sql_plan, scan_zero_ref_warnings
 from app.patches.mount_builder import _sql
 from app.schemas.resource import Pet
+from tests.factories import make_job_context
 
 
 @pytest.fixture
@@ -173,23 +173,6 @@ def test_preview_complete_pet_relationships_ok(sample_pet: Pet) -> None:
     }
 
 
-def _write_pet_job_json(job_dir: Path, resource: Pet) -> None:
-    """在任务目录写入 pet 类型的 job.json。"""
-    job_dir.mkdir(parents=True, exist_ok=True)
-    manifest = {
-        "job_id": job_dir.name,
-        "created_at": "2026-01-01T00:00:00+00:00",
-        "created_by": "test",
-        "resource_type": "pet",
-        "resource_id": resource.id,
-        "resource_name": resource.official_db.name or resource.model_folder,
-        "resource_model_folder": resource.model_folder,
-        "status": "requested",
-    }
-    with (job_dir / "job.json").open("w", encoding="utf-8") as f:
-        json.dump(manifest, f, ensure_ascii=False)
-
-
 def test_generate_sql_writes_to_pet_subdir(
     sample_pet: Pet,
     tmp_path: Path,
@@ -203,9 +186,7 @@ def test_generate_sql_writes_to_pet_subdir(
     monkeypatch.setattr(_sql, "ensure_sql_symlink", lambda: None)
 
     job_dir = tmp_path / "patch-jobs" / "pet_0001"
-    _write_pet_job_json(job_dir, sample_pet)
-    monkeypatch.setattr("app.resources.store.load_resource", lambda t, i: sample_pet)
-    ctx = mpb.build_job_context(job_dir)
+    ctx = make_job_context(job_dir, sample_pet, monkeypatch)
 
     result = mpb.generate_sql(ctx)
 

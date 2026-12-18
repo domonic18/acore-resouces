@@ -10,14 +10,14 @@ import pytest
 from app.audit import mount_flow
 from app.schemas.flow import FLOW_STEP_IDS
 from app.schemas.resource import AddedStatus, DebugStatus, Mount
+from tests.factories import make_mount
 
 
 def _mount(
     debug: DebugStatus = DebugStatus.PASSED, added: AddedStatus = AddedStatus.TESTING
 ) -> Mount:
-    return Mount(
-        id=467,
-        model_folder="m467",
+    return make_mount(
+        467,
         debug_status=debug,
         added_status=added,
         official_db={"name": "鱼人坐骑"},
