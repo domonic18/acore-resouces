@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Literal
 
-from app.wowhead import wowhead
+from app.wowhead import search_mount, search_npc, search_pet
 
 QueryKind = Literal["mount", "pet", "npc"]
 QueryStatus = Literal["pending", "running", "succeeded", "failed"]
@@ -108,9 +108,9 @@ def _run(job: WowheadQuery) -> None:
         started = time.monotonic()
         try:
             lookup = {
-                "mount": wowhead.search_mount,
-                "pet": wowhead.search_pet,
-                "npc": wowhead.search_npc,
+                "mount": search_mount,
+                "pet": search_pet,
+                "npc": search_npc,
             }[job.kind]
             result = lookup(job.query)
             error = result.get("error") if isinstance(result, dict) else None

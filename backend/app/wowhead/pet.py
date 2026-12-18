@@ -9,7 +9,7 @@ from typing import Any
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import Page
 
-from app.wowhead.wowhead.browser import (
+from app.wowhead.browser import (
     _close_browser_page,
     _find_pet_npc_link,
     _find_prefixed_link,
@@ -17,8 +17,8 @@ from app.wowhead.wowhead.browser import (
     _new_browser_page,
     _safe_inner_text,
 )
-from app.wowhead.wowhead.errors import WowheadSearchError
-from app.wowhead.wowhead.extractors import (
+from app.wowhead.errors import WowheadSearchError
+from app.wowhead.extractors import (
     _extract_english_name,
     _extract_flavor_text,
     _extract_flavor_text_en,
@@ -29,7 +29,7 @@ from app.wowhead.wowhead.extractors import (
     _extract_source,
     _extract_source_en,
 )
-from app.wowhead.wowhead.urls import (
+from app.wowhead.urls import (
     EXPANSIONS,
     _build_search_url,
     _extract_id_from_href,

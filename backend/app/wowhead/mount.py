@@ -8,7 +8,7 @@ from typing import Any, cast
 
 from playwright.sync_api import Error as PlaywrightError
 
-from app.wowhead.wowhead.browser import (
+from app.wowhead.browser import (
     _close_browser_page,
     _fetch_item_page,
     _find_mount_item_link,
@@ -17,8 +17,8 @@ from app.wowhead.wowhead.browser import (
     _new_browser_page,
     _parse_spell_page,
 )
-from app.wowhead.wowhead.errors import WowheadSearchError
-from app.wowhead.wowhead.urls import (
+from app.wowhead.errors import WowheadSearchError
+from app.wowhead.urls import (
     EXPANSIONS,
     _build_search_url,
     _extract_id_from_href,

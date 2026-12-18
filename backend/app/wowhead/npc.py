@@ -11,21 +11,21 @@ from typing import Any
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import Page
 
-from app.wowhead.wowhead.browser import (
+from app.wowhead.browser import (
     _close_browser_page,
     _find_pet_npc_link,
     _goto_with_retry,
     _new_browser_page,
     _safe_inner_text,
 )
-from app.wowhead.wowhead.errors import WowheadSearchError
-from app.wowhead.wowhead.extractors import (
+from app.wowhead.errors import WowheadSearchError
+from app.wowhead.extractors import (
     _clean_npc_display_name,
     _extract_creature_type,
     _extract_creature_type_en,
     _extract_english_name,
 )
-from app.wowhead.wowhead.urls import (
+from app.wowhead.urls import (
     EXPANSIONS,
     _build_search_url,
     _extract_id_from_href,

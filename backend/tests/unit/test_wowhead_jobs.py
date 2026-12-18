@@ -11,7 +11,7 @@ import time
 
 import pytest
 
-from app.wowhead import jobs, wowhead
+from app.wowhead import jobs
 
 _REAL_RUN = jobs._run
 
@@ -39,7 +39,7 @@ def _stub_all_searches(monkeypatch: pytest.MonkeyPatch, result: object) -> list[
         return result
 
     for name in ("search_mount", "search_pet", "search_npc"):
-        monkeypatch.setattr(wowhead, name, fake_search)
+        monkeypatch.setattr(jobs, name, fake_search)
     return calls
 
 
