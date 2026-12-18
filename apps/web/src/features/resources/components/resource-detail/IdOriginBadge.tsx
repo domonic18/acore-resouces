@@ -1,7 +1,7 @@
 import { BadgeCheck } from "lucide-react";
 import { cn } from "@/shared/utils";
-import type { WowheadIdType } from "../../lib/id-origin";
-import { extractWowheadId } from "../../lib/id-origin";
+import type { WowheadIdType } from "../../lib/idOrigin";
+import { extractWowheadId } from "../../lib/idOrigin";
 
 interface IdOriginBadgeProps {
   value: unknown;

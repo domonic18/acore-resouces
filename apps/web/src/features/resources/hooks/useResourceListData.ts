@@ -1,6 +1,6 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { fetchAllResources, getResourceCount } from "@/shared/resources";
-import { ALL_RESOURCE_TYPES, type ResourceTypeFilter } from "@/shared/resource-types";
+import { ALL_RESOURCE_TYPES, type ResourceTypeFilter } from "@/shared/resourceTypes";
 import type { ResourceType } from "@/shared/types";
 
 export function useResourceListData(

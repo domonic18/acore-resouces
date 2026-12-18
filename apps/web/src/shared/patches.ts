@@ -1,4 +1,4 @@
-import { API_BASE, apiFetch, apiGetJson } from "@/shared/api";
+import { API_BASE, apiGetJson } from "@/shared/api";
 import { getAccessToken } from "@/shared/token";
 import type {
   JobArtifactsOut,
@@ -28,44 +28,6 @@ export function artifactUrl(relativePath: string): string {
   const token = getAccessToken();
   const suffix = token ? `?token=${encodeURIComponent(token)}` : "";
   return `${API_BASE}/api/files/artifact/${relativePath.replace(/^\/+/, "")}${suffix}`;
-}
-
-/** 删除一个 MPQ 档案及其批次元数据 */
-export function deleteMpqArchive(archive: string): Promise<{
-  deleted: string;
-  batch: string;
-  source: string;
-  size_bytes: number;
-  reset_jobs: string[];
-}> {
-  return apiFetch(`/api/mpq/archives/${archive}`, {
-    method: "DELETE",
-  }).then(
-    (res) =>
-      res.json() as Promise<{
-        deleted: string;
-        batch: string;
-        source: string;
-        size_bytes: number;
-        reset_jobs: string[];
-      }>,
-  );
-}
-
-/** 对一个构建侧 MPQ 档案执行 basic 混淆（dist 已上架档案会被后端拒绝） */
-export function obfuscateMpqArchive(
-  archive: string,
-): Promise<{ rel_path: string; obfuscation: string; obfuscated_at: string }> {
-  return apiFetch(`/api/mpq/archives/${archive}/obfuscate`, {
-    method: "POST",
-  }).then(
-    (res) =>
-      res.json() as Promise<{
-        rel_path: string;
-        obfuscation: string;
-        obfuscated_at: string;
-      }>,
-  );
 }
 
 /* ---------- 生产流程只读端点 ---------- */

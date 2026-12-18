@@ -1,4 +1,4 @@
-import { getFeatureMeta } from "@/features/resources/lib/special-features";
+import { getFeatureMeta } from "@/features/resources/lib/specialFeatures";
 import { Badge, type BadgeTone } from "@/shared/components/ui/Badge";
 
 interface SpecialFeatureBadgeProps {

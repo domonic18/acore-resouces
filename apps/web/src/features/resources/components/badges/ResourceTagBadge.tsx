@@ -1,6 +1,6 @@
 import { cn } from "@/shared/utils";
-import { computeResourceTags, getResourceTagLabel } from "@/features/resources/lib/resource-list";
-import { getUnofficialLabel } from "@/shared/resource-types";
+import { computeResourceTags, getResourceTagLabel } from "@/features/resources/lib/resourceList";
+import { getUnofficialLabel } from "@/shared/resourceTypes";
 import type { Resource } from "@/shared/types";
 
 interface ResourceTagBadgeProps {

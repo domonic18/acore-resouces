@@ -1,123 +1,41 @@
-import { useState, type FormEvent } from "react";
 import { KeyRound, Plus, Search, ShieldCheck, Trash2, UserCog } from "lucide-react";
-import {
-  useAccounts,
-  useCreateAccount,
-  useDeleteAccount,
-  useResetAccountPassword,
-  useSetAccountPermissions,
-  useSetAccountRole,
-} from "@/features/accounts/hooks/useAccounts";
-import { useAuth } from "@/features/auth/useAuth";
-import { Badge, type BadgeTone } from "@/shared/components/ui/Badge";
+import { useAccountsPage } from "@/features/accounts/hooks/useAccountsPage";
+import { PermissionCheckboxes } from "@/features/accounts/components/PermissionCheckboxes";
+import { ROLE_BADGE } from "@/features/accounts/constants";
+import { Badge } from "@/shared/components/ui/Badge";
 import { Dialog } from "@/shared/components/ui/Dialog";
-import { PERMISSION_DEFS, type LocalAccount } from "@/shared/auth";
 import { formatDateTime } from "@/shared/format";
 
-const ROLE_BADGE: Record<string, BadgeTone> = {
-  admin: "orange",
-  viewer: "gray",
-};
-
-/** 权限勾选组：viewer 行/建号表单共用 */
-function PermissionCheckboxes({
-  value,
-  disabled,
-  onChange,
-}: {
-  value: string[];
-  disabled?: boolean;
-  onChange: (next: string[]) => void;
-}) {
-  return (
-    <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 ${disabled ? "opacity-60" : ""}`}>
-      {PERMISSION_DEFS.map((def) => (
-        <label
-          key={def.code}
-          className="flex cursor-pointer items-center gap-1 text-xs text-text-secondary"
-        >
-          <input
-            type="checkbox"
-            className="accent-accent"
-            checked={value.includes(def.code)}
-            disabled={disabled}
-            onChange={(e) =>
-              onChange(
-                e.target.checked ? [...value, def.code] : value.filter((code) => code !== def.code),
-              )
-            }
-          />
-          {def.label}
-        </label>
-      ))}
-    </div>
-  );
-}
-
 export function AccountsPage() {
-  const { user } = useAuth();
-  const [search, setSearch] = useState("");
-  const { data, isLoading, isError, error } = useAccounts(search);
-  const setRole = useSetAccountRole();
-  const setPermissions = useSetAccountPermissions();
-  const createAccount = useCreateAccount();
-  const resetPassword = useResetAccountPassword();
-  const deleteAccount = useDeleteAccount();
-
-  const [createOpen, setCreateOpen] = useState(false);
-  const [form, setForm] = useState({
-    username: "",
-    password: "",
-    role: "viewer",
-    permissions: ["dist"] as string[],
-  });
-  const [formError, setFormError] = useState("");
-  const [resetTarget, setResetTarget] = useState<LocalAccount | null>(null);
-  const [resetPasswordValue, setResetPasswordValue] = useState("");
-  const [resetError, setResetError] = useState("");
-
-  const isAdmin = user?.role === "admin";
-
-  function handleCreate(event: FormEvent) {
-    event.preventDefault();
-    setFormError("");
-    createAccount.mutate(
-      {
-        username: form.username.trim(),
-        password: form.password,
-        role: form.role as "admin" | "viewer",
-        permissions: form.role === "admin" ? [] : form.permissions,
-      },
-      {
-        onSuccess: () => {
-          setCreateOpen(false);
-          setForm({ username: "", password: "", role: "viewer", permissions: ["dist"] });
-        },
-        onError: (err) => setFormError(err instanceof Error ? err.message : "创建失败"),
-      },
-    );
-  }
-
-  function handleReset(event: FormEvent) {
-    event.preventDefault();
-    if (!resetTarget) return;
-    setResetError("");
-    resetPassword.mutate(
-      { accountId: resetTarget.account_id, password: resetPasswordValue },
-      {
-        onSuccess: () => {
-          setResetTarget(null);
-          setResetPasswordValue("");
-        },
-        onError: (err) => setResetError(err instanceof Error ? err.message : "重置失败"),
-      },
-    );
-  }
-
-  function handleDelete(account: LocalAccount) {
-    if (!window.confirm(`确定删除账号「${account.username}」？该操作不可恢复。`)) return;
-    deleteAccount.mutate(account.account_id);
-  }
+  const {
+    user,
+    isAdmin,
+    search,
+    setSearch,
+    data,
+    isLoading,
+    isError,
+    error,
+    setRole,
+    setPermissions,
+    createAccount,
+    resetPassword,
+    deleteAccount,
+    createOpen,
+    setCreateOpen,
+    form,
+    setForm,
+    formError,
+    resetTarget,
+    setResetTarget,
+    resetPasswordValue,
+    setResetPasswordValue,
+    resetError,
+    handleCreate,
+    handleReset,
+    handleDelete,
+    openReset,
+  } = useAccountsPage();
 
   const createForm = (
     <form onSubmit={handleCreate} className="flex flex-col gap-4">
@@ -350,11 +268,7 @@ export function AccountsPage() {
                               type="button"
                               className="btn btn-ghost btn-sm"
                               title="重置密码"
-                              onClick={() => {
-                                setResetTarget(account);
-                                setResetPasswordValue("");
-                                setResetError("");
-                              }}
+                              onClick={() => openReset(account)}
                             >
                               <KeyRound className="h-3.5 w-3.5" /> 重置密码
                             </button>

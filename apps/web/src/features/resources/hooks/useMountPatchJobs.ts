@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { listPatchJobs } from "@/shared/patches";
-import { RESOURCE_TYPE_REGISTRY, isResourceType } from "@/shared/resource-types";
+import { RESOURCE_TYPE_REGISTRY, isResourceType } from "@/shared/resourceTypes";
 import type { PatchJob } from "@/shared/types";
 
 const PAGE_SIZE = 100;

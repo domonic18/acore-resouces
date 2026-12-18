@@ -1,4 +1,4 @@
-import { normalizeInt } from "./detail-helpers";
+import { normalizeInt } from "./detailHelpers";
 import type {
   RelationshipCheckOut,
   RelationshipFieldOut,

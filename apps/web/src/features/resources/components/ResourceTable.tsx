@@ -11,22 +11,22 @@ import {
   AlertTriangle,
   X,
 } from "lucide-react";
-import { useCanWrite } from "@/features/auth/useAuth";
+import { useCanWrite } from "@/features/auth/hooks/useAuth";
 import { ResourceThumb } from "@/components/ResourceThumb";
-import { ResourceTypeBadge } from "@/components/badges/ResourceTypeBadge";
-import { ResourceStatusBadge } from "@/components/badges/ResourceStatusBadge";
-import { ResourceTagBadge } from "@/components/badges/ResourceTagBadge";
-import { SpecialFeatureBadge } from "@/components/badges/SpecialFeatureBadge";
-import { PatchJobStatusBadge } from "@/components/badges/PatchJobStatusBadge";
-import { SortHeader } from "@/components/table/SortHeader";
+import { ResourceTypeBadge } from "@/features/resources/components/badges/ResourceTypeBadge";
+import { ResourceStatusBadge } from "@/features/resources/components/badges/ResourceStatusBadge";
+import { ResourceTagBadge } from "@/features/resources/components/badges/ResourceTagBadge";
+import { SpecialFeatureBadge } from "@/features/resources/components/badges/SpecialFeatureBadge";
+import { PatchJobStatusBadge } from "@/features/resources/components/badges/PatchJobStatusBadge";
+import { SortHeader } from "@/features/resources/components/SortHeader";
 import { formatDateTime } from "@/shared/format";
 import { ItemCell } from "./ItemCell";
-import { formatDrop } from "../lib/resource-list";
-import { resourceFeatures, resourceTier } from "@/shared/resource-types";
+import { formatDrop } from "../lib/resourceList";
+import { resourceFeatures, resourceTier } from "@/shared/resourceTypes";
 import { getMissingRequiredFields } from "../requiredFields";
 import type { ResourceColumnKey } from "../lib/tableColumns";
 import type { PatchJob, Resource } from "@/shared/types";
-import type { SortKey, SortOrder } from "../lib/resource-list";
+import type { SortKey, SortOrder } from "../lib/resourceList";
 
 function CopyResourceButton({ resource }: { resource: Resource }) {
   const [copied, setCopied] = useState(false);

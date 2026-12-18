@@ -1,5 +1,5 @@
 import { Check, Copy } from "lucide-react";
-import { useClipboard } from "@/shared/useClipboard";
+import { useClipboard } from "@/shared/hooks/useClipboard";
 import { cn } from "@/shared/utils";
 
 interface CopyButtonProps {

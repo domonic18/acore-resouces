@@ -1,11 +1,17 @@
 import { Link } from "react-router-dom";
 import { cn } from "@/shared/utils";
-import type { StatRow } from "@/features/resources/lib/dashboard-stats";
+
+export interface DistributionRow {
+  label: string;
+  value: number;
+  to: string;
+  colorClass: string;
+}
 
 interface DistributionCardProps {
   title: string;
   subtitle?: string;
-  rows: StatRow[];
+  rows: DistributionRow[];
   total: number;
   isLoading?: boolean;
 }

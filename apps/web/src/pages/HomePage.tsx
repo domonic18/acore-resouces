@@ -1,5 +1,5 @@
 import { Navigate } from "react-router-dom";
-import { useAuth, viewerHome } from "@/features/auth/useAuth";
+import { useAuth, viewerHome } from "@/features/auth/hooks/useAuth";
 import { DashboardPage } from "@/pages/DashboardPage";
 
 /** 首页：admin 进仪表盘，viewer 按权限跳首个可访问页面。 */

@@ -1,9 +1,9 @@
 import { useState } from "react";
 import ReactMarkdown from "react-markdown";
-import { SectionCard } from "@/components/form/SectionCard";
-import { FormGroup } from "@/components/form/FormGroup";
+import { SectionCard } from "@/features/resources/components/form/SectionCard";
+import { FormGroup } from "@/features/resources/components/form/FormGroup";
 import { cn } from "@/shared/utils";
-import { markdownComponents } from "@/shared/markdown";
+import { markdownComponents } from "@/shared/components/MarkdownRenderer";
 import type { FormState } from "../../hooks/useResourceForm";
 
 interface NotesSectionProps {

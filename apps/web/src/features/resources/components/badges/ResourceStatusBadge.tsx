@@ -4,7 +4,7 @@ import {
   debugStatusLabel,
   stageLabel,
   STAGE_BADGE_CLASS,
-} from "@/shared/resource-status";
+} from "@/shared/resourceStatus";
 import type { DebugStatus, Resource } from "@/shared/types";
 
 interface ResourceStatusBadgeProps {

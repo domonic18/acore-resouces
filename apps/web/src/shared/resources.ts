@@ -1,7 +1,7 @@
 import { API_BASE, apiFetch, apiGetJson } from "@/shared/api";
 import { getAccessToken } from "@/shared/token";
-import { ALL_RESOURCE_TYPES, type ResourceTypeFilter } from "@/shared/resource-types";
-import { paginatedResourcesSchema, resourceSchema } from "@/shared/resource-schema";
+import { ALL_RESOURCE_TYPES, type ResourceTypeFilter } from "@/shared/resourceTypes";
+import { paginatedResourcesSchema, resourceSchema } from "@/shared/resourceSchema";
 import type {
   AddedStatus,
   DebugStatus,

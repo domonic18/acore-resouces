@@ -9,7 +9,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { usePatchPreview } from "@/features/resources/hooks/usePatchFlow";
-import { getRelationshipCheckLabel } from "@/features/resources/lib/validation-labels";
+import { getRelationshipCheckLabel } from "@/features/resources/lib/validationLabels";
 import type { MountPatchPreview } from "@/shared/types";
 
 interface MountPreviewPanelProps {

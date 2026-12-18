@@ -1,11 +1,11 @@
-import { SectionCard } from "@/components/form/SectionCard";
-import { FormGroup } from "@/components/form/FormGroup";
-import { ResourceStageBadge } from "@/components/badges/ResourceStatusBadge";
+import { SectionCard } from "@/features/resources/components/form/SectionCard";
+import { FormGroup } from "@/features/resources/components/form/FormGroup";
+import { ResourceStageBadge } from "@/features/resources/components/badges/ResourceStatusBadge";
 import { cn } from "@/shared/utils";
 import { ExternalLink } from "lucide-react";
-import { ADDED_STATUS_OPTIONS, DEBUG_STATUS_OPTIONS } from "@/shared/resource-status";
+import { ADDED_STATUS_OPTIONS, DEBUG_STATUS_OPTIONS } from "@/shared/resourceStatus";
 import type { AddedStatus, DebugStatus, Resource } from "@/shared/types";
-import { SPECIAL_FEATURE_META } from "../../lib/special-features";
+import { SPECIAL_FEATURE_META } from "../../lib/specialFeatures";
 import { PET_TYPES, NPC_TYPES } from "../../constants";
 import type { FormState } from "../../hooks/useResourceForm";
 

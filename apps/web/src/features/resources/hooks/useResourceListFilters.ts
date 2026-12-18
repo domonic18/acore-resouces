@@ -17,10 +17,10 @@ import {
   parseStatusTagList,
   parseResourceTagList,
   parseDataOrigin,
-} from "../lib/resource-list";
+} from "../lib/resourceList";
 import type { Resource } from "@/shared/types";
-import { resourceCategory, resourceTier } from "@/shared/resource-types";
-import type { SortKey, ResourceTagValue } from "../lib/resource-list";
+import { resourceCategory, resourceTier } from "@/shared/resourceTypes";
+import type { SortKey, ResourceTagValue } from "../lib/resourceList";
 import { useDebouncedValue } from "./useItemDisplayInfo";
 
 function parseParamList(value: string | null): string[] {

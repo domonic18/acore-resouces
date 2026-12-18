@@ -1,6 +1,6 @@
 import type { Resource } from "@/shared/types";
-import { resourceCategory, resourceTier } from "@/shared/resource-types";
-import { hasMissingRequired, hasOfficialItemData } from "@/features/resources/lib/resource-list";
+import { resourceCategory, resourceTier } from "@/shared/resourceTypes";
+import { hasMissingRequired, hasOfficialItemData } from "@/features/resources/lib/resourceList";
 
 export interface StatRow {
   label: string;

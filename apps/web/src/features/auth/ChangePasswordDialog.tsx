@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { KeyRound } from "lucide-react";
 import { Dialog } from "@/shared/components/ui/Dialog";
 import { changeMyPassword } from "@/shared/auth";
-import { useAuth } from "@/features/auth/useAuth";
+import { useAuth } from "@/features/auth/hooks/useAuth";
 
 interface ChangePasswordDialogProps {
   open: boolean;

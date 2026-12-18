@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { obfuscateMpqArchive } from "@/shared/patches";
+import { obfuscateMpqArchive } from "@/shared/mpq";
 
 /** 对构建侧 MPQ 档案执行 basic 混淆（剥除档案内清单，不可逆） */
 export function useObfuscateMpqArchive() {

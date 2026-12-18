@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { Trash2 } from "lucide-react";
-import { useAuth } from "@/features/auth/useAuth";
+import { useAuth } from "@/features/auth/hooks/useAuth";
 import { useDistBatchDelete, useDistChangelog, useDistTree } from "@/features/dist/hooks/useDist";
 import { downloadDistFile } from "@/shared/dist";
-import { markdownComponents } from "@/shared/markdown";
+import { markdownComponents } from "@/shared/components/MarkdownRenderer";
 import { Dialog } from "@/shared/components/ui/Dialog";
-import { useClipboard } from "@/shared/useClipboard";
+import { useClipboard } from "@/shared/hooks/useClipboard";
 import { formatBytes } from "@/shared/format";
 import type { DistBatchMeta, DistTreeNode } from "@/shared/dist";
 import "@/features/dist/dist-wow.css";

@@ -1,5 +1,5 @@
 import { cn } from "@/shared/utils";
-import { RESOURCE_TYPE_REGISTRY } from "@/shared/resource-types";
+import { RESOURCE_TYPE_REGISTRY } from "@/shared/resourceTypes";
 import type { Resource } from "@/shared/types";
 
 interface ResourceTypeBadgeProps {

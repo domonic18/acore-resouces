@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { updateResource } from "@/shared/resources";
-import { resourceVehicle } from "@/shared/resource-types";
+import { resourceVehicle } from "@/shared/resourceTypes";
 import { buildForm, type FormState } from "./useResourceForm";
-import { normalizeInt, normalizeFloat } from "../lib/detail-helpers";
+import { normalizeInt, normalizeFloat } from "../lib/detailHelpers";
 import type { Resource, ResourceUpdate, VehicleConfig } from "@/shared/types";
 
 interface SaveableState {

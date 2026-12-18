@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { deleteMpqArchive } from "@/shared/patches";
+import { deleteMpqArchive } from "@/shared/mpq";
 
 /** 删除一个 MPQ 档案（及其批次元数据） */
 export function useDeleteMpqArchive() {

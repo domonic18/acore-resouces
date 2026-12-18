@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { FolderOpen, ImageOff, Box } from "lucide-react";
-import { FolderTree } from "@/components/files/FolderTree";
-import { BlpPreviewPanel } from "@/components/files/BlpPreviewPanel";
+import { FolderTree } from "@/features/files/components/FolderTree";
+import { BlpPreviewPanel } from "@/features/files/components/BlpPreviewPanel";
 import { ModelViewer } from "@/components/viewer/ModelViewer";
 import { getFileTree, parseModelPath } from "@/shared/files";
 import { getModelPreview } from "@/shared/resources";

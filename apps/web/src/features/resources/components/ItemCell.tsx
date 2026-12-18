@@ -1,7 +1,7 @@
 import { Check, Copy, Image as ImageIcon } from "lucide-react";
-import { useClipboard } from "@/shared/useClipboard";
+import { useClipboard } from "@/shared/hooks/useClipboard";
 import { getIconPreviewUrl } from "@/shared/resources";
-import { RESOURCE_TYPE_REGISTRY } from "@/shared/resource-types";
+import { RESOURCE_TYPE_REGISTRY } from "@/shared/resourceTypes";
 import type { Resource } from "@/shared/types";
 
 /** 坐骑/宠物行的物品速览：图标 + 物品名 + 一键复制物品 entry（.additem 用）。 */

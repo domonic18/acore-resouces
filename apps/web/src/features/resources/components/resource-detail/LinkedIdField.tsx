@@ -1,5 +1,5 @@
 import { Link2, Lock, LockOpen } from "lucide-react";
-import { NumberInput } from "@/components/form/NumberInput";
+import { NumberInput } from "@/features/resources/components/form/NumberInput";
 import { cn } from "@/shared/utils";
 
 interface LinkedIdFieldProps {

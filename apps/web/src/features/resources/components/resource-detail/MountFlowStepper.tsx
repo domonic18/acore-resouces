@@ -5,7 +5,7 @@ import {
   PATCH_FLOW_STEPS,
   getFlowStep,
   type FlowStepStatus,
-} from "@/features/resources/lib/patch-flow";
+} from "@/features/resources/lib/patchFlow";
 import type { ResourceFlowState } from "@/shared/types";
 
 interface MountFlowStepperProps {
