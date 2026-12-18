@@ -29,7 +29,7 @@ export function DbcColumnConfig({ fields, visibleColumns, onToggle }: DbcColumnC
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 z-50 mt-1 w-72 rounded-lg border border-border bg-bg-surface p-3 shadow-xl">
+          <div className="absolute right-0 z-50 mt-1 w-72 max-w-[calc(100vw-1rem)] rounded-lg border border-border bg-bg-surface p-3 shadow-xl">
             <div className="relative">
               <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-tertiary" />
               <input

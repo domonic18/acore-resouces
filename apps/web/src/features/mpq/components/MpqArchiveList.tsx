@@ -89,7 +89,7 @@ export function MpqArchiveList({ selected, onSelect, onViewChangelog }: MpqArchi
           />
         </div>
 
-        <div className="mt-3 max-h-[560px] space-y-1.5 overflow-y-auto">
+        <div className="mt-3 max-h-[45vh] space-y-1.5 overflow-y-auto xl:max-h-[560px]">
           {isLoading && (
             <div className="py-8 text-center text-sm text-text-secondary">加载中...</div>
           )}

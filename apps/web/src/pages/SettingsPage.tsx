@@ -88,7 +88,7 @@ export function SettingsPage() {
                   <tbody>
                     {PATH_LABELS.map(({ key, label }) => (
                       <tr key={key}>
-                        <td className="w-64 text-text-secondary">{label}</td>
+                        <td className="w-28 text-text-secondary sm:w-64">{label}</td>
                         <td className="break-all font-mono text-xs">
                           {data.paths[key as keyof typeof data.paths] ?? "未配置"}
                         </td>

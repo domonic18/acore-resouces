@@ -125,7 +125,7 @@ export function DbcCompareDialog({ file, recordAId, recordBId, onClose }: DbcCom
               <span className="font-medium text-accent">{diffCount} 处不同</span> ·{" "}
               {rows.length - diffCount} 相同
             </span>
-            <div className="ml-auto flex items-center gap-1.5">
+            <div className="ml-auto flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 className="btn btn-sm"
@@ -166,7 +166,7 @@ export function DbcCompareDialog({ file, recordAId, recordBId, onClose }: DbcCom
             </div>
           </div>
 
-          <div>
+          <div className="overflow-x-auto overscroll-x-contain">
             {diffCount === 0 ? (
               <div className="py-10 text-center text-sm text-text-secondary">两条记录完全相同</div>
             ) : (

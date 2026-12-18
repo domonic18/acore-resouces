@@ -1,13 +1,12 @@
 import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
 import { cn } from "@/shared/utils";
-import { useMpqDbcRecord, useMpqDbcRecords } from "@/features/mpq/hooks/useMpqViewer";
+import { useMpqDbcRecords } from "@/features/mpq/hooks/useMpqViewer";
 import { DbcColumnConfig } from "@/features/dbc/components/DbcColumnConfig";
+import { MpqRecordDetailCard } from "@/features/mpq/components/MpqRecordDetailCard";
 import { loadColumns, saveColumns } from "@/features/dbc/lib/columns";
 import type { DbcRecordRow } from "@/shared/types";
 import { PAGE_SIZE } from "@/shared/constants";
-
-const GROUP_SIZE = 25;
 
 const OP_OPTIONS = [
   { value: "contains", label: "包含" },
@@ -149,7 +148,7 @@ export function MpqDbcViewer({ archive, path }: MpqDbcViewerProps) {
           {isLoading ? (
             <div className="py-8 text-center text-sm text-text-secondary">加载中...</div>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto overscroll-x-contain">
               <table className="data-table w-full">
                 <thead>
                   <tr>
@@ -202,11 +201,11 @@ export function MpqDbcViewer({ archive, path }: MpqDbcViewerProps) {
           )}
 
           {data && data.total > 0 && (
-            <div className="mt-3 flex items-center justify-between text-sm">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
               <span className="text-text-tertiary">
                 共 {data.total} 条 · 第 {page} / {totalPages} 页
               </span>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   className="btn btn-sm"
@@ -245,100 +244,9 @@ export function MpqDbcViewer({ archive, path }: MpqDbcViewerProps) {
         </div>
       </div>
 
-      {recordId !== null && <RecordDetailCard archive={archive} path={path} recordId={recordId} />}
-    </div>
-  );
-}
-
-function RecordDetailCard({
-  archive,
-  path,
-  recordId,
-}: {
-  archive: string;
-  path: string;
-  recordId: number;
-}) {
-  const [search, setSearch] = useState("");
-  const { data, isLoading, isError } = useMpqDbcRecord(archive, path, recordId);
-
-  const keyword = search.trim().toLowerCase();
-  const fields = (data?.fields ?? []).filter(
-    (field) =>
-      !keyword ||
-      field.name.toLowerCase().includes(keyword) ||
-      formatValue(field.value).toLowerCase().includes(keyword),
-  );
-  const groups: (typeof fields)[] = [];
-  for (let i = 0; i < fields.length; i += GROUP_SIZE) {
-    groups.push(fields.slice(i, i + GROUP_SIZE));
-  }
-
-  return (
-    <div className="card">
-      <div className="card-header">
-        <div className="min-w-0">
-          <div className="card-title flex flex-wrap items-center gap-2">
-            记录 <span className="font-mono">#{recordId}</span>
-            {data && (
-              <span className="badge badge-gray">
-                第 {data.index} 行 · {data.fields.length} 个字段
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
-      <div className="card-body">
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-tertiary" />
-          <input
-            type="text"
-            className="form-input w-full pl-9"
-            placeholder="搜索字段名 / 值..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
-
-        {isLoading && <div className="py-8 text-center text-sm text-text-secondary">加载中...</div>}
-        {isError && <div className="py-8 text-center text-sm text-danger">记录详情加载失败</div>}
-
-        {data && (
-          <div className="mt-3 max-h-[480px] space-y-2 overflow-y-auto">
-            {groups.map((group, gi) => (
-              <details key={gi} open={gi === 0}>
-                <summary className="cursor-pointer select-none rounded px-1 py-1 text-xs font-semibold text-text-secondary hover:text-text-primary">
-                  字段 {gi * GROUP_SIZE + 1}–{gi * GROUP_SIZE + group.length}
-                </summary>
-                <div className="mt-1 space-y-px">
-                  {group.map((field) => (
-                    <div
-                      key={field.name}
-                      className="flex items-start justify-between gap-3 rounded px-2 py-1.5 odd:bg-white/[0.02]"
-                    >
-                      <span className="min-w-0 shrink-0 font-mono text-xs text-text-primary">
-                        {field.name}
-                        <span className="ml-1.5 text-[10px] font-normal text-text-tertiary">
-                          {field.type}
-                        </span>
-                      </span>
-                      <span
-                        className="min-w-0 break-all text-right font-mono text-xs text-text-secondary"
-                        title={formatValue(field.value)}
-                      >
-                        {formatValue(field.value)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </details>
-            ))}
-            {fields.length === 0 && (
-              <div className="py-6 text-center text-xs text-text-tertiary">无匹配字段</div>
-            )}
-          </div>
-        )}
-      </div>
+      {recordId !== null && (
+        <MpqRecordDetailCard archive={archive} path={path} recordId={recordId} />
+      )}
     </div>
   );
 }

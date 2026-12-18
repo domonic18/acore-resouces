@@ -13,10 +13,10 @@ export function AccountsPage() {
       <header className="topbar">
         <h1 className="page-title">账号权限</h1>
         <div className="topbar-actions">
-          <div className="relative">
+          <div className="relative w-full sm:w-auto">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-text-tertiary" />
             <input
-              className="form-input w-56 pl-8 text-xs"
+              className="form-input w-full pl-8 text-xs sm:w-56"
               placeholder="搜索账号…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
