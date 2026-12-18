@@ -1,9 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { listPatchJobs } from "@/shared/patches";
+import { STALE_TIME } from "@/shared/queryClient";
+import { queryKeys } from "@/shared/queryKeys";
 import { RESOURCE_TYPE_REGISTRY, isResourceType } from "@/shared/resourceTypes";
 import type { PatchJob } from "@/shared/types";
 
-const PAGE_SIZE = 100;
+const JOBS_PAGE_SIZE = 100;
 
 /**
  * 全部坐骑补丁任务，按资源 ID 建索引。
@@ -14,18 +16,18 @@ const PAGE_SIZE = 100;
  */
 export function useMountPatchJobs(enabled = true) {
   return useQuery({
-    queryKey: ["mount-patch-jobs"],
+    queryKey: queryKeys.patches.mountJobs(),
     queryFn: async () => {
-      const first = await listPatchJobs({ page: 1, page_size: PAGE_SIZE });
-      const pageCount = Math.ceil(first.total / PAGE_SIZE);
+      const first = await listPatchJobs({ page: 1, page_size: JOBS_PAGE_SIZE });
+      const pageCount = Math.ceil(first.total / JOBS_PAGE_SIZE);
       const rest = await Promise.all(
         Array.from({ length: Math.max(pageCount - 1, 0) }, (_, index) =>
-          listPatchJobs({ page: index + 2, page_size: PAGE_SIZE }),
+          listPatchJobs({ page: index + 2, page_size: JOBS_PAGE_SIZE }),
         ),
       );
       return [first, ...rest].flatMap((page) => page.items);
     },
-    staleTime: 10_000,
+    staleTime: STALE_TIME.short,
     enabled,
   });
 }

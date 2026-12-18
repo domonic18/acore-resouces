@@ -1,7 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
 import { Compass, Database, FolderCog, PawPrint, Users } from "lucide-react";
 import { AiConfigCard } from "@/features/settings/components/AiConfigCard";
-import { getSystemInfo } from "@/shared/system";
+import { useSystemInfo } from "@/features/settings/hooks/useSystemInfo";
 
 const PATH_LABELS: { key: string; label: string }[] = [
   { key: "project_root", label: "项目根目录" },
@@ -16,10 +15,7 @@ const PATH_LABELS: { key: string; label: string }[] = [
 ];
 
 export function SettingsPage() {
-  const { data, isLoading, isError } = useQuery({
-    queryKey: ["system-info"],
-    queryFn: getSystemInfo,
-  });
+  const { data, isLoading, isError } = useSystemInfo();
 
   const overview = [
     {

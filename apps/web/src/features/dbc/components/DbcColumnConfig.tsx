@@ -53,7 +53,7 @@ export function DbcColumnConfig({ fields, visibleColumns, onToggle }: DbcColumnC
                         type="checkbox"
                         checked={checked}
                         onChange={() => onToggle(field.name)}
-                        className="h-3.5 w-3.5 accent-[#eab53c]"
+                        className="h-3.5 w-3.5 accent-accent"
                       />
                       <span
                         className={cn(

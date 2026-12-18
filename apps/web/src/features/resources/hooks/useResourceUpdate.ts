@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { updateResource } from "@/shared/resources";
+import { queryKeys } from "@/shared/queryKeys";
 import { resourceVehicle } from "@/shared/resourceTypes";
 import { buildForm, type FormState } from "./useResourceForm";
 import { normalizeInt, normalizeFloat } from "../lib/detailHelpers";
@@ -27,9 +28,9 @@ export function useResourceUpdate(resourceType: string, resourceId: number) {
     mutationFn: (update: ResourceUpdate) => updateResource(resourceType, resourceId, update),
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["resource", resourceType, resourceId],
+        queryKey: queryKeys.resources.detail(resourceType, resourceId),
       });
-      queryClient.invalidateQueries({ queryKey: ["resources-all"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.resources.allLists() });
     },
   });
 

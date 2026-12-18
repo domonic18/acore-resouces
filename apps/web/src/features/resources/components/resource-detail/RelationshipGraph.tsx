@@ -32,9 +32,9 @@ function getNodePosition(nodeId: string) {
 }
 
 const STATUS_STROKE = {
-  ok: "#4ade80",
-  mismatch: "#f87171",
-  missing: "#9ca3af",
+  ok: "var(--relationship-ok)",
+  mismatch: "var(--relationship-mismatch)",
+  missing: "var(--relationship-missing)",
 };
 
 const STATUS_DASH = {

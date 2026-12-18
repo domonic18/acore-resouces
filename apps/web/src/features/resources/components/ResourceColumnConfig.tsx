@@ -85,7 +85,7 @@ export function ResourceColumnConfig({
                     type="checkbox"
                     checked={checked}
                     onChange={() => onToggle(col.key)}
-                    className="h-3.5 w-3.5 accent-[#eab53c]"
+                    className="h-3.5 w-3.5 accent-accent"
                   />
                   <span
                     className={cn(

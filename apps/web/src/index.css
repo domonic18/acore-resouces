@@ -30,6 +30,19 @@
   --noise: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter><rect width="200" height="200" filter="url(%23n)" opacity="0.05"/></svg>');
   --gold-btn-text: #3a2708;
   --gold-btn-border: #5c430f;
+  /* 应用 Logo（LogoIcon）配色 */
+  --logo-wood-light: #a0522d;
+  --logo-wood-dark: #5c2e0d;
+  --logo-outline: #3d1f08;
+  --logo-gold-light: #ffd700;
+  --logo-gold-mid: #daa520;
+  --logo-gold-deep: #8b6914;
+  --logo-gold-outline: #6b4e0a;
+  --logo-glow: #fff8dc;
+  /* 关系校验图边色（ok / mismatch / missing） */
+  --relationship-ok: #4ade80;
+  --relationship-mismatch: #f87171;
+  --relationship-missing: #9ca3af;
 }
 
 * {

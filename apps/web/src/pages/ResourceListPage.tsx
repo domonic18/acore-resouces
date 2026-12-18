@@ -1,6 +1,7 @@
 import { useSearchParams, useLocation, Navigate } from "react-router-dom";
 import { Search, X } from "lucide-react";
 import { cn } from "@/shared/utils";
+import { PAGE_SIZE } from "@/shared/constants";
 import { useEffect, useMemo } from "react";
 import {
   ALL_RESOURCE_TYPES,
@@ -19,8 +20,6 @@ import type { ResourceColumnKey } from "@/features/resources/lib/tableColumns";
 import { ResourcePagination } from "@/features/resources/components/ResourcePagination";
 import { toJobMap, useMountPatchJobs } from "@/features/resources/hooks/useMountPatchJobs";
 import { useAuth, resourcePermsOf } from "@/features/auth/hooks/useAuth";
-
-const PAGE_SIZE = 20;
 
 export function ResourceListPage() {
   const [searchParams] = useSearchParams();

@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Check, Copy, Search } from "lucide-react";
 import { cn } from "@/shared/utils";
 import { Dialog } from "@/shared/components/ui/Dialog";
+import { COPY_FEEDBACK_MS } from "@/shared/hooks/useClipboard";
 import type { DbcSourceResource } from "@/shared/types";
 import { useDbcRecord } from "@/features/dbc/hooks/useDbcViewer";
 import {
@@ -77,7 +78,7 @@ export function DbcCompareDialog({ file, recordAId, recordBId, onClose }: DbcCom
       .writeText(text)
       .then(() => {
         setCopied(true);
-        window.setTimeout(() => setCopied(false), 1500);
+        window.setTimeout(() => setCopied(false), COPY_FEEDBACK_MS);
       })
       .catch(() => setCopied(false));
   };

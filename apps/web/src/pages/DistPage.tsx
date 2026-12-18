@@ -8,11 +8,9 @@ import { markdownComponents } from "@/shared/components/MarkdownRenderer";
 import { Dialog } from "@/shared/components/ui/Dialog";
 import { useClipboard } from "@/shared/hooks/useClipboard";
 import { formatBytes } from "@/shared/format";
+import { LATEST_COUNT } from "@/features/dist/lib/constants";
 import type { DistBatchMeta, DistTreeNode } from "@/shared/dist";
 import "@/features/dist/dist-wow.css";
-
-/** 最新批次卡片数量，其余进入历史折叠区（与旧分发站一致） */
-const LATEST_COUNT = 5;
 
 interface BatchEntry {
   meta: DistBatchMeta;

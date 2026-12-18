@@ -1,6 +1,7 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { fetchAllResources, getResourceCount } from "@/shared/resources";
 import { ALL_RESOURCE_TYPES, type ResourceTypeFilter } from "@/shared/resourceTypes";
+import { queryKeys } from "@/shared/queryKeys";
 import type { ResourceType } from "@/shared/types";
 
 export function useResourceListData(
@@ -11,7 +12,7 @@ export function useResourceListData(
   const allowed = new Set(allowedTypes);
   const counts = useQueries({
     queries: ALL_RESOURCE_TYPES.map((key) => ({
-      queryKey: ["count", key],
+      queryKey: queryKeys.resources.count(key),
       queryFn: () => getResourceCount(key),
       enabled: allowed.has(key),
     })),
@@ -22,7 +23,7 @@ export function useResourceListData(
     isLoading,
     error,
   } = useQuery({
-    queryKey: ["resources-all", typeParam],
+    queryKey: queryKeys.resources.list(typeParam),
     queryFn: () => fetchAllResources(typeParam),
   });
 

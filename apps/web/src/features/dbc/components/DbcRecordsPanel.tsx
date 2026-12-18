@@ -17,8 +17,7 @@ import { DbcColumnConfig } from "@/features/dbc/components/DbcColumnConfig";
 import { DbcTableViewer } from "@/features/dbc/components/DbcTableViewer";
 import { loadColumns, saveColumns } from "@/features/dbc/lib/columns";
 import { formatBytes } from "@/shared/format";
-
-const PAGE_SIZE = 20;
+import { PAGE_SIZE } from "@/shared/constants";
 
 const OP_OPTIONS = [
   { value: "contains", label: "包含" },

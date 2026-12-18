@@ -5,8 +5,8 @@ import { useMpqDbcRecord, useMpqDbcRecords } from "@/features/mpq/hooks/useMpqVi
 import { DbcColumnConfig } from "@/features/dbc/components/DbcColumnConfig";
 import { loadColumns, saveColumns } from "@/features/dbc/lib/columns";
 import type { DbcRecordRow } from "@/shared/types";
+import { PAGE_SIZE } from "@/shared/constants";
 
-const PAGE_SIZE = 20;
 const GROUP_SIZE = 25;
 
 const OP_OPTIONS = [

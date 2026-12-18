@@ -22,6 +22,7 @@ import type { Resource } from "@/shared/types";
 import { resourceCategory, resourceTier } from "@/shared/resourceTypes";
 import type { SortKey, ResourceTagValue } from "../lib/resourceList";
 import { useDebouncedValue } from "./useItemDisplayInfo";
+import { PAGE_SIZE } from "@/shared/constants";
 
 function parseParamList(value: string | null): string[] {
   if (!value) return [];
@@ -34,8 +35,6 @@ function parseParamList(value: string | null): string[] {
 function buildParamList(values: string[]): string {
   return values.join(",");
 }
-
-const PAGE_SIZE = 20;
 
 export function useResourceListFilters(allItems: Resource[] | undefined) {
   const [searchParams, setSearchParams] = useSearchParams();

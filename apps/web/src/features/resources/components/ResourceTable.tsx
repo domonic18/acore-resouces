@@ -20,13 +20,13 @@ import { SpecialFeatureBadge } from "@/features/resources/components/badges/Spec
 import { PatchJobStatusBadge } from "@/features/resources/components/badges/PatchJobStatusBadge";
 import { SortHeader } from "@/features/resources/components/SortHeader";
 import { formatDateTime } from "@/shared/format";
+import { COPY_FEEDBACK_MS } from "@/shared/hooks/useClipboard";
 import { ItemCell } from "./ItemCell";
-import { formatDrop } from "../lib/resourceList";
+import { formatDrop, type SortKey, type SortOrder } from "../lib/resourceList";
 import { resourceFeatures, resourceTier } from "@/shared/resourceTypes";
 import { getMissingRequiredFields } from "../requiredFields";
 import type { ResourceColumnKey } from "../lib/tableColumns";
 import type { PatchJob, Resource } from "@/shared/types";
-import type { SortKey, SortOrder } from "../lib/resourceList";
 
 function CopyResourceButton({ resource }: { resource: Resource }) {
   const [copied, setCopied] = useState(false);
@@ -37,7 +37,7 @@ function CopyResourceButton({ resource }: { resource: Resource }) {
     const text = `${String(resource.id).padStart(4, "0")} ${resource.name || resource.model_folder} (${resource.model_folder})`;
     await navigator.clipboard.writeText(text);
     setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+    setTimeout(() => setCopied(false), COPY_FEEDBACK_MS);
   };
 
   return (

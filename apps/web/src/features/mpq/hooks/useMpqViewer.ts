@@ -8,32 +8,34 @@ import {
   fetchMpqFiles,
   type MpqRecordQuery,
 } from "@/shared/mpq";
+import { STALE_TIME } from "@/shared/queryClient";
+import { queryKeys } from "@/shared/queryKeys";
 
 export function useMpqArchives() {
   return useQuery({
-    queryKey: ["mpq", "archives"],
+    queryKey: queryKeys.mpq.archives(),
     queryFn: fetchMpqArchives,
-    staleTime: 5 * 60 * 1000,
+    staleTime: STALE_TIME.long,
   });
 }
 
 export function useMpqFiles(archive: string | null, params: { prefix?: string; search?: string }) {
   return useQuery({
-    queryKey: ["mpq", "files", archive, params],
+    queryKey: queryKeys.mpq.files(archive, params),
     queryFn: () => fetchMpqFiles(archive as string, params),
     enabled: !!archive,
     retry: false,
-    staleTime: 60 * 1000,
+    staleTime: STALE_TIME.default,
   });
 }
 
 export function useMpqFile(archive: string | null, path: string | null) {
   return useQuery({
-    queryKey: ["mpq", "file", archive, path],
+    queryKey: queryKeys.mpq.file(archive, path),
     queryFn: () => fetchMpqFile(archive as string, path as string),
     enabled: !!archive && !!path,
     retry: false,
-    staleTime: 60 * 1000,
+    staleTime: STALE_TIME.default,
   });
 }
 
@@ -43,12 +45,12 @@ export function useMpqDbcRecords(
   params: MpqRecordQuery,
 ) {
   return useQuery({
-    queryKey: ["mpq", "dbc-records", archive, path, params],
+    queryKey: queryKeys.mpq.dbcRecords(archive, path, params),
     queryFn: () => fetchMpqDbcRecords(archive as string, path as string, params),
     enabled: !!archive && !!path,
     placeholderData: keepPreviousData,
     retry: false,
-    staleTime: 60 * 1000,
+    staleTime: STALE_TIME.default,
   });
 }
 
@@ -58,20 +60,20 @@ export function useMpqDbcRecord(
   recordId: number | null,
 ) {
   return useQuery({
-    queryKey: ["mpq", "dbc-record", archive, path, recordId],
+    queryKey: queryKeys.mpq.dbcRecord(archive, path, recordId),
     queryFn: () => fetchMpqDbcRecord(archive as string, path as string, recordId as number),
     enabled: !!archive && !!path && recordId !== null,
     retry: false,
-    staleTime: 60 * 1000,
+    staleTime: STALE_TIME.default,
   });
 }
 
 export function useMpqChangelog(archive: string | null) {
   return useQuery({
-    queryKey: ["mpq", "changelog", archive],
+    queryKey: queryKeys.mpq.changelog(archive),
     queryFn: () => fetchMpqChangelog(archive as string),
     enabled: !!archive,
     retry: false,
-    staleTime: 60 * 1000,
+    staleTime: STALE_TIME.default,
   });
 }

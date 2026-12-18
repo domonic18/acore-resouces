@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { FolderOpen, ImageOff, Box } from "lucide-react";
 import { FolderTree } from "@/features/files/components/FolderTree";
 import { BlpPreviewPanel } from "@/features/files/components/BlpPreviewPanel";
+import { useFileTree } from "@/features/files/hooks/useFileTree";
+import { useFolderModelPreview } from "@/features/files/hooks/useFolderModelPreview";
 import { ModelViewer } from "@/components/viewer/ModelViewer";
-import { getFileTree, parseModelPath } from "@/shared/files";
-import { getModelPreview } from "@/shared/resources";
+import { parseModelPath } from "@/shared/files";
 import type { FileTreeNode } from "@/shared/files";
 
 const ROOT_OPTIONS = [
@@ -42,18 +42,15 @@ export function ResourceFolderPage() {
   const [selectedFile, setSelectedFile] = useState<FileTreeNode | null>(null);
   const [selectedTexture, setSelectedTexture] = useState<string | null>(null);
 
-  const { data, isLoading, error } = useQuery({
-    queryKey: ["file-tree", root, depth],
-    queryFn: () => getFileTree(root, depth),
-  });
+  const { data, isLoading, error } = useFileTree(root, depth);
 
   const modelInfo = selectedFile && isM2(selectedFile) ? parseModelPath(selectedFile.path) : null;
 
-  const { data: modelPreview, isLoading: modelLoading } = useQuery({
-    queryKey: ["folder-model-preview", modelInfo?.modelFolder, modelInfo?.resourceType],
-    queryFn: () => getModelPreview(modelInfo!.modelFolder, modelInfo!.resourceType),
-    enabled: !!modelInfo,
-  });
+  const { data: modelPreview, isLoading: modelLoading } = useFolderModelPreview(
+    modelInfo?.modelFolder,
+    modelInfo?.resourceType,
+    !!modelInfo,
+  );
 
   function handleRootChange(value: "sources" | "resources") {
     setRoot(value);
