@@ -17,24 +17,24 @@ from app.auth.service import AccountNotFoundError, AuthServiceError, LocalAccoun
 from app.auth.throttle import LoginThrottledError
 from app.schemas.auth import (
     AccountCreateRequest,
-    AccountResponse,
+    AccountOut,
+    LoginOut,
     LoginRequest,
-    LoginResponse,
     MeOut,
     MessageOut,
     OwnPasswordChangeRequest,
     PasswordResetRequest,
     PermissionsUpdateRequest,
     RoleUpdateRequest,
+    VerifyOut,
     VerifyRequest,
-    VerifyResponse,
 )
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
-def _account_response(account: LocalAccount) -> AccountResponse:
-    return AccountResponse(
+def _account_response(account: LocalAccount) -> AccountOut:
+    return AccountOut(
         account_id=account.account_id,
         username=account.username,
         role=account.role,
@@ -49,8 +49,8 @@ def _service_error(exc: AuthServiceError) -> HTTPException:
     return HTTPException(status_code=status, detail=str(exc))
 
 
-@router.post("/login", response_model=LoginResponse)
-def login(payload: LoginRequest, db: Session = Depends(get_db)) -> LoginResponse:
+@router.post("/login", response_model=LoginOut)
+def login(payload: LoginRequest, db: Session = Depends(get_db)) -> LoginOut:
     """系统账号登录，签发 JWT；同一用户名失败次数超限返回 429（带 Retry-After）。"""
     try:
         token, user = service.login(db, payload.username, payload.password)
@@ -64,7 +64,7 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> LoginResponse
         ) from exc
     except AuthServiceError as exc:
         raise HTTPException(status_code=401, detail=str(exc)) from exc
-    return LoginResponse(
+    return LoginOut(
         token=token,
         account_id=user.account_id,
         username=user.username,
@@ -73,20 +73,20 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> LoginResponse
     )
 
 
-@router.post("/verify", response_model=VerifyResponse, response_model_exclude_unset=True)
+@router.post("/verify", response_model=VerifyOut, response_model_exclude_unset=True)
 def verify(
     payload: VerifyRequest,
     x_delegation_key: str | None = Header(default=None),
     db: Session = Depends(get_db),
-) -> VerifyResponse:
+) -> VerifyOut:
     """分发站委托验证（公开端点，路由内自校验委托密钥）。
 
     密钥不符或验密失败统一返回 valid=false，不区分具体原因。
     """
     result = service.verify_credentials(db, payload.username, payload.password, x_delegation_key)
     if result is None:
-        return VerifyResponse(valid=False)
-    return VerifyResponse.model_validate({"valid": True, **result})
+        return VerifyOut(valid=False)
+    return VerifyOut.model_validate({"valid": True, **result})
 
 
 @router.post("/logout", response_model=MessageOut)
@@ -110,24 +110,24 @@ def me(user: AuthUser = Depends(get_current_user)) -> MeOut:
     )
 
 
-@router.get("/accounts", response_model=list[AccountResponse])
+@router.get("/accounts", response_model=list[AccountOut])
 def list_accounts(
     search: str = "",
     limit: int = 50,
     db: Session = Depends(get_db),
     _admin: AuthUser = Depends(require_admin),
-) -> list[AccountResponse]:
+) -> list[AccountOut]:
     """列出本地账号（仅管理员）。"""
     accounts = service.list_users(db, search=search, limit=min(limit, 200))
     return [_account_response(a) for a in accounts]
 
 
-@router.post("/accounts", response_model=AccountResponse, status_code=201)
+@router.post("/accounts", response_model=AccountOut, status_code=201)
 def create_account(
     payload: AccountCreateRequest,
     db: Session = Depends(get_db),
     _admin: AuthUser = Depends(require_admin),
-) -> AccountResponse:
+) -> AccountOut:
     """新建本地账号（仅管理员）。"""
     try:
         account = service.create_user(
@@ -138,13 +138,13 @@ def create_account(
     return _account_response(account)
 
 
-@router.put("/accounts/{account_id}/permissions", response_model=AccountResponse)
+@router.put("/accounts/{account_id}/permissions", response_model=AccountOut)
 def set_account_permissions(
     account_id: int,
     payload: PermissionsUpdateRequest,
     db: Session = Depends(get_db),
     _admin: AuthUser = Depends(require_admin),
-) -> AccountResponse:
+) -> AccountOut:
     """修改账号查看权限（仅管理员）。"""
     try:
         account = service.set_permissions(db, account_id, payload.permissions)
@@ -153,13 +153,13 @@ def set_account_permissions(
     return _account_response(account)
 
 
-@router.put("/accounts/{account_id}/role", response_model=AccountResponse)
+@router.put("/accounts/{account_id}/role", response_model=AccountOut)
 def set_account_role(
     account_id: int,
     payload: RoleUpdateRequest,
     db: Session = Depends(get_db),
     admin: AuthUser = Depends(require_admin),
-) -> AccountResponse:
+) -> AccountOut:
     """修改账号角色（仅管理员，不能改自己）。"""
     try:
         account = service.set_role(db, account_id, payload.role, acting_username=admin.username)
@@ -168,13 +168,13 @@ def set_account_role(
     return _account_response(account)
 
 
-@router.put("/accounts/{account_id}/password", response_model=AccountResponse)
+@router.put("/accounts/{account_id}/password", response_model=AccountOut)
 def reset_account_password(
     account_id: int,
     payload: PasswordResetRequest,
     db: Session = Depends(get_db),
     _admin: AuthUser = Depends(require_admin),
-) -> AccountResponse:
+) -> AccountOut:
     """管理员重置账号密码（仅管理员）。"""
     try:
         account = service.reset_password(db, account_id, payload.password)

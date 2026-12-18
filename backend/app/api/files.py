@@ -10,7 +10,7 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse
 
 from app.core.config import settings
-from app.schemas.files import FileTreeNode
+from app.schemas.files import FileTreeNodeOut
 
 router = APIRouter(prefix="/api/files", tags=["files"])
 
@@ -131,11 +131,11 @@ def _resolve_tree_path(root: str, relative_path: str) -> Path:
     return target
 
 
-@router.get("/tree", response_model=FileTreeNode, response_model_exclude_unset=True)
+@router.get("/tree", response_model=FileTreeNodeOut, response_model_exclude_unset=True)
 def get_file_tree(
     root: str = Query("sources", description="根目录：sources 或 resources"),
     depth: int = Query(2, ge=1, le=5, description="递归深度"),
-) -> FileTreeNode:
+) -> FileTreeNodeOut:
     """获取指定根目录的文件夹树结构。"""
     roots = _allowed_roots()
     if root not in roots:
@@ -149,15 +149,15 @@ def get_file_tree(
     if tree is None:
         raise HTTPException(status_code=404, detail=f"根目录不存在：{root}")
 
-    return FileTreeNode.model_validate(tree)
+    return FileTreeNodeOut.model_validate(tree)
 
 
-@router.get("/tree/{root}", response_model=FileTreeNode, response_model_exclude_unset=True)
+@router.get("/tree/{root}", response_model=FileTreeNodeOut, response_model_exclude_unset=True)
 def get_file_subtree(
     root: str,
     path: str = Query("", description="相对 root 的路径，如 mounts/foo"),
     depth: int = Query(1, ge=1, le=3, description="递归深度"),
-) -> FileTreeNode:
+) -> FileTreeNodeOut:
     """获取指定路径下的文件夹树结构，用于懒加载深层目录。"""
     target = _resolve_tree_path(root, path)
     prefix = f"{root}/{path}" if path else root
@@ -165,7 +165,7 @@ def get_file_subtree(
     if tree is None:
         raise HTTPException(status_code=404, detail=f"路径不存在：{path}")
 
-    return FileTreeNode.model_validate(tree)
+    return FileTreeNodeOut.model_validate(tree)
 
 
 def _resolve_artifact_path(path: str) -> Path:

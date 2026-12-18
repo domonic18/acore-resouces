@@ -17,7 +17,7 @@ def _empty_to_none(value: Any) -> Any:
     return None if value in ("", 0) else value
 
 
-class DBCRecord(BaseModel):
+class DbcRecord(BaseModel):
     """DBC 记录基类，忽略 YAML 中可能存在的未知字段。"""
 
     model_config = ConfigDict(extra="ignore", populate_by_name=True)
@@ -40,7 +40,7 @@ class DBCRecord(BaseModel):
         return normalized
 
 
-class CreatureModelData(DBCRecord):
+class CreatureModelData(DbcRecord):
     """CreatureModelData.dbc 记录对应的资源数据。"""
 
     flags: int | None = Field(default=None)
@@ -52,7 +52,7 @@ class CreatureModelData(DBCRecord):
     mount_height: float | None = Field(default=0.0)
 
 
-class CreatureDisplayInfo(DBCRecord):
+class CreatureDisplayInfo(DbcRecord):
     """CreatureDisplayInfo.dbc 记录对应的资源数据。"""
 
     model_id: int | None = Field(default=None)
@@ -72,7 +72,7 @@ class CreatureDisplayInfo(DBCRecord):
     object_effect_package_id: int | None = Field(default=None)
 
 
-class Spell(DBCRecord):
+class Spell(DbcRecord):
     """Spell.dbc 记录对应的资源数据。"""
 
     # 注意：visual_id 沿用历史命名，实际存储坐骑召唤法术 EffectMiscValue_1
@@ -93,7 +93,7 @@ class Spell(DBCRecord):
     swim_speed: int | None = Field(default=None)
 
 
-class Item(DBCRecord):
+class Item(DbcRecord):
     """Item.dbc 记录对应的资源数据。"""
 
     class_: int | None = Field(default=None, alias="class")
@@ -159,7 +159,7 @@ class DbcFileItem(BaseModel):
     header: DbcFileHeader | None
 
 
-class DbcFileList(BaseModel):
+class DbcFileListOut(BaseModel):
     """GET /api/dbc/files。"""
 
     total: int
@@ -167,7 +167,7 @@ class DbcFileList(BaseModel):
     items: list[DbcFileItem]
 
 
-class DbcNextFreeId(BaseModel):
+class DbcNextFreeIdOut(BaseModel):
     """从 start 起（含）探测到的第一个空闲 ID。"""
 
     file: str
@@ -215,7 +215,7 @@ class DbcRecordRow(BaseModel):
     index: int = Field(alias="_index")
 
 
-class DbcRecordPage(BaseModel):
+class DbcRecordPageOut(BaseModel):
     """分页记录行 + 字段元数据。"""
 
     total: int
@@ -225,13 +225,13 @@ class DbcRecordPage(BaseModel):
     fields: list[DbcFieldMeta]
 
 
-class DbcRecordPageAnnotated(DbcRecordPage):
+class DbcRecordPageAnnotatedOut(DbcRecordPageOut):
     """分页记录行 + 来源标注（只含命中记录）。"""
 
     annotations: list[DbcRecordAnnotation]
 
 
-class DbcRecordDetail(BaseModel):
+class DbcRecordDetailOut(BaseModel):
     """单条记录全字段详情。"""
 
     file: str
@@ -240,7 +240,7 @@ class DbcRecordDetail(BaseModel):
     fields: list[DbcFieldValue]
 
 
-class DbcRecordDetailAnnotated(DbcRecordDetail):
+class DbcRecordDetailAnnotatedOut(DbcRecordDetailOut):
     """单条记录详情 + 来源资源列表（无引用为空列表）。"""
 
     resources: list[DbcRecordResource]

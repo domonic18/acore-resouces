@@ -33,11 +33,11 @@ from app.resources.validation import (
 )
 from app.schemas.flow import DuplicateIssueOut, RelationshipCheckOut, RequiredFieldsReport
 from app.schemas.patch import (
-    DBCPlan,
-    MountPatchPreview,
+    DbcPlan,
+    MountPatchPreviewOut,
     PreviewAssets,
     PreviewIssue,
-    SQLPlan,
+    SqlPlan,
 )
 from app.schemas.resource import Resource
 
@@ -46,7 +46,7 @@ def build_patch_preview(
     resource: Resource,
     id_cache: dict[str, set[int]] | None = None,
     all_resources: list[Resource] | None = None,
-) -> MountPatchPreview:
+) -> MountPatchPreviewOut:
     """构建补丁预览。
 
     Args:
@@ -151,7 +151,7 @@ def build_patch_preview(
 
     ready = not any(issue.severity == "error" for issue in issues)
 
-    return MountPatchPreview(
+    return MountPatchPreviewOut(
         resource_type=resource.resource_type,
         resource_id=resource.id,
         resource_name=resource.official_db.name or resource.model_folder,
@@ -170,7 +170,7 @@ def build_patch_preview(
 def _build_plans(
     resource: Resource,
     issues: list[PreviewIssue],
-) -> tuple[DBCPlan, SQLPlan]:
+) -> tuple[DbcPlan, SqlPlan]:
     """生成 DBC/SQL 计划；生成失败时降级为空计划并记录问题。
 
     计划生成可能因特性冲突抛 ValueError（例如同时标注「水面行走」与
@@ -188,8 +188,8 @@ def _build_plans(
             )
         )
         return (
-            DBCPlan(source_dbc_dir="", output_dbc_dir="", plans=[]),
-            SQLPlan(target_database="", output_sql_file="", tables=[]),
+            DbcPlan(source_dbc_dir="", output_dbc_dir="", plans=[]),
+            SqlPlan(target_database="", output_sql_file="", tables=[]),
         )
 
 

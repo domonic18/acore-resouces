@@ -7,7 +7,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 
-class FileTreeNode(BaseModel):
+class FileTreeNodeOut(BaseModel):
     """目录树节点。
 
     路由以 ``exclude_unset`` 序列化：``children`` 仅目录未达深度上限时存在，
@@ -17,5 +17,5 @@ class FileTreeNode(BaseModel):
     name: str
     path: str
     type: Literal["directory", "file"]
-    children: list[FileTreeNode] | None = None
+    children: list[FileTreeNodeOut] | None = None
     truncated: bool = False

@@ -12,7 +12,7 @@ from app.patches import plans
 from app.patches.exporter import build_assets_json, build_dbc_plan, build_sql_plan
 from app.patches.mount_builder import MountPatchBuilderError
 from app.resources import store as resource_store
-from app.schemas.patch import SQLPlan
+from app.schemas.patch import SqlPlan
 from tests.factories import make_mount, write_job, write_resource_job
 
 JOB_ID = "mount_0003"
@@ -79,7 +79,7 @@ def test_load_stored_plans_reads_all_files(workspace_dirs: dict[str, Path]) -> N
     assert result.source == "stored"
     assert result.dbc_plan.source_dbc_dir == "data/wow-dbc/src/dbc"
     assert result.dbc_plan.plans[0].operations[0].record_id == 80001
-    assert result.sql_plan == SQLPlan(**SQL_PLAN_YAML)
+    assert result.sql_plan == SqlPlan(**SQL_PLAN_YAML)
     assert result.assets == ASSETS_JSON
 
 
@@ -89,7 +89,7 @@ def test_load_stored_plans_optional_files_default(workspace_dirs: dict[str, Path
 
     result = plans.load_stored_plans(JOB_ID)
 
-    assert result.sql_plan == SQLPlan(target_database="", output_sql_file="")
+    assert result.sql_plan == SqlPlan(target_database="", output_sql_file="")
     assert result.assets == {}
 
 

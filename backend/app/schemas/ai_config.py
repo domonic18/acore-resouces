@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 AiProtocol = Literal["openai", "anthropic"]
 
 
-class AiConfigUpdate(BaseModel):
+class AiConfigUpdateRequest(BaseModel):
     """更新 AI 配置；api_key 留空表示不修改，clear_api_key 用于清除。"""
 
     base_url: str = Field(
@@ -28,7 +28,7 @@ class AiConfigUpdate(BaseModel):
     enabled: bool = Field(default=False, description="是否在构建时启用 AI 生成 changelog")
 
 
-class AiConfigResponse(BaseModel):
+class AiConfigOut(BaseModel):
     """AI 配置的对外视图；密钥只给打码后的形式。"""
 
     configured: bool = Field(description="base_url 与 model 是否均已填写")
@@ -44,7 +44,7 @@ class AiConfigResponse(BaseModel):
     last_test_error: str | None = None
 
 
-class AiConfigTestResponse(BaseModel):
+class AiConfigTestOut(BaseModel):
     """连通性测试结果。"""
 
     ok: bool

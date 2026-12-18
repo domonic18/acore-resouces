@@ -368,10 +368,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List Resources Endpoint
+         * List Resources
          * @description 分页列出资源。
          */
-        get: operations["list_resources_endpoint_api_resources__resource_type__get"];
+        get: operations["list_resources_api_resources__resource_type__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -388,15 +388,15 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Resource Endpoint
+         * Get Resource
          * @description 获取单个资源详情。
          */
-        get: operations["get_resource_endpoint_api_resources__resource_type___resource_id__get"];
+        get: operations["get_resource_api_resources__resource_type___resource_id__get"];
         /**
-         * Update Resource Endpoint
+         * Update Resource
          * @description 更新资源基础字段。
          */
-        put: operations["update_resource_endpoint_api_resources__resource_type___resource_id__put"];
+        put: operations["update_resource_api_resources__resource_type___resource_id__put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -474,10 +474,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Resource Assets Endpoint
+         * Get Resource Assets
          * @description 获取指定资源的文件树、贴图关联与图标。
          */
-        get: operations["get_resource_assets_endpoint_api_resources__resource_type___resource_id__assets_get"];
+        get: operations["get_resource_assets_api_resources__resource_type___resource_id__assets_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -494,10 +494,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Search Item Display Info Endpoint
+         * Search Item Display Info
          * @description 分页搜索 ItemDisplayInfo.dbc 记录（供 Display ID 选择器使用）。
          */
-        get: operations["search_item_display_info_endpoint_api_dbc_item_display_info_get"];
+        get: operations["search_item_display_info_api_dbc_item_display_info_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -514,10 +514,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Item Display Info Endpoint
+         * Get Item Display Info
          * @description 按 ID 精确查询单条 ItemDisplayInfo 记录。
          */
-        get: operations["get_item_display_info_endpoint_api_dbc_item_display_info__record_id__get"];
+        get: operations["get_item_display_info_api_dbc_item_display_info__record_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -534,10 +534,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List Dbc Files Endpoint
+         * List Dbc Files
          * @description 列出全部 DBC 文件（名称、大小、记录数、schema 注册状态、文件头信息）。
          */
-        get: operations["list_dbc_files_endpoint_api_dbc_files_get"];
+        get: operations["list_dbc_files_api_dbc_files_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -554,13 +554,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Lookup Spell Icon Endpoint
+         * Lookup Spell Icon
          * @description 按图标名反查 SpellIcon.dbc 的记录 ID。
          *
          *     精确命中用于直接填入 YAML 的 dbc.spell.icon_id；
          *     模糊候选用于图标名拼写有出入时给出备选。
          */
-        get: operations["lookup_spell_icon_endpoint_api_dbc_spell_icon_lookup_get"];
+        get: operations["lookup_spell_icon_api_dbc_spell_icon_lookup_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -577,13 +577,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Next Free Id Endpoint
+         * Next Free Id
          * @description 探测指定 DBC 文件从 start 起的第一个空闲 ID。
          *
          *     除 DBC 已占用 ID 外，还合并所有坐骑 YAML 已声明的自建 vehicle_id，
          *     避免并发选号时与尚未写回 DBC 的占用撞号。
          */
-        get: operations["next_free_id_endpoint_api_dbc__file__next_free_id_get"];
+        get: operations["next_free_id_api_dbc__file__next_free_id_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -600,10 +600,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Query Dbc Records Endpoint
+         * Query Dbc Records
          * @description 分页查询指定 DBC 文件的记录（可选单字段过滤），附字段元数据与来源资源标注。
          */
-        get: operations["query_dbc_records_endpoint_api_dbc__file__records_get"];
+        get: operations["query_dbc_records_api_dbc__file__records_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -620,10 +620,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Dbc Record Endpoint
+         * Get Dbc Record
          * @description 查询单条 DBC 记录的全字段详情（名称/类型/值 + 来源资源标注）。
          */
-        get: operations["get_dbc_record_endpoint_api_dbc__file__records__record_id__get"];
+        get: operations["get_dbc_record_api_dbc__file__records__record_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -640,10 +640,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List Mpq Archives Endpoint
+         * List Mpq Archives
          * @description 列出 workspace/mpq 与 workspace/dist 下全部 MPQ 档案（含混淆等级）。
          */
-        get: operations["list_mpq_archives_endpoint_api_mpq_archives_get"];
+        get: operations["list_mpq_archives_api_mpq_archives_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -706,10 +706,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List Mpq Files Endpoint
+         * List Mpq Files
          * @description 列出档案内容：prefix 一级子项（懒加载层级树）或 search 扁平匹配。
          */
-        get: operations["list_mpq_files_endpoint_api_mpq_files_get"];
+        get: operations["list_mpq_files_api_mpq_files_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -726,10 +726,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read Mpq Changelog Endpoint
+         * Read Mpq Changelog
          * @description 读取批次变更日志（changelog.md，AI 起草或模板回退生成）。
          */
-        get: operations["read_mpq_changelog_endpoint_api_mpq_changelog_get"];
+        get: operations["read_mpq_changelog_api_mpq_changelog_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -746,10 +746,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read Mpq File Endpoint
+         * Read Mpq File
          * @description 提取单个文件并按扩展名分发内容预览（text/blp/dbc/binary）。
          */
-        get: operations["read_mpq_file_endpoint_api_mpq_file_get"];
+        get: operations["read_mpq_file_api_mpq_file_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -766,10 +766,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Query Mpq Dbc Records Endpoint
+         * Query Mpq Dbc Records
          * @description 分页查询档案内 DBC 文件的记录（复用 dbc_reader，无来源标注）。
          */
-        get: operations["query_mpq_dbc_records_endpoint_api_mpq_file_records_get"];
+        get: operations["query_mpq_dbc_records_api_mpq_file_records_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -786,10 +786,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Mpq Dbc Record Endpoint
+         * Get Mpq Dbc Record
          * @description 查询单条 DBC 记录全字段详情（复用 dbc_reader，无来源标注）。
          */
-        get: operations["get_mpq_dbc_record_endpoint_api_mpq_file_record_get"];
+        get: operations["get_mpq_dbc_record_api_mpq_file_record_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1328,10 +1328,10 @@ export interface components {
             permissions?: string[];
         };
         /**
-         * AccountResponse
+         * AccountOut
          * @description 账号信息（不含密码哈希）。
          */
-        AccountResponse: {
+        AccountOut: {
             /** Account Id */
             account_id: number;
             /** Username */
@@ -1355,10 +1355,10 @@ export interface components {
          */
         AddedStatus: "not_added" | "testing" | "official";
         /**
-         * AiConfigResponse
+         * AiConfigOut
          * @description AI 配置的对外视图；密钥只给打码后的形式。
          */
-        AiConfigResponse: {
+        AiConfigOut: {
             /**
              * Configured
              * @description base_url 与 model 是否均已填写
@@ -1396,10 +1396,10 @@ export interface components {
             last_test_error?: string | null;
         };
         /**
-         * AiConfigTestResponse
+         * AiConfigTestOut
          * @description 连通性测试结果。
          */
-        AiConfigTestResponse: {
+        AiConfigTestOut: {
             /** Ok */
             ok: boolean;
             /** Error */
@@ -1411,10 +1411,10 @@ export interface components {
             tested_at: string;
         };
         /**
-         * AiConfigUpdate
+         * AiConfigUpdateRequest
          * @description 更新 AI 配置；api_key 留空表示不修改，clear_api_key 用于清除。
          */
-        AiConfigUpdate: {
+        AiConfigUpdateRequest: {
             /**
              * Base Url
              * @description 端点根地址：OpenAI 兼容如 https://open.bigmodel.cn/api/paas/v4；Anthropic 如 https://api.moonshot.cn/anthropic
@@ -1513,10 +1513,10 @@ export interface components {
             resource_name?: string | null;
         };
         /**
-         * BatchCompareResult
+         * BatchCompareResultOut
          * @description 任选两批次的产物对比结果（基于审计报告的 JSON 归并，不触碰 MPQ）。
          */
-        BatchCompareResult: {
+        BatchCompareResultOut: {
             /** Base Batch */
             base_batch: string;
             /** Against Batch */
@@ -1782,57 +1782,6 @@ export interface components {
             VerifiedBuild?: number | null;
         };
         /**
-         * DBCPlan
-         * @description DBC 修改计划。
-         */
-        DBCPlan: {
-            /** Source Dbc Dir */
-            source_dbc_dir: string;
-            /** Output Dbc Dir */
-            output_dbc_dir: string;
-            /** Spell Profile */
-            spell_profile?: {
-                [key: string]: unknown;
-            };
-            /** Plans */
-            plans?: components["schemas"]["DBCPlanFile"][];
-        } & {
-            [key: string]: unknown;
-        };
-        /**
-         * DBCPlanFile
-         * @description 一个 DBC 文件的修改计划。
-         */
-        DBCPlanFile: {
-            /** Dbc File */
-            dbc_file: string;
-            /** Operations */
-            operations?: components["schemas"]["DBCPlanOperation"][];
-        } & {
-            [key: string]: unknown;
-        };
-        /**
-         * DBCPlanOperation
-         * @description 单个 DBC 文件上的操作。
-         */
-        DBCPlanOperation: {
-            /**
-             * Action
-             * @enum {string}
-             */
-            action: "add" | "edit";
-            /** Record Id */
-            record_id: number;
-            /** Reason */
-            reason: string;
-            /** Fields */
-            fields?: {
-                [key: string]: unknown;
-            };
-        } & {
-            [key: string]: unknown;
-        };
-        /**
          * DbInfo
          * @description 服务端 world 库三件套：creature_template / creature_model_info / item_template。
          */
@@ -1897,10 +1846,10 @@ export interface components {
             header: components["schemas"]["DbcFileHeader"] | null;
         };
         /**
-         * DbcFileList
+         * DbcFileListOut
          * @description GET /api/dbc/files。
          */
-        DbcFileList: {
+        DbcFileListOut: {
             /** Total */
             total: number;
             /** Base Dir */
@@ -1919,16 +1868,67 @@ export interface components {
             item?: components["schemas"]["Item"];
         };
         /**
-         * DbcNextFreeId
+         * DbcNextFreeIdOut
          * @description 从 start 起（含）探测到的第一个空闲 ID。
          */
-        DbcNextFreeId: {
+        DbcNextFreeIdOut: {
             /** File */
             file: string;
             /** Start */
             start: number;
             /** Next Free Id */
             next_free_id: number;
+        };
+        /**
+         * DbcPlan
+         * @description DBC 修改计划。
+         */
+        DbcPlan: {
+            /** Source Dbc Dir */
+            source_dbc_dir: string;
+            /** Output Dbc Dir */
+            output_dbc_dir: string;
+            /** Spell Profile */
+            spell_profile?: {
+                [key: string]: unknown;
+            };
+            /** Plans */
+            plans?: components["schemas"]["DbcPlanFile"][];
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * DbcPlanFile
+         * @description 一个 DBC 文件的修改计划。
+         */
+        DbcPlanFile: {
+            /** Dbc File */
+            dbc_file: string;
+            /** Operations */
+            operations?: components["schemas"]["DbcPlanOperation"][];
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * DbcPlanOperation
+         * @description 单个 DBC 文件上的操作。
+         */
+        DbcPlanOperation: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "add" | "edit";
+            /** Record Id */
+            record_id: number;
+            /** Reason */
+            reason: string;
+            /** Fields */
+            fields?: {
+                [key: string]: unknown;
+            };
+        } & {
+            [key: string]: unknown;
         };
         /**
          * DbcRecordAnnotation
@@ -1941,24 +1941,10 @@ export interface components {
             resources: components["schemas"]["DbcRecordResource"][];
         };
         /**
-         * DbcRecordDetail
-         * @description 单条记录全字段详情。
-         */
-        DbcRecordDetail: {
-            /** File */
-            file: string;
-            /** Record Id */
-            record_id: number;
-            /** Index */
-            index: number;
-            /** Fields */
-            fields: components["schemas"]["DbcFieldValue"][];
-        };
-        /**
-         * DbcRecordDetailAnnotated
+         * DbcRecordDetailAnnotatedOut
          * @description 单条记录详情 + 来源资源列表（无引用为空列表）。
          */
-        DbcRecordDetailAnnotated: {
+        DbcRecordDetailAnnotatedOut: {
             /** File */
             file: string;
             /** Record Id */
@@ -1971,26 +1957,24 @@ export interface components {
             resources: components["schemas"]["DbcRecordResource"][];
         };
         /**
-         * DbcRecordPage
-         * @description 分页记录行 + 字段元数据。
+         * DbcRecordDetailOut
+         * @description 单条记录全字段详情。
          */
-        DbcRecordPage: {
-            /** Total */
-            total: number;
-            /** Page */
-            page: number;
-            /** Page Size */
-            page_size: number;
-            /** Items */
-            items: components["schemas"]["DbcRecordRow"][];
+        DbcRecordDetailOut: {
+            /** File */
+            file: string;
+            /** Record Id */
+            record_id: number;
+            /** Index */
+            index: number;
             /** Fields */
-            fields: components["schemas"]["DbcFieldMeta"][];
+            fields: components["schemas"]["DbcFieldValue"][];
         };
         /**
-         * DbcRecordPageAnnotated
+         * DbcRecordPageAnnotatedOut
          * @description 分页记录行 + 来源标注（只含命中记录）。
          */
-        DbcRecordPageAnnotated: {
+        DbcRecordPageAnnotatedOut: {
             /** Total */
             total: number;
             /** Page */
@@ -2003,6 +1987,22 @@ export interface components {
             fields: components["schemas"]["DbcFieldMeta"][];
             /** Annotations */
             annotations: components["schemas"]["DbcRecordAnnotation"][];
+        };
+        /**
+         * DbcRecordPageOut
+         * @description 分页记录行 + 字段元数据。
+         */
+        DbcRecordPageOut: {
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Items */
+            items: components["schemas"]["DbcRecordRow"][];
+            /** Fields */
+            fields: components["schemas"]["DbcFieldMeta"][];
         };
         /**
          * DbcRecordResource
@@ -2042,7 +2042,7 @@ export interface components {
          */
         DistAdminBatchesOut: {
             /** Batches */
-            batches?: components["schemas"]["DistBatchMeta"][];
+            batches?: components["schemas"]["DistBatchMetaOut"][];
             /** Orphans */
             orphans?: string[];
         };
@@ -2059,10 +2059,10 @@ export interface components {
             freed_bytes: number;
         };
         /**
-         * DistBatchMeta
+         * DistBatchMetaOut
          * @description 一个分发批次摘要。
          */
-        DistBatchMeta: {
+        DistBatchMetaOut: {
             /** Batch */
             batch: string;
             /** Obfuscation */
@@ -2161,10 +2161,10 @@ export interface components {
             generated_at?: string | null;
         };
         /**
-         * DistTreeNode
+         * DistTreeNodeOut
          * @description 玩家下载树节点（形状与旧分发站 /api/dist/tree 一致）。
          */
-        DistTreeNode: {
+        DistTreeNodeOut: {
             /** Name */
             name: string;
             /** Path */
@@ -2175,9 +2175,9 @@ export interface components {
              */
             type: "dir" | "file";
             /** Meta */
-            meta?: components["schemas"]["DistBatchMeta"] | components["schemas"]["DistFileMeta"] | null;
+            meta?: components["schemas"]["DistBatchMetaOut"] | components["schemas"]["DistFileMeta"] | null;
             /** Children */
-            children?: components["schemas"]["DistTreeNode"][];
+            children?: components["schemas"]["DistTreeNodeOut"][];
         };
         /**
          * DropInfo
@@ -2240,13 +2240,13 @@ export interface components {
             name?: string | null;
         };
         /**
-         * FileTreeNode
+         * FileTreeNodeOut
          * @description 目录树节点。
          *
          *     路由以 ``exclude_unset`` 序列化：``children`` 仅目录未达深度上限时存在，
          *     ``truncated`` 仅子项被截断时存在，两者缺省即不输出。
          */
-        FileTreeNode: {
+        FileTreeNodeOut: {
             /** Name */
             name: string;
             /** Path */
@@ -2257,7 +2257,7 @@ export interface components {
              */
             type: "directory" | "file";
             /** Children */
-            children?: components["schemas"]["FileTreeNode"][] | null;
+            children?: components["schemas"]["FileTreeNodeOut"][] | null;
             /**
              * Truncated
              * @default false
@@ -2649,8 +2649,8 @@ export interface components {
              * @enum {string}
              */
             source: "stored" | "live";
-            dbc_plan: components["schemas"]["DBCPlan"];
-            sql_plan: components["schemas"]["SQLPlan"];
+            dbc_plan: components["schemas"]["DbcPlan"];
+            sql_plan: components["schemas"]["SqlPlan"];
             /** Assets */
             assets?: {
                 [key: string]: unknown;
@@ -2659,20 +2659,10 @@ export interface components {
             [key: string]: unknown;
         };
         /**
-         * LoginRequest
-         * @description 登录请求。
-         */
-        LoginRequest: {
-            /** Username */
-            username: string;
-            /** Password */
-            password: string;
-        };
-        /**
-         * LoginResponse
+         * LoginOut
          * @description 登录成功：JWT 与账号概要。
          */
-        LoginResponse: {
+        LoginOut: {
             /** Token */
             token: string;
             /** Account Id */
@@ -2683,6 +2673,16 @@ export interface components {
             role: string;
             /** Permissions */
             permissions: string[];
+        };
+        /**
+         * LoginRequest
+         * @description 登录请求。
+         */
+        LoginRequest: {
+            /** Username */
+            username: string;
+            /** Password */
+            password: string;
         };
         /**
          * M2MetadataOut
@@ -2814,44 +2814,10 @@ export interface components {
             message?: string | null;
         };
         /**
-         * MountPatchPreview
-         * @description 坐骑补丁预览（所见即所得，纯读不落盘）。
-         *
-         *     与 dry-run 的区别：本预览在创建补丁任务之前进行，只在内存中计算，
-         *     不写 workspace/patch-jobs/*\/plans/。
-         */
-        MountPatchPreview: {
-            /** Resource Type */
-            resource_type: string;
-            /** Resource Id */
-            resource_id: number;
-            /** Resource Name */
-            resource_name: string;
-            /** Model Folder */
-            model_folder: string;
-            dbc_plan: components["schemas"]["DBCPlan"];
-            sql_plan: components["schemas"]["SQLPlan"];
-            assets: components["schemas"]["PreviewAssets"];
-            /** Relationships */
-            relationships?: components["schemas"]["RelationshipCheckOut"][];
-            /** Duplicates */
-            duplicates?: components["schemas"]["DuplicateIssueOut"][];
-            required_fields?: components["schemas"]["RequiredFieldsReport"];
-            /** Issues */
-            issues?: components["schemas"]["PreviewIssue"][];
-            /**
-             * Ready
-             * @default false
-             */
-            ready?: boolean;
-        } & {
-            [key: string]: unknown;
-        };
-        /**
-         * MountResponse
+         * MountOut
          * @description 坐骑响应。
          */
-        MountResponse: {
+        MountOut: {
             /** Id */
             id: number;
             /** Model Folder */
@@ -2913,6 +2879,40 @@ export interface components {
             readonly stage_label: string;
         };
         /**
+         * MountPatchPreviewOut
+         * @description 坐骑补丁预览（所见即所得，纯读不落盘）。
+         *
+         *     与 dry-run 的区别：本预览在创建补丁任务之前进行，只在内存中计算，
+         *     不写 workspace/patch-jobs/*\/plans/。
+         */
+        MountPatchPreviewOut: {
+            /** Resource Type */
+            resource_type: string;
+            /** Resource Id */
+            resource_id: number;
+            /** Resource Name */
+            resource_name: string;
+            /** Model Folder */
+            model_folder: string;
+            dbc_plan: components["schemas"]["DbcPlan"];
+            sql_plan: components["schemas"]["SqlPlan"];
+            assets: components["schemas"]["PreviewAssets"];
+            /** Relationships */
+            relationships?: components["schemas"]["RelationshipCheckOut"][];
+            /** Duplicates */
+            duplicates?: components["schemas"]["DuplicateIssueOut"][];
+            required_fields?: components["schemas"]["RequiredFieldsReport"];
+            /** Issues */
+            issues?: components["schemas"]["PreviewIssue"][];
+            /**
+             * Ready
+             * @default false
+             */
+            ready?: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        /**
          * MpqArchiveDeleteOut
          * @description 删除档案的结果与受影响任务。
          */
@@ -2967,10 +2967,10 @@ export interface components {
             mode?: ("staging" | "production") | null;
         };
         /**
-         * MpqArchiveList
+         * MpqArchiveListOut
          * @description 全部 MPQ 档案（按 mtime 降序）。
          */
-        MpqArchiveList: {
+        MpqArchiveListOut: {
             /** Total */
             total: number;
             /** Items */
@@ -3095,10 +3095,10 @@ export interface components {
             obfuscated_at: string;
         };
         /**
-         * NpcResponse
+         * NpcOut
          * @description NPC 响应。
          */
-        NpcResponse: {
+        NpcOut: {
             /** Id */
             id: number;
             /** Model Folder */
@@ -3350,10 +3350,10 @@ export interface components {
             permissions: string[];
         };
         /**
-         * PetResponse
+         * PetOut
          * @description 小宠物响应。
          */
-        PetResponse: {
+        PetOut: {
             /** Id */
             id: number;
             /** Model Folder */
@@ -3564,10 +3564,10 @@ export interface components {
             anim_files?: components["schemas"]["PreviewAssetFile"][];
         };
         /**
-         * ResourceFlowState
+         * ResourceFlowStateOut
          * @description 一个资源在生产流程中的位置与各步状态。
          */
-        ResourceFlowState: {
+        ResourceFlowStateOut: {
             /** Resource Type */
             resource_type: string;
             /** Resource Id */
@@ -3604,16 +3604,16 @@ export interface components {
             /** Page Size */
             page_size: number;
             /** Items */
-            items: (components["schemas"]["MountResponse"] | components["schemas"]["PetResponse"] | components["schemas"]["NpcResponse"])[];
+            items: (components["schemas"]["MountOut"] | components["schemas"]["PetOut"] | components["schemas"]["NpcOut"])[];
         };
         /**
-         * ResourceRelationshipReport
+         * ResourceRelationshipReportOut
          * @description 资源的跨数据源关联校验报告。
          *
          *     overall_status 只反映 relationships；duplicates 单独呈现，
          *     与既有 CLI / 前端实现的判定口径保持一致。
          */
-        ResourceRelationshipReport: {
+        ResourceRelationshipReportOut: {
             /** Resource Type */
             resource_type: string;
             /** Resource Id */
@@ -3682,39 +3682,6 @@ export interface components {
             role: string;
         };
         /**
-         * SQLPlan
-         * @description SQL 生成计划。
-         */
-        SQLPlan: {
-            /** Target Database */
-            target_database: string;
-            /** Output Sql File */
-            output_sql_file: string;
-            /** Tables */
-            tables?: components["schemas"]["SQLPlanTable"][];
-        } & {
-            [key: string]: unknown;
-        };
-        /**
-         * SQLPlanTable
-         * @description SQL 计划中的一张表。
-         */
-        SQLPlanTable: {
-            /** Name */
-            name: string;
-            /**
-             * Operation
-             * @constant
-             */
-            operation: "insert";
-            /** Records */
-            records?: {
-                [key: string]: unknown;
-            }[];
-        } & {
-            [key: string]: unknown;
-        };
-        /**
          * Spell
          * @description Spell.dbc 记录对应的资源数据。
          */
@@ -3764,6 +3731,39 @@ export interface components {
             exact_ids?: number[];
             /** Candidates */
             candidates?: components["schemas"]["SpellIconCandidate"][];
+        };
+        /**
+         * SqlPlan
+         * @description SQL 生成计划。
+         */
+        SqlPlan: {
+            /** Target Database */
+            target_database: string;
+            /** Output Sql File */
+            output_sql_file: string;
+            /** Tables */
+            tables?: components["schemas"]["SqlPlanTable"][];
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * SqlPlanTable
+         * @description SQL 计划中的一张表。
+         */
+        SqlPlanTable: {
+            /** Name */
+            name: string;
+            /**
+             * Operation
+             * @constant
+             */
+            operation: "insert";
+            /** Records */
+            records?: {
+                [key: string]: unknown;
+            }[];
+        } & {
+            [key: string]: unknown;
         };
         /**
          * SystemHealth
@@ -3976,20 +3976,10 @@ export interface components {
             offset_z?: number;
         };
         /**
-         * VerifyRequest
-         * @description 委托验证：外部系统用同一套账号校验用户名密码。
-         */
-        VerifyRequest: {
-            /** Username */
-            username: string;
-            /** Password */
-            password: string;
-        };
-        /**
-         * VerifyResponse
+         * VerifyOut
          * @description 委托验证结果；验密失败时只输出 ``valid``（路由以 exclude_unset 序列化）。
          */
-        VerifyResponse: {
+        VerifyOut: {
             /** Valid */
             valid: boolean;
             /** Account Id */
@@ -4000,10 +3990,20 @@ export interface components {
             role?: string | null;
         };
         /**
-         * WowheadSearchAccepted
+         * VerifyRequest
+         * @description 委托验证：外部系统用同一套账号校验用户名密码。
+         */
+        VerifyRequest: {
+            /** Username */
+            username: string;
+            /** Password */
+            password: string;
+        };
+        /**
+         * WowheadSearchAcceptedOut
          * @description 已受理的查询任务。
          */
-        WowheadSearchAccepted: {
+        WowheadSearchAcceptedOut: {
             /** Query Id */
             query_id: string;
             /**
@@ -4032,10 +4032,10 @@ export interface components {
             kind?: "mount" | "pet" | "npc";
         };
         /**
-         * WowheadSearchStatus
+         * WowheadSearchStatusOut
          * @description 查询任务状态与结果。
          */
-        WowheadSearchStatus: {
+        WowheadSearchStatusOut: {
             /** Query Id */
             query_id: string;
             /** Kind */
@@ -4088,7 +4088,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LoginResponse"];
+                    "application/json": components["schemas"]["LoginOut"];
                 };
             };
             /** @description Validation Error */
@@ -4123,7 +4123,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["VerifyResponse"];
+                    "application/json": components["schemas"]["VerifyOut"];
                 };
             };
             /** @description Validation Error */
@@ -4195,7 +4195,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AccountResponse"][];
+                    "application/json": components["schemas"]["AccountOut"][];
                 };
             };
             /** @description Validation Error */
@@ -4228,7 +4228,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AccountResponse"];
+                    "application/json": components["schemas"]["AccountOut"];
                 };
             };
             /** @description Validation Error */
@@ -4263,7 +4263,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AccountResponse"];
+                    "application/json": components["schemas"]["AccountOut"];
                 };
             };
             /** @description Validation Error */
@@ -4298,7 +4298,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AccountResponse"];
+                    "application/json": components["schemas"]["AccountOut"];
                 };
             };
             /** @description Validation Error */
@@ -4333,7 +4333,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AccountResponse"];
+                    "application/json": components["schemas"]["AccountOut"];
                 };
             };
             /** @description Validation Error */
@@ -4426,7 +4426,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DistTreeNode"];
+                    "application/json": components["schemas"]["DistTreeNodeOut"];
                 };
             };
         };
@@ -4618,7 +4618,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DistBatchMeta"];
+                    "application/json": components["schemas"]["DistBatchMetaOut"];
                 };
             };
             /** @description Validation Error */
@@ -4632,7 +4632,7 @@ export interface operations {
             };
         };
     };
-    list_resources_endpoint_api_resources__resource_type__get: {
+    list_resources_api_resources__resource_type__get: {
         parameters: {
             query?: {
                 /** @description 关键词搜索 */
@@ -4678,7 +4678,7 @@ export interface operations {
             };
         };
     };
-    get_resource_endpoint_api_resources__resource_type___resource_id__get: {
+    get_resource_api_resources__resource_type___resource_id__get: {
         parameters: {
             query?: never;
             header?: never;
@@ -4696,7 +4696,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MountResponse"] | components["schemas"]["PetResponse"] | components["schemas"]["NpcResponse"];
+                    "application/json": components["schemas"]["MountOut"] | components["schemas"]["PetOut"] | components["schemas"]["NpcOut"];
                 };
             };
             /** @description Validation Error */
@@ -4710,7 +4710,7 @@ export interface operations {
             };
         };
     };
-    update_resource_endpoint_api_resources__resource_type___resource_id__put: {
+    update_resource_api_resources__resource_type___resource_id__put: {
         parameters: {
             query?: never;
             header?: never;
@@ -4732,7 +4732,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MountResponse"] | components["schemas"]["PetResponse"] | components["schemas"]["NpcResponse"];
+                    "application/json": components["schemas"]["MountOut"] | components["schemas"]["PetOut"] | components["schemas"]["NpcOut"];
                 };
             };
             /** @description Validation Error */
@@ -4764,7 +4764,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ResourceRelationshipReport"];
+                    "application/json": components["schemas"]["ResourceRelationshipReportOut"];
                 };
             };
             /** @description Validation Error */
@@ -4796,7 +4796,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ResourceFlowState"];
+                    "application/json": components["schemas"]["ResourceFlowStateOut"];
                 };
             };
             /** @description Validation Error */
@@ -4832,7 +4832,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MountResponse"] | components["schemas"]["PetResponse"] | components["schemas"]["NpcResponse"];
+                    "application/json": components["schemas"]["MountOut"] | components["schemas"]["PetOut"] | components["schemas"]["NpcOut"];
                 };
             };
             /** @description Validation Error */
@@ -4846,7 +4846,7 @@ export interface operations {
             };
         };
     };
-    get_resource_assets_endpoint_api_resources__resource_type___resource_id__assets_get: {
+    get_resource_assets_api_resources__resource_type___resource_id__assets_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -4878,7 +4878,7 @@ export interface operations {
             };
         };
     };
-    search_item_display_info_endpoint_api_dbc_item_display_info_get: {
+    search_item_display_info_api_dbc_item_display_info_get: {
         parameters: {
             query?: {
                 /** @description 搜索词：纯数字按 ID 匹配，否则按图标名匹配 */
@@ -4914,7 +4914,7 @@ export interface operations {
             };
         };
     };
-    get_item_display_info_endpoint_api_dbc_item_display_info__record_id__get: {
+    get_item_display_info_api_dbc_item_display_info__record_id__get: {
         parameters: {
             query?: never;
             header?: never;
@@ -4945,7 +4945,7 @@ export interface operations {
             };
         };
     };
-    list_dbc_files_endpoint_api_dbc_files_get: {
+    list_dbc_files_api_dbc_files_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -4960,12 +4960,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DbcFileList"];
+                    "application/json": components["schemas"]["DbcFileListOut"];
                 };
             };
         };
     };
-    lookup_spell_icon_endpoint_api_dbc_spell_icon_lookup_get: {
+    lookup_spell_icon_api_dbc_spell_icon_lookup_get: {
         parameters: {
             query: {
                 /** @description 图标名，如 inv_ardenwealdstagmount_blue */
@@ -4999,7 +4999,7 @@ export interface operations {
             };
         };
     };
-    next_free_id_endpoint_api_dbc__file__next_free_id_get: {
+    next_free_id_api_dbc__file__next_free_id_get: {
         parameters: {
             query?: {
                 /** @description 起始 ID（含） */
@@ -5019,7 +5019,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DbcNextFreeId"];
+                    "application/json": components["schemas"]["DbcNextFreeIdOut"];
                 };
             };
             /** @description Validation Error */
@@ -5033,7 +5033,7 @@ export interface operations {
             };
         };
     };
-    query_dbc_records_endpoint_api_dbc__file__records_get: {
+    query_dbc_records_api_dbc__file__records_get: {
         parameters: {
             query?: {
                 /** @description 页码 */
@@ -5061,7 +5061,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DbcRecordPageAnnotated"];
+                    "application/json": components["schemas"]["DbcRecordPageAnnotatedOut"];
                 };
             };
             /** @description Validation Error */
@@ -5075,7 +5075,7 @@ export interface operations {
             };
         };
     };
-    get_dbc_record_endpoint_api_dbc__file__records__record_id__get: {
+    get_dbc_record_api_dbc__file__records__record_id__get: {
         parameters: {
             query?: never;
             header?: never;
@@ -5093,7 +5093,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DbcRecordDetailAnnotated"];
+                    "application/json": components["schemas"]["DbcRecordDetailAnnotatedOut"];
                 };
             };
             /** @description Validation Error */
@@ -5107,7 +5107,7 @@ export interface operations {
             };
         };
     };
-    list_mpq_archives_endpoint_api_mpq_archives_get: {
+    list_mpq_archives_api_mpq_archives_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -5122,7 +5122,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MpqArchiveList"];
+                    "application/json": components["schemas"]["MpqArchiveListOut"];
                 };
             };
         };
@@ -5189,7 +5189,7 @@ export interface operations {
             };
         };
     };
-    list_mpq_files_endpoint_api_mpq_files_get: {
+    list_mpq_files_api_mpq_files_get: {
         parameters: {
             query: {
                 /** @description 档案工作区相对路径 */
@@ -5225,7 +5225,7 @@ export interface operations {
             };
         };
     };
-    read_mpq_changelog_endpoint_api_mpq_changelog_get: {
+    read_mpq_changelog_api_mpq_changelog_get: {
         parameters: {
             query: {
                 /** @description 档案工作区相对路径 */
@@ -5257,7 +5257,7 @@ export interface operations {
             };
         };
     };
-    read_mpq_file_endpoint_api_mpq_file_get: {
+    read_mpq_file_api_mpq_file_get: {
         parameters: {
             query: {
                 /** @description 档案工作区相对路径 */
@@ -5291,7 +5291,7 @@ export interface operations {
             };
         };
     };
-    query_mpq_dbc_records_endpoint_api_mpq_file_records_get: {
+    query_mpq_dbc_records_api_mpq_file_records_get: {
         parameters: {
             query: {
                 /** @description 档案工作区相对路径 */
@@ -5321,7 +5321,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DbcRecordPage"];
+                    "application/json": components["schemas"]["DbcRecordPageOut"];
                 };
             };
             /** @description Validation Error */
@@ -5335,7 +5335,7 @@ export interface operations {
             };
         };
     };
-    get_mpq_dbc_record_endpoint_api_mpq_file_record_get: {
+    get_mpq_dbc_record_api_mpq_file_record_get: {
         parameters: {
             query: {
                 /** @description 档案工作区相对路径 */
@@ -5357,7 +5357,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DbcRecordDetail"];
+                    "application/json": components["schemas"]["DbcRecordDetailOut"];
                 };
             };
             /** @description Validation Error */
@@ -5575,7 +5575,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["FileTreeNode"];
+                    "application/json": components["schemas"]["FileTreeNodeOut"];
                 };
             };
             /** @description Validation Error */
@@ -5611,7 +5611,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["FileTreeNode"];
+                    "application/json": components["schemas"]["FileTreeNodeOut"];
                 };
             };
             /** @description Validation Error */
@@ -5748,7 +5748,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BatchCompareResult"];
+                    "application/json": components["schemas"]["BatchCompareResultOut"];
                 };
             };
             /** @description Validation Error */
@@ -5780,7 +5780,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MountPatchPreview"];
+                    "application/json": components["schemas"]["MountPatchPreviewOut"];
                 };
             };
             /** @description Validation Error */
@@ -5998,7 +5998,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AiConfigResponse"];
+                    "application/json": components["schemas"]["AiConfigOut"];
                 };
             };
         };
@@ -6012,7 +6012,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AiConfigUpdate"];
+                "application/json": components["schemas"]["AiConfigUpdateRequest"];
             };
         };
         responses: {
@@ -6022,7 +6022,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AiConfigResponse"];
+                    "application/json": components["schemas"]["AiConfigOut"];
                 };
             };
             /** @description Validation Error */
@@ -6051,7 +6051,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AiConfigTestResponse"];
+                    "application/json": components["schemas"]["AiConfigTestOut"];
                 };
             };
         };
@@ -6095,7 +6095,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WowheadSearchAccepted"];
+                    "application/json": components["schemas"]["WowheadSearchAcceptedOut"];
                 };
             };
             /** @description Validation Error */
@@ -6126,7 +6126,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WowheadSearchStatus"];
+                    "application/json": components["schemas"]["WowheadSearchStatusOut"];
                 };
             };
             /** @description Validation Error */

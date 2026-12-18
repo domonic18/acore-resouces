@@ -27,10 +27,10 @@ from app.patches.mount_builder import MountPatchBuilderError
 from app.patches.plans import build_live_plans, load_stored_plans
 from app.resources.store import load_resource
 from app.schemas.patch import (
-    BatchCompareResult,
+    BatchCompareResultOut,
     JobArtifactsOut,
     JobPlansOut,
-    MountPatchPreview,
+    MountPatchPreviewOut,
     PatchJobManifest,
     PatchJobStatus,
     ValidationReportOut,
@@ -81,11 +81,11 @@ def list_batches(
     return PatchBatchListOut(total=len(items), items=items)
 
 
-@router.get("/batches/{batch_id}/compare", response_model=BatchCompareResult)
+@router.get("/batches/{batch_id}/compare", response_model=BatchCompareResultOut)
 def compare_batch(
     batch_id: str,
     against: str = Query(..., description="对比的目标批次"),
-) -> BatchCompareResult:
+) -> BatchCompareResultOut:
     """任选两批次产物对比（基于审计报告的文件清单 + 任务集合）。"""
     try:
         return compare_batches(batch_id, against)
@@ -95,8 +95,8 @@ def compare_batch(
         raise HTTPException(404, str(e)) from e
 
 
-@router.get("/preview/{resource_type}/{resource_id}", response_model=MountPatchPreview)
-def preview_patch(resource_type: str, resource_id: int) -> MountPatchPreview:
+@router.get("/preview/{resource_type}/{resource_id}", response_model=MountPatchPreviewOut)
+def preview_patch(resource_type: str, resource_id: int) -> MountPatchPreviewOut:
     """补丁预览（所见即所得）。
 
     纯读：在创建补丁任务之前计算「这次构建会往 DBC/SQL 写入什么」，

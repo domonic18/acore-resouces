@@ -3,19 +3,19 @@
 from app.schemas.dbc import (
     CreatureDisplayInfo,
     CreatureModelData,
-    DBCRecord,
+    DbcRecord,
     Item,
     Spell,
 )
 from app.schemas.patch import (
-    DBCPlan,
-    DBCPlanFile,
-    DBCPlanOperation,
+    DbcPlan,
+    DbcPlanFile,
+    DbcPlanOperation,
     PatchArtifacts,
     PatchJobManifest,
     PatchJobStatus,
-    SQLPlan,
-    SQLPlanTable,
+    SqlPlan,
+    SqlPlanTable,
 )
 from app.schemas.resource import (
     DbcInfo,
@@ -33,7 +33,7 @@ from app.schemas.sql import (
     CreatureModelInfo,
     CreatureTemplate,
     ItemTemplate,
-    SQLRecord,
+    SqlRecord,
 )
 
 __all__ = [
@@ -41,12 +41,12 @@ __all__ = [
     "CreatureModelData",
     "CreatureModelInfo",
     "CreatureTemplate",
-    "DBCPlan",
-    "DBCPlanFile",
-    "DBCPlanOperation",
-    "DBCRecord",
     "DbInfo",
     "DbcInfo",
+    "DbcPlan",
+    "DbcPlanFile",
+    "DbcPlanOperation",
+    "DbcRecord",
     "DropInfo",
     "Item",
     "ItemTemplate",
@@ -60,8 +60,8 @@ __all__ = [
     "Resource",
     "ResourceBase",
     "ResourceUnion",
-    "SQLPlan",
-    "SQLPlanTable",
-    "SQLRecord",
     "Spell",
+    "SqlPlan",
+    "SqlPlanTable",
+    "SqlRecord",
 ]

@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.db.session import Base, SessionLocal
 from app.models.ai_config import AiConfig
-from app.schemas.ai_config import AiConfigResponse, AiConfigUpdate
+from app.schemas.ai_config import AiConfigOut, AiConfigUpdateRequest
 
 _lock = threading.Lock()
 
@@ -104,7 +104,7 @@ def get_row(db: Session) -> AiConfig | None:
     return db.get(AiConfig, 1)
 
 
-def upsert(db: Session, payload: AiConfigUpdate) -> AiConfig:
+def upsert(db: Session, payload: AiConfigUpdateRequest) -> AiConfig:
     """保存配置；api_key 留空保持不变，clear_api_key 清除。"""
     _ensure_table(db)
     row = db.get(AiConfig, 1)
@@ -264,12 +264,12 @@ def test_connection(db: Session) -> tuple[bool, str | None]:
     return ok, err
 
 
-def to_response(row: AiConfig | None) -> AiConfigResponse:
+def to_response(row: AiConfig | None) -> AiConfigOut:
     """ORM 行 → 对外响应（密钥只给打码形式）。"""
     if row is None:
-        return AiConfigResponse(configured=False, base_url="", model="", enabled=False)
+        return AiConfigOut(configured=False, base_url="", model="", enabled=False)
     key = decrypt_key(row)
-    return AiConfigResponse(
+    return AiConfigOut(
         configured=bool(row.base_url and row.model),
         base_url=str(row.base_url or ""),
         model=str(row.model or ""),

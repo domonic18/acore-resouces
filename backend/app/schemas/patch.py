@@ -50,7 +50,7 @@ class PatchJobManifest(BaseModel):
     summary: str | None = None
 
 
-class DBCPlanOperation(BaseModel):
+class DbcPlanOperation(BaseModel):
     """单个 DBC 文件上的操作。"""
 
     model_config = ConfigDict(extra="allow")
@@ -61,16 +61,16 @@ class DBCPlanOperation(BaseModel):
     fields: dict[str, Any] = Field(default_factory=dict)
 
 
-class DBCPlanFile(BaseModel):
+class DbcPlanFile(BaseModel):
     """一个 DBC 文件的修改计划。"""
 
     model_config = ConfigDict(extra="allow")
 
     dbc_file: str
-    operations: list[DBCPlanOperation] = Field(default_factory=list)
+    operations: list[DbcPlanOperation] = Field(default_factory=list)
 
 
-class DBCPlan(BaseModel):
+class DbcPlan(BaseModel):
     """DBC 修改计划。"""
 
     model_config = ConfigDict(extra="allow")
@@ -78,10 +78,10 @@ class DBCPlan(BaseModel):
     source_dbc_dir: str
     output_dbc_dir: str
     spell_profile: dict[str, Any] = Field(default_factory=dict)
-    plans: list[DBCPlanFile] = Field(default_factory=list)
+    plans: list[DbcPlanFile] = Field(default_factory=list)
 
 
-class SQLPlanTable(BaseModel):
+class SqlPlanTable(BaseModel):
     """SQL 计划中的一张表。"""
 
     model_config = ConfigDict(extra="allow")
@@ -91,14 +91,14 @@ class SQLPlanTable(BaseModel):
     records: list[dict[str, Any]] = Field(default_factory=list)
 
 
-class SQLPlan(BaseModel):
+class SqlPlan(BaseModel):
     """SQL 生成计划。"""
 
     model_config = ConfigDict(extra="allow")
 
     target_database: str
     output_sql_file: str
-    tables: list[SQLPlanTable] = Field(default_factory=list)
+    tables: list[SqlPlanTable] = Field(default_factory=list)
 
 
 class PreviewIssue(BaseModel):
@@ -139,7 +139,7 @@ class PreviewAssets(BaseModel):
     anim_files: list[PreviewAssetFile] = Field(default_factory=list)
 
 
-class MountPatchPreview(BaseModel):
+class MountPatchPreviewOut(BaseModel):
     """坐骑补丁预览（所见即所得，纯读不落盘）。
 
     与 dry-run 的区别：本预览在创建补丁任务之前进行，只在内存中计算，
@@ -152,8 +152,8 @@ class MountPatchPreview(BaseModel):
     resource_id: int
     resource_name: str
     model_folder: str
-    dbc_plan: DBCPlan
-    sql_plan: SQLPlan
+    dbc_plan: DbcPlan
+    sql_plan: SqlPlan
     assets: PreviewAssets
     relationships: list[RelationshipCheckOut] = Field(default_factory=list)
     duplicates: list[DuplicateIssueOut] = Field(default_factory=list)
@@ -205,8 +205,8 @@ class JobPlansOut(BaseModel):
 
     job_id: str
     source: Literal["stored", "live"]
-    dbc_plan: DBCPlan
-    sql_plan: SQLPlan
+    dbc_plan: DbcPlan
+    sql_plan: SqlPlan
     assets: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -289,7 +289,7 @@ class BatchCompareJobEntry(BaseModel):
     resource_name: str | None = None
 
 
-class BatchCompareResult(BaseModel):
+class BatchCompareResultOut(BaseModel):
     """任选两批次的产物对比结果（基于审计报告的 JSON 归并，不触碰 MPQ）。"""
 
     base_batch: str

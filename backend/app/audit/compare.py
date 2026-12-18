@@ -16,7 +16,7 @@ from app.audit.patch import load_audit_by_batch
 from app.schemas.patch import (
     BatchCompareFileEntry,
     BatchCompareJobEntry,
-    BatchCompareResult,
+    BatchCompareResultOut,
 )
 
 
@@ -43,7 +43,7 @@ def _job_entries(report: dict[str, Any]) -> dict[str, BatchCompareJobEntry]:
     return entries
 
 
-def compare_batches(base_batch: str, against_batch: str) -> BatchCompareResult:
+def compare_batches(base_batch: str, against_batch: str) -> BatchCompareResultOut:
     """对比两个批次的 MPQ 文件清单与坐骑任务集合。
 
     Args:
@@ -86,7 +86,7 @@ def compare_batches(base_batch: str, against_batch: str) -> BatchCompareResult:
     base_jobs = _job_entries(base_report)
     against_jobs = _job_entries(against_report)
 
-    return BatchCompareResult(
+    return BatchCompareResultOut(
         base_batch=base_batch,
         against_batch=against_batch,
         generated_at=datetime.now(UTC).isoformat(),

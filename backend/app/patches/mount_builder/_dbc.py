@@ -14,7 +14,7 @@ from app.dbc.registry import DBC_TABLES
 from app.patches.context import JobContext
 from app.patches.dbc_merge import sort_records_by_id
 from app.patches.errors import MountPatchBuilderError
-from app.schemas.patch import DBCPlan
+from app.schemas.patch import DbcPlan
 from wow_dbc_tool import DBCFile
 from wow_dbc_tool.core.dbc_record import DBCRecord
 
@@ -190,7 +190,7 @@ def record_by_id(dbc_path: Path, record_id: int | None) -> dict[str, Any] | None
 
 
 def find_existing_dbc_records(
-    dbc_plan: DBCPlan,
+    dbc_plan: DbcPlan,
     id_cache: dict[str, set[int]] | None = None,
 ) -> list[dict[str, Any]]:
     """检查计划中每条 DBC 记录是否已存在于源 DBC。
