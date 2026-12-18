@@ -256,6 +256,7 @@ def test_release_dry_run_writes_plan_without_touching_anything(env: _Env) -> Non
     }
     assert cleanup["keep"] == ["0000_debug_triage", "0002_beta"]
     assert plan["sql"]["counts"] == {"new": 2}
+    assert plan["obfuscation"] == "basic"
     assert env.mpq_calls == []
 
 
@@ -281,10 +282,12 @@ def test_release_preflight_blocks_on_lineup_shrink(env: _Env) -> None:
 
 
 def test_release_rebuilds_release_area_from_lineup(env: _Env) -> None:
-    """实跑后：DBC 只剩阵容行且升序、模块目录 == 阵容、MPQ 为 production、SQL 落模块。"""
-    result = mpb.build_mount_patches(release=True, obfuscation="basic")
+    """实跑后：DBC 只剩阵容行且升序、模块目录 == 阵容、MPQ 为 production
+    且缺省 basic 混淆、SQL 落模块。"""
+    result = mpb.build_mount_patches(release=True)
 
     assert result["mode"] == "production" and result["dry_run"] is False
+    assert result["obfuscation"] == "basic"
     assert result["jobs"] == ["mount_0001", "mount_0002"]
     assert env.pruned_batches == [Path(result["mpq_path"]).parent.name]
 
@@ -412,11 +415,13 @@ def test_debug_build_keeps_sql_in_job_dir_and_marks_staging(env: _Env) -> None:
     result = mpb.build_mount_patches(job_ids=["mount_0001", "mount_0002"])
 
     assert result["mode"] == "staging"
+    assert result["obfuscation"] == "none"
     assert (env.jobs_dir / "mount_0001" / "sql" / "0001_mount_add.sql").is_file()
     assert (env.jobs_dir / "mount_0002" / "sql" / "0002_mount_add.sql").is_file()
     assert not (env.sql_mounts / "0001_alpha").exists()
     assert (env.sql_mounts / "0003_gamma" / "old.sql").is_file()
     assert env.mpq_calls[0]["mode"] == "staging" and env.mpq_calls[0]["manifest_extra"] is None
+    assert env.mpq_calls[0]["obfuscation"] == "none"
     assert set(_ids(env.dbc_dir / "CreatureModelData.dbc")) == {
         4000,
         104001,
@@ -425,3 +430,9 @@ def test_debug_build_keeps_sql_in_job_dir_and_marks_staging(env: _Env) -> None:
         104004,
     }
     assert (env.jobs_dir / "mount_0001" / "job.json").is_file()
+
+
+def test_build_rejects_unknown_obfuscation_level(env: _Env) -> None:
+    """混淆等级只认 none/basic——非法值不能静默当成不混淆放过去。"""
+    with pytest.raises(mpb.MountPatchBuilderError, match="混淆等级"):
+        mpb.build_mount_patches(release=True, obfuscation="encrypted")

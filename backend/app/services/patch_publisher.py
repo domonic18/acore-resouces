@@ -16,6 +16,10 @@
 一律拒绝——显式 ``--batch`` 选中即报错，未指定时只在 production 批次里挑选。
 YAML 状态是唯一的发布门，调试批次绕过 ``--release`` 发出去等于绕过这道门。
 
+混淆同样是发布门：正式补丁默认 ``basic``（``--release`` 缺省），玩家不能用
+MPQ 工具枚举出补丁里的自定义表与模型；manifest 登记为未混淆的 production
+批次一律拒绝，确需发未混淆包必须显式 ``--allow-unobfuscated``。
+
 发布为移动语义：`.mpq` 大文件移动（不重复占用磁盘），`manifest.json`、
 `readme.txt`、`listfile.txt`、`changelog.md` 等元数据随发布复制到 dist
 （MPQ 查看器依赖 manifest 提供混淆等级与文件清单、changelog 提供变更
@@ -33,7 +37,7 @@ from pathlib import Path
 from typing import Any
 
 from app.core.config import settings
-from app.services.patch_lineup import batch_mode, load_batch_manifest
+from app.services.patch_lineup import batch_mode, batch_obfuscation, load_batch_manifest
 
 logger = logging.getLogger(__name__)
 
@@ -326,6 +330,17 @@ def _staging_refused(batches: list[str]) -> PatchPublisherError:
     )
 
 
+def _unobfuscated_refused(batch_dir: Path) -> PatchPublisherError:
+    """未混淆的发布批次不可发布——正式补丁默认 basic 混淆。"""
+    level = load_batch_manifest(batch_dir).get("obfuscation", "（缺失）")
+    return PatchPublisherError(
+        f"批次 {batch_dir.name} 未混淆（manifest obfuscation={level}），拒绝发布："
+        "正式补丁默认 basic 混淆（剥除档案内 (listfile)/(attributes)），玩家不能"
+        "用 MPQ 工具枚举补丁内容。请 patch build --release 重建（缺省即 basic）；"
+        "确需发未混淆包加 --allow-unobfuscated。"
+    )
+
+
 def _shipped_tables(batch_dir: Path) -> list[str] | None:
     """从构建 manifest 取补丁里的 DBFilesClient 表名清单。
 
@@ -426,6 +441,7 @@ def publish_patches(
     dry_run: bool = False,
     batch_ids: list[str] | None = None,
     allow_missing_client_state: bool = False,
+    allow_unobfuscated: bool = False,
 ) -> dict[str, Any]:
     """发布 MPQ 补丁到分发目录（单批次、固定编号）。
 
@@ -437,6 +453,8 @@ def publish_patches(
             选中的批次必须是 production 构建，调试批次直接拒绝。
         allow_missing_client_state: 发行方基线不可用时是否跳过行保全校验
             （默认否——校验不通过就不许出包）。
+        allow_unobfuscated: 选中的批次未混淆（manifest obfuscation != basic）
+            时是否放行（默认否——正式补丁默认混淆）。
 
     Returns:
         包含 published, skipped, archived, preview, next_number 的字典
@@ -444,8 +462,8 @@ def publish_patches(
 
     Raises:
         ValueError: 编号超出 1..9（3.3.5 客户端加载名单范围）。
-        PatchPublisherError: 选中调试批次、只有调试批次、待发布批次多于一个，
-            或归档/发布失败。
+        PatchPublisherError: 选中调试批次、只有调试批次、待发布批次多于一个、
+            批次未混淆，或归档/发布失败。
     """
     if not 1 <= start_number <= MAX_CLIENT_PATCH_NUMBER:
         raise ValueError(
@@ -496,6 +514,8 @@ def publish_patches(
             + "。请用 --batch 指定要发布的批次（调试过程中的历史批次用 patch clean 清理）。"
         )
     batch_dir = pending[0]
+    if batch_obfuscation(batch_dir) != "basic" and not allow_unobfuscated:
+        raise _unobfuscated_refused(batch_dir)
     mpq_target = DIST_DIR / batch_dir.name / f"patch-zhCN-{start_number}.mpq"
     preview = [
         {

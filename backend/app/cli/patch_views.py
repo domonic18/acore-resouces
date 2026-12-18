@@ -149,8 +149,12 @@ def print_release_result(result: dict[str, Any]) -> None:
             shown = ", ".join(dirs[:8]) + ("…" if len(dirs) > 8 else "")
             console.print(f"  [red]{escape(reason)}[/red] {len(dirs)} 个：{escape(shown)}")
         console.print(f"SQL 比对：{plan.get('sql', {}).get('counts')}")
+        console.print(f"MPQ 混淆：{plan.get('obfuscation') or 'none'}")
         return
-    console.print(f"[green]发布构建完成：阵容 {len(jobs)} 只，批次 mode=production[/green]")
+    console.print(
+        f"[green]发布构建完成：阵容 {len(jobs)} 只，批次 mode=production，"
+        f"混淆 {result.get('obfuscation') or 'none'}[/green]"
+    )
     console.print(f"MPQ: {result['mpq_path']}")
     console.print(f"校验报告: {result['report_path']}")
     console.print(f"审计报告: {result['audit_path']}")

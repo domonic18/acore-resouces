@@ -106,6 +106,12 @@ def batch_mode(batch_dir: Path) -> BatchMode | None:
     return mode if mode in ("staging", "production") else None
 
 
+def batch_obfuscation(batch_dir: Path) -> str | None:
+    """批次 manifest 登记的混淆等级；缺失或非法值返回 None（按未混淆对待）。"""
+    level = load_batch_manifest(batch_dir).get("obfuscation")
+    return level if level in ("none", "basic") else None
+
+
 def _manifest_job_ids(manifest: dict[str, Any]) -> set[str]:
     jobs: set[str] = set()
     for job in manifest.get("jobs") or []:

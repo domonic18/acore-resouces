@@ -152,6 +152,11 @@ def build_patch(
         "--accept-lineup-shrink",
         help="发布预检：现役补丁含非阵容 job 时确认收缩放行（先看 --dry-run 的 lineup_shrink）",
     ),
+    obfuscation: str | None = typer.Option(
+        None,
+        "--obfuscation",
+        help="MPQ 混淆等级 none|basic；缺省：--release 为 basic（正式补丁默认混淆），调试构建为 none",
+    ),
     json_output: bool = typer.Option(
         False, "--json", help="以 JSON 输出结果或错误体（构建进度转 stderr）"
     ),
@@ -171,6 +176,7 @@ def build_patch(
                 job_ids=job_ids,
                 dry_run=dry_run,
                 force=force,
+                obfuscation=obfuscation,
                 release=release,
                 accept_lineup_shrink=accept_lineup_shrink,
             )
@@ -224,6 +230,11 @@ def publish_patch(
         "--allow-missing-client-state",
         help="发行方基线不可用时跳过行保全校验（默认拦截）",
     ),
+    allow_unobfuscated: bool = typer.Option(
+        False,
+        "--allow-unobfuscated",
+        help="批次未混淆（manifest obfuscation != basic）时放行（默认拦截；正式补丁默认 basic）",
+    ),
     json_output: bool = typer.Option(False, "--json", help="以 JSON 输出结果或错误体"),
 ) -> None:
     """将 workspace/mpq/ 下未发布的批次移动发布到 workspace/dist/。
@@ -234,7 +245,8 @@ def publish_patch(
     发布即上架：dist 下带 manifest 的批次会立即出现在玩家「补丁下载」页。
 
     只发布 ``patch build --release`` 产出的发布批次（mode=production）；调试批次
-    （mode=staging 或分层前的无 mode 历史批次）一律拒绝。
+    （mode=staging 或分层前的无 mode 历史批次）一律拒绝。批次还必须是混淆的
+    （manifest obfuscation=basic，``--release`` 缺省）——未混淆包默认拦截。
 
     发布前会校验补丁里的表是否覆盖客户端当前生效的全部行——MPQ 的 DBC 是
     整文件覆盖，少一行客户端就丢一件东西（2026-11-29 远征补给包图标消失
@@ -246,6 +258,7 @@ def publish_patch(
             dry_run=dry_run,
             batch_ids=list(batch) if batch else None,
             allow_missing_client_state=allow_missing_client_state,
+            allow_unobfuscated=allow_unobfuscated,
         )
     except PatchPublisherError as e:
         raise _fail(json_output, error=str(e)) from e

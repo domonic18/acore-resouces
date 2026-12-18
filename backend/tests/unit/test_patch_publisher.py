@@ -41,17 +41,25 @@ def pub_dirs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Path]
 
 
 def _make_batch(
-    mpq_dir: Path, name: str = "20260907_024029", *, mode: str | None = "production"
+    mpq_dir: Path,
+    name: str = "20260907_024029",
+    *,
+    mode: str | None = "production",
+    obfuscation: str | None = "basic",
 ) -> Path:
     """构造含 MPQ/manifest/readme/changelog/staging 的批次目录。
 
     mode 缺省 production：publish 只放行 ``--release`` 批次；传 "staging" 或
     None（分层上线前的历史批次）构造被守卫拒绝的调试批次。
+    obfuscation 缺省 basic：传 "none" 或 None（manifest 不登记）构造被混淆
+    守卫拒绝的未混淆批次。
     """
     batch = mpq_dir / name
     batch.mkdir(parents=True)
     (batch / "patch-mounts.mpq").write_bytes(b"MPQ\x1a fake")
-    manifest: dict[str, object] = {"obfuscation": "basic"}
+    manifest: dict[str, object] = {}
+    if obfuscation is not None:
+        manifest["obfuscation"] = obfuscation
     if mode is not None:
         manifest["mode"] = mode
     (batch / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
@@ -281,6 +289,47 @@ class TestBatchModeGuard:
 
         assert "20260101_000000" not in str(exc_info.value)
         assert "20260101_000001" in str(exc_info.value)
+
+
+class TestObfuscationGuard:
+    """publish 默认只放行混淆批次（manifest obfuscation=basic）。
+
+    正式补丁默认混淆是用户的硬规则；2026-12-18 首个 ``--release`` 批次因
+    CLI 没有混淆参数而未混淆，publish 若无守卫就会把未混淆包发到玩家侧。
+    """
+
+    def test_unobfuscated_production_is_refused(self, pub_dirs: dict[str, Path]) -> None:
+        batch = _make_batch(pub_dirs["mpq"], "20260101_000000", obfuscation="none")
+
+        with pytest.raises(PatchPublisherError, match="未混淆"):
+            publish_patches(start_number=6)
+
+        assert (batch / "patch-mounts.mpq").exists()
+        assert not (pub_dirs["dist"] / batch.name).exists()
+
+    def test_manifest_without_obfuscation_is_refused(self, pub_dirs: dict[str, Path]) -> None:
+        """manifest 没登记混淆等级按未混淆对待，不能放行。"""
+        _make_batch(pub_dirs["mpq"], "20260101_000000", obfuscation=None)
+
+        with pytest.raises(PatchPublisherError, match="未混淆"):
+            publish_patches(start_number=6, dry_run=True)
+
+        assert not any(pub_dirs["dist"].iterdir())
+
+    def test_explicit_batch_is_refused_too(self, pub_dirs: dict[str, Path]) -> None:
+        batch = _make_batch(pub_dirs["mpq"], "20260101_000000", obfuscation="none")
+
+        with pytest.raises(PatchPublisherError, match="--allow-unobfuscated"):
+            publish_patches(start_number=6, batch_ids=[batch.name])
+
+    def test_allow_unobfuscated_publishes(self, pub_dirs: dict[str, Path]) -> None:
+        """显式放行才发未混淆包。"""
+        batch = _make_batch(pub_dirs["mpq"], "20260101_000000", obfuscation="none")
+
+        result = publish_patches(start_number=6, allow_unobfuscated=True)
+
+        assert [item["batch"] for item in result["published"]] == [batch.name]
+        assert (pub_dirs["dist"] / batch.name / "patch-zhCN-6.mpq").exists()
 
 
 def test_publish_rejects_number_beyond_client_max(pub_dirs: dict[str, Path]) -> None:

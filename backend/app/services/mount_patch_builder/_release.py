@@ -168,7 +168,7 @@ def _generate_module_sql(
 
 
 def _plan_only(
-    snapshot: LineupSnapshot, non_lineup: list[Mount], shrink: list[str]
+    snapshot: LineupSnapshot, non_lineup: list[Mount], shrink: list[str], obfuscation: str
 ) -> dict[str, Any]:
     _phase("plan")
     _log("试运行：只算计划，不建任务、不改 DBC / SQL / 模块目录 / MPQ。")
@@ -204,6 +204,7 @@ def _plan_only(
         "generated_at": datetime.now(UTC).isoformat(),
         "dry_run": True,
         "mode": "production",
+        "obfuscation": obfuscation,
         "lineup": {"count": len(lineup), "job_ids": job_ids},
         "excluded": [dataclasses.asdict(item) for item in snapshot.excluded],
         "lineup_shrink": shrink,
@@ -217,6 +218,7 @@ def _plan_only(
     return {
         "jobs": job_ids,
         "mode": "production",
+        "obfuscation": obfuscation,
         "dry_run": True,
         "release_plan_path": str(plan_path),
         "plan": plan,
@@ -304,6 +306,7 @@ def _run_release(
         "generated_at": datetime.now(UTC).isoformat(),
         "batch": batch,
         "mode": "production",
+        "obfuscation": obfuscation,
         "lineup": {"count": len(lineup), "job_ids": job_ids},
         "lineup_shrink": shrink,
         "dbc": {
@@ -345,6 +348,7 @@ def _run_release(
         "changelog_path": str(changelog_path),
         "release_report_path": str(release_report_path),
         "mode": "production",
+        "obfuscation": obfuscation,
         "dry_run": False,
     }
 
@@ -368,5 +372,5 @@ def run_release_pipeline(
     non_lineup = [mount for mount in mounts if not mount.in_lineup]
     shrink = _guard_shrink(snapshot.job_ids, accept_lineup_shrink)
     if dry_run:
-        return _plan_only(snapshot, non_lineup, shrink)
+        return _plan_only(snapshot, non_lineup, shrink, obfuscation)
     return _run_release(snapshot, non_lineup, shrink, obfuscation)

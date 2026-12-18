@@ -192,6 +192,9 @@ uv add --group dev <package>
   只由 `patch build --release` 重建为阵容的纯函数（先 `--dry-run --json` 看计划；
   现役补丁含非阵容 job 时预检中止，确认后 `--accept-lineup-shrink`），非阵容自定义
   DBC 行被修剪并以批次 manifest `retired_auto` 自动退役（含发行方基线行保护）。
+  `--release` 缺省 `basic` 混淆（正式补丁默认混淆，`--obfuscation none|basic` 覆盖；
+  调试构建缺省 `none`），`publish` 拒绝 manifest `obfuscation != basic` 的批次
+  （`--allow-unobfuscated` 显式放行，HTTP 不暴露）。
 - **测试**：`tests/conftest.py` 的 autouse fixture 会剥离 AuthMiddleware，
   中间件行为由 `tests/unit/test_auth_middleware.py` 单独用最小 app 覆盖。
 

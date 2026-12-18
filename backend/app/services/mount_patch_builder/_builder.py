@@ -20,13 +20,19 @@ from ._mpq import build_mpq
 from ._reports import _clear_plans, _dump_plans, update_job_records, write_validation_report
 from ._sql import generate_sql
 
+OBFUSCATION_LEVELS = ("none", "basic")
+# 正式补丁默认混淆：剥除档案内 (listfile)/(attributes)，玩家不能用 MPQ 工具
+# 枚举出补丁里有哪些自定义表与模型。调试构建默认不混淆——本地要用 mpqcli
+# 抽查清单（arch/05 §14）。
+DEFAULT_RELEASE_OBFUSCATION = "basic"
+
 
 def build_mount_patches(
     all_requested: bool = False,
     job_ids: list[str] | None = None,
     dry_run: bool = False,
     force: bool = False,
-    obfuscation: str = "none",
+    obfuscation: str | None = None,
     release: bool = False,
     accept_lineup_shrink: bool = False,
     log: Callable[[str], None] | None = None,
@@ -40,7 +46,9 @@ def build_mount_patches(
         job_ids: 指定任务 ID 列表。
         dry_run: 为 True 时只做校验并把计划写入任务目录 plans/，不修改任何源文件。
         force: 为 True 时已存在的 DBC 记录按计划强制重写（SQL 按字节比较幂等，不受此开关影响）。
-        obfuscation: MPQ 混淆等级，"none" 或 "basic"（剥除档案内清单）。
+        obfuscation: MPQ 混淆等级，"none" 或 "basic"（剥除档案内清单）。缺省
+            （None）按构建身份取：发布构建 basic（正式补丁默认混淆，publish 也
+            只放行混淆批次），调试构建 none（本地要抽查清单）。
         release: 走发布流水线（``patch build --release``）：输入是 YAML 阵容而非
             任务列表，发布区重建为阵容的纯函数，批次 mode=production；
             all_requested / job_ids / force 被忽略。
@@ -50,14 +58,20 @@ def build_mount_patches(
         phase: 可选阶段回调，签名 (phase_name)，上报整体构建阶段。
 
     Returns:
-        包含 jobs, sql_files, mpq_path, report_path, mode 的字典；发布构建另含
-        release_report_path。
+        包含 jobs, sql_files, mpq_path, report_path, mode, obfuscation 的字典；
+        发布构建另含 release_report_path。
 
     Raises:
         ReleasePreflightError: 发布预检未通过（尚未改动任何文件）。
         DBCConflictError: 检测到 DBC ID 冲突。
-        MountPatchBuilderError: 其他构建错误。
+        MountPatchBuilderError: 其他构建错误（含未知的混淆等级）。
     """
+    if obfuscation is None:
+        obfuscation = DEFAULT_RELEASE_OBFUSCATION if release else "none"
+    if obfuscation not in OBFUSCATION_LEVELS:
+        raise MountPatchBuilderError(
+            f"未知的混淆等级 {obfuscation!r}，可选：{', '.join(OBFUSCATION_LEVELS)}。"
+        )
     set_callbacks(log, progress, phase)
     try:
         if release:
@@ -204,6 +218,7 @@ def _build_mount_patches_impl(
         "manifest_path": str(mpq_path.parent / "manifest.json"),
         "changelog_path": str(changelog_path),
         "mode": "staging",
+        "obfuscation": obfuscation,
         "dry_run": dry_run,
     }
 
