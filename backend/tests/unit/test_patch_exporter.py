@@ -24,7 +24,7 @@ def patch_jobs_dir(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
         s.patch_jobs_dir = jobs_dir
         return s
 
-    monkeypatch.setattr("app.patches.exporter.settings", _patch_settings())
+    monkeypatch.setattr("app.patches.exporter.jobs.settings", _patch_settings())
     return jobs_dir
 
 
@@ -125,7 +125,7 @@ def test_create_patch_job_preserves_existing_state(monkeypatch, tmp_path):
         s.patch_jobs_dir = jobs_dir
         return s
 
-    monkeypatch.setattr("app.patches.exporter.settings", _patch_settings())
+    monkeypatch.setattr("app.patches.exporter.jobs.settings", _patch_settings())
 
     # 先创建一个任务
     create_patch_job("mount", 3)
@@ -171,7 +171,7 @@ def test_create_patch_job_creates_fresh_task(monkeypatch, tmp_path):
         s.patch_jobs_dir = jobs_dir
         return s
 
-    monkeypatch.setattr("app.patches.exporter.settings", _patch_settings())
+    monkeypatch.setattr("app.patches.exporter.jobs.settings", _patch_settings())
 
     create_patch_job("mount", 7)
     manifest = get_patch_job("mount_0007")
@@ -186,7 +186,7 @@ def test_has_validation_report_follows_registered_path(
     """登记了报告路径的任务算有报告；没登记的算没有。"""
     from app.patches.exporter import list_patch_jobs
 
-    monkeypatch.setattr("app.patches.exporter.find_batch_for_job", lambda job_id: None)
+    monkeypatch.setattr("app.patches.exporter.jobs.find_batch_for_job", lambda job_id: None)
     _write_job(
         patch_jobs_dir,
         "mount_0001",
@@ -206,7 +206,7 @@ def test_has_validation_report_falls_back_to_batch_report(
     from app.patches.exporter import list_patch_jobs
 
     monkeypatch.setattr(
-        "app.patches.exporter.find_batch_for_job",
+        "app.patches.exporter.jobs.find_batch_for_job",
         lambda job_id: "20260101_000000" if job_id == "mount_0003" else None,
     )
     _write_job(patch_jobs_dir, "mount_0003")

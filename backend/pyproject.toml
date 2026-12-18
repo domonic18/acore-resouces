@@ -89,7 +89,6 @@ extend-immutable-calls = [
 "app/api/**" = ["PLR0913"]            # FastAPI 路由签名即 HTTP 查询参数契约，永久
 # 临时（P4 拆分 / 参数对象收口完成后删除，清单见 docs/arch/07 §九）：
 "app/wowhead/wowhead.py" = ["C901"]
-"app/patches/exporter/__init__.py" = ["C901", "PLR0912", "PLR0913", "PLR0915"]
 "app/cli/patch.py" = ["C901", "PLR0912"]
 "app/patches/dbc_merge/__init__.py" = ["C901", "PLR0912", "PLR0913", "PLR0915"]
 "app/audit/mount.py" = ["C901", "PLR0913"]

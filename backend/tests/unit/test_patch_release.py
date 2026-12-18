@@ -18,7 +18,6 @@ import pytest
 
 import app.patches.mount_builder as mpb
 from app.core.config import settings
-from app.patches import exporter
 from app.patches.dbc_merge import RetiredRows
 from app.patches.mount_builder import _builder, _prune, _release, _reports, _sql
 from app.resources import changelog, store
@@ -175,7 +174,7 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _Env:
     by_id = {mount.id: mount for mount in env.mounts}
     monkeypatch.setattr(store, "list_resources", lambda kind: list(env.mounts))
     monkeypatch.setattr(store, "load_resource", lambda kind, rid: by_id.get(rid))
-    monkeypatch.setattr(exporter, "load_resource", lambda kind, rid: by_id.get(rid))
+    monkeypatch.setattr("app.patches.exporter.jobs.load_resource", lambda kind, rid: by_id.get(rid))
 
     monkeypatch.setattr(settings, "project_root", tmp_path)
     monkeypatch.setattr(settings, "workspace_dir", tmp_path / "workspace")
