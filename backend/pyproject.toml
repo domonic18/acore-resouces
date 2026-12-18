@@ -47,6 +47,7 @@ dev = [
     "httpx>=0.27.0",
     "ruff>=0.4.0",
     "mypy>=1.9.0",
+    "import-linter>=2.0",
 ]
 
 [tool.ruff]
@@ -88,18 +89,18 @@ extend-immutable-calls = [
 "app/api/**" = ["PLR0913"]            # FastAPI 路由签名即 HTTP 查询参数契约，永久
 # 临时（P4 拆分 / 参数对象收口完成后删除，清单见 docs/arch/07 §九）：
 "app/wowhead/wowhead.py" = ["C901"]
-"app/services/patch_exporter.py" = ["C901", "PLR0912", "PLR0913", "PLR0915"]
+"app/patches/exporter/__init__.py" = ["C901", "PLR0912", "PLR0913", "PLR0915"]
 "app/cli/patch.py" = ["C901", "PLR0912"]
-"app/services/dbc_merge.py" = ["C901", "PLR0912", "PLR0913", "PLR0915"]
-"app/services/mount_audit.py" = ["C901", "PLR0913"]
-"app/services/patch_publisher.py" = ["C901", "PLR0912", "PLR0915"]
+"app/patches/dbc_merge/__init__.py" = ["C901", "PLR0912", "PLR0913", "PLR0915"]
+"app/audit/mount.py" = ["C901", "PLR0913"]
+"app/patches/publisher.py" = ["C901", "PLR0912", "PLR0915"]
 "app/resources/update.py" = ["C901", "PLR0911", "PLR0912", "PLR0915"]
-"app/services/mount_patch_builder/_mpq.py" = ["C901", "PLR0912", "PLR0913", "PLR0915"]
-"app/services/mount_patch_builder/_builder.py" = ["PLR0913"]
-"app/services/mount_patch_builder/_reports.py" = ["PLR0913"]
-"app/services/patch_audit.py" = ["PLR0913"]
+"app/patches/mount_builder/_mpq.py" = ["C901", "PLR0912", "PLR0913", "PLR0915"]
+"app/patches/mount_builder/_builder.py" = ["PLR0913"]
+"app/patches/mount_builder/_reports.py" = ["PLR0913"]
+"app/patches/audit_report.py" = ["PLR0913"]
 "app/dbc/reader.py" = ["PLR0913"]
-"app/services/icon_infrastructure.py" = ["PLR0913"]
+"app/patches/icon_infra.py" = ["PLR0913"]
 "app/resources/importer.py" = ["PLR0913"]
 
 [tool.mypy]
@@ -163,3 +164,25 @@ dev = [
 # 入口点配置
 [project.scripts]
 acore-resources = "app.cli.main:app"
+
+[tool.importlinter]
+root_package = "app"
+
+[[tool.importlinter.contracts]]
+name = "分层：api > audit > patches > resources > 领域叶子 > 横切基础"
+type = "layers"
+layers = [
+    "app.api",
+    "app.audit",
+    "app.patches",
+    "app.resources",
+    "app.preview | app.dbc | app.wowhead | app.wago | app.ai | app.auth",
+    "app.models",
+    "app.db | app.schemas",
+    "app.core",
+]
+
+[[tool.importlinter.contracts]]
+name = "auth/ai/wowhead/wago 互不依赖"
+type = "independence"
+modules = ["app.auth", "app.ai", "app.wowhead", "app.wago"]
