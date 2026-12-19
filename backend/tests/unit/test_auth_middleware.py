@@ -16,12 +16,16 @@ VIEWER_ID = 2
 
 
 @pytest.fixture(autouse=True)
-def accounts(monkeypatch: pytest.MonkeyPatch) -> dict[int, tuple[str, int]]:
-    """中间件每请求回查的账号状态 {account_id: (角色, token_version)}；缺 id = 账号已删。
+def accounts(monkeypatch: pytest.MonkeyPatch) -> dict[int, tuple[str, int, frozenset[str]]]:
+    """中间件每请求回查的账号状态 {account_id: (角色, token_version, 生效权限)}；
+    缺 id = 账号已删。
 
-    单元测试不碰真实 SQLite，固定应答；用例可改字典模拟改角色/吊销/删号。
+    单元测试不碰真实 SQLite，固定应答；用例可改字典模拟改角色/吊销/删号/调权限。
     """
-    state = {ADMIN_ID: ("admin", 0), VIEWER_ID: ("viewer", 0)}
+    state: dict[int, tuple[str, int, frozenset[str]]] = {
+        ADMIN_ID: ("admin", 0, frozenset()),
+        VIEWER_ID: ("viewer", 0, frozenset()),
+    }
     monkeypatch.setattr(security, "load_account_state", state.get)
     return state
 
@@ -82,6 +86,18 @@ def client(secret: str) -> TestClient:
     def verify() -> dict[str, str]:
         return {"ok": "verify"}
 
+    @app.get("/api/auth/sso/status")
+    def sso_status() -> dict[str, str]:
+        return {"ok": "status"}
+
+    @app.get("/api/auth/sso/login")
+    def sso_login() -> dict[str, str]:
+        return {"ok": "login"}
+
+    @app.get("/api/auth/sso/callback")
+    def sso_callback() -> dict[str, str]:
+        return {"ok": "callback"}
+
     @app.post("/api/wowhead/search")
     def wowhead_search() -> dict[str, str]:
         return {"ok": "search"}
@@ -129,6 +145,13 @@ def test_verify_endpoint_is_public(client: TestClient) -> None:
     assert client.post("/api/auth/verify").status_code == 200
 
 
+def test_sso_endpoints_are_public(client: TestClient) -> None:
+    """SSO 探测/跳转/回调是浏览器导航，不需要 Bearer（内部自校验 state/断言）。"""
+    assert client.get("/api/auth/sso/status").status_code == 200
+    assert client.get("/api/auth/sso/login").status_code == 200
+    assert client.get("/api/auth/sso/callback").status_code == 200
+
+
 def test_options_prefetch_passes(client: TestClient) -> None:
     assert client.options("/api/demo").status_code in (200, 405)
 
@@ -141,8 +164,11 @@ def test_bad_token_rejected(client: TestClient) -> None:
     assert client.get("/api/demo", headers={"Authorization": "Bearer not-a-jwt"}).status_code == 401
 
 
-def test_viewer_write_rule_inside_allowed_prefix(client: TestClient, secret: str) -> None:
+def test_viewer_write_rule_inside_allowed_prefix(
+    client: TestClient, secret: str, accounts: dict[int, tuple[str, int, frozenset[str]]]
+) -> None:
     """viewer 在权限放行的前缀内仍受写规则约束：GET 可用，非 GET 拒绝（写规则先于路由）。"""
+    accounts[VIEWER_ID] = ("viewer", 0, _perms("dist"))
     headers = _auth(secret, perms=_perms("dist"))
     assert client.get("/api/dist/tree", headers=headers).status_code == 200
     assert client.post("/api/dist/tree", headers=headers).status_code == 403
@@ -169,16 +195,22 @@ def test_viewer_without_perm_locked_out(client: TestClient, secret: str) -> None
     assert client.get("/api/resources/mount", headers=_auth(secret)).status_code == 403
 
 
-def test_viewer_with_dist_perm(client: TestClient, secret: str) -> None:
+def test_viewer_with_dist_perm(
+    client: TestClient, secret: str, accounts: dict[int, tuple[str, int, frozenset[str]]]
+) -> None:
     """dist 权限：补丁下载端点可用，资源端点仍 403。"""
+    accounts[VIEWER_ID] = ("viewer", 0, _perms("dist"))
     headers = _auth(secret, perms=_perms("dist"))
     assert client.get("/api/dist/tree", headers=headers).status_code == 200
     assert client.get("/api/resources/mount", headers=headers).status_code == 403
     assert client.get("/api/preview/icon/inv_check", headers=headers).status_code == 403
 
 
-def test_viewer_with_mount_perm_only(client: TestClient, secret: str) -> None:
+def test_viewer_with_mount_perm_only(
+    client: TestClient, secret: str, accounts: dict[int, tuple[str, int, frozenset[str]]]
+) -> None:
     """mount 权限：坐骑资源与预览可用，宠物/补丁下载不可用。"""
+    accounts[VIEWER_ID] = ("viewer", 0, _perms("mount"))
     headers = _auth(secret, perms=_perms("mount"))
     assert client.get("/api/resources/mount", headers=headers).status_code == 200
     assert client.get("/api/resources/mount/42/relationships", headers=headers).status_code == 200
@@ -188,11 +220,26 @@ def test_viewer_with_mount_perm_only(client: TestClient, secret: str) -> None:
     assert client.get("/api/demo", headers=headers).status_code == 403
 
 
-def test_viewer_with_all_resource_perms_sees_types(client: TestClient, secret: str) -> None:
+def test_viewer_with_all_resource_perms_sees_types(
+    client: TestClient, secret: str, accounts: dict[int, tuple[str, int, frozenset[str]]]
+) -> None:
     """三类型权限齐备：mount/pet/npc 全通。"""
+    accounts[VIEWER_ID] = ("viewer", 0, _perms("mount", "pet", "npc"))
     headers = _auth(secret, perms=_perms("mount", "pet", "npc"))
     for code in ("mount", "pet", "npc"):
         assert client.get(f"/api/resources/{code}", headers=headers).status_code == 200, code
+
+
+def test_permissions_resolved_live_from_account_state(
+    client: TestClient, secret: str, accounts: dict[int, tuple[str, int, frozenset[str]]]
+) -> None:
+    """权限按请求实时解析：令牌里的 perms 不生效，账号库用户组权限变动立即生效。"""
+    headers = _auth(secret, "viewer", _perms("dist"))
+    assert client.get("/api/dist/tree", headers=headers).status_code == 403
+    accounts[VIEWER_ID] = ("viewer", 0, _perms("dist"))
+    assert client.get("/api/dist/tree", headers=headers).status_code == 200
+    accounts[VIEWER_ID] = ("viewer", 0, frozenset())
+    assert client.get("/api/dist/tree", headers=headers).status_code == 403
 
 
 def test_admin_access_everywhere(client: TestClient, secret: str) -> None:
@@ -202,8 +249,11 @@ def test_admin_access_everywhere(client: TestClient, secret: str) -> None:
     assert client.get("/api/resources/pet", headers=_auth(secret, "admin")).status_code == 200
 
 
-def test_query_param_token_fallback(client: TestClient, secret: str) -> None:
+def test_query_param_token_fallback(
+    client: TestClient, secret: str, accounts: dict[int, tuple[str, int, frozenset[str]]]
+) -> None:
     """浏览器 <a href> 下载带不了 Header，?token= 兜底鉴权。"""
+    accounts[VIEWER_ID] = ("viewer", 0, _perms("dist"))
     token = _token(secret, "viewer", _perms("dist"))
     assert (
         client.get(f"/api/dist/download/20261123_040000/patch-zhCN-6.mpq?token={token}").status_code
@@ -229,9 +279,10 @@ def test_query_token_ignored_outside_download_prefixes(client: TestClient, secre
 
 
 def test_query_token_accepted_on_preview_and_artifact_routes(
-    client: TestClient, secret: str
+    client: TestClient, secret: str, accounts: dict[int, tuple[str, int, frozenset[str]]]
 ) -> None:
     """图片/下载路由（浏览器 <img>/<a> 带不了 Header）接受 ?token=。"""
+    accounts[VIEWER_ID] = ("viewer", 0, _perms("mount"))
     token = _token(secret, perms=_perms("mount"))
     assert client.get("/api/preview/blp/x.blp", params={"token": token}).status_code == 200
     admin_token = _token(secret, "admin")
@@ -268,12 +319,12 @@ def test_token_without_expiry_claim_rejected(client: TestClient, secret: str) ->
 
 
 def test_token_version_mismatch_rejected(
-    client: TestClient, secret: str, accounts: dict[int, tuple[str, int]]
+    client: TestClient, secret: str, accounts: dict[int, tuple[str, int, frozenset[str]]]
 ) -> None:
     """登出/改密/改权限后 token_version 递增，旧令牌立即 401。"""
     headers = _auth(secret, "admin")
     assert client.get("/api/demo", headers=headers).status_code == 200
-    accounts[ADMIN_ID] = ("admin", 1)
+    accounts[ADMIN_ID] = ("admin", 1, frozenset())
     resp = client.get("/api/demo", headers=headers)
     assert resp.status_code == 401
     assert "失效" in resp.json()["detail"]
@@ -283,16 +334,16 @@ def test_token_version_mismatch_rejected(
 
 
 def test_role_change_rejects_old_token(
-    client: TestClient, secret: str, accounts: dict[int, tuple[str, int]]
+    client: TestClient, secret: str, accounts: dict[int, tuple[str, int, frozenset[str]]]
 ) -> None:
     """账号角色与令牌声明不一致即 401，不能用降权前的 admin 令牌继续写。"""
     headers = _auth(secret, "admin")
-    accounts[ADMIN_ID] = ("viewer", 1)
+    accounts[ADMIN_ID] = ("viewer", 1, frozenset())
     assert client.post("/api/demo", headers=headers).status_code == 401
 
 
 def test_deleted_account_rejects_token(
-    client: TestClient, secret: str, accounts: dict[int, tuple[str, int]]
+    client: TestClient, secret: str, accounts: dict[int, tuple[str, int, frozenset[str]]]
 ) -> None:
     """账号已删（回查无此 id）→ 401。"""
     headers = _auth(secret, "admin")

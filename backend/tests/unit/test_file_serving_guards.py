@@ -177,8 +177,8 @@ class TestArtifactRequiresAdmin:
         monkeypatch.setattr(
             settings, "auth_jwt_secret", "unit-test-secret-0123456789abcdef-32bytes!"
         )
-        # 中间件每请求回查账号库；单元测试不碰真实 SQLite，按 (角色, 版本) 固定应答
-        accounts = {1: ("admin", 0), 2: ("viewer", 0)}
+        # 中间件每请求回查账号库；单元测试不碰真实 SQLite，按 (角色, 版本, 生效权限) 固定应答
+        accounts = {1: ("admin", 0, frozenset()), 2: ("viewer", 0, frozenset({"dist", "mount"}))}
         monkeypatch.setattr(security, "load_account_state", accounts.get)
         app = FastAPI()
         app.add_middleware(AuthMiddleware)

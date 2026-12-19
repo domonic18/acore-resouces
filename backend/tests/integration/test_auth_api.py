@@ -10,8 +10,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.auth import service
+from app.auth.errors import AuthServiceError
 from app.auth.security import AuthUser
-from app.auth.service import AuthServiceError
 from app.auth.throttle import LoginThrottledError
 from app.main import app
 

@@ -85,7 +85,7 @@ def resolve_texture_files(
 - `resources/`：`store.py`（YAML 主存储）、`repository.py`（SQLite 查询缓存）、`update.py`、`validation.py`、`importer.py`、`import_check.py`、`changelog.py`、`asset_closure.py`。
 - `patches/`：补丁域 —— `store.py`（任务/批次索引）、`errors.py`（领域异常）、`context.py`（`JobContext` 与 job 发现）、`constants.py`（`SqlTable` 表名与 DELETE 定位列、正式补丁槽位编号）、`plans.py`、`artifacts.py`、`batches.py`、`lineup.py`、`publisher.py` + `superseded.py` / `preservation.py` / `publish_baseline.py`（旧批次归档 / 行保全校验 / 基线快照收尾）、`dist_site.py`、`workspace_cleaner.py`、`sql_parsing.py`、`build_log.py`、`audit_report.py`、`icon_infra.py`、`mpq_obfuscator.py`；子包 `exporter/`（`templates.py` 字段模板、`dbc_plan.py` / `vehicle_plan.py` / `sql_plan.py` 计划生成、`jobs.py` job CRUD、`assets.py` / `zero_ref.py` 资产快照与除零扫描）、`mount_builder/`（坐骑补丁构建，包内 `_*.py` 只经 `__init__` 门面）、`mpq_inspector/`（`archives.py` / `listing.py` / `extract.py`）、`db_applier/`、`dbc_merge/`、`client_state/`。
 - `audit/`：审计域（只读组合资源与补丁状态）—— 坐骑静态审计 `mount.py` + `issues.py` / `mount_dbc.py` / `mount_textures.py` / `mount_assets.py`、`mount_view.py`、`mount_flow.py`、`patch.py`（审计报告读取）、`compare.py`、`reports.py`（校验报告读取）。
-- `auth/`：`service.py`（自建账号）、`throttle.py`（登录限流）、`security.py`（JWT 中间件）。
+- `auth/`：`service.py`（账号与令牌）、`sso.py`（lokta 主站 SSO 协议）、`groups.py`（用户组与分组绑定）、`permissions.py`（权限码与生效权限）、`errors.py`、`throttle.py`（登录限流）、`security.py`（JWT 中间件）。
 - `ai/`：`service.py`（LLM 配置）。
 - `wowhead/`：单层包（`__init__.py` 门面导出 `search_*`；`browser.py` / `urls.py` / `extractors.py` / `mount.py` / `pet.py` / `npc.py` / `config.py` / `errors.py` / `jobs.py`）；`wago/`：`client.py`、`models.py`。
 - `api/`：薄路由（路由函数名不带 `_endpoint` 后缀）；`get_db` / `get_current_user` / `require_admin` 一律经 `api/deps.py` 再导出，路由禁止直接 import `app.db`。所有 JSON 路由必须声明 `response_model`（响应模型在 `app/schemas/` 按域分文件，命名见 `docs/arch/07` §五），禁止返回 `dict[str, Any]`。
@@ -159,31 +159,59 @@ uv add --group dev <package>
 - **覆盖率棘轮**：`pyproject.toml` `[tool.coverage.report] fail_under = 74`（按 CI 实测校准），只升不降（下调需
   用户裁定）；新模块必须带测试。
 
-## 6. 鉴权与分发（账号中心：自建账号 + 委托验证 + 玩家下载）
+## 6. 鉴权与分发（SSO + 用户组 + 委托验证 + 玩家下载）
 
-- **账号来源**：本系统自建账号（SQLite `local_user` 表 + bcrypt 哈希），资源系统是
-  唯一账号中心；`POST /api/auth/verify` 提供委托验证（`X-Delegation-Key` 恒时比较）
-  供外部系统共用同一套账号，本系统对游戏主站/MySQL 零依赖。
+- **账号来源**：lokta 主站账号经跨站 SSO 打通（`local_user.portal_user_id` 唯一索引
+  绑定主站用户 ID，首次登录自动建 viewer 号、无本地密码、未分组即无权限）；同时
+  保留本地管理员账号（bcrypt，`POST /api/auth/login` 仅 admin 角色允许本地密码
+  登录，作应急后门）。**普通账号的本地密码登录与委托验证已停用**：`POST
+  /api/auth/verify`（`X-Delegation-Key` 恒时比较）只对 admin 账号通过；创建账号
+  仅能建本地管理员，主站账号由 SSO 回调建号（用户名冲突加 `_p{主站ID}` 后缀）。
+  SSO 账号禁重置密码/自改密码，提示指向主站改密。
 - **首次启动**：`local_user` 表为空且配置了 `AUTH_BOOTSTRAP_ADMIN_PASSWORD` 时，
   自动创建 `admin` 账号；表空且未配置时登录接口返回明确的配置错误提示。
 - **`.env` 必填项**：`AUTH_JWT_SECRET`（≥32 字节随机）；可选项
   `AUTH_BOOTSTRAP_ADMIN_PASSWORD`（仅首启建 admin）、`AUTH_DELEGATION_KEY`
-  （为空时 verify 端点整体禁用）。缺失必填项时接口明确报错，绝不硬编码兜底。
+  （为空时 verify 端点整体禁用）、SSO 四项 `AUTH_SSO_PORTAL_URL`（主站公开源）、
+  `AUTH_SSO_SHARED_SECRET`（与主站一致的断言签名密钥）、`AUTH_SSO_REDIRECT_URI`
+  （本系统回调地址 `/api/auth/sso/callback`）、`AUTH_SSO_FRONTEND_URL`（成功跳转
+  的前端源，缺省由 redirect_uri 派生）；前三项齐全 SSO 才启用（`/api/auth/sso/status`
+  返回 enabled），缺省=登录页只显示本地管理员表单。缺失必填项时接口明确报错，
+  绝不硬编码兜底。
 - **角色规则**：两级角色 admin/viewer 存在 `local_user.role`，viewer 即玩家；
-  管理员可在「账号权限」页创建账号、改角色、重置密码、删除（不可操作自己）。
-- **查看权限**：权限码 `PERMISSION_CODES = ("dist", "mount", "pet", "npc")` 存
-  `local_user.permissions`（JSON 数字符串）；admin 隐式全量（存储值被忽略），权限仅对
-  viewer 生效。登录时写入 JWT claim `perms`，中间件按前缀路由：`/api/auth*` 恒通、
-  `/api/dist*` 需 dist、`/api/resources/{mount|pet|npc}*` 需对应权限（list/detail/
-  relationships/flow/assets 全覆盖）、`/api/preview*` 任一资源权限即可（图标/缩略图跨
-  类型共用，松散门控——决策已确认）；其余路径（dbc/mpq/patches/settings/system/
-  wowhead/files）仅 admin。旧 token 无 `perms` claim 视为空权限，重新登录即恢复。
-  存量库无 `permissions` 列时 `_ensure_local_table()` 自动 ALTER，存量 viewer 默认
-  `["dist"]`（行为与权限系统上线前一致）。写权限不依赖此模型：非 GET 仅 admin 规则照旧。
-- **端点**（`api/auth.py`）：`/login`、`/verify` 为公开端点（verify 路由内自校验
-  委托密钥）；`/accounts` 系列仅 admin（`PUT /accounts/{id}/permissions` 校验
-  ⊆ PERMISSION_CODES）；`PUT /api/auth/me/password` 仅需登录
-  （在 `WRITE_EXEMPTS` 豁免，bootstrap admin 的首次改密入口）。
+  管理员可在「账号权限」页建本地管理员、改角色、重置密码、删除（不可操作自己），
+  并管理用户组与账号分组。
+- **用户组与查看权限**：查看权限是用户组预设（`user_group` 表，`local_user.group_id`
+  外键绑定，一账号一组）：权限码 `PERMISSION_CODES = ("dist", "mount", "pet",
+  "npc")` 存 `user_group.permissions`（JSON 数组）。admin 隐式全量；viewer 取所属
+  用户组预设，**未分组即无任何查看权限**（→ 前端 `/no-access`）。有成员的用户组
+  禁止删除。**权限实时生效**：JWT 的 `perms` claim 仅作登录时快照，中间件每请求
+  `load_account_state` 按库内当前用户组解析生效权限，改组成员或改组权限无需重新
+  登录；改角色则吊销令牌。中间件按前缀路由：`/api/auth*` 恒通、`/api/dist*` 需
+  dist、`/api/resources/{mount|pet|npc}*` 需对应权限（list/detail/relationships/
+  flow/assets 全覆盖）、`/api/preview*` 任一资源权限即可（图标/缩略图跨类型共用，
+  松散门控——决策已确认）；其余路径（dbc/mpq/patches/settings/system/wowhead/
+  files）仅 admin。写权限不依赖此组模型：非 GET 仅 admin 规则照旧。
+  存量库缺 `group_id`/`portal_user_id`/`token_version` 列时 `_ensure_local_table()`
+  自动 ALTER 并补建 `uq_local_user_portal_user_id` 唯一索引；旧 `permissions` 列
+  废弃不再读取（存量 viewer 未分组即无权限，由管理员补绑用户组）。
+- **SSO 协议**（`app/auth/sso.py` + `api/auth_sso.py`）：
+  `GET /api/auth/sso/status`（enabled）、`GET /api/auth/sso/login?next=`（校验
+  next 仅站内相对路径，生成 state JWT（含 nonce/next/iat/exp）+ HttpOnly Cookie
+  `acore_sso_state`（SameSite=Lax，Path=/api/auth/sso，600s），302 到
+  `{主站}/sso/authorize?redirect_uri=&state=`）、`GET /api/auth/sso/callback?code=&state=`
+  （验 state 签名与 Cookie nonce 恒时比对 → 验主站断言 HS256 共享密钥：
+  `iss=acore-portal`、`aud=acore-resources`、`sub`=主站用户 ID、`token_use=sso`、
+  必验 exp → 按 `portal_user_id` 找/建本地 viewer → 签发本系统 JWT，302 前端
+  `{FRONTEND_URL}/sso/callback#token=<JWT>&next=<encoded>`；失败 302
+  `/login?local=1&sso_error=<code>`，未配置 503）。前端回调页落 token 后跳 next。
+- **端点**（`api/auth.py` + `api/auth_groups.py`）：`/login`、`/verify` 为公开端点
+  （verify 路由内自校验委托密钥）；`/api/auth/sso/*` 三个端点均为公开端点
+  （浏览器导航无 Bearer 头，安全性由 state 与短时断言保证）。`/accounts` 系列、
+  `/groups`（GET/POST、PUT/DELETE `/groups/{group_id}`）与
+  `PUT /accounts/{account_id}/group`（`group_id=null` 解绑）仅 admin；
+  `PUT /api/auth/me/password` 仅需登录（在 `WRITE_EXEMPTS` 豁免，bootstrap
+  admin 的首次改密入口；主站账号拒绝）。
 - **中间件**（`app/auth/security.py`）：只拦 `/api/*`；放行 `OPTIONS`、公开端点；
   token 取 `Authorization: Bearer` 头，缺失时兜底 `?token=` 查询参数
   （浏览器 `<a href>`/`<img src>` 下载带不了 Header；权衡：token 会进访问日志，
@@ -195,8 +223,9 @@ uv add --group dev <package>
 - **令牌与登录防护**：JWT 载荷含 `exp`（`auth_jwt_expire_hours`，缺省 8h）/`iat`/
   `ver`（账号 `token_version`），中间件校验签名与过期，并按 `sub` 每请求回查账号
   （`load_account_state`）：账号已删、角色或 `token_version` 变化即 401——登出、
-  改密、改角色、改权限都递增 `token_version`，对已签发令牌立即生效（旧库无该列时
-  `_ensure_local_table()` 自动 ALTER，缺省 0 与无 `ver` 旧令牌一致）。登录限流
+  改密、改角色递增 `token_version`，对已签发令牌立即生效（旧库无该列时
+  `_ensure_local_table()` 自动 ALTER，缺省 0 与无 `ver` 旧令牌一致）；改组内
+  成员/user 组权限不吊销令牌，权限每请求实时解析。登录限流
   `app/auth/throttle.py` 按用户名（casefold）计 10 次失败 / 300s 窗口，超限
   抛 `LoginThrottledError` → 429 + `Retry-After`；用户名不存在时用 `_DUMMY_HASH`
   做一次等价 bcrypt 校验，不泄露「账号是否存在」的时序信号。

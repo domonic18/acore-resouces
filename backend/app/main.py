@@ -8,6 +8,8 @@ from fastapi.responses import FileResponse
 
 from app.api import (
     auth,
+    auth_groups,
+    auth_sso,
     dbc,
     dist,
     files,
@@ -38,6 +40,8 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+app.include_router(auth_groups.router)
+app.include_router(auth_sso.router)
 app.include_router(dist.router)
 app.include_router(resources.router)
 app.include_router(dbc.router)
