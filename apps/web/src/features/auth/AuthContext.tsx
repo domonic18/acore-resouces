@@ -8,6 +8,7 @@ import { useAuth } from "@/features/auth/hooks/useAuth";
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [bootstrapping, setBootstrapping] = useState(true);
+  const [justSignedOut, setJustSignedOut] = useState(false);
 
   useEffect(() => {
     const token = getAccessToken();
@@ -24,6 +25,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = useCallback((nextUser: AuthUser, token: string) => {
     setAccessToken(token);
+    setJustSignedOut(false);
     setUser(nextUser);
   }, []);
 
@@ -33,6 +35,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       void logout().catch(() => undefined);
     }
     clearAccessToken();
+    setJustSignedOut(true);
     setUser(null);
   }, []);
 
@@ -53,8 +56,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       hasPerm,
       signIn,
       signOut,
+      justSignedOut,
     }),
-    [user, bootstrapping, hasPerm, signIn, signOut],
+    [user, bootstrapping, hasPerm, signIn, signOut, justSignedOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

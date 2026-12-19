@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ShieldCheck } from "lucide-react";
 import { useAuth } from "@/features/auth/hooks/useAuth";
-import { parseSsoCallbackHash } from "@/features/auth/lib/sso";
+import { parseSsoCallbackHash, LOCAL_LOGIN_PATH } from "@/features/auth/lib/sso";
 import { fetchMe } from "@/shared/auth";
 import { clearAccessToken, setAccessToken } from "@/shared/token";
 
@@ -49,7 +49,7 @@ export function SsoCallbackPage() {
               <div className="w-full rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger">
                 {error}
               </div>
-              <Link to="/login?local=1" className="btn btn-primary w-full justify-center">
+              <Link to={LOCAL_LOGIN_PATH} className="btn btn-primary w-full justify-center">
                 返回登录
               </Link>
             </>

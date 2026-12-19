@@ -4,6 +4,7 @@ import { KeyRound } from "lucide-react";
 import { Dialog } from "@/shared/components/ui/Dialog";
 import { changeMyPassword } from "@/shared/auth";
 import { useAuth } from "@/features/auth/hooks/useAuth";
+import { LOCAL_LOGIN_PATH } from "@/features/auth/lib/sso";
 
 interface ChangePasswordDialogProps {
   open: boolean;
@@ -46,7 +47,7 @@ export function ChangePasswordDialog({ open, onClose }: ChangePasswordDialogProp
         resetForm();
         onClose();
         signOut({ remote: false });
-        navigate("/login", { replace: true });
+        navigate(LOCAL_LOGIN_PATH, { replace: true });
       })
       .catch((err: unknown) => {
         setError(err instanceof Error ? err.message : "修改失败，请稍后重试");
