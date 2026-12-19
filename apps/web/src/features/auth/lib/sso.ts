@@ -5,6 +5,16 @@ import { API_BASE } from "@/shared/api";
 const MAX_NEXT_LENGTH = 512;
 const MIN_PRINTABLE_ORD = 32;
 
+/** 强制显示本地管理员表单的登录页地址（主动登出后用，避免被 SSO 自动拉起循环）。 */
+export const LOCAL_LOGIN_PATH = "/login?local=1";
+
+/** 登录后回跳路径：无权限页不是有意义的目标，回退首页。 */
+export function postLoginPath(from: string | null | undefined): string {
+  const value = (from ?? "").trim();
+  if (!value || value === "/no-access") return "/";
+  return value;
+}
+
 export interface SsoCallbackParams {
   token: string;
   next: string;
