@@ -1,6 +1,6 @@
 import { PERMISSION_DEFS } from "@/shared/auth";
 
-/** 权限勾选组：viewer 行/建号表单共用 */
+/** 权限勾选组：用户组表单用 */
 export function PermissionCheckboxes({
   value,
   disabled,

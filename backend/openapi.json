@@ -11,7 +11,7 @@
           "auth"
         ],
         "summary": "Login",
-        "description": "系统账号登录，签发 JWT；同一用户名失败次数超限返回 429（带 Retry-After）。",
+        "description": "本地管理员账号登录，签发 JWT；同一用户名失败超限返回 429（带 Retry-After）。",
         "operationId": "login_api_auth_login_post",
         "requestBody": {
           "content": {
@@ -53,7 +53,7 @@
           "auth"
         ],
         "summary": "Verify",
-        "description": "分发站委托验证（公开端点，路由内自校验委托密钥）。\n\n密钥不符或验密失败统一返回 valid=false，不区分具体原因。",
+        "description": "分发站委托验证（公开端点，路由内自校验委托密钥）。\n\n密钥不符、验密失败或账号非管理员统一返回 valid=false，不区分具体原因。",
         "operationId": "verify_api_auth_verify_post",
         "parameters": [
           {
@@ -135,7 +135,7 @@
           "auth"
         ],
         "summary": "Me",
-        "description": "当前登录用户信息（前端启动引导用）。",
+        "description": "当前登录用户信息（前端启动引导用）；permissions 为实时生效权限。",
         "operationId": "me_api_auth_me_get",
         "responses": {
           "200": {
@@ -213,7 +213,7 @@
           "auth"
         ],
         "summary": "Create Account",
-        "description": "新建本地账号（仅管理员）。",
+        "description": "新建本地管理员账号（仅管理员）。",
         "operationId": "create_account_api_auth_accounts_post",
         "requestBody": {
           "required": true,
@@ -227,59 +227,6 @@
         },
         "responses": {
           "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AccountOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/auth/accounts/{account_id}/permissions": {
-      "put": {
-        "tags": [
-          "auth"
-        ],
-        "summary": "Set Account Permissions",
-        "description": "修改账号查看权限（仅管理员）。",
-        "operationId": "set_account_permissions_api_auth_accounts__account_id__permissions_put",
-        "parameters": [
-          {
-            "name": "account_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Account Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PermissionsUpdateRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
@@ -361,7 +308,7 @@
           "auth"
         ],
         "summary": "Reset Account Password",
-        "description": "管理员重置账号密码（仅管理员）。",
+        "description": "管理员重置本地账号密码（仅管理员；主站账号无本地密码不可重置）。",
         "operationId": "reset_account_password_api_auth_accounts__account_id__password_put",
         "parameters": [
           {
@@ -457,7 +404,7 @@
           "auth"
         ],
         "summary": "Change Own Password",
-        "description": "修改自己的密码（仅需登录，验旧密码）。",
+        "description": "修改自己的密码（仅需登录，验旧密码；主站账号在 lokta 主站修改）。",
         "operationId": "change_own_password_api_auth_me_password_put",
         "requestBody": {
           "content": {
@@ -477,6 +424,335 @@
                 "schema": {
                   "$ref": "#/components/schemas/MessageOut"
                 }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/groups": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "List Groups",
+        "description": "列出全部用户组及其绑定账号数（仅管理员）。",
+        "operationId": "list_groups_api_auth_groups_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GroupOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Groups Api Auth Groups Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Create Group",
+        "description": "新建用户组（名称+权限预设，仅管理员）。",
+        "operationId": "create_group_api_auth_groups_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/groups/{group_id}": {
+      "put": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Update Group",
+        "description": "修改用户组名称与权限（成员账号实时生效，仅管理员）。",
+        "operationId": "update_group_api_auth_groups__group_id__put",
+        "parameters": [
+          {
+            "name": "group_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Group Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Delete Group",
+        "description": "删除用户组（仍有账号绑定时拒绝，仅管理员）。",
+        "operationId": "delete_group_api_auth_groups__group_id__delete",
+        "parameters": [
+          {
+            "name": "group_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Group Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/accounts/{account_id}/group": {
+      "put": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Set Account Group",
+        "description": "绑定/解绑账号的用户组（null = 未分组，仅管理员）。",
+        "operationId": "set_account_group_api_auth_accounts__account_id__group_put",
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Account Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountGroupUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/sso/status": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Sso Status",
+        "description": "前端探测 SSO 是否启用（配置齐全才为 true）。",
+        "operationId": "sso_status_api_auth_sso_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SsoStatusOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/sso/login": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Sso Login",
+        "description": "生成 state 并 302 到主站授权页；nonce 写入 HttpOnly Cookie 供回调核对。",
+        "operationId": "sso_login_api_auth_sso_login_get",
+        "parameters": [
+          {
+            "name": "next",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "/",
+              "title": "Next"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/sso/callback": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Sso Callback",
+        "description": "校验 state 与主站断言，找/建本地账号并换发本系统 JWT 后跳前端。",
+        "operationId": "sso_callback_api_auth_sso_callback_get",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Code"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "State"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           },
@@ -3503,27 +3779,36 @@
           "password": {
             "type": "string",
             "title": "Password"
-          },
-          "role": {
-            "type": "string",
-            "title": "Role"
-          },
-          "permissions": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Permissions"
           }
         },
         "type": "object",
         "required": [
           "username",
-          "password",
-          "role"
+          "password"
         ],
         "title": "AccountCreateRequest",
-        "description": "管理员创建账号。"
+        "description": "管理员创建本地管理员账号（应急后门；普通账号走主站 SSO 自动建号）。"
+      },
+      "AccountGroupUpdateRequest": {
+        "properties": {
+          "group_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "group_id"
+        ],
+        "title": "AccountGroupUpdateRequest",
+        "description": "管理员绑定账号的用户组；null 表示未分组（无查看权限）。"
       },
       "AccountOut": {
         "properties": {
@@ -3545,6 +3830,39 @@
             },
             "type": "array",
             "title": "Permissions"
+          },
+          "group_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Id"
+          },
+          "group_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Name"
+          },
+          "portal_user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Portal User Id"
           },
           "created_at": {
             "type": "string",
@@ -3570,11 +3888,14 @@
           "username",
           "role",
           "permissions",
+          "group_id",
+          "group_name",
+          "portal_user_id",
           "created_at",
           "last_login_at"
         ],
         "title": "AccountOut",
-        "description": "账号信息（不含密码哈希）。"
+        "description": "账号信息（不含密码哈希）；permissions 为生效权限。"
       },
       "AddedStatus": {
         "type": "string",
@@ -5911,6 +6232,81 @@
         ],
         "title": "FlowStepState",
         "description": "单个流程步骤的状态。"
+      },
+      "GroupCreateRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Permissions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "GroupCreateRequest",
+        "description": "管理员新建用户组。"
+      },
+      "GroupOut": {
+        "properties": {
+          "group_id": {
+            "type": "integer",
+            "title": "Group Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Permissions"
+          },
+          "member_count": {
+            "type": "integer",
+            "title": "Member Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "group_id",
+          "name",
+          "permissions",
+          "member_count"
+        ],
+        "title": "GroupOut",
+        "description": "用户组（查看权限预设）信息。"
+      },
+      "GroupUpdateRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Permissions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "permissions"
+        ],
+        "title": "GroupUpdateRequest",
+        "description": "管理员修改用户组名称与权限。"
       },
       "HTTPValidationError": {
         "properties": {
@@ -8514,23 +8910,6 @@
         "title": "PatchJobOut",
         "description": "任务响应体：清单全部字段（含 job.json 扩展键）+ 是否查得到校验报告。"
       },
-      "PermissionsUpdateRequest": {
-        "properties": {
-          "permissions": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Permissions"
-          }
-        },
-        "type": "object",
-        "required": [
-          "permissions"
-        ],
-        "title": "PermissionsUpdateRequest",
-        "description": "管理员改 viewer 的查看权限（须为 PERMISSION_CODES 子集）。"
-      },
       "PetOut": {
         "properties": {
           "id": {
@@ -9729,6 +10108,20 @@
         ],
         "title": "SqlPlanTable",
         "description": "SQL 计划中的一张表。"
+      },
+      "SsoStatusOut": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "SsoStatusOut",
+        "description": "前端探测 SSO 是否启用。"
       },
       "SystemHealth": {
         "properties": {

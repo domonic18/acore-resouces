@@ -1,8 +1,9 @@
 """账号认证 API：登录、当前用户、本地账号管理、分发站委托验证。
 
-/login 与 /verify 为公开端点（verify 在路由内自校验 X-Delegation-Key）；
-/accounts 读取与账号管理仅管理员（require_admin）；写操作由 AuthMiddleware
-统一拦截，此处不再重复校验。/me/password 仅需登录（bootstrap admin 改密入口）。
+/login 与 /verify 为公开端点（verify 在路由内自校验 X-Delegation-Key；
+SSO 端点在 `api/auth_sso.py`，用户组在 `api/auth_groups.py`）；/accounts 读取与
+账号管理仅管理员（require_admin）；写操作由 AuthMiddleware 统一拦截，此处不再
+重复校验。/me/password 仅需登录（bootstrap admin 改密入口）。
 """
 
 from __future__ import annotations
@@ -12,8 +13,9 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db, require_admin
 from app.auth import service
+from app.auth.errors import AccountNotFoundError, AuthServiceError, GroupNotFoundError
 from app.auth.security import AuthError, AuthUser
-from app.auth.service import AccountNotFoundError, AuthServiceError, LocalAccount
+from app.auth.service import LocalAccount
 from app.auth.throttle import LoginThrottledError
 from app.schemas.auth import (
     AccountCreateRequest,
@@ -24,7 +26,6 @@ from app.schemas.auth import (
     MessageOut,
     OwnPasswordChangeRequest,
     PasswordResetRequest,
-    PermissionsUpdateRequest,
     RoleUpdateRequest,
     VerifyOut,
     VerifyRequest,
@@ -33,25 +34,30 @@ from app.schemas.auth import (
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
-def _account_response(account: LocalAccount) -> AccountOut:
+def account_response(account: LocalAccount) -> AccountOut:
+    """账号摘要 → 响应模型（用户组路由共用）。"""
     return AccountOut(
         account_id=account.account_id,
         username=account.username,
         role=account.role,
         permissions=account.permissions,
+        group_id=account.group_id,
+        group_name=account.group_name,
+        portal_user_id=account.portal_user_id,
         created_at=account.created_at,
         last_login_at=account.last_login_at,
     )
 
 
-def _service_error(exc: AuthServiceError) -> HTTPException:
-    status = 404 if isinstance(exc, AccountNotFoundError) else 400
-    return HTTPException(status_code=status, detail=str(exc))
+def service_error(exc: AuthServiceError) -> HTTPException:
+    """领域异常 → HTTPException（未找到类转 404，其余 400）。"""
+    missing = isinstance(exc, (AccountNotFoundError, GroupNotFoundError))
+    return HTTPException(status_code=404 if missing else 400, detail=str(exc))
 
 
 @router.post("/login", response_model=LoginOut)
 def login(payload: LoginRequest, db: Session = Depends(get_db)) -> LoginOut:
-    """系统账号登录，签发 JWT；同一用户名失败次数超限返回 429（带 Retry-After）。"""
+    """本地管理员账号登录，签发 JWT；同一用户名失败超限返回 429（带 Retry-After）。"""
     try:
         token, user = service.login(db, payload.username, payload.password)
     except AuthError as exc:
@@ -81,7 +87,7 @@ def verify(
 ) -> VerifyOut:
     """分发站委托验证（公开端点，路由内自校验委托密钥）。
 
-    密钥不符或验密失败统一返回 valid=false，不区分具体原因。
+    密钥不符、验密失败或账号非管理员统一返回 valid=false，不区分具体原因。
     """
     result = service.verify_credentials(db, payload.username, payload.password, x_delegation_key)
     if result is None:
@@ -95,13 +101,13 @@ def logout(user: AuthUser = Depends(get_current_user), db: Session = Depends(get
     try:
         service.logout(db, user.account_id)
     except AuthServiceError as exc:
-        raise _service_error(exc) from exc
+        raise service_error(exc) from exc
     return MessageOut(detail=f"{user.username} 已登出")
 
 
 @router.get("/me", response_model=MeOut)
 def me(user: AuthUser = Depends(get_current_user)) -> MeOut:
-    """当前登录用户信息（前端启动引导用）。"""
+    """当前登录用户信息（前端启动引导用）；permissions 为实时生效权限。"""
     return MeOut(
         account_id=user.account_id,
         username=user.username,
@@ -119,7 +125,7 @@ def list_accounts(
 ) -> list[AccountOut]:
     """列出本地账号（仅管理员）。"""
     accounts = service.list_users(db, search=search, limit=min(limit, 200))
-    return [_account_response(a) for a in accounts]
+    return [account_response(a) for a in accounts]
 
 
 @router.post("/accounts", response_model=AccountOut, status_code=201)
@@ -128,29 +134,12 @@ def create_account(
     db: Session = Depends(get_db),
     _admin: AuthUser = Depends(require_admin),
 ) -> AccountOut:
-    """新建本地账号（仅管理员）。"""
+    """新建本地管理员账号（仅管理员）。"""
     try:
-        account = service.create_user(
-            db, payload.username, payload.password, payload.role, payload.permissions
-        )
+        account = service.create_user(db, payload.username, payload.password)
     except AuthServiceError as exc:
-        raise _service_error(exc) from exc
-    return _account_response(account)
-
-
-@router.put("/accounts/{account_id}/permissions", response_model=AccountOut)
-def set_account_permissions(
-    account_id: int,
-    payload: PermissionsUpdateRequest,
-    db: Session = Depends(get_db),
-    _admin: AuthUser = Depends(require_admin),
-) -> AccountOut:
-    """修改账号查看权限（仅管理员）。"""
-    try:
-        account = service.set_permissions(db, account_id, payload.permissions)
-    except AuthServiceError as exc:
-        raise _service_error(exc) from exc
-    return _account_response(account)
+        raise service_error(exc) from exc
+    return account_response(account)
 
 
 @router.put("/accounts/{account_id}/role", response_model=AccountOut)
@@ -164,8 +153,8 @@ def set_account_role(
     try:
         account = service.set_role(db, account_id, payload.role, acting_username=admin.username)
     except AuthServiceError as exc:
-        raise _service_error(exc) from exc
-    return _account_response(account)
+        raise service_error(exc) from exc
+    return account_response(account)
 
 
 @router.put("/accounts/{account_id}/password", response_model=AccountOut)
@@ -175,12 +164,12 @@ def reset_account_password(
     db: Session = Depends(get_db),
     _admin: AuthUser = Depends(require_admin),
 ) -> AccountOut:
-    """管理员重置账号密码（仅管理员）。"""
+    """管理员重置本地账号密码（仅管理员；主站账号无本地密码不可重置）。"""
     try:
         account = service.reset_password(db, account_id, payload.password)
     except AuthServiceError as exc:
-        raise _service_error(exc) from exc
-    return _account_response(account)
+        raise service_error(exc) from exc
+    return account_response(account)
 
 
 @router.delete("/accounts/{account_id}", response_model=MessageOut)
@@ -193,7 +182,7 @@ def delete_account(
     try:
         service.delete_user(db, account_id, acting_username=admin.username)
     except AuthServiceError as exc:
-        raise _service_error(exc) from exc
+        raise service_error(exc) from exc
     return MessageOut(detail="账号已删除")
 
 
@@ -203,9 +192,9 @@ def change_own_password(
     db: Session = Depends(get_db),
     user: AuthUser = Depends(get_current_user),
 ) -> MessageOut:
-    """修改自己的密码（仅需登录，验旧密码）。"""
+    """修改自己的密码（仅需登录，验旧密码；主站账号在 lokta 主站修改）。"""
     try:
         service.change_own_password(db, user.account_id, payload.old_password, payload.new_password)
     except AuthServiceError as exc:
-        raise _service_error(exc) from exc
+        raise service_error(exc) from exc
     return MessageOut(detail="密码已更新")

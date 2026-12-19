@@ -1,5 +1,4 @@
 import type { AccountsPageState } from "@/features/accounts/hooks/useAccountsPage";
-import { PermissionCheckboxes } from "@/features/accounts/components/PermissionCheckboxes";
 import { Dialog } from "@/shared/components/ui/Dialog";
 
 interface CreateAccountDialogProps {
@@ -14,8 +13,8 @@ export function CreateAccountDialog({ state }: CreateAccountDialogProps) {
     <Dialog
       open={createOpen}
       onClose={() => setCreateOpen(false)}
-      title="新建账号"
-      subtitle="账号将同时用于资源系统与补丁分发站登录"
+      title="新建本地管理员账号"
+      subtitle="本地账号仅作应急登录入口；玩家账号经 lokta 主站登录自动创建，再在列表中绑定用户组"
       size="sm"
     >
       <form onSubmit={handleCreate} className="flex flex-col gap-4">
@@ -49,32 +48,6 @@ export function CreateAccountDialog({ state }: CreateAccountDialogProps) {
             required
           />
         </div>
-        <div className="flex flex-col gap-1.5">
-          <label className="form-label" htmlFor="account-role">
-            角色
-          </label>
-          <select
-            id="account-role"
-            className="form-input"
-            value={form.role}
-            onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}
-          >
-            <option value="viewer">普通账号（仅查看）</option>
-            <option value="admin">管理员（可导出/发布/管理账号）</option>
-          </select>
-        </div>
-        {form.role === "viewer" ? (
-          <div className="flex flex-col gap-1.5">
-            <span className="form-label">查看权限</span>
-            <PermissionCheckboxes
-              value={form.permissions}
-              onChange={(permissions) => setForm((f) => ({ ...f, permissions }))}
-            />
-            <span className="text-[11px] text-text-tertiary">
-              管理员隐式拥有全部权限；普通账号勾选后才可见对应页面
-            </span>
-          </div>
-        ) : null}
         {formError ? (
           <div className="rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">
             {formError}

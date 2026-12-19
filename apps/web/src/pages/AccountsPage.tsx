@@ -2,6 +2,8 @@ import { Plus, Search, ShieldCheck, UserCog } from "lucide-react";
 import { useAccountsPage } from "@/features/accounts/hooks/useAccountsPage";
 import { AccountTable } from "@/features/accounts/components/AccountTable";
 import { CreateAccountDialog } from "@/features/accounts/components/CreateAccountDialog";
+import { GroupDialog } from "@/features/accounts/components/GroupDialog";
+import { GroupsCard } from "@/features/accounts/components/GroupsCard";
 import { ResetPasswordDialog } from "@/features/accounts/components/ResetPasswordDialog";
 
 export function AccountsPage() {
@@ -37,32 +39,38 @@ export function AccountsPage() {
           仅管理员可管理账号。当前角色：{user?.role === "admin" ? "管理员" : "普通账号"}
         </div>
       ) : (
-        <div className="card">
-          <div className="card-header">
-            <div>
-              <div className="card-title flex items-center gap-2">
-                <UserCog className="h-4 w-4" /> 系统账号
-              </div>
-              <div className="card-subtitle">
-                本系统独立账号（SQLite 存储）；分发站经委托验证共用同一套账号
+        <div className="flex flex-col gap-4">
+          <GroupsCard state={state} />
+
+          <div className="card">
+            <div className="card-header">
+              <div>
+                <div className="card-title flex items-center gap-2">
+                  <UserCog className="h-4 w-4" /> 系统账号
+                </div>
+                <div className="card-subtitle">
+                  lokta 主站账号首次 SSO 登录自动建号；本地管理员账号为应急登录入口
+                </div>
               </div>
             </div>
-          </div>
-          <div className="card-body p-0">
-            <AccountTable state={state} />
+            <div className="card-body p-0">
+              <AccountTable state={state} />
+            </div>
           </div>
         </div>
       )}
 
       <p className="mt-4 flex items-center gap-1.5 text-xs text-text-tertiary">
         <ShieldCheck className="h-3.5 w-3.5" />
-        管理员可执行导出、发布与权限设置；普通账号仅拥有勾选的查看权限（下载补丁 / 坐骑 / 宠物 /
-        NPC），所有编辑与写操作仅限管理员。权限变更在账号重新登录后生效。 首次部署的 admin
+        管理员可执行导出、发布与账号/用户组设置；普通账号的查看权限来自绑定的用户组（下载补丁 / 坐骑
+        / 宠物 / NPC），未绑定用户组无查看权限，仅含「下载补丁」的用户组可查看补丁分发页。
+        用户组与账号绑定变更实时生效，无需重新登录。 首次部署的 admin
         账号请在侧边栏「修改密码」中更新初始密码。
       </p>
 
       <CreateAccountDialog state={state} />
       <ResetPasswordDialog state={state} />
+      <GroupDialog state={state} />
     </div>
   );
 }

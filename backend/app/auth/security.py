@@ -4,13 +4,14 @@
 是 SPA 的一部分）。规则：任何已登录用户可 GET；写操作（非 GET）仅 admin，
 例外清单见 WRITE_EXEMPTS。
 
-角色边界：admin 不受限；viewer 按 `permissions`（dist/mount/pet/npc）访问对应
-前缀——`/api/auth*` 自助恒通，`/api/dist*`、`/api/resources/<type>*`、`/api/preview*`
+角色边界：admin 不受限；viewer 按生效权限（用户组预设的 dist/mount/pet/npc）访问
+对应前缀——`/api/auth*` 自助恒通，`/api/dist*`、`/api/resources/<type>*`、`/api/preview*`
 （任一资源查看权限即可，图标/缩略图跨类型共用）按权限放行，其余一律 403。
 
 令牌生命周期：JWT 带 `exp/iat`（`AUTH_JWT_EXPIRE_HOURS`，缺省 8 小时）与
 `ver`（账号 token_version）。每个请求按 `sub` 回查账号：账号已删、角色或
-token_version 变化即 401——登出、改密、改角色、改权限对已签发令牌立即生效。
+token_version 变化即 401——登出、改密、改角色对已签发令牌立即生效；权限每次
+请求从所属用户组实时解析，调整用户组立即生效。
 
 浏览器 `<a href>` / `<img src>` 带不了 Authorization 头，只有 QUERY_TOKEN_PREFIXES
 里的下载/图片路由接受 `?token=` 兜底（会进访问日志）；其余路径只认请求头，
@@ -29,15 +30,14 @@ from sqlalchemy.exc import SQLAlchemyError
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.responses import JSONResponse, Response
 
+from app.auth.permissions import effective_permissions
 from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.local_user import LocalUser
+from app.models.user_group import UserGroup
 
 TOKEN_HEADER = "Authorization"
 TOKEN_QUERY = "token"
-
-# viewer 可配置的查看权限码（存 local_user.permissions JSON 数组）
-PERMISSION_CODES = ("dist", "mount", "pet", "npc")
 
 # 允许 ?token= 兜底鉴权的路由前缀（浏览器原生下载 / 图片链接）
 QUERY_TOKEN_PREFIXES = (
@@ -59,6 +59,10 @@ PUBLIC_ENDPOINTS: set[tuple[str, str]] = {
     ("POST", "/api/auth/login"),
     # 分发站委托验证：路由内自校验 X-Delegation-Key
     ("POST", "/api/auth/verify"),
+    # lokta 主站 SSO 跳转与回调（浏览器导航，无 Bearer 头；状态/断言内部自校验）
+    ("GET", "/api/auth/sso/status"),
+    ("GET", "/api/auth/sso/login"),
+    ("GET", "/api/auth/sso/callback"),
 }
 
 
@@ -136,18 +140,26 @@ def decode_token(token: str) -> AuthUser:
         raise AuthError("令牌载荷不完整") from exc
 
 
-def load_account_state(account_id: int) -> tuple[str, int] | None:
-    """回查账号库当前 (角色, token_version)；账号不存在或库不可用返回 None。"""
+def load_account_state(account_id: int) -> tuple[str, int, frozenset[str]] | None:
+    """回查账号库当前 (角色, token_version, 生效权限)；不存在或库不可用返回 None。
+
+    权限按请求实时解析：admin 隐式全量，viewer 取所属用户组的权限预设（未分组为
+    空）——调整用户组或绑定关系立即生效，无需吊销已签发令牌。
+    """
     try:
         with SessionLocal() as db:
             row = (
-                db.query(LocalUser.role, LocalUser.token_version)
+                db.query(LocalUser.role, LocalUser.token_version, UserGroup.permissions)
+                .outerjoin(UserGroup, LocalUser.group_id == UserGroup.id)
                 .filter(LocalUser.id == account_id)
                 .first()
             )
     except SQLAlchemyError:
         return None
-    return (str(row[0]), int(row[1])) if row else None
+    if row is None:
+        return None
+    role = str(row[0])
+    return role, int(row[1]), frozenset(effective_permissions(role, row[2]))
 
 
 def _bearer_from_request(request: Request) -> str | None:
@@ -200,8 +212,16 @@ def _reject_unauthorized(request: Request) -> JSONResponse | None:
         user = decode_token(token)
     except AuthError as exc:
         return JSONResponse({"detail": str(exc)}, status_code=401)
-    if load_account_state(user.account_id) != (user.role, user.token_version):
+    state = load_account_state(user.account_id)
+    if state is None or state[:2] != (user.role, user.token_version):
         return JSONResponse({"detail": "登录已失效，请重新登录"}, status_code=401)
+    user = AuthUser(
+        account_id=user.account_id,
+        username=user.username,
+        role=user.role,
+        permissions=state[2],
+        token_version=user.token_version,
+    )
     request.state.user = user
     if not user.is_admin and not _viewer_permitted(user, request.url.path):
         return JSONResponse({"detail": "权限不足：当前账号无权访问该内容"}, status_code=403)

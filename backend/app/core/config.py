@@ -78,6 +78,16 @@ class Settings(BaseSettings):
     auth_bootstrap_admin_password: str = ""
     auth_delegation_key: str = ""
 
+    # lokta 主站单点登录（SSO）：portal_url / shared_secret / redirect_uri 三项
+    # 齐全才启用，缺省整体禁用。portal_url 为主站根地址（如 https://lokta.cn）；
+    # shared_secret 与主站 RESOURCES_SSO_SECRET 相同（HS256 断言签名）；
+    # redirect_uri 是本系统回调地址（须与主站 RESOURCES_SSO_ORIGIN 白名单匹配）；
+    # frontend_url 为回调后前端落点（缺省取 redirect_uri 的协议+主机）。
+    auth_sso_portal_url: str = ""
+    auth_sso_shared_secret: str = ""
+    auth_sso_redirect_uri: str = ""
+    auth_sso_frontend_url: str = ""
+
     def model_post_init(self, __context: Any) -> None:
         """把相对路径解析到 project_root 下，并推导 SQLite 连接串。"""
         root = self.project_root

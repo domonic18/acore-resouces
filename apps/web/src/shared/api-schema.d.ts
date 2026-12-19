@@ -15,7 +15,7 @@ export interface paths {
         put?: never;
         /**
          * Login
-         * @description 系统账号登录，签发 JWT；同一用户名失败次数超限返回 429（带 Retry-After）。
+         * @description 本地管理员账号登录，签发 JWT；同一用户名失败超限返回 429（带 Retry-After）。
          */
         post: operations["login_api_auth_login_post"];
         delete?: never;
@@ -37,7 +37,7 @@ export interface paths {
          * Verify
          * @description 分发站委托验证（公开端点，路由内自校验委托密钥）。
          *
-         *     密钥不符或验密失败统一返回 valid=false，不区分具体原因。
+         *     密钥不符、验密失败或账号非管理员统一返回 valid=false，不区分具体原因。
          */
         post: operations["verify_api_auth_verify_post"];
         delete?: never;
@@ -75,7 +75,7 @@ export interface paths {
         };
         /**
          * Me
-         * @description 当前登录用户信息（前端启动引导用）。
+         * @description 当前登录用户信息（前端启动引导用）；permissions 为实时生效权限。
          */
         get: operations["me_api_auth_me_get"];
         put?: never;
@@ -101,29 +101,9 @@ export interface paths {
         put?: never;
         /**
          * Create Account
-         * @description 新建本地账号（仅管理员）。
+         * @description 新建本地管理员账号（仅管理员）。
          */
         post: operations["create_account_api_auth_accounts_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/auth/accounts/{account_id}/permissions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Set Account Permissions
-         * @description 修改账号查看权限（仅管理员）。
-         */
-        put: operations["set_account_permissions_api_auth_accounts__account_id__permissions_put"];
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -160,7 +140,7 @@ export interface paths {
         get?: never;
         /**
          * Reset Account Password
-         * @description 管理员重置账号密码（仅管理员）。
+         * @description 管理员重置本地账号密码（仅管理员；主站账号无本地密码不可重置）。
          */
         put: operations["reset_account_password_api_auth_accounts__account_id__password_put"];
         post?: never;
@@ -200,9 +180,137 @@ export interface paths {
         get?: never;
         /**
          * Change Own Password
-         * @description 修改自己的密码（仅需登录，验旧密码）。
+         * @description 修改自己的密码（仅需登录，验旧密码；主站账号在 lokta 主站修改）。
          */
         put: operations["change_own_password_api_auth_me_password_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Groups
+         * @description 列出全部用户组及其绑定账号数（仅管理员）。
+         */
+        get: operations["list_groups_api_auth_groups_get"];
+        put?: never;
+        /**
+         * Create Group
+         * @description 新建用户组（名称+权限预设，仅管理员）。
+         */
+        post: operations["create_group_api_auth_groups_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/groups/{group_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Group
+         * @description 修改用户组名称与权限（成员账号实时生效，仅管理员）。
+         */
+        put: operations["update_group_api_auth_groups__group_id__put"];
+        post?: never;
+        /**
+         * Delete Group
+         * @description 删除用户组（仍有账号绑定时拒绝，仅管理员）。
+         */
+        delete: operations["delete_group_api_auth_groups__group_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/accounts/{account_id}/group": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Account Group
+         * @description 绑定/解绑账号的用户组（null = 未分组，仅管理员）。
+         */
+        put: operations["set_account_group_api_auth_accounts__account_id__group_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/sso/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sso Status
+         * @description 前端探测 SSO 是否启用（配置齐全才为 true）。
+         */
+        get: operations["sso_status_api_auth_sso_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/sso/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sso Login
+         * @description 生成 state 并 302 到主站授权页；nonce 写入 HttpOnly Cookie 供回调核对。
+         */
+        get: operations["sso_login_api_auth_sso_login_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/sso/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sso Callback
+         * @description 校验 state 与主站断言，找/建本地账号并换发本系统 JWT 后跳前端。
+         */
+        get: operations["sso_callback_api_auth_sso_callback_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1315,21 +1423,25 @@ export interface components {
     schemas: {
         /**
          * AccountCreateRequest
-         * @description 管理员创建账号。
+         * @description 管理员创建本地管理员账号（应急后门；普通账号走主站 SSO 自动建号）。
          */
         AccountCreateRequest: {
             /** Username */
             username: string;
             /** Password */
             password: string;
-            /** Role */
-            role: string;
-            /** Permissions */
-            permissions?: string[];
+        };
+        /**
+         * AccountGroupUpdateRequest
+         * @description 管理员绑定账号的用户组；null 表示未分组（无查看权限）。
+         */
+        AccountGroupUpdateRequest: {
+            /** Group Id */
+            group_id: number | null;
         };
         /**
          * AccountOut
-         * @description 账号信息（不含密码哈希）。
+         * @description 账号信息（不含密码哈希）；permissions 为生效权限。
          */
         AccountOut: {
             /** Account Id */
@@ -1340,6 +1452,12 @@ export interface components {
             role: string;
             /** Permissions */
             permissions: string[];
+            /** Group Id */
+            group_id: number | null;
+            /** Group Name */
+            group_name: string | null;
+            /** Portal User Id */
+            portal_user_id: number | null;
             /**
              * Created At
              * Format: date-time
@@ -2291,6 +2409,40 @@ export interface components {
             } | null;
         } & {
             [key: string]: unknown;
+        };
+        /**
+         * GroupCreateRequest
+         * @description 管理员新建用户组。
+         */
+        GroupCreateRequest: {
+            /** Name */
+            name: string;
+            /** Permissions */
+            permissions?: string[];
+        };
+        /**
+         * GroupOut
+         * @description 用户组（查看权限预设）信息。
+         */
+        GroupOut: {
+            /** Group Id */
+            group_id: number;
+            /** Name */
+            name: string;
+            /** Permissions */
+            permissions: string[];
+            /** Member Count */
+            member_count: number;
+        };
+        /**
+         * GroupUpdateRequest
+         * @description 管理员修改用户组名称与权限。
+         */
+        GroupUpdateRequest: {
+            /** Name */
+            name: string;
+            /** Permissions */
+            permissions: string[];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -3342,14 +3494,6 @@ export interface components {
             [key: string]: unknown;
         };
         /**
-         * PermissionsUpdateRequest
-         * @description 管理员改 viewer 的查看权限（须为 PERMISSION_CODES 子集）。
-         */
-        PermissionsUpdateRequest: {
-            /** Permissions */
-            permissions: string[];
-        };
-        /**
          * PetOut
          * @description 小宠物响应。
          */
@@ -3764,6 +3908,14 @@ export interface components {
             }[];
         } & {
             [key: string]: unknown;
+        };
+        /**
+         * SsoStatusOut
+         * @description 前端探测 SSO 是否启用。
+         */
+        SsoStatusOut: {
+            /** Enabled */
+            enabled: boolean;
         };
         /**
          * SystemHealth
@@ -4242,41 +4394,6 @@ export interface operations {
             };
         };
     };
-    set_account_permissions_api_auth_accounts__account_id__permissions_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                account_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PermissionsUpdateRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AccountOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     set_account_role_api_auth_accounts__account_id__role_put: {
         parameters: {
             query?: never;
@@ -4398,6 +4515,243 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MessageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_groups_api_auth_groups_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupOut"][];
+                };
+            };
+        };
+    };
+    create_group_api_auth_groups_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_group_api_auth_groups__group_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_group_api_auth_groups__group_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_account_group_api_auth_accounts__account_id__group_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountGroupUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sso_status_api_auth_sso_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SsoStatusOut"];
+                };
+            };
+        };
+    };
+    sso_login_api_auth_sso_login_get: {
+        parameters: {
+            query?: {
+                next?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sso_callback_api_auth_sso_callback_get: {
+        parameters: {
+            query?: {
+                code?: string;
+                state?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

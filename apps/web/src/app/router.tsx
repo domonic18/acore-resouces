@@ -4,6 +4,7 @@ import { RequireAuth } from "@/features/auth/AuthContext";
 import { RequireAdmin } from "@/app/RequireAdmin";
 import { RequirePerm } from "@/app/RequirePerm";
 import { LoginPage } from "@/pages/LoginPage";
+import { SsoCallbackPage } from "@/pages/SsoCallbackPage";
 import { HomePage } from "@/pages/HomePage";
 import { AccountsPage } from "@/pages/AccountsPage";
 import { DistPage } from "@/pages/DistPage";
@@ -18,6 +19,7 @@ import { MpqPage } from "@/pages/MpqPage";
 
 export const router = createBrowserRouter([
   { path: "/login", element: <LoginPage /> },
+  { path: "/sso/callback", element: <SsoCallbackPage /> },
   {
     path: "/",
     element: (

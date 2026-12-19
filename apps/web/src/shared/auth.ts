@@ -25,16 +25,35 @@ export interface LocalAccount {
   account_id: number;
   username: string;
   role: "admin" | "viewer";
+  /** 生效查看权限（admin 全量 / 用户组预设 / 空） */
   permissions: string[];
+  group_id: number | null;
+  group_name: string | null;
+  /** 主站账号有值（lokta 用户 id）；本地管理员账号为 null */
+  portal_user_id: number | null;
   created_at: string;
   last_login_at: string | null;
+}
+
+export interface UserGroup {
+  group_id: number;
+  name: string;
+  permissions: string[];
+  member_count: number;
+}
+
+export interface GroupInput {
+  name: string;
+  permissions: string[];
+}
+
+export interface SsoStatus {
+  enabled: boolean;
 }
 
 export interface AccountCreateInput {
   username: string;
   password: string;
-  role: "admin" | "viewer";
-  permissions: string[];
 }
 
 export { clearAccessToken, getAccessToken, setAccessToken };
@@ -83,16 +102,46 @@ export async function setAccountRole(
   return (await response.json()) as LocalAccount;
 }
 
-export async function setAccountPermissions(
+export async function setAccountGroup(
   accountId: number,
-  permissions: string[],
+  groupId: number | null,
 ): Promise<LocalAccount> {
-  const response = await apiFetch(`/api/auth/accounts/${accountId}/permissions`, {
+  const response = await apiFetch(`/api/auth/accounts/${accountId}/group`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ permissions }),
+    body: JSON.stringify({ group_id: groupId }),
   });
   return (await response.json()) as LocalAccount;
+}
+
+export async function listGroups(): Promise<UserGroup[]> {
+  return apiGetJson<UserGroup[]>("/api/auth/groups");
+}
+
+export async function createGroup(input: GroupInput): Promise<UserGroup> {
+  const response = await apiFetch("/api/auth/groups", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  return (await response.json()) as UserGroup;
+}
+
+export async function updateGroup(groupId: number, input: GroupInput): Promise<UserGroup> {
+  const response = await apiFetch(`/api/auth/groups/${groupId}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  return (await response.json()) as UserGroup;
+}
+
+export async function deleteGroup(groupId: number): Promise<void> {
+  await apiFetch(`/api/auth/groups/${groupId}`, { method: "DELETE" });
+}
+
+export async function fetchSsoStatus(): Promise<SsoStatus> {
+  return apiGetJson<SsoStatus>("/api/auth/sso/status");
 }
 
 export async function resetAccountPassword(

@@ -56,23 +56,24 @@ class MessageOut(BaseModel):
 
 
 class AccountOut(BaseModel):
-    """账号信息（不含密码哈希）。"""
+    """账号信息（不含密码哈希）；permissions 为生效权限。"""
 
     account_id: int
     username: str
     role: str
     permissions: list[str]
+    group_id: int | None
+    group_name: str | None
+    portal_user_id: int | None
     created_at: datetime
     last_login_at: datetime | None
 
 
 class AccountCreateRequest(BaseModel):
-    """管理员创建账号。"""
+    """管理员创建本地管理员账号（应急后门；普通账号走主站 SSO 自动建号）。"""
 
     username: str
     password: str
-    role: str
-    permissions: list[str] = Field(default_factory=list)
 
 
 class RoleUpdateRequest(BaseModel):
@@ -81,10 +82,39 @@ class RoleUpdateRequest(BaseModel):
     role: str
 
 
-class PermissionsUpdateRequest(BaseModel):
-    """管理员改 viewer 的查看权限（须为 PERMISSION_CODES 子集）。"""
+class AccountGroupUpdateRequest(BaseModel):
+    """管理员绑定账号的用户组；null 表示未分组（无查看权限）。"""
 
+    group_id: int | None
+
+
+class GroupOut(BaseModel):
+    """用户组（查看权限预设）信息。"""
+
+    group_id: int
+    name: str
     permissions: list[str]
+    member_count: int
+
+
+class GroupCreateRequest(BaseModel):
+    """管理员新建用户组。"""
+
+    name: str
+    permissions: list[str] = Field(default_factory=list)
+
+
+class GroupUpdateRequest(BaseModel):
+    """管理员修改用户组名称与权限。"""
+
+    name: str
+    permissions: list[str]
+
+
+class SsoStatusOut(BaseModel):
+    """前端探测 SSO 是否启用。"""
+
+    enabled: bool
 
 
 class PasswordResetRequest(BaseModel):
