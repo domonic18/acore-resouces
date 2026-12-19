@@ -1,8 +1,24 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { LogIn, ShieldCheck } from "lucide-react";
+import { Globe, LogIn, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/features/auth/hooks/useAuth";
+import { useSsoEnabled } from "@/features/auth/hooks/useSsoEnabled";
+import { isLocalLoginForced, ssoErrorText, ssoLoginUrl } from "@/features/auth/lib/sso";
 import { login } from "@/shared/auth";
+
+const BRAND_HEADER = (
+  <div className="mb-6 flex flex-col items-center gap-2">
+    <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-border bg-accent-soft">
+      <ShieldCheck className="h-6 w-6 text-accent" />
+    </div>
+    <h1 className="display-title text-2xl">探险者宝库</h1>
+    <div className="flex w-44 items-center gap-2">
+      <span className="h-px flex-1 bg-[color:var(--gold-btn-border)]" />
+      <i className="text-[10px] not-italic text-[color:var(--border-hover)]">◆</i>
+      <span className="h-px flex-1 bg-[color:var(--gold-btn-border)]" />
+    </div>
+  </div>
+);
 
 export function LoginPage() {
   const { signIn } = useAuth();
@@ -14,6 +30,17 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const from = (location.state as { from?: string } | null)?.from ?? "/";
+  const { isLoading: ssoLoading, enabled: ssoEnabled } = useSsoEnabled();
+  const params = new URLSearchParams(location.search);
+  const localForced = isLocalLoginForced(location.search);
+  const ssoError = ssoErrorText(params.get("sso_error"));
+  const autoRedirect = ssoEnabled && !localForced;
+
+  useEffect(() => {
+    if (autoRedirect) {
+      window.location.assign(ssoLoginUrl(from));
+    }
+  }, [autoRedirect, from]);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -38,21 +65,44 @@ export function LoginPage() {
     }
   }
 
+  if (ssoLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center px-4">
+        <div className="w-full max-w-sm">
+          {BRAND_HEADER}
+          <div className="card p-6 text-center text-sm text-text-secondary">正在检查登录方式…</div>
+        </div>
+      </div>
+    );
+  }
+
+  if (autoRedirect) {
+    const target = ssoLoginUrl(from);
+    return (
+      <div className="flex min-h-screen items-center justify-center px-4">
+        <div className="w-full max-w-sm">
+          {BRAND_HEADER}
+          <div className="card flex flex-col items-center gap-3 p-6 text-center">
+            <Globe className="h-6 w-6 text-accent" />
+            <div className="text-sm text-text-secondary">正在跳转到 lokta 主站登录…</div>
+            <a className="text-xs text-accent underline" href={target}>
+              如未自动跳转，请点击这里
+            </a>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-screen items-center justify-center px-4">
       <div className="w-full max-w-sm">
-        <div className="mb-6 flex flex-col items-center gap-2">
-          <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-border bg-accent-soft">
-            <ShieldCheck className="h-6 w-6 text-accent" />
-          </div>
-          <h1 className="display-title text-2xl">探险者宝库</h1>
-          <div className="flex w-44 items-center gap-2">
-            <span className="h-px flex-1 bg-[color:var(--gold-btn-border)]" />
-            <i className="text-[10px] not-italic text-[color:var(--border-hover)]">◆</i>
-            <span className="h-px flex-1 bg-[color:var(--gold-btn-border)]" />
-          </div>
-          <p className="text-sm text-text-secondary">使用系统账号登录（与补丁分发站共用）</p>
-        </div>
+        {BRAND_HEADER}
+        <p className="mb-4 text-center text-sm text-text-secondary">
+          {ssoEnabled
+            ? "管理员本地应急登录（普通账号请使用 lokta 主站登录）"
+            : "使用本地管理员账号登录"}
+        </p>
         <form onSubmit={handleSubmit} className="card p-6">
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-1.5">
@@ -64,7 +114,7 @@ export function LoginPage() {
                 className="form-input"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="系统账号用户名"
+                placeholder="管理员用户名"
                 autoComplete="username"
                 autoFocus
                 required
@@ -80,14 +130,14 @@ export function LoginPage() {
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="系统账号密码"
+                placeholder="登录密码"
                 autoComplete="current-password"
                 required
               />
             </div>
-            {error ? (
+            {error || ssoError ? (
               <div className="rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger">
-                {error}
+                {error || ssoError}
               </div>
             ) : null}
             <button
@@ -98,10 +148,17 @@ export function LoginPage() {
               <LogIn className="h-4 w-4" />
               {submitting ? "登录中…" : "登录"}
             </button>
+            {ssoEnabled ? (
+              <a className="btn w-full justify-center" href={ssoLoginUrl(from)}>
+                <Globe className="h-4 w-4" /> 使用 lokta 主站账号登录
+              </a>
+            ) : null}
           </div>
         </form>
         <p className="mt-4 text-center text-xs text-text-tertiary">
-          普通账号可查看资源；管理员可执行导出、发布与权限设置
+          {ssoEnabled
+            ? "主站账号首次登录会自动创建本地账号；需管理员绑定用户组后才会获得查看权限"
+            : "本地管理员账号为应急登录入口；配置 lokta 主站 SSO 后普通账号走主站登录"}
         </p>
       </div>
     </div>
