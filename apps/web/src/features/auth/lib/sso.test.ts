@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  LOCAL_LOGIN_PATH,
   isLocalLoginForced,
   parseSsoCallbackHash,
+  postLoginPath,
   safeNextPath,
   ssoErrorText,
   ssoLoginUrl,
@@ -55,6 +57,22 @@ describe("isLocalLoginForced", () => {
     expect(isLocalLoginForced("?sso_error=code")).toBe(true);
     expect(isLocalLoginForced("")).toBe(false);
     expect(isLocalLoginForced("?local=0")).toBe(false);
+  });
+
+  it("LOCAL_LOGIN_PATH 的查询串会强制本地表单", () => {
+    expect(isLocalLoginForced(new URL(LOCAL_LOGIN_PATH, "https://x").search)).toBe(true);
+  });
+});
+
+describe("postLoginPath", () => {
+  it("保留普通回跳路径，空值与无权限页回退首页", () => {
+    expect(postLoginPath("/dist")).toBe("/dist");
+    expect(postLoginPath("/resources?type=mount")).toBe("/resources?type=mount");
+    expect(postLoginPath(" /resources ")).toBe("/resources");
+    expect(postLoginPath(null)).toBe("/");
+    expect(postLoginPath(undefined)).toBe("/");
+    expect(postLoginPath("")).toBe("/");
+    expect(postLoginPath("/no-access")).toBe("/");
   });
 });
 

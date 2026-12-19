@@ -5,6 +5,7 @@ import { cn } from "@/shared/utils";
 import { LogoIcon } from "@/shared/components/ui/LogoIcon";
 import { SHORT_VERSION } from "@/shared/config/version";
 import { useAuth, resourcePermsOf } from "@/features/auth/hooks/useAuth";
+import { LOCAL_LOGIN_PATH } from "@/features/auth/lib/sso";
 import { ChangePasswordDialog } from "@/features/auth/ChangePasswordDialog";
 import { adminNavGroups, buildViewerNavGroups, isActive } from "@/app/sidebarNav";
 
@@ -132,7 +133,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
 
   function handleSignOut() {
     signOut();
-    navigate("/login", { replace: true });
+    navigate(LOCAL_LOGIN_PATH, { replace: true });
   }
 
   return (

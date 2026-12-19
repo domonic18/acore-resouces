@@ -1,9 +1,15 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Globe, LogIn, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { useSsoEnabled } from "@/features/auth/hooks/useSsoEnabled";
-import { isLocalLoginForced, ssoErrorText, ssoLoginUrl } from "@/features/auth/lib/sso";
+import {
+  LOCAL_LOGIN_PATH,
+  isLocalLoginForced,
+  postLoginPath,
+  ssoErrorText,
+  ssoLoginUrl,
+} from "@/features/auth/lib/sso";
 import { login } from "@/shared/auth";
 
 const BRAND_HEADER = (
@@ -21,7 +27,7 @@ const BRAND_HEADER = (
 );
 
 export function LoginPage() {
-  const { signIn } = useAuth();
+  const { signIn, justSignedOut } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [username, setUsername] = useState("");
@@ -29,10 +35,11 @@ export function LoginPage() {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  const from = (location.state as { from?: string } | null)?.from ?? "/";
+  const from = postLoginPath((location.state as { from?: string } | null)?.from);
   const { isLoading: ssoLoading, enabled: ssoEnabled } = useSsoEnabled();
   const params = new URLSearchParams(location.search);
-  const localForced = isLocalLoginForced(location.search);
+  const localForcedByUrl = isLocalLoginForced(location.search);
+  const localForced = localForcedByUrl || justSignedOut;
   const ssoError = ssoErrorText(params.get("sso_error"));
   const autoRedirect = ssoEnabled && !localForced;
 
@@ -41,6 +48,11 @@ export function LoginPage() {
       window.location.assign(ssoLoginUrl(from));
     }
   }, [autoRedirect, from]);
+
+  // 主动登出后把 ?local=1 固化进 URL：刷新页面也不会被 SSO 自动拉回同一账号
+  if (justSignedOut && !localForcedByUrl) {
+    return <Navigate to={LOCAL_LOGIN_PATH} replace />;
+  }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -157,7 +169,7 @@ export function LoginPage() {
         </form>
         <p className="mt-4 text-center text-xs text-text-tertiary">
           {ssoEnabled
-            ? "主站账号首次登录会自动创建本地账号；需管理员绑定用户组后才会获得查看权限"
+            ? "主站账号首次登录会自动创建本地账号；需管理员绑定用户组后才会获得查看权限；如需切换主站账号请先在 lokta.cn 退出登录"
             : "本地管理员账号为应急登录入口；配置 lokta 主站 SSO 后普通账号走主站登录"}
         </p>
       </div>
