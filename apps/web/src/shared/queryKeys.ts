@@ -7,6 +7,9 @@ export const queryKeys = {
     all: () => ["accounts"] as const,
     list: (search: string) => ["accounts", search] as const,
   },
+  auth: {
+    ssoStatus: () => ["auth", "sso-status"] as const,
+  },
   dbc: {
     files: () => ["dbc", "files"] as const,
     records: (file: string | null, params: object) => ["dbc", "records", file, params] as const,
@@ -73,5 +76,8 @@ export const queryKeys = {
   },
   system: {
     info: () => ["system-info"] as const,
+  },
+  userGroups: {
+    all: () => ["user-groups"] as const,
   },
 };
