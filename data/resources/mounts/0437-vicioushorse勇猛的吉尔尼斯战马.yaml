@@ -1,6 +1,6 @@
 id: 437
 model_folder: vicioushorse勇猛的吉尔尼斯战马
-debug_status: pending
+debug_status: passed
 added_status: not_added
 notes: |-
   ## 官方信息
@@ -20,7 +20,7 @@ dbc:
   creature_model_data:
     id: 104433
     flags: 2
-    model_name: creature\vicioushorse\vicioushorsebanner.m2
+    model_name: creature\vicioushorse\vicioushorse.m2
   creature_display_info:
     id: 140433
     model_id: 104433

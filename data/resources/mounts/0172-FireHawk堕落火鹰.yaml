@@ -1,8 +1,12 @@
 id: 172
 model_folder: FireHawk堕落火鹰
-debug_status: pending
+debug_status: passed
 added_status: not_added
 notes: |-
+  ## 🔧 修复（2026-12-20 层A审计）
+  - icon_id 27106 → 2220：原值指向历史构建写入 SpellIcon.dbc 的**空行**（0 字段），
+    客户端必显空图标；`inv_misc_summerfest_braziergreen` 精确命中真实行 2220。
+    空行 27106 仍留在 DBC，无引用、无害。
   ## 官方信息
   - **版本**：大地的裂变（4.2，火焰之地）
   - **获取**：待查
@@ -28,12 +32,12 @@ dbc:
     scale: 1.0
     opacity: 255
     texture_variation_1: firehawkgreen
-    texture_variation_2: firehawkgreen
-    texture_variation_3: firehawkgreen
+    texture_variation_2: firehawk_wingflamegreen
+    texture_variation_3: firehawk_bodyflamegreen
   spell:
     id: 80167
     visual_id: 9140167
-    icon_id: 27106
+    icon_id: 2220
     name: 魔能火鹰
     description: 召唤或解散一只可供骑乘的魔能火鹰。只能在外域或诺森德召唤这种坐骑。
     speed: 100

@@ -1,6 +1,6 @@
 id: 449
 model_folder: vulturemount泥翼信天翁
-debug_status: pending
+debug_status: passed
 added_status: not_added
 notes: |-
   ## 官方信息
@@ -26,7 +26,7 @@ dbc:
     model_id: 104445
     sound_id: 0
     extra_display_information_id: 0
-    scale: 1.0
+    scale: 1.3
     opacity: 255
     texture_variation_1: vulture_albatrosswhite
     texture_variation_2: vulture_albatrosswhite

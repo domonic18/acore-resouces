@@ -1,8 +1,12 @@
 id: 287
 model_folder: MushanBeast拳手的健壮穆山兽
-debug_status: pending
+debug_status: passed
 added_status: not_added
 notes: |-
+  ## 🔧 修复（2026-12-19）
+  - 层A审计：TEX[2] type 12（TextureVariation_2 身体层）未设且 M2 无内嵌名 → 阻断。
+    原 YAML 把绿色身体贴图误填进 TextureVariation_1（TEX[0] type 11 甲胄层）。
+    对照官方截图（金甲+绿皮）改为 TV1=mushanbeastmount1gold、TV2=mushanbeastmount2green。
   ## 官方信息
   - **版本**：熊猫人之谜（5.0，世界首领加隆）
   - **获取**：待查
@@ -27,7 +31,8 @@ dbc:
     extra_display_information_id: 0
     scale: 1.0
     opacity: 255
-    texture_variation_1: mushanbeastmount2green
+    texture_variation_1: mushanbeastmount1gold
+    texture_variation_2: mushanbeastmount2green
   spell:
     id: 80283
     visual_id: 9140283

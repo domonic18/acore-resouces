@@ -1,6 +1,6 @@
 id: 336
 model_folder: pterrordaxloa达萨罗破风龙
-debug_status: pending
+debug_status: passed
 added_status: not_added
 notes: |-
   ## 官方信息
@@ -25,7 +25,7 @@ dbc:
     model_id: 104332
     sound_id: 0
     extra_display_information_id: 0
-    scale: 1.0
+    scale: 0.8
     opacity: 255
   spell:
     id: 80332
