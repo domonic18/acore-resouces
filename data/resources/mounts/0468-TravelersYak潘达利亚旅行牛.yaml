@@ -1,7 +1,7 @@
 id: 468
 model_folder: TravelersYak潘达利亚旅行牛
 debug_status: passed
-added_status: not_added
+added_status: testing
 notes: |-
   - **功能版拆分（2026-12-19）**：与 0420 共用 model_folder 的带功能版本（三人骑乘 + 自带商人 + 修理）；0420 保留为卡拉赞掉落的不带功能原版，沿用官方名「雄壮远足牦牛」。本版命名「雄壮商队牦牛」取自带商队意象（同「雄壮商队雷龙」命名风格）。
   - **编号**：四件套取 K=465：CMD 104465 / CDI 140465 / Spell 80465 / creature 9140465，已在 YAML、wow-dbc、客户端档案链与 acore_world 四处探测空闲；物品为自定义 entry 91070（display_id 沿用 91060），同样四处核对未占用。K=463 是 0466 撤销后残留行，避开。

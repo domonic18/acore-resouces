@@ -1,7 +1,7 @@
 id: 171
 model_folder: FireHawk堕落火鹰
 debug_status: passed
-added_status: not_added
+added_status: testing
 notes: |-
   ## 🔧 修复（2026-12-20 层A审计）
   - icon_id 26604 → 2506：原值指向历史构建写入 SpellIcon.dbc 的**空行**（0 字段），

@@ -1,7 +1,7 @@
 id: 335
 model_folder: pterrordax2mount钴蓝翼手龙
 debug_status: passed
-added_status: not_added
+added_status: testing
 notes: |-
   ## 模型目录勘正（2026-12-20 层A审计）
   - model_folder 原误填 `pterrordax2沃顿奈破沙者`，但该目录内层是 `pterrordax2/`

@@ -1,7 +1,7 @@
 id: 287
 model_folder: MushanBeast拳手的健壮穆山兽
 debug_status: passed
-added_status: not_added
+added_status: testing
 notes: |-
   ## 🔧 修复（2026-12-19）
   - 层A审计：TEX[2] type 12（TextureVariation_2 身体层）未设且 M2 无内嵌名 → 阻断。
