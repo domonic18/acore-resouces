@@ -1,6 +1,6 @@
 id: 385
 model_folder: siegeengineer机器人坐骑
-debug_status: pending
+debug_status: passed
 added_status: testing
 notes: |-
   ## 官方信息
@@ -16,7 +16,7 @@ notes: |-
   - **修复**：SpellIcon.dbc 新增 #34847 `INTERFACE\ICONS\inv_goblinshredderrocketmount`；
     Spell.dbc #80381 SpellIconID 0 → 34847；YAML 补 `icon_id: 34847`。
   - **遗留**：贴图 `inv_goblinshredderrocketmount.blp` 不在图标库，
-    图标显示空白（不崩溃，仅显示降级），待补贴图后随图标包分发。
+    图标显示空白（不崩溃，仅显示降级），待补贴图后随图标包分发。（2026-12-19 已补齐，见下节）
 
   ## 物品图标链修复（2026-11-29）
   - **问题**：`dbc.item.display_id: 0` 且 `item_template` 缺 `displayid`
@@ -26,6 +26,14 @@ notes: |-
     （InventoryIcon=`ability_mount_shreddermount`，贴图在本地图标库中；
     与 0196/0379/0380 三个地精伐木机系坐骑共用同一图标行）；
     YAML 补 `display_id: 91040` + `displayid: 91040`。
+
+  ## 图标贴图补齐 + 实机调试通过（2026-12-19 / 12-20）
+  - 12-18 `--release` 阵容对齐时因 `debug=pending` 被清出：DBC 四件套行、模块 SQL、测试库行均不在，
+    `.additem 204091` 报物品不存在；12-19 调试构建（批次 `20261219_053506`）+ SQL 导入测试库后恢复可添加。
+  - 法术/物品图标空白：补齐 `inv_goblinshredderrocketmount.blp` 入图标库并重打包 `patch-zhCN-6.mpq`，
+    客户端清 Cache 后图标正常显示（12-19 实机确认）。
+  - 2026-12-20 整体调试通过，`debug_status` 转 `passed`；DBC 四件套行已随 12-20 批次落源 wow-dbc，
+    模块 SQL 随下次 `--release` 回到 `mounts/0385_siegeengineer/`。
 drop: {}
 official_db:
   name: 火箭伐木机9001型
