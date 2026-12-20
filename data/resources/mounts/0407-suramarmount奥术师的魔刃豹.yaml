@@ -12,7 +12,12 @@ notes: |-
   - **获取**：商人出售（需 堕夜精灵 崇拜 声望）
   - [Wowhead 物品页](https://www.wowhead.com/cn/item=142436/%E5%A5%A5%E6%9C%AF%E5%B8%88%E7%9A%84%E9%AD%94%E5%88%83%E8%B1%B9)
   - **多人骑乘挂点**：1/2/15/16/19/20/21（位置未实测，启用前需客户端验证乘客落座点）
-drop: {}
+drop:
+  source: creature
+  entry: 39864
+  instance: 红玉圣殿
+  boss: 海里昂（25N）
+  rate: 0.04
 official_db:
   name: 奥术师的魔刃豹
   spell_icon_name: inv_suramarmount

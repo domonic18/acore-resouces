@@ -6,7 +6,12 @@ notes: |-
   ## ✅ 调试通过（2026-12-13 实机验证）
   - 2026-12-18 补翻 added_status → testing：调试通过时漏翻（arch/06 §八-1）
   - **多人骑乘挂点**：1/2/15/16/19/20/21（位置未实测，启用前需客户端验证乘客落座点）
-drop: {}
+drop:
+  source: creature
+  entry: 39167
+  instance: 冰冠堡垒
+  boss: 巫妖王（10H）
+  rate: 0.04
 official_db:
   name: 加氏灭世机甲
   spell_icon_name: achievement_dungeon_coinoperatedcrowdpummeler

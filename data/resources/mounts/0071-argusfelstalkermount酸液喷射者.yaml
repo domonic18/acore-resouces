@@ -17,9 +17,9 @@ notes: |-
   - **多人骑乘挂点**：15/16/19/20/21（位置未实测，启用前需客户端验证乘客落座点）
 drop:
   source: creature
-  entry: 31610
-  instance: 阿兹欧-奈鲁布
-  boss: 阿努巴拉克（英雄）
+  entry: 31360
+  instance: 达克萨隆要塞
+  boss: 先知萨隆亚（英雄）
   rate: 0.01
 official_db:
   name: 酸液喷射者

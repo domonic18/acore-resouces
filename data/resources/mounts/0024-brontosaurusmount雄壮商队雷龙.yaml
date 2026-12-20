@@ -3,6 +3,9 @@ model_folder: brontosauruspack蛇颈龙坐骑
 debug_status: passed
 added_status: testing
 notes: |-
+  ## 📌 投放（2026-12-20 用户裁定）
+  - 冰封远征补给包（90008）新增掉落 0.01%（物品 163042），解除「预留不动」。
+
   ## 🔧 2026-12-19 下车挂件 NPC 不消失修复
   - 现象：取消坐骑后商人 32638 / 拍卖师 8661 原地残留不消失。
   - 根因：`vehicle_template_accessory.minion=0` → `Vehicle::InstallAccessory` 不给挂件打

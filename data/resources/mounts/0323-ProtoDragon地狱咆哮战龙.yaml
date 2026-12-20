@@ -16,7 +16,12 @@ notes: |-
   - **版本**：待查
   - **获取**：待查（未找到确定的官方物品）
   - **多人骑乘挂点**：1/2/15/16/19/20/21（位置未实测，启用前需客户端验证乘客落座点）
-drop: {}
+drop:
+  source: creature
+  entry: 38585
+  instance: 冰冠堡垒
+  boss: 普崔塞德教授（10H）
+  rate: 0.03
 official_db:
   name: 地狱咆哮战龙
   spell_icon_name: ability_mount_korkronprotodrake

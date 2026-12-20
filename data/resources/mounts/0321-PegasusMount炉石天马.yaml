@@ -16,7 +16,12 @@ notes: |-
   - **获取**：待查
   - [Wowhead 物品页](https://www.wowhead.com/mop-classic/cn/item=98618/%E7%82%89%E7%9F%B3%E5%A4%A9%E9%A9%AC)
   - **多人骑乘挂点**：1/2/15/16/19/20/21（位置未实测，启用前需客户端验证乘客落座点）
-drop: {}
+drop:
+  source: creature
+  entry: 30061
+  instance: 纳克萨玛斯
+  boss: 克尔苏加德（25N）
+  rate: 0.04
 official_db:
   name: 炉石天马
   spell_icon_name: inv_pegasusmount

@@ -6,7 +6,7 @@ notes: |-
   - **功能版拆分（2026-12-19）**：与 0420 共用 model_folder 的带功能版本（三人骑乘 + 自带商人 + 修理）；0420 保留为卡拉赞掉落的不带功能原版，沿用官方名「雄壮远足牦牛」。本版命名「雄壮商队牦牛」取自带商队意象（同「雄壮商队雷龙」命名风格）。
   - **编号**：四件套取 K=465：CMD 104465 / CDI 140465 / Spell 80465 / creature 9140465，已在 YAML、wow-dbc、客户端档案链与 acore_world 四处探测空闲；物品为自定义 entry 91070（display_id 沿用 91060），同样四处核对未占用。K=463 是 0466 撤销后残留行，避开。
   - **挂件**：官方猛犸象模式——杂货商 Hakmud(32638) 座 1，材料/修理商 Gnimo(32639) 座 2，vehicle 312 同 0420 原配置。
-  - **待办**：获取方式未定（drop 暂空）；需按流程 调试通过 → 实机验证购买/修理/驱逐后乘客入座 → 再定状态与投放。
+  - **投放（2026-12-20 裁定）**：达拉然特殊坐骑商人 梅·弗朗西斯（32216）金币直售 50000G（npc_vendor，ExtendedCost=0）；挂件 minion 已实机验证通过。
   - **下车挂件不消失修复（2026-12-19）**：挂件 `minion: 0→1`（`Vehicle::InstallAccessory` 才能打 `UNIT_MASK_ACCESSORY`，否则下车 `_ExitVehicle` 不 `UnSummon`，`summontype=6` 活着永不消失；同 0024 雷龙根因）。
 drop: {}
 official_db:
@@ -99,7 +99,7 @@ db:
     AllowableClass: -1
     AllowableRace: 2047
     BuyCount: 1
-    BuyPrice: 1000000
+    BuyPrice: 500000000
     SellPrice: 250000
     InventoryType: 0
     ItemLevel: 40
