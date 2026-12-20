@@ -37,6 +37,9 @@ CREATURE_DISPLAY_INFO = DbcTableSpec(
 SPELL = DbcTableSpec("Spell.dbc", prune_min_id=80000, required_in_patch=True)
 ITEM = DbcTableSpec("Item.dbc", prune_min_id=CUSTOM_ITEM_MIN_ENTRY, required_in_patch=True)
 ITEM_EXTENDED_COST = DbcTableSpec("ItemExtendedCost.dbc", required_in_patch=True)
+# 全局覆盖表：无自定义行、不修剪，只为把 wow-dbc 里改动的官方行发给客户端
+# （ID26 奥妮克希亚 10 人版；patch-5 铺底带的是 40 人版，必须由合并结果覆盖）
+MAP_DIFFICULTY = DbcTableSpec("MapDifficulty.dbc", required_in_patch=True)
 VEHICLE = DbcTableSpec("Vehicle.dbc", prune_min_id=90000)
 VEHICLE_SEAT = DbcTableSpec("VehicleSeat.dbc", prune_min_id=90000)
 VEHICLE_UI_INDICATOR = DbcTableSpec("VehicleUIIndicator.dbc")
@@ -50,6 +53,7 @@ DBC_TABLES: dict[str, DbcTableSpec] = {
         SPELL,
         ITEM,
         ITEM_EXTENDED_COST,
+        MAP_DIFFICULTY,
         VEHICLE,
         VEHICLE_SEAT,
         VEHICLE_UI_INDICATOR,
