@@ -233,6 +233,7 @@ DBC 同步到部署侧沿用 `acore-update-dbc.sh --local-path data/wow-dbc/src/
 |------|------|
 | `backend/app/patches/exporter/` | 创建补丁任务目录、写 `job.json` |
 | `backend/app/patches/mount_builder/` | 现场读取真相源构建 `JobContext`，调用 `wow-dbc-tool` / `wow-mpq-cli` 构建 DBC/SQL/MPQ |
+| `backend/app/dbc/registry.py` | 补丁 DBC 表注册表（单一事实来源）：必发集 CreatureModelData / CreatureDisplayInfo / Spell / Item / ItemExtendedCost / MapDifficulty + 载具四表按需整套发送；自定义段修剪下界同处登记。MapDifficulty 是全局覆盖表（无自定义行、不修剪，2026-12-21 起）：patch-5 铺底带的是 40 人版 ID26，必须由合并结果覆盖，客户端才显示奥妮克希亚 10 人版与 80 级进场提示 |
 | `backend/app/patches/publisher.py` | 发布 MPQ 到 `workspace/dist/{timestamp}/` |
 | `backend/app/api/patches.py` | 只读 REST API：任务列表 / 详情 / 批次 / 预览 / 校验报告 / 计划 / 产物 / 审计（写操作无 HTTP 入口） |
 | `backend/app/cli/patch/` | `patch export/build/publish/lineup/status/list/get/update/audit/delete/clean/db-apply` CLI（Typer 子包） |

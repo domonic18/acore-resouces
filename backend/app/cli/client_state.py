@@ -26,6 +26,7 @@ DEFAULT_TABLES = (
     "CreatureDisplayInfo.dbc",
     "Spell.dbc",
     "Item.dbc",
+    "MapDifficulty.dbc",
     "SpellIcon.dbc",
     "ItemDisplayInfo.dbc",
 )
