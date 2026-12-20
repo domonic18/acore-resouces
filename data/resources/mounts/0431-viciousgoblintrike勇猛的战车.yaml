@@ -15,7 +15,12 @@ notes: |-
   - **售价**：待查
   - [Wowhead 物品页](https://www.wowhead.com/cn/item=140354/%E5%8B%87%E7%8C%9B%E7%9A%84%E6%88%98%E8%BD%A6)
   - **多人骑乘挂点**：19/20（位置未实测，启用前需客户端验证乘客落座点）
-drop: {}
+drop:
+  source: creature
+  entry: 31386
+  instance: 岩石大厅
+  boss: 塑铁者斯约尼尔（英雄）
+  rate: 0.01
 official_db:
   name: 勇猛的战车
   spell_icon_name: inv_viciousgoblintrike

@@ -11,10 +11,10 @@ notes: |-
   - **多人骑乘挂点**：15/16/19/20（位置未实测，启用前需客户端验证乘客落座点）
 drop:
   source: creature
-  entry: 39945
+  entry: 39863
   instance: 红玉圣殿
-  boss: 海里昂（25H）
-  rate: 0.05
+  boss: 海里昂（10N）
+  rate: 0.03
 official_db:
   name: 夜之子魔刃豹
   spell_icon_name: inv_nightborneracialmount

@@ -31,6 +31,27 @@ SYSTEM_PROMPT = (
 )
 
 
+def _format_rate_percent(rate: Any) -> str:
+    """YAML 的 rate 是小数字面量（0.03 = 3%），公告里展示为百分数。"""
+    try:
+        percent = round(float(rate) * 100.0, 4)
+    except (TypeError, ValueError):
+        return f"{rate}%"
+    return f"{percent:g}%"
+
+
+def _drop_context(res: Any) -> dict[str, Any] | None:
+    """提取非空的获取方式，rate 转为公告可读的百分数文案。"""
+    if res.drop is None:
+        return None
+    values = {k: v for k, v in res.drop.model_dump().items() if v not in (None, "", 0)}
+    if not values:
+        return None
+    if values.get("rate") is not None:
+        values["rate"] = _format_rate_percent(values["rate"])
+    return values
+
+
 def build_context(
     contexts: list[Any],
     sql_files: list[Path],
@@ -51,11 +72,7 @@ def build_context(
     for ctx in contexts:
         res = ctx.resource
         name = res.official_db.name or ctx.job_id
-        drop = None
-        if res.drop is not None:
-            values = {k: v for k, v in res.drop.model_dump().items() if v not in (None, "", 0)}
-            if values:
-                drop = values
+        drop = _drop_context(res)
         mounts.append(
             {
                 "job_id": ctx.job_id,
@@ -109,10 +126,9 @@ def _mount_line(mount: dict[str, Any]) -> str:
         parts.append(f"（{'·'.join(tags)}）")
     acq = mount.get("acquisition")
     if acq:
-        bits = [str(acq.get(k)) for k in ("instance", "boss", "rate") if acq.get(k) is not None]
-        if "rate" in acq and acq.get("rate") is not None:
-            bits = [b for b in bits if b != str(acq["rate"])]
-            bits.append(f"{acq['rate']}% 掉落")
+        bits = [str(acq.get(k)) for k in ("instance", "boss") if acq.get(k) is not None]
+        if acq.get("rate") is not None:
+            bits.append(f"{acq['rate']} 掉落")
         if bits:
             parts.append(f" — 获取：{' · '.join(bits)}")
     if mount.get("already_in_game"):

@@ -20,7 +20,12 @@ notes: |-
     白马缰绳坐骑导入的素材。若那只坐骑也登记并使用同一内层目录
     `creature\horse2bastionmount\`，两条目的 MPQ 路径将互相覆盖（先例：shamanmount
     0058/0059 三处同改）。届时必须给白马缰绳换模型文件夹或给两坐骑做贴图变体区分。
-drop: {}
+drop:
+  source: creature
+  entry: 34566
+  instance: 十字军的试炼
+  boss: 阿努巴拉克（25N）
+  rate: 0.04
 official_db:
   name: 日舞者
   spell_icon_name: inv_horse2bastionmount_yellow
@@ -132,7 +137,7 @@ db:
     arcane_res: 0
     VerifiedBuild: 12340
 resource_type: mount
-mount_type: 陆地坐骑
+mount_type: 飞行坐骑
 star_rating: 三星
 subtype: 马
 

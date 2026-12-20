@@ -3,6 +3,17 @@ model_folder: brontosauruspack蛇颈龙坐骑
 debug_status: passed
 added_status: testing
 notes: |-
+  ## 📌 投放（2026-12-20 用户裁定）
+  - 冰封远征补给包（90008）新增掉落 0.01%（物品 163042），解除「预留不动」。
+
+  ## 🔧 2026-12-19 下车挂件 NPC 不消失修复
+  - 现象：取消坐骑后商人 32638 / 拍卖师 8661 原地残留不消失。
+  - 根因：`vehicle_template_accessory.minion=0` → `Vehicle::InstallAccessory` 不给挂件打
+    `UNIT_MASK_ACCESSORY`；下车时 `RemoveVehicleKit→Uninstall→RemoveAllPassengers` 逐出挂件后
+    `Unit::_ExitVehicle` 仅在 `HasUnitTypeMask(UNIT_MASK_ACCESSORY)` 时 `UnSummon(2s)`，而
+    `TempSummonType=6`（CORPSE_TIMED_DESPAWN）计时只在死亡循环走 → 活着永不消失。
+  - 修复：两行挂件 `minion: 0→1`（`summontype=6` 不变），下车约 2 秒自动消失。
+
   ## ✅ 实机调试通过（2026-12-12）
   - 最终定案配置：`brontosauruspack.m2`（`nVertices=36987`、skin 空 submesh `bone_count=1`、
     `Bone 122` scale `5.0→1.0`、`att0` 与 `Bone 122.pivot` 前移至 `(11.5, 0.0, 28.20)`）+
@@ -315,12 +326,12 @@ vehicle:
   accessories:
   - accessory_entry: 32638
     seat_id: 1
-    minion: 0
+    minion: 1
     summontype: 6
     summontimer: 30000
   - accessory_entry: 8661
     seat_id: 2
-    minion: 0
+    minion: 1
     summontype: 6
     summontimer: 30000
   seats:

@@ -1,7 +1,7 @@
 id: 438
 model_folder: viciouskorkronannihilator邪恶战蝎
-debug_status: pending
-added_status: not_added
+debug_status: passed
+added_status: testing
 notes: |-
   ## 官方信息
   - **版本**：军团再临（PvP 邪恶鞍具）
@@ -20,13 +20,13 @@ dbc:
   creature_model_data:
     id: 104434
     flags: 2
-    model_name: creature\viciouskorkronannihilator\viciouskorkronannihilatorflag.m2
+    model_name: creature\viciouskorkronannihilator\viciouskorkronannihilator.m2
   creature_display_info:
     id: 140434
     model_id: 104434
     sound_id: 0
     extra_display_information_id: 0
-    scale: 1.0
+    scale: 2.5
     opacity: 255
   spell:
     id: 80434

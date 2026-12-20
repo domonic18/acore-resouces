@@ -30,7 +30,12 @@ notes: |-
     CDN 被区域封锁拉不到 → SpellIcon #34846 与 ItemDisplayInfo #115844 改指
     `ability_garrosh_siege_engine`（加尔鲁什攻城战车，外形同为战车，
     备份 *.bak-iconswap）。图标链闭环，不再依赖外部贴图。
-drop: {}
+drop:
+  source: creature
+  entry: 31673
+  instance: 乌特加德城堡
+  boss: 劫掠者因格瓦尔（英雄）
+  rate: 0.01
 official_db:
   name: 清道夫
   spell_icon_name: ability_garrosh_siege_engine

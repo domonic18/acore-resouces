@@ -1,7 +1,7 @@
 id: 170
 model_folder: FireHawk堕落火鹰
-debug_status: pending
-added_status: not_added
+debug_status: passed
+added_status: testing
 notes: |-
   ## 官方信息
   - **版本**：大地的裂变（4.2，火焰之地）
@@ -28,8 +28,8 @@ dbc:
     scale: 1.0
     opacity: 255
     texture_variation_1: firehawkpurple
-    texture_variation_2: firehawkpurple
-    texture_variation_3: firehawkpurple
+    texture_variation_2: firehawk_wingflamepurple
+    texture_variation_3: firehawk_bodyflamepurple
   spell:
     id: 80165
     visual_id: 9140165

@@ -1,12 +1,26 @@
 id: 335
-model_folder: pterrordax2沃顿奈破沙者
-debug_status: pending
-added_status: not_added
+model_folder: pterrordax2mount钴蓝翼手龙
+debug_status: passed
+added_status: testing
 notes: |-
+  ## 模型目录勘正（2026-12-20 层A审计）
+  - model_folder 原误填 `pterrordax2沃顿奈破沙者`，但该目录内层是 `pterrordax2/`
+    （基础生物版 pterrordax2.m2，无骑乘配置），与声明的
+    `creature\pterrordax2mount\pterrordax2mount.m2` 对不上。实际坐骑模型在
+    `sources/mounts/pterrordax2mount钴蓝翼手龙/pterrordax2mount/`
+    （pterrordax2mount.m2 2026-12-13 已随 0332 修复调试 + pterrordax2_white.blp 齐全），已改指。
+  - 与 0332（钴蓝翼手龙）共用 `creature\pterrordax2mount\`：同一模型文件，仅 CDI
+    贴图变体区分（0332=blue/red，0335=white），合法配置。
+  - 补 TV2 = `pterrordaxmount_black`：坐骑版 m2 鞍具/护甲子网格绑 TEX[2]（type 12 = TV2，
+    同 0332 的 2026-12-14 修复），目录内仅 black/red 两种鞍具，幽灵白配黑鞍具。
+    外观决策已实机确认（2026-12-20 调试通过，黑鞍具）；备选 `pterrordaxmount_red`（一行改动重建即可）。
+  - ⚠️ 0333/0334 仍指向 `pterrordax2沃顿奈破沙者`（内层 pterrordax2/ 同样对不上声明），
+    届时调试需同法勘正。
   ## 官方信息
   - **版本**：争霸艾泽拉斯（8.x）
   - **获取**：商人出售（纳塔哈卡塔，需 赞达拉帝国 崇拜）
   - **售价**：待查
+  - **投放（2026-12-20 裁定）**：达拉然特殊坐骑商人 梅·弗朗西斯（32216）金币直售 25000G
   - [Wowhead 物品页](https://www.wowhead.com/cn/item=161664/%E5%B9%BD%E7%81%B5%E9%A3%9E%E7%BF%BC%E9%BE%99%E7%9A%84%E7%BC%B0%E7%BB%B3)
   - **多人骑乘挂点**：1/2/15/16/19/20/21（位置未实测，启用前需客户端验证乘客落座点）
 drop: {}
@@ -29,6 +43,7 @@ dbc:
     scale: 1.0
     opacity: 255
     texture_variation_1: pterrordax2_white
+    texture_variation_2: pterrordaxmount_black
   spell:
     id: 80331
     visual_id: 9140331
@@ -100,7 +115,7 @@ db:
     AllowableClass: -1
     AllowableRace: 2047
     BuyCount: 1
-    BuyPrice: 1000000
+    BuyPrice: 250000000
     SellPrice: 250000
     InventoryType: 0
     ItemLevel: 40
