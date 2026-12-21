@@ -31,7 +31,9 @@ export function DetailSections({ state }: DetailSectionsProps) {
     activeTab,
     setActiveTab,
     setPickerTarget,
-    updateFieldWithVehiclePrefill,
+    updateBasicField,
+    detailDescriptor,
+    rawDataTabs,
     sections,
   } = state;
 
@@ -42,7 +44,7 @@ export function DetailSections({ state }: DetailSectionsProps) {
       <BasicInfoSection
         resource={resource}
         form={formState.form}
-        updateField={updateFieldWithVehiclePrefill}
+        updateField={updateBasicField}
         compact
       />
     ),
@@ -92,7 +94,11 @@ export function DetailSections({ state }: DetailSectionsProps) {
         form={formState}
         resourceType={resource.resource_type}
         iconNames={iconNames}
-        mountType={formState.form.mount_type}
+        movementType={
+          detailDescriptor?.spellMovementField
+            ? formState.form[detailDescriptor.spellMovementField]
+            : ""
+        }
         onOpenIconPicker={() => setPickerTarget("spell")}
         compact
       />
@@ -124,6 +130,7 @@ export function DetailSections({ state }: DetailSectionsProps) {
       <RawDataSection
         activeTab={activeTab}
         setActiveTab={setActiveTab}
+        tabs={rawDataTabs}
         liveDbc={formState.liveDbc}
         liveDb={formState.liveDb}
         compact

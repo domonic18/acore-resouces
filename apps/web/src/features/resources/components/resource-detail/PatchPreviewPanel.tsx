@@ -12,7 +12,7 @@ import { usePatchPreview } from "@/features/resources/hooks/usePatchFlow";
 import { getRelationshipCheckLabel } from "@/features/resources/lib/validationLabels";
 import type { MountPatchPreview } from "@/shared/types";
 
-interface MountPreviewPanelProps {
+interface PatchPreviewPanelProps {
   resourceType: string;
   resourceId: number;
 }
@@ -23,7 +23,7 @@ interface MountPreviewPanelProps {
  * 展示「这次构建会往 DBC/SQL 写入什么」以及全部问题——
  * 对应生产流程的第 5 步，发生在创建补丁任务之前。
  */
-export function MountPreviewPanel({ resourceType, resourceId }: MountPreviewPanelProps) {
+export function PatchPreviewPanel({ resourceType, resourceId }: PatchPreviewPanelProps) {
   const [expanded, setExpanded] = useState<string | null>(null);
   const query = usePatchPreview(resourceType, resourceId);
 

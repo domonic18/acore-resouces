@@ -6,8 +6,8 @@ import { DetailSectionNav } from "@/features/resources/components/resource-detai
 import { DetailSections } from "@/features/resources/components/resource-detail/DetailSections";
 import { DetailPickers } from "@/features/resources/components/resource-detail/DetailPickers";
 import { ResourceDetailSidebar } from "@/features/resources/components/resource-detail/ResourceDetailSidebar";
-import { MountFlowStepper } from "@/features/resources/components/resource-detail/MountFlowStepper";
-import { MountPreviewPanel } from "@/features/resources/components/resource-detail/MountPreviewPanel";
+import { ResourceFlowStepper } from "@/features/resources/components/resource-detail/ResourceFlowStepper";
+import { PatchPreviewPanel } from "@/features/resources/components/resource-detail/PatchPreviewPanel";
 import { cn } from "@/shared/utils";
 
 export function ResourceDetailPage() {
@@ -63,7 +63,7 @@ export function ResourceDetailPage() {
           {state.hasPatchFlow && state.flowQuery.data && (
             <div className="card">
               <div className="card-body">
-                <MountFlowStepper flow={state.flowQuery.data} />
+                <ResourceFlowStepper flow={state.flowQuery.data} />
               </div>
             </div>
           )}
@@ -75,7 +75,7 @@ export function ResourceDetailPage() {
                 <div className="card-subtitle">创建补丁任务前预览将要写入的 DBC/SQL 记录</div>
               </div>
               <div className="card-body">
-                <MountPreviewPanel resourceType={resourceType} resourceId={resourceId} />
+                <PatchPreviewPanel resourceType={resourceType} resourceId={resourceId} />
               </div>
             </div>
           )}
