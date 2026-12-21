@@ -22,6 +22,7 @@ from app.dbc.reader import load_dbc_record_ids
 from app.patches import db_applier, store
 from app.patches.exporter import build_dbc_plan
 from app.resources import store as resource_store
+from app.resources.repository import resource_slug
 from app.schemas.patch import BatchMode
 from app.schemas.resource import (
     ADDED_STATUS_LABELS,
@@ -32,7 +33,7 @@ from app.schemas.resource import (
 from wow_dbc_tool import DBCFile
 
 # 当前发布范围（docs/arch/06「不在范围」：宠物/NPC 发布流程现状不变）
-RELEASE_RESOURCE_TYPES: tuple[str, ...] = ("mount",)
+RELEASE_RESOURCE_TYPES: tuple[str, ...] = ("mount", "costume")
 
 
 def load_release_resources(resource_types: Sequence[str] | None = None) -> list[Resource]:
@@ -99,7 +100,7 @@ def derive_lineup(resources: Sequence[Resource] | None = None) -> LineupSnapshot
         LineupExclusion(
             job_id=lineup_job_id(r),
             resource_id=r.id,
-            name=r.official_db.name or r.model_folder,
+            name=r.official_db.name or resource_slug(r),
             stage=r.stage,
             reason=_exclusion_reason(r),
         )
@@ -237,7 +238,7 @@ def collect_mount_status(resource_id: int, *, resource_type: str = "mount") -> d
     return {
         "resource_id": resource.id,
         "job_id": job_id,
-        "name": resource.official_db.name or resource.model_folder,
+        "name": resource.official_db.name or resource_slug(resource),
         "debug_status": str(resource.debug_status),
         "added_status": str(resource.added_status),
         "stage": resource.stage,

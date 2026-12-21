@@ -17,7 +17,6 @@ from __future__ import annotations
 import dataclasses
 from collections import Counter
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
 
 from app.core import paths
@@ -51,15 +50,13 @@ from ._prune import (
     plan_module_cleanup,
     publisher_table_ids,
 )
+from ._release_sql import generate_module_sql
 from ._reports import (
     BatchArtifacts,
     prune_old_builds,
     update_job_records,
     write_validation_report,
 )
-from ._sql import generate_sql
-
-_WRITTEN_STATUSES = ("written", "tombstone")
 
 
 def _load_resources() -> list[Resource]:
@@ -125,36 +122,6 @@ def _build_contexts(lineup: list[Resource]) -> list[JobContext]:
     return contexts
 
 
-def _generate_module_sql(
-    contexts: list[JobContext], *, dry_run: bool
-) -> tuple[list[Path], list[dict[str, Any]], dict[str, Any]]:
-    """生成（或比对）模块 SQL；返回 (文件列表, 审计条目, 汇总)。"""
-    files: list[Path] = []
-    entries: list[dict[str, Any]] = []
-    file_results: list[dict[str, str]] = []
-    counts: Counter[str] = Counter()
-    for ctx in contexts:
-        result = generate_sql(ctx, output="module", dry_run=dry_run)
-        job_files: list[dict[str, str]] = []
-        for item in result.results:
-            files.append(item.path)
-            entry = {"job_id": ctx.job_id, "path": project_rel(item.path), "status": item.status}
-            job_files.append(entry)
-            file_results.append(entry)
-            counts[item.status] += 1
-        wrote = any(item["status"] in _WRITTEN_STATUSES for item in job_files)
-        entries.append(
-            {
-                "job_id": ctx.job_id,
-                "output": "module",
-                "status": "written" if wrote else "unchanged",
-                "files": job_files,
-                "tables": ctx.sql_plan.model_dump()["tables"],
-            }
-        )
-    return files, entries, {"counts": dict(counts), "files": file_results}
-
-
 def _plan_only(
     snapshot: LineupSnapshot, non_lineup: list[Resource], shrink: list[str], obfuscation: str
 ) -> dict[str, Any]:
@@ -183,7 +150,7 @@ def _plan_only(
     )
 
     log("比对模块 SQL...")
-    _, sql_entries, sql_summary = _generate_module_sql(contexts, dry_run=True)
+    _, sql_entries, sql_summary = generate_module_sql(contexts, dry_run=True)
     log(f"  {sql_summary['counts']}")
 
     job_ids = [lineup_job_id(resource) for resource in lineup]
@@ -252,14 +219,14 @@ def _run_release(
 
     dbc_audit, prune_plan, pruned = _write_lineup_dbc(lineup, non_lineup, grouped_ops)
 
-    log("模块 mounts/ 目录分流（目录集合 == 阵容）...")
+    log("模块 mounts/ 目录分流（目录集合 == 坐骑阵容）...")
     ensure_sql_symlink()
     cleanup_plan = plan_module_cleanup(sql_mounts_dir(), lineup, all_resources)
     cleanup_result = apply_module_cleanup(cleanup_plan)
     log(f"  {cleanup_result}\n")
 
     log("生成模块 SQL...")
-    sql_files, sql_entries, sql_summary = _generate_module_sql(contexts, dry_run=False)
+    sql_files, sql_entries, sql_summary = generate_module_sql(contexts, dry_run=False)
     for entry in sql_summary["files"]:
         log(f"  [{entry['status']}] {entry['path']}")
     log()

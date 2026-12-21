@@ -24,7 +24,7 @@ from app.patches.exporter.templates import (
 from app.patches.exporter.vehicle_plan import build_vehicle_plan, build_vehicle_seat_plan
 from app.preview.texture_variations import TEXTURE_VARIATION_DBC_FIELDS, TEXTURE_VARIATION_FIELDS
 from app.schemas.patch import DbcPlan, DbcPlanFile, DbcPlanOperation
-from app.schemas.resource import Mount, Resource
+from app.schemas.resource import Costume, Mount, Resource
 
 
 def build_dbc_plan(resource: Resource) -> DbcPlan:
@@ -34,7 +34,13 @@ def build_dbc_plan(resource: Resource) -> DbcPlan:
     四块按资源现场生成；Spell 字段模板按资源类型选择（坐骑按 mount_type
     分模板并注入特性效果，宠物用官方观赏宠物族模板）；载具相关两块
     （Vehicle / VehicleSeat）仅坐骑配置了 vehicle 时生成。
+
+    costume：只有 Item 一块是必有的；自定义模型（model_folder 非空）才带
+    CreatureModelData / CreatureDisplayInfo，没有 Spell 行（变身走模块法术 18282）。
     """
+    if isinstance(resource, Costume):
+        return _build_costume_plan(resource)
+
     mount = resource if isinstance(resource, Mount) else None
     # pet 无 mount_type；取「陆地坐骑」仅作 dict.get 的占位键，pet 分支不使用
     mount_type = (mount.mount_type or "陆地坐骑") if mount else "陆地坐骑"
@@ -60,6 +66,21 @@ def build_dbc_plan(resource: Resource) -> DbcPlan:
         source_dbc_dir=str(settings.wow_dbc_dir),
         output_dbc_dir="output/dbc",
         spell_profile=spell_profile,
+        plans=[plan for plan in plan_files if plan is not None],
+    )
+
+
+def _build_costume_plan(resource: Costume) -> DbcPlan:
+    """变装 DBC 计划：Item 必有；CMD / CDI 仅自定义模型款（YAML 显式声明 id 才生成）。"""
+    plan_files = (
+        _build_cmd_plan(resource),
+        _build_cdi_plan(resource),
+        _build_item_plan(resource),
+    )
+    return DbcPlan(
+        source_dbc_dir=str(settings.wow_dbc_dir),
+        output_dbc_dir="output/dbc",
+        spell_profile={"resource_type": "costume"},
         plans=[plan for plan in plan_files if plan is not None],
     )
 

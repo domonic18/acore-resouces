@@ -11,6 +11,7 @@ from rich.table import Table
 
 from app.patches.db_applier import JobApplyReport
 from app.patches.lineup import LineupSnapshot, lineup_job_id
+from app.resources.repository import resource_slug
 from app.schemas.resource import STAGE_LABELS, Resource, ResourceStage
 
 console = Console()
@@ -30,9 +31,9 @@ def format_size(size_bytes: int) -> str:
     return f"{size_bytes} B"
 
 
-def mount_name(resource: Resource) -> str:
-    """展示名：官方名称优先，缺失时回落目录名。"""
-    return resource.official_db.name or resource.model_folder
+def resource_name(resource: Resource) -> str:
+    """展示名：官方名称优先，缺失时回落目录名（变装原生款回落短名）。"""
+    return resource.official_db.name or resource_slug(resource)
 
 
 def _mark(present: bool | None) -> str:
@@ -210,9 +211,12 @@ def print_lineup(snapshot: LineupSnapshot, *, show_excluded: bool) -> None:
     table.add_column("ID", justify="right")
     table.add_column("名称")
     table.add_column("阶段", style="green")
-    for mount in snapshot.resources:
+    for resource in snapshot.resources:
         table.add_row(
-            lineup_job_id(mount), str(mount.id), escape(mount_name(mount)), mount.stage_label
+            lineup_job_id(resource),
+            str(resource.id),
+            escape(resource_name(resource)),
+            resource.stage_label,
         )
     console.print(table)
 
