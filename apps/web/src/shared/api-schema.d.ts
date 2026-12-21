@@ -926,6 +926,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/preview/composite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview Composite
+         * @description 按层列表合成无损 WebP（玩家种族模型的贴图类型槽，配方来自 ``texture_slots``）。
+         *
+         *     每层格式 ``{项目根相对 .blp 路径}@{x},{y},{宽},{高}``，自底向上叠放。
+         */
+        get: operations["preview_composite_api_preview_composite_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/preview/file/{path}": {
         parameters: {
             query?: never;
@@ -1678,6 +1700,22 @@ export interface components {
             jobs_removed?: components["schemas"]["BatchCompareJobEntry"][];
             /** Jobs Common */
             jobs_common?: components["schemas"]["BatchCompareJobEntry"][];
+        };
+        /**
+         * CompositeLayerOut
+         * @description 合成贴图的一层：源 .blp（项目根相对路径）与它在画布上的落位（像素，左上原点）。
+         */
+        CompositeLayerOut: {
+            /** Path */
+            path: string;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /** Width */
+            width: number;
+            /** Height */
+            height: number;
         };
         /**
          * CostumeOut
@@ -3071,7 +3109,8 @@ export interface components {
          *
          *     路由以 ``exclude_unset`` 序列化：``main_m2`` 仅在找到 .m2 时存在，
          *     ``message`` 仅 ``not_found`` 时存在，``texture_variations`` 仅资源级
-         *     预览（``/api/preview/resource/...``）提供（三个替换槽，未配置为空字符串）。
+         *     预览（``/api/preview/resource/...``）提供（三个替换槽，未配置为空字符串），
+         *     ``texture_slots`` 仅玩家种族模型且 CharSections 层文件已就位时提供。
          */
         ModelPreviewOut: {
             /** Model Folder */
@@ -3104,6 +3143,11 @@ export interface components {
              * @default []
              */
             texture_variations?: string[];
+            /**
+             * Texture Slots
+             * @default []
+             */
+            texture_slots?: components["schemas"]["TextureSlotOut"][];
         };
         /**
          * MountOut
@@ -4118,6 +4162,26 @@ export interface components {
             logs_dir: string;
             /** Db File */
             db_file: string;
+        };
+        /**
+         * TextureSlotOut
+         * @description 玩家种族模型贴图类型槽（1 身体 / 2 面部 / 6 头发 / 7 胡须 / 8 内衣）的合成配方。
+         *
+         *     前端用 ``GET /api/preview/composite?w=&h=&layer=path@x,y,width,height`` 取合成图；
+         *     ``layers`` 为空表示全透明画布（光头 / 无胡须）。
+         */
+        TextureSlotOut: {
+            /** Texture Type */
+            texture_type: number;
+            /** Width */
+            width: number;
+            /** Height */
+            height: number;
+            /**
+             * Layers
+             * @default []
+             */
+            layers?: components["schemas"]["CompositeLayerOut"][];
         };
         /**
          * ValidationCheckOut
@@ -5913,6 +5977,39 @@ export interface operations {
             path: {
                 path: string;
             };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_composite_api_preview_composite_get: {
+        parameters: {
+            query: {
+                w: number;
+                h: number;
+                layer?: string[];
+            };
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;

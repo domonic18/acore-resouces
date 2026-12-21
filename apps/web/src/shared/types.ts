@@ -49,6 +49,8 @@ export type VehicleConfig = Serialized<S["VehicleConfig"]>;
 export type AssetFile = Serialized<S["PreviewAssetFile"]>;
 export type ResourceAssets = Serialized<S["ResourceAssetsOut"]>;
 export type ModelPreview = S["ModelPreviewOut"];
+export type TextureSlot = S["TextureSlotOut"];
+export type CompositeTextureLayer = S["CompositeLayerOut"];
 
 /* ---------- 补丁域（只读） ---------- */
 
