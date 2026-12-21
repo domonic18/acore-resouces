@@ -10,7 +10,7 @@ interface SpellInfoSectionProps {
   form: ResourceFormState;
   resourceType: Resource["resource_type"];
   iconNames: string[];
-  mountType: string;
+  movementType: string;
   onOpenIconPicker: () => void;
   compact?: boolean;
 }
@@ -19,7 +19,7 @@ export function SpellInfoSection({
   form,
   resourceType,
   iconNames,
-  mountType,
+  movementType,
   onOpenIconPicker,
   compact,
 }: SpellInfoSectionProps) {
@@ -36,7 +36,7 @@ export function SpellInfoSection({
           <SpellDbcFields
             form={form}
             resourceType={resourceType}
-            mountType={mountType}
+            movementType={movementType}
             compact={compact}
           />
           <CreatureDbFields form={form} resourceType={resourceType} compact={compact} />

@@ -30,6 +30,12 @@ export function useResourceUpdate(resourceType: string, resourceId: number) {
       queryClient.invalidateQueries({
         queryKey: queryKeys.resources.detail(resourceType, resourceId),
       });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.resources.assets(resourceType, resourceId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.resources.resourcePreview(resourceType, resourceId),
+      });
       queryClient.invalidateQueries({ queryKey: queryKeys.resources.allLists() });
     },
   });

@@ -4,12 +4,10 @@ from __future__ import annotations
 
 from app.resources.relationships import (
     RelationshipCheck,
-    RelationshipField,
     RelationshipRule,
     _run_relationship_rules,
     _spec,
-    get_field_value,
-    normalize_int,
+    with_expected,
 )
 from app.schemas.resource import Costume, Resource
 
@@ -86,36 +84,21 @@ _COSTUME_ITEM_SPEC_RULE = RelationshipRule(
     name="物品规范",
     description="spellid_1=18282、spelltrigger_1=0、spellcharges_1=0、"
     "spellcooldown_1=-1、InventoryType=0、Quality=3（docs/arch/08 §2.1）",
-    fields=[_spec("db", "item_template", name) for name, _ in COSTUME_ITEM_SPEC],
-)
-_COSTUME_RESERVED_RULE = RelationshipRule(
-    key="reserved_id",
-    name="预留 id",
-    description="资源 id 3 预留不用：Item.dbc 97003 是无 YAML 的外来孤儿行",
-    fields=[_spec("dbc", "item", "id")],
+    mode="expected",
+    fields=[
+        _spec("db", "item_template", name, expected=expected)
+        for name, expected in COSTUME_ITEM_SPEC
+    ],
 )
 
 
-def _costume_item_spec_check(resource: Resource) -> RelationshipCheck:
-    """逐字段对照变装物品口径的固定值；任一不符即 mismatch。"""
-    values = [
-        RelationshipField(
-            source="db",
-            table="item_template",
-            field=name,
-            value=get_field_value(resource, "db", "item_template", name),
-        )
-        for name, _ in COSTUME_ITEM_SPEC
-    ]
-    matched = all(
-        normalize_int(value.value) == expected
-        for value, (_, expected) in zip(values, COSTUME_ITEM_SPEC, strict=True)
-    )
-    return RelationshipCheck(
-        rule=_COSTUME_ITEM_SPEC_RULE,
-        status="ok" if matched else "mismatch",
-        values=values,
-        common_value=None,
+def _costume_reserved_rule(expected_item_id: int) -> RelationshipRule:
+    return RelationshipRule(
+        key="reserved_id",
+        name="预留 id",
+        description="资源 id 3 预留不用：Item.dbc 97003 是无 YAML 的外来孤儿行",
+        mode="forbidden",
+        fields=[_spec("dbc", "item", "id", expected=expected_item_id)],
     )
 
 
@@ -123,28 +106,17 @@ def check_costume_relationships(resource: Resource) -> list[RelationshipCheck]:
     """检查变装资源的 ID 公式、物品口径与自定义模型链（docs/arch/08 §三校验 1–5）。"""
     if not isinstance(resource, Costume):
         return []
-    rules = [_COSTUME_ENTRY_RULE, _COSTUME_ICON_RULE]
-    expected: dict[str, int] = {"entry_formula": COSTUME_ENTRY_BASE + resource.id}
+    rules = [
+        with_expected(_COSTUME_ENTRY_RULE, COSTUME_ENTRY_BASE + resource.id),
+        _COSTUME_ICON_RULE,
+    ]
     if resource.has_model:
-        rules += [_COSTUME_DISPLAY_RULE, _COSTUME_CMD_RULE, _COSTUME_MODEL_DISPLAY_RULE]
-        expected["costume_display"] = COSTUME_CDI_BASE + resource.id
-        expected["cmd_formula"] = COSTUME_CMD_BASE + resource.id
-    checks = _run_relationship_rules(resource, rules, expected)
-    checks.append(_costume_item_spec_check(resource))
+        rules += [
+            with_expected(_COSTUME_DISPLAY_RULE, COSTUME_CDI_BASE + resource.id),
+            with_expected(_COSTUME_CMD_RULE, COSTUME_CMD_BASE + resource.id),
+            _COSTUME_MODEL_DISPLAY_RULE,
+        ]
+    rules.append(_COSTUME_ITEM_SPEC_RULE)
     if resource.id in COSTUME_RESERVED_IDS:
-        checks.append(
-            RelationshipCheck(
-                rule=_COSTUME_RESERVED_RULE,
-                status="mismatch",
-                values=[
-                    RelationshipField(
-                        source="dbc",
-                        table="item",
-                        field="id",
-                        value=get_field_value(resource, "dbc", "item", "id"),
-                    )
-                ],
-                common_value=None,
-            )
-        )
-    return checks
+        rules.append(_costume_reserved_rule(COSTUME_ENTRY_BASE + resource.id))
+    return _run_relationship_rules(resource, rules)

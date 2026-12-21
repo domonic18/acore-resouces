@@ -82,7 +82,7 @@ class ResourceListOut(BaseModel):
 
 
 class ResourceAssetsOut(BaseModel):
-    """资源文件树、贴图关联与图标；无模型的变装原生款 model_folder 为空、exists 恒假。"""
+    """资源文件树、贴图关联与图标；原生变装款映射到 native-{display_id} 目录。"""
 
     model_folder: str | None
     resource_dir: str

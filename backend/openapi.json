@@ -2767,6 +2767,80 @@
               "title": "Resource Type"
             },
             "description": "资源类型：mount/pet/npc/costume"
+          },
+          {
+            "name": "asset_root",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "costumes",
+                    "npcs"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "变装资产根目录：costumes / npcs（缺省按资源类型派生）",
+              "title": "Asset Root"
+            },
+            "description": "变装资产根目录：costumes / npcs（缺省按资源类型派生）"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelPreviewOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/preview/resource/{resource_type}/{resource_id}": {
+      "get": {
+        "tags": [
+          "preview"
+        ],
+        "summary": "Preview Resource",
+        "description": "按资源解析预览目标并返回 M2 预览数据（自定义模型与变装原生形态统一入口）。",
+        "operationId": "preview_resource_api_preview_resource__resource_type___resource_id__get",
+        "parameters": [
+          {
+            "name": "resource_type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Resource Type"
+            }
+          },
+          {
+            "name": "resource_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Resource Id"
+            }
           }
         ],
         "responses": {
@@ -7858,6 +7932,14 @@
               }
             ],
             "title": "Message"
+          },
+          "texture_variations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Texture Variations",
+            "default": []
           }
         },
         "type": "object",
@@ -7872,7 +7954,7 @@
           "metadata"
         ],
         "title": "ModelPreviewOut",
-        "description": "前端原生 M2 渲染所需的模型元数据与文件清单。\n\n路由以 ``exclude_unset`` 序列化：``main_m2`` 仅在找到 .m2 时存在，\n``message`` 仅 ``not_found`` 时存在。"
+        "description": "前端原生 M2 渲染所需的模型元数据与文件清单。\n\n路由以 ``exclude_unset`` 序列化：``main_m2`` 仅在找到 .m2 时存在，\n``message`` 仅 ``not_found`` 时存在，``texture_variations`` 仅资源级\n预览（``/api/preview/resource/...``）提供（三个替换槽，未配置为空字符串）。"
       },
       "MountOut": {
         "properties": {
@@ -9658,6 +9740,17 @@
               }
             ],
             "title": "Value"
+          },
+          "expected": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected"
           }
         },
         "type": "object",
@@ -9667,7 +9760,7 @@
           "field"
         ],
         "title": "RelationshipFieldOut",
-        "description": "关联校验涉及的单个字段值。"
+        "description": "关联校验涉及的单个字段值；``expected`` 为固定目标值（expected / forbidden 规则）。"
       },
       "RelationshipRuleOut": {
         "properties": {
@@ -9682,6 +9775,16 @@
           "description": {
             "type": "string",
             "title": "Description"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "equal",
+              "expected",
+              "forbidden"
+            ],
+            "title": "Mode",
+            "default": "equal"
           },
           "fields": {
             "items": {
@@ -9698,7 +9801,7 @@
           "description"
         ],
         "title": "RelationshipRuleOut",
-        "description": "一条关联规则的定义。"
+        "description": "一条关联规则的定义。\n\n``mode`` 决定判定方式：equal=字段间互等，expected=等于固定目标值，\nforbidden=不得等于固定目标值。"
       },
       "RequiredFieldsReport": {
         "properties": {
@@ -9790,7 +9893,7 @@
           "exists"
         ],
         "title": "ResourceAssetsOut",
-        "description": "资源文件树、贴图关联与图标；无模型的变装原生款 model_folder 为空、exists 恒假。"
+        "description": "资源文件树、贴图关联与图标；原生变装款映射到 native-{display_id} 目录。"
       },
       "ResourceFlowStateOut": {
         "properties": {

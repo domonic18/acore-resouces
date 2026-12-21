@@ -61,6 +61,8 @@ export const queryKeys = {
       ["assets", resourceType, resourceId] as const,
     modelPreview: (modelFolder: string | undefined, resourceType: string | undefined) =>
       ["model-preview", modelFolder, resourceType] as const,
+    resourcePreview: (resourceType: string, resourceId: number) =>
+      ["resource-model-preview", resourceType, resourceId] as const,
     count: (type: string) => ["count", type] as const,
     stats: (type: string) => ["stats", type] as const,
     statsPending: (type: string) => ["stats", type, "pending"] as const,

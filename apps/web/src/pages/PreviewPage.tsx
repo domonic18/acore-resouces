@@ -11,7 +11,11 @@ import {
 } from "lucide-react";
 import { useResourceDetail } from "@/features/resources/hooks/useResourceDetail";
 import { useResourceAssets } from "@/features/resources/hooks/useResourceAssets";
-import { useModelPreview } from "@/features/resources/hooks/useModelPreview";
+import { useResourcePreview } from "@/features/resources/hooks/useResourcePreview";
+import {
+  resolvePreviewVariations,
+  resourcePreviewScale,
+} from "@/features/resources/lib/previewTarget";
 import { AssetFileTree } from "@/components/viewer/AssetFileTree";
 import { ModelViewer } from "@/components/viewer/ModelViewer";
 import { ModelMetadataPanel } from "@/components/viewer/ModelMetadataPanel";
@@ -39,11 +43,7 @@ export function PreviewPage() {
 
   const { data: assets } = useResourceAssets(resourceType ?? "", resourceId, !!resource);
 
-  const { data: modelPreview } = useModelPreview(
-    resource?.model_folder ?? undefined,
-    resourceType,
-    !!resource,
-  );
+  const { data: modelPreview } = useResourcePreview(resourceType ?? "", resourceId, !!resource);
 
   if (!resourceType || !id) {
     return (
@@ -86,6 +86,8 @@ export function PreviewPage() {
 
   const canShowModel = modelPreview?.status === "available";
   const canShowImage = imageFiles.length > 0;
+  const previewVariations = resolvePreviewVariations(undefined, modelPreview);
+  const previewScale = resourcePreviewScale(resource);
 
   function handleFileSelect(file: AssetFile) {
     if (file.file_type === "m2") {
@@ -139,7 +141,7 @@ export function PreviewPage() {
               <div className="p-2">
                 <div className="file-tree-item font-medium text-text-primary">
                   <FolderTree className="h-4 w-4" />
-                  {assets.model_folder}
+                  {assets.model_folder ?? "—"}
                 </div>
                 <AssetFileTree
                   title=""
@@ -200,17 +202,19 @@ export function PreviewPage() {
           </div>
 
           <div className="relative flex-1 overflow-hidden">
-            {activeTab === "model" && modelPreview && (
+            {activeTab === "model" && canShowModel && modelPreview && (
               <ModelViewer
                 preview={modelPreview}
                 resourceType={resourceType}
                 selectedTexture={selectedTexture?.relative_path}
+                selectedVariations={previewVariations}
+                scale={previewScale}
               />
             )}
             {activeTab === "model" && !canShowModel && (
               <div className="preview-placeholder">
                 <AlertCircle className="h-12 w-12 text-text-tertiary" />
-                <p>暂无可用的 3D 模型数据</p>
+                <p>{modelPreview?.message ?? "暂无可用的 3D 模型数据"}</p>
                 <p className="text-text-tertiary">状态：{modelPreview?.status || "未知"}</p>
               </div>
             )}

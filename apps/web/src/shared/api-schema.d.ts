@@ -1008,6 +1008,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/preview/resource/{resource_type}/{resource_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview Resource
+         * @description 按资源解析预览目标并返回 M2 预览数据（自定义模型与变装原生形态统一入口）。
+         */
+        get: operations["preview_resource_api_preview_resource__resource_type___resource_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/preview/m2/{model_folder}/file/{relative_path}": {
         parameters: {
             query?: never;
@@ -3050,7 +3070,8 @@ export interface components {
          * @description 前端原生 M2 渲染所需的模型元数据与文件清单。
          *
          *     路由以 ``exclude_unset`` 序列化：``main_m2`` 仅在找到 .m2 时存在，
-         *     ``message`` 仅 ``not_found`` 时存在。
+         *     ``message`` 仅 ``not_found`` 时存在，``texture_variations`` 仅资源级
+         *     预览（``/api/preview/resource/...``）提供（三个替换槽，未配置为空字符串）。
          */
         ModelPreviewOut: {
             /** Model Folder */
@@ -3078,6 +3099,11 @@ export interface components {
             metadata: components["schemas"]["M2MetadataOut"] | null;
             /** Message */
             message?: string | null;
+            /**
+             * Texture Variations
+             * @default []
+             */
+            texture_variations?: string[];
         };
         /**
          * MountOut
@@ -3756,7 +3782,7 @@ export interface components {
         };
         /**
          * RelationshipFieldOut
-         * @description 关联校验涉及的单个字段值。
+         * @description 关联校验涉及的单个字段值；``expected`` 为固定目标值（expected / forbidden 规则）。
          */
         RelationshipFieldOut: {
             /**
@@ -3770,10 +3796,15 @@ export interface components {
             field: string;
             /** Value */
             value?: unknown | null;
+            /** Expected */
+            expected?: number | null;
         };
         /**
          * RelationshipRuleOut
          * @description 一条关联规则的定义。
+         *
+         *     ``mode`` 决定判定方式：equal=字段间互等，expected=等于固定目标值，
+         *     forbidden=不得等于固定目标值。
          */
         RelationshipRuleOut: {
             /** Key */
@@ -3782,6 +3813,12 @@ export interface components {
             name: string;
             /** Description */
             description: string;
+            /**
+             * Mode
+             * @default equal
+             * @enum {string}
+             */
+            mode?: "equal" | "expected" | "forbidden";
             /** Fields */
             fields?: components["schemas"]["RelationshipFieldOut"][];
         };
@@ -3800,7 +3837,7 @@ export interface components {
         };
         /**
          * ResourceAssetsOut
-         * @description 资源文件树、贴图关联与图标；无模型的变装原生款 model_folder 为空、exists 恒假。
+         * @description 资源文件树、贴图关联与图标；原生变装款映射到 native-{display_id} 目录。
          */
         ResourceAssetsOut: {
             /** Model Folder */
@@ -5987,10 +6024,44 @@ export interface operations {
             query?: {
                 /** @description 资源类型：mount/pet/npc/costume */
                 resource_type?: string | null;
+                /** @description 变装资产根目录：costumes / npcs（缺省按资源类型派生） */
+                asset_root?: ("costumes" | "npcs") | null;
             };
             header?: never;
             path: {
                 model_folder: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelPreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_resource_api_preview_resource__resource_type___resource_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                resource_type: string;
+                resource_id: number;
             };
             cookie?: never;
         };

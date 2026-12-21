@@ -244,7 +244,7 @@ def get_resource_assets(
             detail=f"未找到 {resource_type} ID={resource_id}",
         )
 
-    assets = resolve_resource_assets(resource)
+    assets = resolve_resource_assets(resource, include_native_preview=True)
     return ResourceAssetsOut(
         model_folder=assets.model_folder,
         resource_dir=str(assets.resource_dir),

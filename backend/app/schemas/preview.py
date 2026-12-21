@@ -47,7 +47,8 @@ class ModelPreviewOut(BaseModel):
     """前端原生 M2 渲染所需的模型元数据与文件清单。
 
     路由以 ``exclude_unset`` 序列化：``main_m2`` 仅在找到 .m2 时存在，
-    ``message`` 仅 ``not_found`` 时存在。
+    ``message`` 仅 ``not_found`` 时存在，``texture_variations`` 仅资源级
+    预览（``/api/preview/resource/...``）提供（三个替换槽，未配置为空字符串）。
     """
 
     model_folder: str
@@ -60,3 +61,4 @@ class ModelPreviewOut(BaseModel):
     anim_files: list[str]
     metadata: M2MetadataOut | None
     message: str | None = None
+    texture_variations: list[str] = []

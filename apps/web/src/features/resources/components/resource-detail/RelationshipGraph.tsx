@@ -24,12 +24,15 @@ export function RelationshipGraph({ results, onSelectTab }: RelationshipGraphPro
   // 触屏点击固定高亮，避免与鼠标悬停（iOS 点击前会先触发 mouseenter）互相干扰
   const [pinnedEdge, setPinnedEdge] = useState<string | null>(null);
 
-  const { nodes, edges, width, height } = useMemo(() => buildGraphData(results), [results]);
+  const { nodes, edges, positions, width, height } = useMemo(
+    () => buildGraphData(results),
+    [results],
+  );
 
   const activeEdge = hoveredEdge ?? pinnedEdge;
 
-  const isEdgeHighlighted = (edge: { from: string; to: string }) =>
-    activeEdge === `${edge.from}-${edge.to}` ||
+  const isEdgeHighlighted = (edge: { id: string; from: string; to: string }) =>
+    activeEdge === edge.id ||
     (hoveredNode !== null && (edge.from === hoveredNode || edge.to === hoveredNode));
 
   return (
@@ -69,10 +72,11 @@ export function RelationshipGraph({ results, onSelectTab }: RelationshipGraphPro
         </defs>
 
         {edges.map((edge) => {
-          const edgeKey = `${edge.from}-${edge.to}`;
+          const edgeKey = edge.id;
           const highlighted = isEdgeHighlighted(edge);
-          const path = getEdgePath(edge.from, edge.to);
-          const midpoint = getEdgeMidpoint(edge.from, edge.to);
+          const path = getEdgePath(edge.from, edge.to, positions);
+          const midpoint = getEdgeMidpoint(edge.from, edge.to, positions);
+          const labelWidth = Math.max(120, edge.label.length * 6 + 16);
           return (
             <g key={edge.id}>
               <path
@@ -106,9 +110,9 @@ export function RelationshipGraph({ results, onSelectTab }: RelationshipGraphPro
               {activeEdge === edgeKey && (
                 <g className="pointer-events-none">
                   <rect
-                    x={midpoint.x - 60}
+                    x={midpoint.x - labelWidth / 2}
                     y={midpoint.y - 22}
-                    width={120}
+                    width={labelWidth}
                     height={24}
                     rx={4}
                     fill="var(--bg-elevated)"
@@ -137,7 +141,7 @@ export function RelationshipGraph({ results, onSelectTab }: RelationshipGraphPro
                   (e.from === hoveredNode && e.to === node.id) ||
                   (e.to === hoveredNode && e.from === node.id),
               ));
-          const status = getNodeStatus(node.id, edges);
+          const status = getNodeStatus(node.id, results);
 
           return (
             <g

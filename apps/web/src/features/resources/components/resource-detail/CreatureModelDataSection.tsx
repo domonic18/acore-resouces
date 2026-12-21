@@ -5,6 +5,7 @@ import { NumberInput } from "@/features/resources/components/form/NumberInput";
 import { FieldHint } from "@/features/resources/components/form/FieldHint";
 import { useFieldReference } from "@/features/resources/hooks/useFieldReference";
 import { isRequiredEmpty, REQUIRED_FIELD_HINT } from "../../requiredFields";
+import { assetPathToModelName } from "../../lib/modelPath";
 import { cn } from "@/shared/utils";
 import type { Resource, ResourceAssets, AssetFile } from "@/shared/types";
 
@@ -72,16 +73,6 @@ const FIELDS: FieldDef[] = [
     step: 0.01,
   },
 ];
-
-function assetPathToModelName(relativePath: string, modelFolder: string): string {
-  const prefix = `sources/mounts/${modelFolder}/`;
-  let normalized = relativePath;
-  if (normalized.toLowerCase().startsWith(prefix.toLowerCase())) {
-    normalized = normalized.slice(prefix.length);
-  }
-  normalized = normalized.replace(/\//g, "\\").replace(/\.M2$/i, ".m2");
-  return `creature\\${normalized}`;
-}
 
 function useM2Candidates(assets: ResourceAssets | undefined, modelFolder: string) {
   return useMemo(() => {

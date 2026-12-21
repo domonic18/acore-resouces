@@ -8,11 +8,13 @@ import { useResourceForm } from "./useResourceForm";
 import { useResourceUpdate } from "./useResourceUpdate";
 import { useResourceFlow } from "./usePatchFlow";
 import { buildVehicleDraft } from "../lib/vehicle";
-import { normalizeFloat } from "../lib/detailHelpers";
+import { getResourceDetailDescriptor } from "../lib/detailDescriptors";
+import { livePreviewScale } from "../lib/previewTarget";
 import { uniqueFiles } from "@/shared/utils";
 import {
   RESOURCE_TYPE_REGISTRY,
   getResourceTypeMeta,
+  isResourceType,
   parseResourceType,
   type ResourceDetailSectionId,
 } from "@/shared/resourceTypes";
@@ -21,7 +23,7 @@ import type { AssetFile } from "@/shared/types";
 export function useResourceDetailPage() {
   const canWrite = useCanWrite();
   const { user, isAdmin } = useAuth();
-  const { resourceType = "mount", id } = useParams<{
+  const { resourceType = "", id } = useParams<{
     resourceType: string;
     id: string;
   }>();
@@ -35,7 +37,16 @@ export function useResourceDetailPage() {
     : "/resources";
   const backState = { restoreScroll: true };
 
-  const [activeTab, setActiveTab] = useState("creature_display_info");
+  const detailDescriptor = isResourceType(resourceType)
+    ? getResourceDetailDescriptor(resourceType)
+    : null;
+  const rawDataTabs = useMemo(() => detailDescriptor?.rawDataTabs ?? [], [detailDescriptor]);
+  const [selectedTab, setSelectedTab] = useState<string | null>(null);
+  const activeTab = useMemo(() => {
+    if (selectedTab && rawDataTabs.some((tab) => tab.key === selectedTab)) return selectedTab;
+    return detailDescriptor?.defaultRawDataTab ?? "";
+  }, [selectedTab, rawDataTabs, detailDescriptor]);
+  const setActiveTab = (tab: string) => setSelectedTab(tab);
   const [selectedImage, setSelectedImage] = useState<AssetFile | null>(null);
   const [pickerTarget, setPickerTarget] = useState<"item" | "spell" | "displayId" | null>(null);
   const [pickerSearch, setPickerSearch] = useState("");
@@ -65,9 +76,7 @@ export function useResourceDetailPage() {
   const { updateMutation, handleSave } = useResourceUpdate(resourceType, resourceId);
 
   // 勾选双人/三人骑乘时预填载具配置草稿；两标签全取消时提示清除
-  const updateFieldWithVehiclePrefill = <
-    K extends keyof ReturnType<typeof useResourceForm>["form"],
-  >(
+  const updateBasicField = <K extends keyof ReturnType<typeof useResourceForm>["form"]>(
     key: K,
     value: ReturnType<typeof useResourceForm>["form"][K],
   ) => {
@@ -88,12 +97,15 @@ export function useResourceDetailPage() {
 
   const liveScale = useMemo(() => {
     if (!resource) return 1;
-    const value =
+    const displayScale =
       "scale" in formState.creatureDisplayInfoDbc
         ? formState.creatureDisplayInfoDbc.scale
         : resource.dbc.creature_display_info.scale;
-    return normalizeFloat(value) ?? 1;
-  }, [formState.creatureDisplayInfoDbc, resource]);
+    return livePreviewScale(resource, {
+      costumeScale: formState.form.costume_scale,
+      displayScale,
+    });
+  }, [formState.creatureDisplayInfoDbc, formState.form.costume_scale, resource]);
 
   const liveVariations = useMemo(() => {
     if (!resource) return [null, null, null] as [string | null, string | null, string | null];
@@ -193,7 +205,9 @@ export function useResourceDetailPage() {
     formState,
     updateMutation,
     handleSave,
-    updateFieldWithVehiclePrefill,
+    updateBasicField,
+    detailDescriptor,
+    rawDataTabs,
     liveScale,
     liveVariations,
     liveModelName,
