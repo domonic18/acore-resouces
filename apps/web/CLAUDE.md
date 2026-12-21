@@ -133,8 +133,17 @@ npm test             # vitest run（纯函数层测试，同目录 *.test.ts）
   徽标用 `<Badge tone="...">`。不要再手写 `fixed inset-0 z-50` 的遮罩层。
 - **四态齐全**：每个数据区域都要有 loading / empty / error / success 四种表现，
   空态用 `.empty-state`，错误用 `.badge-danger` 风格的边框条。
-- **流程步骤条**：资源详情页 `MountFlowStepper` 的步骤从 `patchFlow.ts` 的
+- **流程步骤条**：资源详情页 `ResourceFlowStepper` 的步骤从 `patchFlow.ts` 的
   `PATCH_FLOW_STEPS` **单一常量**取，不要在组件里硬编码步骤数组。
+- **详情页按类型描述器驱动**：分区清单来自 `shared/resourceTypes.ts` 的
+  `RESOURCE_TYPE_REGISTRY.detailSections`；基础信息字段、明细数据 tab 与缺省 tab、
+  预览占位等类型差异统一配置在 `features/resources/lib/detailDescriptors.ts`，
+  组件只按描述器渲染，禁止写 `resource_type === "mount"` 这类内联分支。
+- **资源级 3D 预览**：详情页侧栏与 `/preview/:type/:id` 一律走
+  `useResourcePreview`（`GET /api/preview/resource/{type}/{id}`），由后端按资源解析
+  模型目录与形态（含变装原生 display），不要直接拿 `model_folder` 调
+  `getModelPreview`；贴图替换槽用 `resolvePreviewVariations`，缩放用
+  `resourcePreviewScale` / `livePreviewScale`。
 - **响应式（移动优先）**：断点沿用 Tailwind 默认（`sm 640 / md 768 / lg 1024 / xl 1280`），
   桌面样式用 `lg:` 还原。`< lg` 侧栏改为抽屉 + 顶部移动栏（`AppLayout` 汉堡按钮），
   多栏布局单列堆叠，3D 画布面板给出确定高度（如 `h-[60vh]`）。`.topbar` / `.content` /
