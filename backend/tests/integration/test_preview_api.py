@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import settings
 from app.main import app
+from tests.factories import make_costume, write_m2, write_resource, write_skin
+from tests.unit.test_resource_preview import _write_native_dbc
 
 client = TestClient(app)
 
@@ -120,3 +124,77 @@ def test_account_database_is_outside_preview_roots() -> None:
     with pytest.raises(HTTPException) as exc_info:
         _resolve_source_path("workspace/data/acore_resource.db", suffixes=frozenset({".db"}))
     assert exc_info.value.status_code == 403
+
+
+def test_preview_resource_native_costume(
+    resource_workspace: dict[str, Path],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """原生变装经 /api/preview/resource 返回 native-{display_id} 模型与贴图变体槽。"""
+    dbc_dir = resource_workspace["root"] / "dbc"
+    _write_native_dbc(dbc_dir)
+    monkeypatch.setattr(settings, "wow_dbc_dir", dbc_dir)
+    write_resource(resource_workspace["resources"], make_costume(1))
+
+    folder = resource_workspace["sources"] / "costumes" / "native-16174"
+    folder.mkdir(parents=True)
+    write_m2(folder / "FleshGolem.m2", textures=[(0, "FleshGolem\\FleshGolemSkinGray1.blp")])
+    write_skin(folder / "FleshGolem00.skin")
+    (folder / "FleshGolemSkinGray1.blp").write_bytes(b"dummy")
+
+    response = client.get("/api/preview/resource/costume/1")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["model_folder"] == "native-16174"
+    assert data["resource_type"] == "costume"
+    assert data["status"] == "available"
+    assert data["main_m2"] == "sources/costumes/native-16174/FleshGolem.m2"
+    assert data["texture_variations"] == ["FleshGolemSkinGray1", "FleshGolemSkinGray2", ""]
+
+    assets = client.get("/api/resources/costume/1/assets")
+    assert assets.status_code == 200
+    assets_data = assets.json()
+    assert assets_data["model_folder"] == "native-16174"
+    assert assets_data["exists"] is True
+    assert any(item["name"] == "FleshGolem.m2" for item in assets_data["m2_files"])
+
+
+def test_preview_resource_native_costume_without_extracted_files(
+    resource_workspace: dict[str, Path],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """本地 DBC 能解析形态但未提取模型时返回 not_found + 提取提示。"""
+    dbc_dir = resource_workspace["root"] / "dbc"
+    _write_native_dbc(dbc_dir)
+    monkeypatch.setattr(settings, "wow_dbc_dir", dbc_dir)
+    write_resource(resource_workspace["resources"], make_costume(1))
+
+    response = client.get("/api/preview/resource/costume/1")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "not_found"
+    assert data["model_folder"] == "native-16174"
+    assert "sources/costumes/native-16174" in data["message"]
+    assert data["texture_variations"] == ["FleshGolemSkinGray1", "FleshGolemSkinGray2", ""]
+
+
+def test_preview_resource_unresolved_display_and_errors(
+    resource_workspace: dict[str, Path],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """本地 DBC 查不到形态返回 not_found；未知类型 400，资源不存在 404。"""
+    monkeypatch.setattr(settings, "wow_dbc_dir", resource_workspace["root"] / "empty-dbc")
+    unresolved = make_costume(2)
+    unresolved.costume.display_id = 999999
+    write_resource(resource_workspace["resources"], unresolved)
+
+    response = client.get("/api/preview/resource/costume/2")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "not_found"
+    assert data["model_folder"] == "native-999999"
+    assert "无法在本地 CreatureDisplayInfo.dbc 解析形态：999999" in data["message"]
+    assert "texture_variations" not in data
+
+    assert client.get("/api/preview/resource/unknown/1").status_code == 400
+    assert client.get("/api/preview/resource/costume/999").status_code == 404
