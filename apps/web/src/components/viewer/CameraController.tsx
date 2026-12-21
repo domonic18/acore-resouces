@@ -1,34 +1,38 @@
 import { useEffect } from "react";
 import { useThree } from "@react-three/fiber";
+import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
-import { centerCameraOnModel, computeModelBox } from "@/lib/m2/camera";
-import { CAMERA_PRESET_DISTANCE_MULTIPLIER } from "./constants";
-import { getPresetPosition, type CameraPreset } from "./types";
+import { frameModel, presetViewDirection } from "@/lib/m2/camera";
+import type { CameraPreset } from "./types";
 import type { ParsedM2 } from "@/lib/m2/types";
+import { useModelBox } from "./hooks/useModelBox";
 
 interface CameraControllerProps {
   parsed: ParsedM2;
   preset: CameraPreset | null;
+  /** 重置视角计数器：预设未变（已是 default）时也要能重新取景。 */
+  frameNonce: number;
 }
 
-export function CameraController({ parsed, preset }: CameraControllerProps) {
+export function CameraController({ parsed, preset, frameNonce }: CameraControllerProps) {
   const { camera, controls: rawControls } = useThree();
   const controls = rawControls as OrbitControlsImpl | null;
+  const model = useModelBox(parsed);
 
   useEffect(() => {
-    if (preset && controls) {
-      const { center, maxDim } = computeModelBox(parsed);
-      const distance = maxDim * CAMERA_PRESET_DISTANCE_MULTIPLIER;
-      const position = getPresetPosition(center, distance, preset);
-
-      camera.position.copy(position);
-      controls.target.copy(center);
+    if (!(camera instanceof THREE.PerspectiveCamera)) return;
+    const fit = frameModel(model, camera, presetViewDirection(preset ?? "default"));
+    camera.position.copy(fit.position);
+    camera.near = fit.near;
+    camera.far = fit.far;
+    camera.updateProjectionMatrix();
+    if (controls) {
+      controls.target.copy(fit.target);
       controls.update();
     } else {
-      centerCameraOnModel(camera, parsed);
-      controls?.update();
+      camera.lookAt(fit.target);
     }
-  }, [camera, controls, parsed, preset]);
+  }, [camera, controls, model, preset, frameNonce]);
 
   return null;
 }

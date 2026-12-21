@@ -1,10 +1,10 @@
 /**
  * Coordinate conversions between the M2 file format and Three.js.
  *
- * M2 uses a right-handed coordinate system where:
- *   X = right, Y = forward, Z = up
+ * M2 uses a right-handed coordinate system where (实测：雷龙骑手挂点 +X 前移、Z 为高度):
+ *   X = forward, Y = left, Z = up
  * Three.js uses a right-handed coordinate system where:
- *   X = right, Y = up, Z = forward (towards the viewer)
+ *   X = forward, Y = up, Z = right
  *
  * The conversion is a -90 degree rotation around X:
  *   (x, y, z) -> (x, z, -y)

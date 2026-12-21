@@ -100,7 +100,7 @@ export function useM2Textures(
               return path.toLowerCase().includes(baseName);
             });
           if (candidate) {
-            urls[index] = getBlpPreviewUrl(candidate);
+            urls[index] = getBlpPreviewUrl(candidate, undefined, true);
           }
         }
       });
@@ -124,7 +124,7 @@ export function useM2Textures(
           if (slot === undefined) return;
           const path = resolveVariationPath(variation, preview.blp_files);
           if (path) {
-            urls[slot] = getBlpPreviewUrl(path);
+            urls[slot] = getBlpPreviewUrl(path, undefined, true);
           }
         });
       } else {
@@ -136,7 +136,7 @@ export function useM2Textures(
         skinTextures.forEach(function (path, arrayIndex) {
           const slot = skinSlots[arrayIndex];
           if (slot !== undefined) {
-            urls[slot] = getBlpPreviewUrl(path);
+            urls[slot] = getBlpPreviewUrl(path, undefined, true);
           }
         });
       }

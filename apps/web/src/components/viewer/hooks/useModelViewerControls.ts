@@ -8,6 +8,7 @@ export function useModelViewerControls() {
   const canvasContainerRef = useRef<HTMLDivElement>(null);
   const controlsRef = useRef<OrbitControlsImpl>(null);
   const [cameraPreset, setCameraPreset] = useState<CameraPreset | null>(null);
+  const [frameNonce, setFrameNonce] = useState(0);
 
   const handleZoomIn = useCallback(() => {
     const controls = controlsRef.current;
@@ -33,6 +34,7 @@ export function useModelViewerControls() {
 
   const handleReset = useCallback(() => {
     setCameraPreset("default");
+    setFrameNonce((nonce) => nonce + 1);
   }, []);
 
   const handleFullscreen = useCallback(() => {
@@ -51,6 +53,7 @@ export function useModelViewerControls() {
     controlsRef,
     cameraPreset,
     setCameraPreset,
+    frameNonce,
     handleZoomIn,
     handleZoomOut,
     handleReset,
