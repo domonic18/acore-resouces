@@ -68,12 +68,13 @@ export function getResourcePreview(resourceType: string, id: number): Promise<Mo
   return apiGetJson(`/api/preview/resource/${encodeURIComponent(resourceType)}/${id}`);
 }
 
-export function getBlpPreviewUrl(path: string, size?: number): string {
+export function getBlpPreviewUrl(path: string, size?: number, lossless = false): string {
   const encoded = encodeURIComponent(path);
-  if (size) {
-    return buildPreviewUrl(`/api/preview/blp/${encoded}?size=${size}`);
-  }
-  return buildPreviewUrl(`/api/preview/blp/${encoded}`);
+  const query = new URLSearchParams();
+  if (size) query.set("size", String(size));
+  if (lossless) query.set("lossless", "true");
+  const search = query.toString();
+  return buildPreviewUrl(`/api/preview/blp/${encoded}${search ? `?${search}` : ""}`);
 }
 
 export function getIconPreviewUrl(iconName: string, size?: number): string {

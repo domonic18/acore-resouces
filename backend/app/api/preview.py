@@ -65,6 +65,7 @@ def _resolve_source_path(path: str, *, suffixes: frozenset[str]) -> Path:
 def preview_blp(
     path: str,
     size: int | None = Query(None, ge=16, le=2048, description="缩略图尺寸"),
+    lossless: bool = Query(False, description="无损 WebP（3D 模型贴图用，文件更大）"),
 ) -> FileResponse:
     """预览 .blp 贴图文件，支持生成指定尺寸的 WebP 缩略图。"""
     source_path = _resolve_source_path(path, suffixes=frozenset({".blp"}))
@@ -74,7 +75,9 @@ def preview_blp(
     try:
         if size is None:
             # 原图输出为 WebP
-            cache_path = get_or_create_thumbnail(source_path, size=(4096, 4096), quality=95)
+            cache_path = get_or_create_thumbnail(
+                source_path, size=(4096, 4096), quality=95, lossless=lossless
+            )
         else:
             cache_path = get_or_create_thumbnail(source_path, size=(size, size))
     except (ValueError, FileNotFoundError) as exc:

@@ -5906,6 +5906,8 @@ export interface operations {
             query?: {
                 /** @description 缩略图尺寸 */
                 size?: number | null;
+                /** @description 无损 WebP（3D 模型贴图用，文件更大） */
+                lossless?: boolean;
             };
             header?: never;
             path: {

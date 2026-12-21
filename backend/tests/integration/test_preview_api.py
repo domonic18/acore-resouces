@@ -43,6 +43,19 @@ def test_preview_blp() -> None:
 
 
 @_requires_blp_source
+def test_preview_blp_lossless() -> None:
+    """?lossless=true 走独立无损缓存：响应为 VP8L，与有损输出字节不同。"""
+    lossy = client.get(f"/api/preview/blp/{SAMPLE_BLP}")
+    lossless = client.get(f"/api/preview/blp/{SAMPLE_BLP}?lossless=true")
+    assert lossy.status_code == 200
+    assert lossless.status_code == 200
+    assert lossless.headers["content-type"] == "image/webp"
+    assert b"VP8L" in lossless.content[:64]
+    assert b"VP8L" not in lossy.content[:64]
+    assert lossy.content != lossless.content
+
+
+@_requires_blp_source
 def test_preview_icon() -> None:
     response = client.get("/api/preview/icon/inv_hippo_green?size=64")
     assert response.status_code == 200

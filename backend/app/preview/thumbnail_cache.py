@@ -14,16 +14,20 @@ from app.preview.blp_decoder import decode_blp_to_webp
 DEFAULT_THUMBNAIL_SIZE = (128, 128)
 
 
-def _cache_key(size: tuple[int, int]) -> str:
-    return f"{size[0]}x{size[1]}"
+def _cache_key(size: tuple[int, int], lossless: bool = False) -> str:
+    base = f"{size[0]}x{size[1]}"
+    return f"{base}-lossless" if lossless else base
 
 
-def get_thumbnail_path(source_path: Path, size: tuple[int, int] | None = None) -> Path:
+def get_thumbnail_path(
+    source_path: Path, size: tuple[int, int] | None = None, *, lossless: bool = False
+) -> Path:
     """根据源文件路径和目标尺寸计算缓存路径。
 
     Args:
         source_path: 原始资源文件路径（必须是 project_root 下的相对或绝对路径）。
         size: 目标尺寸，默认 128x128。
+        lossless: 是否无损编码（独立缓存目录，不与有损缓存互相覆盖）。
 
     Returns:
         缓存文件绝对路径。
@@ -46,7 +50,7 @@ def get_thumbnail_path(source_path: Path, size: tuple[int, int] | None = None) -
             except ValueError:
                 rel_path = source_path
 
-    return settings.thumbnails_dir / _cache_key(size) / f"{rel_path}.webp"
+    return settings.thumbnails_dir / _cache_key(size, lossless) / f"{rel_path}.webp"
 
 
 def is_cache_valid(cache_path: Path, source_path: Path) -> bool:
@@ -71,6 +75,7 @@ def get_or_create_thumbnail(
     size: tuple[int, int] | None = None,
     *,
     quality: int = 85,
+    lossless: bool = False,
 ) -> Path:
     """获取缩略图，缓存命中时直接返回，否则生成。
 
@@ -78,6 +83,7 @@ def get_or_create_thumbnail(
         source_path: 原始 .blp 文件路径。
         size: 目标尺寸。
         quality: WebP 质量。
+        lossless: 是否无损编码。
 
     Returns:
         缓存文件路径。
@@ -85,7 +91,7 @@ def get_or_create_thumbnail(
     if size is None:
         size = DEFAULT_THUMBNAIL_SIZE
 
-    cache_path = get_thumbnail_path(source_path, size)
+    cache_path = get_thumbnail_path(source_path, size, lossless=lossless)
     if is_cache_valid(cache_path, source_path):
         return cache_path
 
@@ -94,6 +100,7 @@ def get_or_create_thumbnail(
         cache_path,
         max_size=size,
         quality=quality,
+        lossless=lossless,
     )
 
 

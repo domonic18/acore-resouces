@@ -2582,6 +2582,18 @@
               "title": "Size"
             },
             "description": "缩略图尺寸"
+          },
+          {
+            "name": "lossless",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "无损 WebP（3D 模型贴图用，文件更大）",
+              "default": false,
+              "title": "Lossless"
+            },
+            "description": "无损 WebP（3D 模型贴图用，文件更大）"
           }
         ],
         "responses": {
