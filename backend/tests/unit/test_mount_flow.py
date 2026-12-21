@@ -10,7 +10,7 @@ import pytest
 from app.audit import mount_flow
 from app.schemas.flow import FLOW_STEP_IDS
 from app.schemas.resource import AddedStatus, DebugStatus, Mount
-from tests.factories import make_mount
+from tests.factories import make_costume, make_mount
 
 
 def _mount(
@@ -126,3 +126,20 @@ def test_step_9_message_by_lineup_and_publish_state(
     assert step9.step_id == FLOW_STEP_IDS[8]
     assert step9.message == expected
     assert step9.completed is completed
+
+
+def test_costume_flow_assets_and_yaml_steps(monkeypatch: pytest.MonkeyPatch) -> None:
+    """变装原生 display 款无模型文件：第 2 步直接就位，第 3 步不看 mount_type。"""
+    _stub_deps(monkeypatch, None)
+    native = mount_flow.get_mount_flow_state(make_costume(1))
+    messages = _messages(native)
+    assert messages[FLOW_STEP_IDS[1]] == "原生 display 款，无模型文件"
+    assert messages[FLOW_STEP_IDS[2]] == "必填字段齐全"
+    assert native.steps[1].completed is True
+    assert native.steps[2].completed is True
+    assert native.resource_type == "costume"
+
+    custom = mount_flow.get_mount_flow_state(make_costume(2, model_folder="lichking"))
+    custom_messages = _messages(custom)
+    assert custom_messages[FLOW_STEP_IDS[1]] == "1 个模型文件 / 1 张匹配贴图"
+    assert custom.steps[1].completed is True

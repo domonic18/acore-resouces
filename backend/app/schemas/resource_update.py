@@ -29,6 +29,23 @@ class DropUpdate(BaseModel):
     rate: float | None = None
 
 
+class CostumeUpdate(BaseModel):
+    """变装参数（display / 音效 / 体型 / 时长 / 冷却）。"""
+
+    display_id: int | None = None
+    sound_id: int | None = None
+    scale: float | None = None
+    duration: int | None = None
+    cooldown: int | None = None
+
+
+class VendorUpdate(BaseModel):
+    """商人货架（npc_entry / 商栈币档位 extended_cost，0 = 金币直售）。"""
+
+    npc_entry: int | None = None
+    extended_cost: int | None = None
+
+
 class ResourceUpdateRequest(BaseModel):
     """资源部分更新请求；未传（None）的字段保持现值。"""
 
@@ -46,6 +63,9 @@ class ResourceUpdateRequest(BaseModel):
     rarity: str | None = None
     pet_type: str | None = None
     npc_type: str | None = None
+    costume_type: str | None = None
+    costume: CostumeUpdate | None = None
+    vendor: VendorUpdate | None = None
     tags: list[str] | None = None
     drop: DropUpdate | None = None
     dbc_item: Item | None = None

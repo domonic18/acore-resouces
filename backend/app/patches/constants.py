@@ -19,7 +19,7 @@ MAX_LOADABLE_PATCH_NUMBER = 9
 
 
 class SqlTable(StrEnum):
-    """坐骑补丁 SQL 涉及的 AzerothCore world 库表。"""
+    """补丁 SQL 涉及的 AzerothCore world 库表（坐骑四件套 + 变装两表 + loot 三表）。"""
 
     ITEM_TEMPLATE = "item_template"
     CREATURE_TEMPLATE = "creature_template"
@@ -30,6 +30,13 @@ class SqlTable(StrEnum):
     CREATURE_LOOT_TEMPLATE = "creature_loot_template"
     GAMEOBJECT_LOOT_TEMPLATE = "gameobject_loot_template"
     ITEM_LOOT_TEMPLATE = "item_loot_template"
+    COSTUME = "costume"
+    NPC_VENDOR = "npc_vendor"
+
+
+# SQL 生成文案：子目录名 / 文件名后缀 / 标题标签按资源类型区分。
+# mount 沿用历史「mounts/0001_x/0001_mount_add.sql」命名，不破坏幂等扫描。
+SQL_TYPE_LABELS: dict[str, str] = {"mount": "坐骑", "pet": "小宠物", "costume": "变装"}
 
 
 # loot 三表：自定义物品按 Item 整体删除，挂点变更不遗留旧行
@@ -45,9 +52,13 @@ TABLE_PRIMARY_KEYS: dict[str, str] = {
     SqlTable.CREATURE_MODEL_INFO: "DisplayID",
     SqlTable.CREATURE_TEMPLATE: "entry",
     SqlTable.ITEM_TEMPLATE: "entry",
+    SqlTable.COSTUME: "item_entry",
 }
 COMPOSITE_KEY_COLUMNS: dict[str, tuple[str, ...]] = {
     SqlTable.CREATURE_TEMPLATE_MODEL: ("CreatureID", "Idx"),
     SqlTable.NPC_SPELLCLICK_SPELLS: ("npc_entry", "spell_id"),
     SqlTable.VEHICLE_TEMPLATE_ACCESSORY: ("entry", "seat_id"),  # AC 主键为 (entry, seat_id)
+    # 变装货架：AC 主键为 (entry, item, ExtendedCost)，这里只按 (entry, item) 删——
+    # 同一商人同一物品只上一条，改币种/价格时旧行（不同 ExtendedCost）一并清掉
+    SqlTable.NPC_VENDOR: ("entry", "item"),
 }

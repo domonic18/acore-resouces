@@ -90,11 +90,11 @@ class RelationshipCheckOut(BaseModel):
 
 
 class DuplicateResourceOut(BaseModel):
-    """参与 ID 冲突的一个资源。"""
+    """参与 ID 冲突的一个资源；变装原生款没有模型目录，model_folder 可空。"""
 
     id: int
     resource_type: str
-    model_folder: str
+    model_folder: str | None = None
     name: str | None = None
 
 

@@ -58,7 +58,7 @@ def _registry_cache_key() -> tuple[int, int]:
 def _build_map() -> AnnotationMap:
     """扫描全部资源 YAML，构建 (dbc_file, record_id) → 来源资源列表。"""
     result: AnnotationMap = {}
-    for resource_type in ("mount", "pet", "npc"):
+    for resource_type in ("mount", "pet", "npc", "costume"):
         plural = f"{resource_type}s"
         dir_path = settings.resources_dir / plural
         for path in sorted(dir_path.glob("*.yaml")):

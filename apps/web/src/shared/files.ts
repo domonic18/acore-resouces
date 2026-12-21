@@ -30,6 +30,7 @@ const TYPE_MAP: Record<string, string> = {
   mounts: "mount",
   pets: "pet",
   npcs: "npc",
+  costumes: "costume",
 };
 
 export function parseModelPath(path: string): { resourceType: string; modelFolder: string } | null {

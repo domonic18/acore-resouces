@@ -17,7 +17,8 @@ from typing import Any, NamedTuple, cast
 import yaml
 
 from app.core.config import settings
-from app.models.resource import Mount, Npc, Pet
+from app.models.resource import Costume, Mount, Npc, Pet
+from app.schemas.resource import Costume as CostumeSchema
 from app.schemas.resource import Mount as MountSchema
 from app.schemas.resource import Npc as NpcSchema
 from app.schemas.resource import Pet as PetSchema
@@ -27,13 +28,29 @@ RESOURCE_TYPE_MAP: dict[str, tuple[Any, type]] = {
     "mounts": (Mount, MountSchema),
     "pets": (Pet, PetSchema),
     "npcs": (Npc, NpcSchema),
+    "costumes": (Costume, CostumeSchema),
 }
 
 TYPE_TO_DIR = {
     "mount": "mounts",
     "pet": "pets",
     "npc": "npcs",
+    "costume": "costumes",
 }
+
+ALL_RESOURCE_TYPES: tuple[str, ...] = ("mount", "pet", "npc", "costume")
+
+
+def resource_slug(resource: Resource) -> str:
+    """文件名 / 目录名用的短名：模型目录名；变装无模型目录时回落 ASCII slug → 目标名 → 编号。"""
+    if isinstance(resource, CostumeSchema):
+        return (
+            resource.slug
+            or resource.model_folder
+            or resource.official_db.name
+            or f"costume{resource.id:04d}"
+        )
+    return resource.model_folder
 
 
 def file_timestamps(path: Path) -> tuple[datetime | None, datetime | None]:

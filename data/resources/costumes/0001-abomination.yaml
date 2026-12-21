@@ -1,0 +1,66 @@
+id: 1
+slug: abomination
+debug_status: pending
+added_status: not_added
+notes: |-
+  迁入自 mod-costumes 实验行 97001（伪装宝珠(憎恶)），按 docs/arch/08 §2.1 规范化为背包道具口径。
+costume_type: 天灾
+costume:
+  display_id: 16174
+  sound_id: 8910
+  scale: 1.0
+  duration: 3600
+  cooldown: 30
+drop:
+  entry: 16028
+  instance: 纳克萨玛斯
+  boss: 缝合者
+  rate: 0.03
+official_db:
+  name: 伪装宝珠·憎恶
+  icon_name: inv_scroll_14
+dbc:
+  item:
+    id: 97001
+    class: 0
+    subclass: 4
+    material: 7
+    display_id: 62832
+    inventory_type: 0
+db:
+  item_template:
+    entry: 97001
+    name: 伪装宝珠·憎恶
+    class: 0
+    subclass: 4
+    displayid: 62832
+    spellid_1: 18282
+    spelltrigger_1: 0
+    spellcharges_1: 0
+    spellcooldown_1: -1
+    spellcategory_1: 0
+    spellcategorycooldown_1: -1
+    spellid_2: 0
+    spelltrigger_2: 0
+    spellcharges_2: 0
+    spellcooldown_2: -1
+    spellcategory_2: 0
+    spellcategorycooldown_2: -1
+    Quality: 3
+    AllowableClass: -1
+    AllowableRace: -1
+    BuyCount: 1
+    BuyPrice: 0
+    SellPrice: 0
+    InventoryType: 0
+    ItemLevel: 1
+    RequiredLevel: 0
+    RequiredSkill: 0
+    RequiredSkillRank: 0
+    bonding: 1
+    Material: 7
+    sheath: 0
+    stackable: 1
+    maxcount: 1
+    description: 使用：变成憎恶的外形。
+resource_type: costume

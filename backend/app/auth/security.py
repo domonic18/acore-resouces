@@ -4,7 +4,7 @@
 是 SPA 的一部分）。规则：任何已登录用户可 GET；写操作（非 GET）仅 admin，
 例外清单见 WRITE_EXEMPTS。
 
-角色边界：admin 不受限；viewer 按生效权限（用户组预设的 dist/mount/pet/npc）访问
+角色边界：admin 不受限；viewer 按生效权限（用户组预设的 dist/mount/pet/npc/costume）访问
 对应前缀——`/api/auth*` 自助恒通，`/api/dist*`、`/api/resources/<type>*`、`/api/preview*`
 （任一资源查看权限即可，图标/缩略图跨类型共用）按权限放行，其余一律 403。
 
@@ -38,6 +38,9 @@ from app.models.user_group import UserGroup
 
 TOKEN_HEADER = "Authorization"
 TOKEN_QUERY = "token"
+
+# 资源查看权限码（与 PERMISSION_CODES 中的资源子集对应），viewer 按前缀路由
+RESOURCE_PERM_CODES = ("mount", "pet", "npc", "costume")
 
 # 允许 ?token= 兜底鉴权的路由前缀（浏览器原生下载 / 图片链接）
 QUERY_TOKEN_PREFIXES = (
@@ -180,12 +183,12 @@ def _viewer_permitted(user: AuthUser, path: str) -> bool:
         return True
     if path.startswith("/api/dist"):
         return user.has_perm("dist")
-    for code in ("mount", "pet", "npc"):
+    for code in RESOURCE_PERM_CODES:
         if path.startswith(f"/api/resources/{code}"):
             return user.has_perm(code)
     # 图标/缩略图/M2 预览跨资源类型共用，任一资源查看权限即可
     if path.startswith("/api/preview"):
-        return any(user.has_perm(code) for code in ("mount", "pet", "npc"))
+        return any(user.has_perm(code) for code in RESOURCE_PERM_CODES)
     return False
 
 

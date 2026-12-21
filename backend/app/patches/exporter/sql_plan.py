@@ -7,7 +7,7 @@ from typing import Any
 from app.patches.constants import SqlTable
 from app.patches.exporter.templates import LOOT_TABLE_BY_SOURCE
 from app.schemas.patch import SqlPlan, SqlPlanTable
-from app.schemas.resource import Mount, Resource
+from app.schemas.resource import Costume, Mount, Resource
 from app.schemas.vehicle import VehicleConfig
 
 
@@ -18,21 +18,36 @@ def build_sql_plan(resource: Resource) -> SqlPlan:
     creature_template_model / 掉落表按资源现场生成；载具相关两表
     （npc_spellclick_spells / vehicle_template_accessory）仅坐骑配置了
     vehicle 时生成。
+
+    costume：item_template + costume 表 + 来源行（掉落 loot 表或 npc_vendor）；
+    没有服务端生物， creature_* 四表都不生成。
     """
-    vehicle = resource.vehicle if isinstance(resource, Mount) else None
-    tables = [
-        table
-        for table in (
-            _creature_model_info_table(resource),
-            _creature_template_table(resource, vehicle),
-            _item_template_table(resource),
-            _creature_template_model_table(resource),
-            _spellclick_table(resource, vehicle),
-            _accessory_table(resource, vehicle),
-            _loot_table(resource),
-        )
-        if table is not None
-    ]
+    if isinstance(resource, Costume):
+        tables = [
+            table
+            for table in (
+                _item_template_table(resource),
+                _costume_table(resource),
+                _vendor_table(resource),
+                _loot_table(resource),
+            )
+            if table is not None
+        ]
+    else:
+        vehicle = resource.vehicle if isinstance(resource, Mount) else None
+        tables = [
+            table
+            for table in (
+                _creature_model_info_table(resource),
+                _creature_template_table(resource, vehicle),
+                _item_template_table(resource),
+                _creature_template_model_table(resource),
+                _spellclick_table(resource, vehicle),
+                _accessory_table(resource, vehicle),
+                _loot_table(resource),
+            )
+            if table is not None
+        ]
     return SqlPlan(
         target_database="acore_world",
         output_sql_file="output/db_patch.sql",
@@ -102,6 +117,51 @@ def _item_template_table(resource: Resource) -> SqlPlanTable | None:
         name=SqlTable.ITEM_TEMPLATE,
         operation="insert",
         records=[it_record],
+    )
+
+
+def _costume_table(resource: Costume) -> SqlPlanTable | None:
+    """变装 costume 表行；item_entry 取 item_template.entry（同一文件插入的物品行）。"""
+    item_entry = resource.db.item_template.entry
+    if not item_entry:
+        return None
+    params = resource.costume
+    return SqlPlanTable(
+        name=SqlTable.COSTUME,
+        operation="insert",
+        records=[
+            {
+                "item_entry": int(item_entry),
+                "display_id": int(params.display_id),
+                "sound_id": int(params.sound_id),
+                "scale": float(params.scale),
+                "duration": int(params.duration),
+                "cooldown": int(params.cooldown),
+            }
+        ],
+    )
+
+
+def _vendor_table(resource: Costume) -> SqlPlanTable | None:
+    """npc_vendor 行：slot / maxcount / incrtime 为 0；ExtendedCost 省略 = 0 金币直售。"""
+    vendor = resource.vendor
+    item_entry = resource.db.item_template.entry
+    if not (vendor and item_entry):
+        return None
+    return SqlPlanTable(
+        name=SqlTable.NPC_VENDOR,
+        operation="insert",
+        records=[
+            {
+                "entry": int(vendor.npc_entry),
+                "slot": 0,
+                "item": int(item_entry),
+                "maxcount": 0,
+                "incrtime": 0,
+                "ExtendedCost": int(vendor.extended_cost or 0),
+                "VerifiedBuild": 0,
+            }
+        ],
     )
 
 

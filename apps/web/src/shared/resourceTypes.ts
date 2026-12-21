@@ -12,6 +12,8 @@ export type ResourceDetailSectionId =
   | "item"
   | "spell"
   | "drop"
+  | "vendor"
+  | "costume"
   | "notes"
   | "relationships"
   | "rawdata";
@@ -24,12 +26,14 @@ export const DETAIL_SECTION_LABELS: Record<ResourceDetailSectionId, string> = {
   item: "物品信息",
   spell: "技能信息",
   drop: "掉落信息",
+  vendor: "商人信息",
+  costume: "变装参数",
   notes: "备注",
   relationships: "关联校验",
   rawdata: "明细数据",
 };
 
-export type ResourceCategoryField = "mount_type" | "pet_type" | "npc_type";
+export type ResourceCategoryField = "mount_type" | "pet_type" | "npc_type" | "costume_type";
 export type ResourceTierField = "star_rating" | "rarity";
 
 export interface ResourceTypeMeta {
@@ -42,8 +46,9 @@ export interface ResourceTypeMeta {
   categoryLabel: string;
   /** 筛选下拉空选项文案：「所有{categoryFilterLabel}」 */
   categoryFilterLabel: string;
-  tierField: ResourceTierField;
-  tierLabel: string;
+  /** 星级/稀有度字段；变装无此维度，缺省 */
+  tierField?: ResourceTierField;
+  tierLabel?: string;
   detailSections: readonly ResourceDetailSectionId[];
   /** 特殊功能标签（载具、乘客等） */
   hasFeatures: boolean;
@@ -123,19 +128,44 @@ export const RESOURCE_TYPE_REGISTRY: Record<ResourceType, ResourceTypeMeta> = {
     hasPatchFlow: false,
     hasPatchJobs: false,
   },
+  costume: {
+    key: "costume",
+    label: "变装",
+    unofficialLabel: "非官方变装",
+    badgeClass: "badge-purple",
+    categoryField: "costume_type",
+    categoryLabel: "变装分类",
+    categoryFilterLabel: "分类",
+    detailSections: [
+      "basic",
+      "costume",
+      "item",
+      "drop",
+      "vendor",
+      "notes",
+      "relationships",
+      "rawdata",
+    ],
+    hasFeatures: false,
+    hasVehicle: false,
+    hasItem: true,
+    hasRequiredFields: false,
+    hasPatchFlow: true,
+    hasPatchJobs: false,
+  },
 };
 
-export const ALL_RESOURCE_TYPES: readonly ResourceType[] = ["mount", "pet", "npc"];
+export const ALL_RESOURCE_TYPES: readonly ResourceType[] = ["mount", "pet", "npc", "costume"];
 
 export function isResourceType(value: string): value is ResourceType {
   return (ALL_RESOURCE_TYPES as readonly string[]).includes(value);
 }
 
 /** 补丁流水线支持的资源类型（与后端 SUPPORTED_PATCH_RESOURCE_TYPES 对齐） */
-export const PATCH_RESOURCE_TYPES = ["mount", "pet"] as const;
+export const PATCH_RESOURCE_TYPES = ["mount", "pet", "costume"] as const;
 export type PatchResourceType = (typeof PATCH_RESOURCE_TYPES)[number];
 
-export const resourceTypeFilterSchema = z.enum(["all", "mount", "pet", "npc"]);
+export const resourceTypeFilterSchema = z.enum(["all", "mount", "pet", "npc", "costume"]);
 
 export function parseResourceType(value: string | null): ResourceTypeFilter {
   const result = resourceTypeFilterSchema.safeParse(value);
@@ -160,6 +190,8 @@ export function resourceCategory(resource: Resource | undefined): string | null 
       return resource.pet_type ?? null;
     case "npc":
       return resource.npc_type ?? null;
+    case "costume":
+      return resource.costume_type ?? null;
   }
 }
 
@@ -179,6 +211,7 @@ export function compareTier(a: string | null | undefined, b: string | null | und
 
 export function resourceTier(resource: Resource | undefined): string | null {
   if (!resource) return null;
+  if (resource.resource_type === "costume") return null;
   if (resource.resource_type === "mount") return resource.star_rating ?? null;
   return resource.rarity ?? null;
 }

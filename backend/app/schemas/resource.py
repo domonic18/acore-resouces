@@ -1,14 +1,16 @@
-"""资源真相源的 Pydantic 结构：坐骑 / 小宠物 / NPC 的 YAML 字段、状态位与阶段推导。"""
+"""资源真相源的 Pydantic 结构：坐骑 / 小宠物 / NPC / 变装的 YAML 字段、状态位与阶段推导。"""
 
 from __future__ import annotations
 
 from datetime import datetime
 from enum import StrEnum
-from typing import Annotated, Any, Literal, get_type_hints
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.schemas.costume import COSTUME_TYPES, CostumeParams, VendorInfo
 from app.schemas.dbc import CreatureDisplayInfo, CreatureModelData, Item, Spell
+from app.schemas.field_normalize import normalize_dict_values
 from app.schemas.sql import CreatureModelInfo, CreatureTemplate, ItemTemplate
 from app.schemas.vehicle import VehicleConfig
 
@@ -52,21 +54,6 @@ STAGE_LABELS: dict[ResourceStage, str] = {
 }
 
 
-def _normalize_optional_field(value: Any, hint: Any | None) -> Any:
-    """归一化可选字段的空值：空字符串或字符串字段的 0 转为 None。"""
-    if value == "":
-        return None
-    if hint == (str | None) and value == 0:
-        return None
-    return value
-
-
-def _normalize_dict_values(data: dict[str, Any], cls: type[BaseModel]) -> dict[str, Any]:
-    """根据模型字段类型归一化字典中的未设置值。"""
-    hints = get_type_hints(cls)
-    return {k: _normalize_optional_field(v, hints.get(k)) for k, v in data.items()}
-
-
 class DropInfo(BaseModel):
     """掉落挂点：来源类型、生物/对象 entry、副本、Boss 与掉率。"""
 
@@ -79,7 +66,7 @@ class DropInfo(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _normalize_unset_values(cls, data: Any) -> Any:
-        return _normalize_dict_values(data, cls) if isinstance(data, dict) else data
+        return normalize_dict_values(data, cls) if isinstance(data, dict) else data
 
 
 class OfficialDbInfo(BaseModel):
@@ -97,7 +84,7 @@ class OfficialDbInfo(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _normalize_unset_values(cls, data: Any) -> Any:
-        return _normalize_dict_values(data, cls) if isinstance(data, dict) else data
+        return normalize_dict_values(data, cls) if isinstance(data, dict) else data
 
 
 class DbcInfo(BaseModel):
@@ -124,9 +111,10 @@ class DbInfo(BaseModel):
 
 
 class ResourceBase(BaseModel):
-    """三种资源共有的字段；子类以 resource_type 判别。"""
+    """四类资源共有的字段；子类以 resource_type 判别。"""
 
     id: int
+    # 变装原生 display 款没有模型目录，Costume 覆写为可空
     model_folder: str
     preview_image: str | None = None
     debug_status: DebugStatus = DebugStatus.PENDING
@@ -272,8 +260,42 @@ class Npc(ResourceBase):
         raise ValueError(f"未知 npc_type: {value}，可选：{', '.join(NPC_TYPES)}")
 
 
-Resource = Annotated[Mount | Pet | Npc, Field(discriminator="resource_type")]
+class Costume(ResourceBase):
+    """变装：伪装宝珠物品 + 形态参数 + 获取渠道（掉落 / 商人）；原生 display 时无模型目录。"""
+
+    resource_type: Literal["costume"] = "costume"
+    # 原生 display 款没有模型目录，覆写为可空；mypy 对可变属性覆写按不变量检查，故显式忽略
+    model_folder: str | None = None  # type: ignore[assignment]
+    # ASCII 短名：模块 SQL 目录 updates/costumes/{id:04d}_{slug} 用；缺省回落模型目录名 / 目标名
+    slug: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9-]*$")
+    costume_type: str | None = None
+    asset_root: Literal["costumes", "npcs"] = "costumes"
+    costume: CostumeParams
+    vendor: VendorInfo | None = None
+
+    @field_validator("costume_type")
+    @classmethod
+    def _validate_costume_type(cls, value: str | None) -> str | None:
+        """costume_type 为单值受控字段，词表外值直接报错以暴露手误。"""
+        if value is None or value in COSTUME_TYPES:
+            return value
+        raise ValueError(f"未知 costume_type: {value}，可选：{', '.join(COSTUME_TYPES)}")
+
+    @model_validator(mode="after")
+    def _npcs_root_requires_model_folder(self) -> Costume:
+        """复用 NPC 资源库模型必须指明模型目录。"""
+        if self.asset_root == "npcs" and not self.model_folder:
+            raise ValueError("asset_root: npcs 必须同时填写 model_folder")
+        return self
+
+    @property
+    def has_model(self) -> bool:
+        """是否自带模型（需要 CMD/CDI 自定义行、资产闭包与 MPQ 打包）；原生 display 为假。"""
+        return self.model_folder is not None
+
+
+Resource = Annotated[Mount | Pet | Npc | Costume, Field(discriminator="resource_type")]
 
 
 # 兼容仍需要 plain union 的场景（如函数返回类型注解）
-ResourceUnion = Mount | Pet | Npc
+ResourceUnion = Mount | Pet | Npc | Costume

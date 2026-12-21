@@ -23,6 +23,19 @@ export const PET_TYPES = [
   "恶魔",
 ];
 
+// 变装分类受控词表，与后端 backend/app/schemas/costume.py 的 COSTUME_TYPES 保持同步
+export const COSTUME_TYPES = [
+  "人物",
+  "天灾",
+  "泰坦",
+  "巨龙",
+  "元素",
+  "恶魔",
+  "亡灵",
+  "机械",
+  "趣味",
+];
+
 // NPC 生物类型受控词表，与后端 backend/app/schemas/resource.py 的 NPC_TYPES 保持同步
 // 顺序对应 3.3.5 creature_template.type：野兽=1 … 机械=9，未指定=0
 export const NPC_TYPES = [

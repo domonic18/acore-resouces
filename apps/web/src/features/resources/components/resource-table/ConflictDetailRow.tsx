@@ -46,7 +46,7 @@ export function ConflictDetailRow({ resource, colSpan, onClose }: ConflictDetail
                         className="text-accent hover:underline"
                       >
                         {String(conflict.id).padStart(4, "0")}-
-                        {conflict.name || conflict.model_folder}
+                        {conflict.name || conflict.model_folder || "—"}
                       </Link>
                     </span>
                   ))}

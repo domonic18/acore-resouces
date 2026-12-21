@@ -151,7 +151,10 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _Env:
         ),
     ]
     by_id = {mount.id: mount for mount in env.mounts}
-    monkeypatch.setattr(store, "list_resources", lambda kind: list(env.mounts))
+    # 发布范围含坐骑与变装；本环境只有坐骑，其他类型返回空
+    monkeypatch.setattr(
+        store, "list_resources", lambda kind: list(env.mounts) if kind in (None, "mount") else []
+    )
     monkeypatch.setattr(store, "load_resource", lambda kind, rid: by_id.get(rid))
     monkeypatch.setattr("app.patches.exporter.jobs.load_resource", lambda kind, rid: by_id.get(rid))
 

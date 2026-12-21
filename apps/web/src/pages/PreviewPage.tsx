@@ -39,7 +39,11 @@ export function PreviewPage() {
 
   const { data: assets } = useResourceAssets(resourceType ?? "", resourceId, !!resource);
 
-  const { data: modelPreview } = useModelPreview(resource?.model_folder, resourceType, !!resource);
+  const { data: modelPreview } = useModelPreview(
+    resource?.model_folder ?? undefined,
+    resourceType,
+    !!resource,
+  );
 
   if (!resourceType || !id) {
     return (
@@ -117,7 +121,7 @@ export function PreviewPage() {
           <Link to={`/resources/${resourceType}/${resourceId}`} className="btn btn-sm btn-ghost">
             <ArrowLeft className="h-4 w-4" /> 返回编辑
           </Link>
-          <h1 className="page-title">资源预览：{resource.name || resource.model_folder}</h1>
+          <h1 className="page-title">资源预览：{resource.name || resource.model_folder || "—"}</h1>
         </div>
         <div className="topbar-actions">
           <Link to={`/resources/${resourceType}/${resourceId}`} className="btn">

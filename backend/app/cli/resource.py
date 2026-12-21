@@ -13,6 +13,7 @@ from app.resources import importer, store
 from app.resources.import_check import ImportCheckReport
 from app.resources.importer import ModelImportError
 from app.resources.validation import (
+    ID_CHECKED_RESOURCE_TYPES,
     check_duplicate_resource_ids,
     check_resource_relationships,
     format_duplicate_issue,
@@ -21,6 +22,7 @@ from app.schemas.resource import (
     ADDED_STATUS_LABELS,
     DEBUG_STATUS_LABELS,
     AddedStatus,
+    Costume,
     DebugStatus,
     Mount,
     Npc,
@@ -32,11 +34,14 @@ app = typer.Typer(help="资源管理命令")
 console = Console()
 
 TYPE_MAP = {"mount": "mount", "pet": "pet", "npc": "npc"}
+# 模型目录导入只支持自带模型的类型；变装原生 display 款没有模型目录
+IMPORTABLE_TYPES = ("mount", "pet", "npc")
+SCHEMA_BY_TYPE = {"mount": Mount, "pet": Pet, "npc": Npc, "costume": Costume}
 
 
 @app.command("list", help="列出资源")
 def list_resources(
-    type: str | None = typer.Option(None, "--type", "-t", help="资源类型：mount/pet/npc"),
+    type: str | None = typer.Option(None, "--type", "-t", help="资源类型：mount/pet/npc/costume"),
     search: str | None = typer.Option(None, "--search", "-s", help="关键词搜索"),
     added_status: AddedStatus | None = typer.Option(
         None, "--added-status", help="补丁添加状态：not_added/testing/official"
@@ -53,7 +58,7 @@ def list_resources(
         resources = [
             r
             for r in resources
-            if search_lower in r.model_folder.lower()
+            if (r.model_folder and search_lower in r.model_folder.lower())
             or (r.official_db.name and search_lower in r.official_db.name.lower())
         ]
 
@@ -75,7 +80,7 @@ def list_resources(
             str(r.id),
             r.resource_type,
             r.official_db.name or "-",
-            r.model_folder,
+            r.model_folder or "-",
             DEBUG_STATUS_LABELS[r.debug_status],
             ADDED_STATUS_LABELS[r.added_status],
         )
@@ -86,7 +91,7 @@ def list_resources(
 
 @app.command("get", help="获取单个资源")
 def get_resource(
-    type: str = typer.Argument(..., help="资源类型：mount/pet/npc"),
+    type: str = typer.Argument(..., help="资源类型：mount/pet/npc/costume"),
     id: int = typer.Argument(..., help="资源 ID"),
 ) -> None:
     """以 JSON 打印单个资源的完整定义。"""
@@ -100,7 +105,7 @@ def get_resource(
 
 @app.command("update", help="更新资源字段")
 def update_resource(
-    type: str = typer.Argument(..., help="资源类型：mount/pet/npc"),
+    type: str = typer.Argument(..., help="资源类型：mount/pet/npc/costume"),
     id: int = typer.Argument(..., help="资源 ID"),
     field: str = typer.Argument(..., help="字段路径，如 official_db.name=新名称"),
 ) -> None:
@@ -122,7 +127,7 @@ def update_resource(
         current = current[part]
     current[parts[-1]] = value
 
-    schema_cls = {"mount": Mount, "pet": Pet, "npc": Npc}[type]
+    schema_cls = SCHEMA_BY_TYPE[type]
     updated = schema_cls(**data)
     store.save_resource(updated)
     console.print(f"[green]已更新 {type} ID={id} {key}={value}[/green]")
@@ -130,7 +135,7 @@ def update_resource(
 
 @app.command("delete", help="删除资源")
 def delete_resource(
-    type: str = typer.Argument(..., help="资源类型：mount/pet/npc"),
+    type: str = typer.Argument(..., help="资源类型：mount/pet/npc/costume"),
     id: int = typer.Argument(..., help="资源 ID"),
     yes: bool = typer.Option(False, "--yes", "-y", help="跳过确认"),
 ) -> None:
@@ -177,7 +182,7 @@ def import_cmd(
 ) -> None:
     """导入模型目录 / zip 包：预检通过后生成登记草稿（确认后写入 YAML）。"""
     if type not in TYPE_MAP:
-        console.print(f"[red]未知资源类型：{type}（可选 mount/pet/npc）[/red]")
+        console.print(f"[red]未知资源类型：{type}（可选 {'/'.join(IMPORTABLE_TYPES)}）[/red]")
         raise typer.Exit(1)
 
     try:
@@ -215,10 +220,10 @@ def import_cmd(
 
 @app.command("validate", help="校验资源")
 def validate_resource(
-    type: str | None = typer.Option(None, "--type", "-t", help="资源类型：mount/pet/npc"),
+    type: str | None = typer.Option(None, "--type", "-t", help="资源类型：mount/pet/npc/costume"),
     id: int | None = typer.Option(None, "--id", "-i", help="资源 ID"),
 ) -> None:
-    """校验资源必填字段、跨表关系与坐骑 ID 唯一性，有问题以退出码 1 结束。"""
+    """校验资源必填字段、跨表关系与坐骑 / 变装的 ID 唯一性，有问题以退出码 1 结束。"""
     if type and id:
         found = store.load_resource(type, id)
         if found is None:
@@ -229,9 +234,14 @@ def validate_resource(
         resources = store.list_resources(type)
 
     errors, relationship_issues, pet_missing_notes = _collect_resource_issues(resources)
-    mount_resources = [r for r in resources if isinstance(r, Mount)]
+    # 重复检查跨类型（坐骑 / 变装共享 DBC 与物品 ID 空间）；单资源校验只报涉及该资源的冲突
+    id_resources = [
+        r for r in store.list_resources() if r.resource_type in ID_CHECKED_RESOURCE_TYPES
+    ]
+    focus = resources[0] if type and id else None
     duplicate_issues = [
-        format_duplicate_issue(issue) for issue in check_duplicate_resource_ids(mount_resources)
+        format_duplicate_issue(issue)
+        for issue in check_duplicate_resource_ids(id_resources, focus_resource=focus)
     ]
 
     _print_issues(errors, "red")
@@ -263,7 +273,8 @@ def _collect_resource_issues(
     relationship_issues: list[str] = []
     pet_missing_notes: list[str] = []
     for r in resources:
-        if not r.model_folder:
+        # 变装原生 display 款没有模型目录，不算缺
+        if not r.model_folder and not isinstance(r, Costume):
             errors.append(f"ID={r.id} 缺少 model_folder")
         tags = getattr(r, "tags", None) or []
         if not r.official_db.name and "no_official_data" not in tags:

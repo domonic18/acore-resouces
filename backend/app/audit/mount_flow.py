@@ -15,7 +15,14 @@ from app.patches.exporter import get_patch_job
 from app.resources.validation import compute_required_fields
 from app.schemas.flow import FLOW_STEP_IDS, FlowStepState, ResourceFlowStateOut
 from app.schemas.patch import MountPatchPreviewOut, PatchJobManifest
-from app.schemas.resource import ADDED_STATUS_LABELS, DEBUG_STATUS_LABELS, AddedStatus, Mount
+from app.schemas.resource import (
+    ADDED_STATUS_LABELS,
+    DEBUG_STATUS_LABELS,
+    AddedStatus,
+    Costume,
+    Mount,
+    Resource,
+)
 
 # 「无官方数据」的豁免标签：补全步骤可显式跳过。
 NO_OFFICIAL_DATA_TAG = "no_official_data"
@@ -27,11 +34,11 @@ BUILT_JOB_STATUSES = ("generated", "applied")
 StepResult = tuple[bool | None, str]
 
 
-def get_mount_flow_state(resource: Mount) -> ResourceFlowStateOut:
-    """推导坐骑在 9 步生产流程中的位置与各步状态。
+def get_mount_flow_state(resource: Resource) -> ResourceFlowStateOut:
+    """推导资源在 9 步生产流程中的位置与各步状态。
 
     Args:
-        resource: 目标坐骑资源。
+        resource: 目标资源（坐骑 / 变装）。
 
     Returns:
         流程状态，包含每一步的完成情况与当前所处步骤。
@@ -44,7 +51,7 @@ def get_mount_flow_state(resource: Mount) -> ResourceFlowStateOut:
 
     steps: list[StepResult] = [
         (True, "已入册"),
-        _assets_step(preview),
+        _assets_step(preview, resource),
         _yaml_step(resource),
         _official_step(resource),
         _precheck_step(preview),
@@ -87,8 +94,10 @@ def get_mount_flow_state(resource: Mount) -> ResourceFlowStateOut:
     )
 
 
-def _assets_step(preview: MountPatchPreviewOut) -> StepResult:
-    """第 2 步：模型与贴图文件就位。"""
+def _assets_step(preview: MountPatchPreviewOut, resource: Resource) -> StepResult:
+    """第 2 步：模型与贴图文件就位；变装原生 display 款无模型文件，直接视为就位。"""
+    if isinstance(resource, Costume) and resource.model_folder is None:
+        return True, "原生 display 款，无模型文件"
     assets = preview.assets
     completed = bool(assets.exists and assets.m2_files and assets.matched_textures)
     message = (
@@ -99,16 +108,17 @@ def _assets_step(preview: MountPatchPreviewOut) -> StepResult:
     return completed, message
 
 
-def _yaml_step(resource: Mount) -> StepResult:
-    """第 3 步：YAML 必填字段齐全。"""
+def _yaml_step(resource: Resource) -> StepResult:
+    """第 3 步：YAML 必填字段齐全（坐骑另需 mount_type）。"""
     required_fields = compute_required_fields(resource)
     message = (
         "必填字段齐全" if required_fields.ok else f"缺 {len(required_fields.missing)} 个必填字段"
     )
-    return required_fields.ok and bool(resource.mount_type), message
+    typed = bool(resource.mount_type) if isinstance(resource, Mount) else True
+    return required_fields.ok and typed, message
 
 
-def _official_step(resource: Mount) -> StepResult:
+def _official_step(resource: Resource) -> StepResult:
     """第 4 步：官方数据已补全，或显式标记「无官方数据」。"""
     official = resource.official_db
     has_data = bool(official.name and official.spell_wowhead_url and official.item_wowhead_url)
@@ -160,7 +170,7 @@ def _review_step(job_id: str, job_status: str | None) -> tuple[bool | None, Step
     return passed, (passed, message)
 
 
-def _deploy_step(resource: Mount, job_status: str | None) -> StepResult:
+def _deploy_step(resource: Resource, job_status: str | None) -> StepResult:
     """第 9 步：发布阵容 = passed ∧ testing/official，由 patch build --release 自动执行。"""
     published = job_status == "applied"
     accepted = resource.debug_passed and resource.added_status is AddedStatus.OFFICIAL

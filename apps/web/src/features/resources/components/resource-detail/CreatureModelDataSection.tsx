@@ -147,7 +147,7 @@ export function CreatureModelDataSection({
   assets,
   compact,
 }: CreatureModelDataSectionProps) {
-  const m2Candidates = useM2Candidates(assets, resource.model_folder);
+  const m2Candidates = useM2Candidates(assets, resource.model_folder ?? "");
   const getReference = useFieldReference(resource.resource_type);
 
   function getValue(key: string): unknown {

@@ -143,6 +143,8 @@ class ItemTemplate(SqlRecord):
     Material: int | None = Field(default=4)
     sheath: int | None = Field(default=0)
     stackable: int | None = Field(default=1)
+    # 玩家最多持有数（含银行，0 = 不限；> 0 时持有满即不能再拾取/购买）；缺省不写出
+    maxcount: int | None = Field(default=None)
     description: str | None = Field(default=" 教你学会召唤这种坐骑。这是一种非常快速的坐骑。")
     # batch1 显式写 0，但 DB DEFAULT 为 NULL/1000，需显式写出以保持一致
     delay: int | None = Field(default=0)

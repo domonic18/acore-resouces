@@ -1,7 +1,8 @@
 """单任务一致性校验。
 
 validate_job 对现场构建的资源 + SQL 计划 + 源 DBC 做跨层一致性检查；
-载具/挂件/特性标签相关的主题校验拆至 `_feature_checks`。
+载具/挂件/特性标签相关的主题校验拆至 `_feature_checks`，变装（无四件套 /
+载具）的物品链 / 渠道 / 形态 Display 校验拆至 `_costume_checks`。
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ from app.core.paths import wow_dbc_dir
 from app.patches.constants import SqlTable
 from app.patches.context import JobContext, sanitize_model_folder
 from app.patches.exporter import scan_zero_ref_warnings
-from app.schemas.resource import Mount, Resource
+from app.schemas.resource import Costume, Mount, Resource
 
 from ._checks import (
     JobValidation,
@@ -22,6 +23,7 @@ from ._checks import (
     is_ascii_path,
     normalize_path,
 )
+from ._costume_checks import check_costume_job
 from ._dbc import record_by_id
 from ._feature_checks import (
     check_accessory_tag_consistency,
@@ -37,23 +39,34 @@ def validate_job(ctx: JobContext, mpq_assets: list[Path]) -> JobValidation:
     assets = ctx.assets
 
     checks: list[ValidationResult] = []
-    cmd_record = record_by_id(
-        wow_dbc_dir() / "CreatureModelData.dbc", resource.dbc.creature_model_data.id
-    )
-    cdi_record = record_by_id(
-        wow_dbc_dir() / "CreatureDisplayInfo.dbc", resource.dbc.creature_display_info.id
-    )
-    checks.extend(_id_relationship_checks(resource, sql_plan, cdi_record))
-    checks.extend(_model_path_checks(cmd_record, mpq_assets))
-    checks.extend(_asset_closure_checks(assets))
+    if isinstance(resource, Costume):
+        # 变装没有四件套 / 载具 / 特性，走物品链 + 渠道 + 形态 Display 校验；
+        # 自带模型的款再复用坐骑的模型路径 / 资产闭包检查（docs/arch/08 §三校验 6）
+        checks.extend(check_costume_job(ctx, sql_plan))
+        if resource.has_model:
+            cmd_record = record_by_id(
+                wow_dbc_dir() / "CreatureModelData.dbc", resource.dbc.creature_model_data.id
+            )
+            checks.extend(_model_path_checks(cmd_record, mpq_assets))
+            checks.extend(_asset_closure_checks(assets))
+    else:
+        cmd_record = record_by_id(
+            wow_dbc_dir() / "CreatureModelData.dbc", resource.dbc.creature_model_data.id
+        )
+        cdi_record = record_by_id(
+            wow_dbc_dir() / "CreatureDisplayInfo.dbc", resource.dbc.creature_display_info.id
+        )
+        checks.extend(_id_relationship_checks(resource, sql_plan, cdi_record))
+        checks.extend(_model_path_checks(cmd_record, mpq_assets))
+        checks.extend(_asset_closure_checks(assets))
 
-    # 载具/挂件/特性校验依赖 Mount 专属字段（vehicle / special_features），
-    # pet 任务没有这些概念，跳过该组。
-    mount = resource if isinstance(resource, Mount) else None
-    if mount is not None:
-        check_vehicle_consistency(mount, sql_plan, checks)
-        check_accessory_tag_consistency(mount, mount.vehicle, checks)
-        check_spell_feature_effects(mount, checks)
+        # 载具/挂件/特性校验依赖 Mount 专属字段（vehicle / special_features），
+        # pet 任务没有这些概念，跳过该组。
+        mount = resource if isinstance(resource, Mount) else None
+        if mount is not None:
+            check_vehicle_consistency(mount, sql_plan, checks)
+            check_accessory_tag_consistency(mount, mount.vehicle, checks)
+            check_spell_feature_effects(mount, checks)
     checks.extend(_zero_ref_checks(ctx))
 
     passed = all(c.passed or c.severity == "warning" for c in checks)
