@@ -18,8 +18,7 @@ docs/
 ├── requirement/                    # 需求文档：对系统的需求（做什么）
 │   └── 资源管理系统需求v1.0.md
 ├── game-design/                    # 策划文档：游戏玩法/投放/运营方案
-│   ├── WLK坐骑掉落.md              # WLK 坐骑掉落唯一真相源（掉落全表 + 设计口径 + 落地清单 + 待决；含 TBC 存量附录）
-│   ├── WLK坐骑测试计划.md          # 论坛测试计划（patch-zhCN-6）
+│   ├── WLK坐骑测试计划.md          # 论坛测试计划（patch-zhCN-6）；掉落总表/掉率以飞书「WLK 掉落总表」为准
 │   └── 坐骑功能玩法策略方案.md
 ├── arch/                           # 架构文档：描述“怎么做”
 │   ├── 01整体架构设计.md
@@ -49,7 +48,7 @@ docs/
 | **怎么加一款变装** | **[`workflows/03变装生产流程.md`](./workflows/03变装生产流程.md)**（设计见 [`arch/08变装资源管理方案.md`](./arch/08变装资源管理方案.md)） |
 | 特殊功能坐骑怎么做（多人骑乘/水面/水下/采集/变色/拍卖行/商人修理） | [`workflows/02坐骑特性附录.md`](./workflows/02坐骑特性附录.md) |
 | 系统需要实现哪些功能 | [`requirement/资源管理系统需求v1.0.md`](./requirement/资源管理系统需求v1.0.md) |
-| WLK 坐骑掉落安排、掉率口径与待决事项 | [`game-design/WLK坐骑掉落.md`](./game-design/WLK坐骑掉落.md) |
+| WLK 坐骑掉落安排与掉率 | 飞书表格「WLK 掉落总表」（唯一真相源，不在仓库内：`W7RSssTzehi8fVtwKjIc3Tofneg` / 工作表 `2Ulvkk`）；落地 SQL 在 MCC `updates/wlk/` 与 `updates/mounts/` |
 | 坐骑玩法还能怎么扩展 | [`game-design/坐骑功能玩法策略方案.md`](./game-design/坐骑功能玩法策略方案.md) |
 | 系统的技术选型、模块划分、部署架构 | [`arch/01整体架构设计.md`](./arch/01整体架构设计.md) |
 | 数据模型、字段映射、数据库表结构 | [`arch/02数据存储设计.md`](./arch/02数据存储设计.md) |
