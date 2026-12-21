@@ -1660,6 +1660,118 @@ export interface components {
             jobs_common?: components["schemas"]["BatchCompareJobEntry"][];
         };
         /**
+         * CostumeOut
+         * @description 变装响应。
+         */
+        CostumeOut: {
+            /** Id */
+            id: number;
+            /** Model Folder */
+            model_folder?: string | null;
+            /** Preview Image */
+            preview_image?: string | null;
+            /** @default pending */
+            debug_status?: components["schemas"]["DebugStatus"];
+            /** @default not_added */
+            added_status?: components["schemas"]["AddedStatus"];
+            /** Created At */
+            created_at?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Tags */
+            tags?: string[];
+            drop?: components["schemas"]["DropInfo"];
+            official_db?: components["schemas"]["OfficialDbInfo"];
+            dbc?: components["schemas"]["DbcInfo"];
+            db?: components["schemas"]["DbInfo"];
+            /** Duplicate Issues */
+            duplicate_issues?: components["schemas"]["DuplicateIssueOut"][];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            resource_type: "costume";
+            /** Slug */
+            slug?: string | null;
+            /** Costume Type */
+            costume_type?: string | null;
+            /**
+             * Asset Root
+             * @default costumes
+             * @enum {string}
+             */
+            asset_root?: "costumes" | "npcs";
+            costume: components["schemas"]["CostumeParams"];
+            vendor?: components["schemas"]["VendorInfo"] | null;
+            /**
+             * Name
+             * @description 展示名：变装目标名（official_db.name），缺省回落目录名 / 资源编号。
+             */
+            readonly name: string;
+            /**
+             * In Lineup
+             * @description 是否在发布阵容。
+             */
+            readonly in_lineup: boolean;
+            /**
+             * Stage
+             * @description 资源所处阶段的展示态。
+             * @enum {string}
+             */
+            readonly stage: "candidate" | "testing" | "shipped" | "retired" | "eliminated";
+            /**
+             * Stage Label
+             * @description 阶段的中文标签。
+             */
+            readonly stage_label: string;
+        };
+        /**
+         * CostumeParams
+         * @description 变装参数：落 world 库 ``costume`` 表；时长 / 冷却单位秒，-1 = 回落模块 conf。
+         */
+        CostumeParams: {
+            /** Display Id */
+            display_id: number;
+            /**
+             * Sound Id
+             * @default 0
+             */
+            sound_id?: number;
+            /**
+             * Scale
+             * @default 1
+             */
+            scale?: number;
+            /**
+             * Duration
+             * @default 3600
+             */
+            duration?: number;
+            /**
+             * Cooldown
+             * @default 30
+             */
+            cooldown?: number;
+        };
+        /**
+         * CostumeUpdate
+         * @description 变装参数（display / 音效 / 体型 / 时长 / 冷却）。
+         */
+        CostumeUpdate: {
+            /** Display Id */
+            display_id?: number | null;
+            /** Sound Id */
+            sound_id?: number | null;
+            /** Scale */
+            scale?: number | null;
+            /** Duration */
+            duration?: number | null;
+            /** Cooldown */
+            cooldown?: number | null;
+        };
+        /**
          * CreatureDisplayInfo
          * @description CreatureDisplayInfo.dbc 记录对应的资源数据。
          */
@@ -2345,7 +2457,7 @@ export interface components {
         };
         /**
          * DuplicateResourceOut
-         * @description 参与 ID 冲突的一个资源。
+         * @description 参与 ID 冲突的一个资源；变装原生款没有模型目录，model_folder 可空。
          */
         DuplicateResourceOut: {
             /** Id */
@@ -2353,7 +2465,7 @@ export interface components {
             /** Resource Type */
             resource_type: string;
             /** Model Folder */
-            model_folder: string;
+            model_folder?: string | null;
             /** Name */
             name?: string | null;
         };
@@ -2689,6 +2801,8 @@ export interface components {
              * @default 1
              */
             stackable?: number | null;
+            /** Maxcount */
+            maxcount?: number | null;
             /**
              * Description
              * @default 教你学会召唤这种坐骑。这是一种非常快速的坐骑。
@@ -2945,7 +3059,7 @@ export interface components {
              * Resource Type
              * @enum {string}
              */
-            resource_type: "mount" | "pet" | "npc";
+            resource_type: "mount" | "pet" | "npc" | "costume";
             /**
              * Status
              * @enum {string}
@@ -3032,10 +3146,11 @@ export interface components {
         };
         /**
          * MountPatchPreviewOut
-         * @description 坐骑补丁预览（所见即所得，纯读不落盘）。
+         * @description 补丁预览（所见即所得，纯读不落盘）；坐骑 / 变装通用。
          *
          *     与 dry-run 的区别：本预览在创建补丁任务之前进行，只在内存中计算，
-         *     不写 workspace/patch-jobs/*\/plans/。
+         *     不写 workspace/patch-jobs/*\/plans/。变装原生 display 款没有模型目录，
+         *     ``model_folder`` 与资产清单为空属正常。
          */
         MountPatchPreviewOut: {
             /** Resource Type */
@@ -3045,7 +3160,7 @@ export interface components {
             /** Resource Name */
             resource_name: string;
             /** Model Folder */
-            model_folder: string;
+            model_folder: string | null;
             dbc_plan: components["schemas"]["DbcPlan"];
             sql_plan: components["schemas"]["SqlPlan"];
             assets: components["schemas"]["PreviewAssets"];
@@ -3577,7 +3692,7 @@ export interface components {
             /** Resource Id */
             resource_id: number;
             /** Model Folder */
-            model_folder: string;
+            model_folder: string | null;
             /** Source Dir */
             source_dir?: string | null;
             /**
@@ -3685,11 +3800,11 @@ export interface components {
         };
         /**
          * ResourceAssetsOut
-         * @description 资源文件树、贴图关联与图标。
+         * @description 资源文件树、贴图关联与图标；无模型的变装原生款 model_folder 为空、exists 恒假。
          */
         ResourceAssetsOut: {
             /** Model Folder */
-            model_folder: string;
+            model_folder: string | null;
             /** Resource Dir */
             resource_dir: string;
             /** Exists */
@@ -3748,7 +3863,7 @@ export interface components {
             /** Page Size */
             page_size: number;
             /** Items */
-            items: (components["schemas"]["MountOut"] | components["schemas"]["PetOut"] | components["schemas"]["NpcOut"])[];
+            items: (components["schemas"]["MountOut"] | components["schemas"]["PetOut"] | components["schemas"]["NpcOut"] | components["schemas"]["CostumeOut"])[];
         };
         /**
          * ResourceRelationshipReportOut
@@ -3805,6 +3920,10 @@ export interface components {
             pet_type?: string | null;
             /** Npc Type */
             npc_type?: string | null;
+            /** Costume Type */
+            costume_type?: string | null;
+            costume?: components["schemas"]["CostumeUpdate"] | null;
+            vendor?: components["schemas"]["VendorUpdate"] | null;
             /** Tags */
             tags?: string[] | null;
             drop?: components["schemas"]["DropUpdate"] | null;
@@ -4126,6 +4245,26 @@ export interface components {
              * @default 0
              */
             offset_z?: number;
+        };
+        /**
+         * VendorInfo
+         * @description 商人货架：npc_vendor 行；extended_cost 省略 = 0 金币直售（价格取 BuyPrice）。
+         */
+        VendorInfo: {
+            /** Npc Entry */
+            npc_entry: number;
+            /** Extended Cost */
+            extended_cost?: number | null;
+        };
+        /**
+         * VendorUpdate
+         * @description 商人货架（npc_entry / 商栈币档位 extended_cost，0 = 金币直售）。
+         */
+        VendorUpdate: {
+            /** Npc Entry */
+            npc_entry?: number | null;
+            /** Extended Cost */
+            extended_cost?: number | null;
         };
         /**
          * VerifyOut
@@ -5050,7 +5189,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MountOut"] | components["schemas"]["PetOut"] | components["schemas"]["NpcOut"];
+                    "application/json": components["schemas"]["MountOut"] | components["schemas"]["PetOut"] | components["schemas"]["NpcOut"] | components["schemas"]["CostumeOut"];
                 };
             };
             /** @description Validation Error */
@@ -5086,7 +5225,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MountOut"] | components["schemas"]["PetOut"] | components["schemas"]["NpcOut"];
+                    "application/json": components["schemas"]["MountOut"] | components["schemas"]["PetOut"] | components["schemas"]["NpcOut"] | components["schemas"]["CostumeOut"];
                 };
             };
             /** @description Validation Error */
@@ -5186,7 +5325,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MountOut"] | components["schemas"]["PetOut"] | components["schemas"]["NpcOut"];
+                    "application/json": components["schemas"]["MountOut"] | components["schemas"]["PetOut"] | components["schemas"]["NpcOut"] | components["schemas"]["CostumeOut"];
                 };
             };
             /** @description Validation Error */
@@ -5846,7 +5985,7 @@ export interface operations {
     preview_model_api_preview_model__model_folder__get: {
         parameters: {
             query?: {
-                /** @description 资源类型：mount/pet/npc */
+                /** @description 资源类型：mount/pet/npc/costume */
                 resource_type?: string | null;
             };
             header?: never;

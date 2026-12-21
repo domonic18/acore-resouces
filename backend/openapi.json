@@ -1267,6 +1267,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/NpcOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CostumeOut"
                     }
                   ],
                   "discriminator": {
@@ -1274,7 +1277,8 @@
                     "mapping": {
                       "mount": "#/components/schemas/MountOut",
                       "pet": "#/components/schemas/PetOut",
-                      "npc": "#/components/schemas/NpcOut"
+                      "npc": "#/components/schemas/NpcOut",
+                      "costume": "#/components/schemas/CostumeOut"
                     }
                   },
                   "title": "Response Get Resource Api Resources  Resource Type   Resource Id  Get"
@@ -1346,6 +1350,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/NpcOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CostumeOut"
                     }
                   ],
                   "discriminator": {
@@ -1353,7 +1360,8 @@
                     "mapping": {
                       "mount": "#/components/schemas/MountOut",
                       "pet": "#/components/schemas/PetOut",
-                      "npc": "#/components/schemas/NpcOut"
+                      "npc": "#/components/schemas/NpcOut",
+                      "costume": "#/components/schemas/CostumeOut"
                     }
                   },
                   "title": "Response Update Resource Api Resources  Resource Type   Resource Id  Put"
@@ -1531,6 +1539,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/NpcOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CostumeOut"
                     }
                   ],
                   "discriminator": {
@@ -1538,7 +1549,8 @@
                     "mapping": {
                       "mount": "#/components/schemas/MountOut",
                       "pet": "#/components/schemas/PetOut",
-                      "npc": "#/components/schemas/NpcOut"
+                      "npc": "#/components/schemas/NpcOut",
+                      "costume": "#/components/schemas/CostumeOut"
                     }
                   },
                   "title": "Response Update Resource Icon Api Resources  Resource Type   Resource Id  Icon Put"
@@ -2751,10 +2763,10 @@
                   "type": "null"
                 }
               ],
-              "description": "资源类型：mount/pet/npc",
+              "description": "资源类型：mount/pet/npc/costume",
               "title": "Resource Type"
             },
-            "description": "资源类型：mount/pet/npc"
+            "description": "资源类型：mount/pet/npc/costume"
           }
         ],
         "responses": {
@@ -4294,6 +4306,294 @@
         ],
         "title": "BatchCompareResultOut",
         "description": "任选两批次的产物对比结果（基于审计报告的 JSON 归并，不触碰 MPQ）。"
+      },
+      "CostumeOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "model_folder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Folder"
+          },
+          "preview_image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Image"
+          },
+          "debug_status": {
+            "$ref": "#/components/schemas/DebugStatus",
+            "default": "pending"
+          },
+          "added_status": {
+            "$ref": "#/components/schemas/AddedStatus",
+            "default": "not_added"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
+          "drop": {
+            "$ref": "#/components/schemas/DropInfo"
+          },
+          "official_db": {
+            "$ref": "#/components/schemas/OfficialDbInfo"
+          },
+          "dbc": {
+            "$ref": "#/components/schemas/DbcInfo"
+          },
+          "db": {
+            "$ref": "#/components/schemas/DbInfo"
+          },
+          "duplicate_issues": {
+            "items": {
+              "$ref": "#/components/schemas/DuplicateIssueOut"
+            },
+            "type": "array",
+            "title": "Duplicate Issues"
+          },
+          "resource_type": {
+            "type": "string",
+            "const": "costume",
+            "title": "Resource Type",
+            "default": "costume"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slug"
+          },
+          "costume_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Costume Type"
+          },
+          "asset_root": {
+            "type": "string",
+            "enum": [
+              "costumes",
+              "npcs"
+            ],
+            "title": "Asset Root",
+            "default": "costumes"
+          },
+          "costume": {
+            "$ref": "#/components/schemas/CostumeParams"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VendorInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "展示名：变装目标名（official_db.name），缺省回落目录名 / 资源编号。",
+            "readOnly": true
+          },
+          "in_lineup": {
+            "type": "boolean",
+            "title": "In Lineup",
+            "description": "是否在发布阵容。",
+            "readOnly": true
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "candidate",
+              "testing",
+              "shipped",
+              "retired",
+              "eliminated"
+            ],
+            "title": "Stage",
+            "description": "资源所处阶段的展示态。",
+            "readOnly": true
+          },
+          "stage_label": {
+            "type": "string",
+            "title": "Stage Label",
+            "description": "阶段的中文标签。",
+            "readOnly": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "costume",
+          "name",
+          "in_lineup",
+          "stage",
+          "stage_label"
+        ],
+        "title": "CostumeOut",
+        "description": "变装响应。"
+      },
+      "CostumeParams": {
+        "properties": {
+          "display_id": {
+            "type": "integer",
+            "title": "Display Id"
+          },
+          "sound_id": {
+            "type": "integer",
+            "title": "Sound Id",
+            "default": 0
+          },
+          "scale": {
+            "type": "number",
+            "title": "Scale",
+            "default": 1.0
+          },
+          "duration": {
+            "type": "integer",
+            "title": "Duration",
+            "default": 3600
+          },
+          "cooldown": {
+            "type": "integer",
+            "title": "Cooldown",
+            "default": 30
+          }
+        },
+        "type": "object",
+        "required": [
+          "display_id"
+        ],
+        "title": "CostumeParams",
+        "description": "变装参数：落 world 库 ``costume`` 表；时长 / 冷却单位秒，-1 = 回落模块 conf。"
+      },
+      "CostumeUpdate": {
+        "properties": {
+          "display_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Id"
+          },
+          "sound_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sound Id"
+          },
+          "scale": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scale"
+          },
+          "duration": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration"
+          },
+          "cooldown": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cooldown"
+          }
+        },
+        "type": "object",
+        "title": "CostumeUpdate",
+        "description": "变装参数（display / 音效 / 体型 / 时长 / 冷却）。"
       },
       "CreatureDisplayInfo": {
         "properties": {
@@ -6103,7 +6403,14 @@
             "title": "Resource Type"
           },
           "model_folder": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Model Folder"
           },
           "name": {
@@ -6121,11 +6428,10 @@
         "type": "object",
         "required": [
           "id",
-          "resource_type",
-          "model_folder"
+          "resource_type"
         ],
         "title": "DuplicateResourceOut",
-        "description": "参与 ID 冲突的一个资源。"
+        "description": "参与 ID 冲突的一个资源；变装原生款没有模型目录，model_folder 可空。"
       },
       "FileTreeNodeOut": {
         "properties": {
@@ -6906,6 +7212,17 @@
             "title": "Stackable",
             "default": 1
           },
+          "maxcount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maxcount"
+          },
           "description": {
             "anyOf": [
               {
@@ -7468,7 +7785,8 @@
             "enum": [
               "mount",
               "pet",
-              "npc"
+              "npc",
+              "costume"
             ],
             "title": "Resource Type"
           },
@@ -7761,7 +8079,14 @@
             "title": "Resource Name"
           },
           "model_folder": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Model Folder"
           },
           "dbc_plan": {
@@ -7815,7 +8140,7 @@
           "assets"
         ],
         "title": "MountPatchPreviewOut",
-        "description": "坐骑补丁预览（所见即所得，纯读不落盘）。\n\n与 dry-run 的区别：本预览在创建补丁任务之前进行，只在内存中计算，\n不写 workspace/patch-jobs/*/plans/。"
+        "description": "补丁预览（所见即所得，纯读不落盘）；坐骑 / 变装通用。\n\n与 dry-run 的区别：本预览在创建补丁任务之前进行，只在内存中计算，\n不写 workspace/patch-jobs/*/plans/。变装原生 display 款没有模型目录，\n``model_folder`` 与资产清单为空属正常。"
       },
       "MpqArchiveDeleteOut": {
         "properties": {
@@ -9118,7 +9443,14 @@
             "title": "Resource Id"
           },
           "model_folder": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Model Folder"
           },
           "source_dir": {
@@ -9390,7 +9722,14 @@
       "ResourceAssetsOut": {
         "properties": {
           "model_folder": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Model Folder"
           },
           "resource_dir": {
@@ -9451,7 +9790,7 @@
           "exists"
         ],
         "title": "ResourceAssetsOut",
-        "description": "资源文件树、贴图关联与图标。"
+        "description": "资源文件树、贴图关联与图标；无模型的变装原生款 model_folder 为空、exists 恒假。"
       },
       "ResourceFlowStateOut": {
         "properties": {
@@ -9543,11 +9882,15 @@
                 },
                 {
                   "$ref": "#/components/schemas/NpcOut"
+                },
+                {
+                  "$ref": "#/components/schemas/CostumeOut"
                 }
               ],
               "discriminator": {
                 "propertyName": "resource_type",
                 "mapping": {
+                  "costume": "#/components/schemas/CostumeOut",
                   "mount": "#/components/schemas/MountOut",
                   "npc": "#/components/schemas/NpcOut",
                   "pet": "#/components/schemas/PetOut"
@@ -9771,6 +10114,37 @@
               }
             ],
             "title": "Npc Type"
+          },
+          "costume_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Costume Type"
+          },
+          "costume": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CostumeUpdate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VendorUpdate"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "tags": {
             "anyOf": [
@@ -10528,6 +10902,60 @@
         ],
         "title": "VehicleSeatSpec",
         "description": "自建 VehicleSeat.dbc 记录（乘客位的挂点）。\n\nattachment_id 为模型骨骼索引；官方座位只覆盖到骨骼 21，\n而载具模型的骨骼可以到 50+，想挂在模型后半段必须自建记录。\noffset_x/y/z 是相对挂点的偏移（米），可用来微调座位落点。"
+      },
+      "VendorInfo": {
+        "properties": {
+          "npc_entry": {
+            "type": "integer",
+            "title": "Npc Entry"
+          },
+          "extended_cost": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extended Cost"
+          }
+        },
+        "type": "object",
+        "required": [
+          "npc_entry"
+        ],
+        "title": "VendorInfo",
+        "description": "商人货架：npc_vendor 行；extended_cost 省略 = 0 金币直售（价格取 BuyPrice）。"
+      },
+      "VendorUpdate": {
+        "properties": {
+          "npc_entry": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Npc Entry"
+          },
+          "extended_cost": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extended Cost"
+          }
+        },
+        "type": "object",
+        "title": "VendorUpdate",
+        "description": "商人货架（npc_entry / 商栈币档位 extended_cost，0 = 金币直售）。"
       },
       "VerifyOut": {
         "properties": {
