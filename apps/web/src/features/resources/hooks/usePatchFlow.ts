@@ -10,11 +10,11 @@ import {
 import { STALE_TIME } from "@/shared/queryClient";
 import { queryKeys } from "@/shared/queryKeys";
 
-/** 坐骑补丁预览（所见即所得） */
-export function usePatchPreview(resourceId: number | null, enabled = true) {
+/** 补丁预览（所见即所得），坐骑 / 变装通用 */
+export function usePatchPreview(resourceType: string, resourceId: number | null, enabled = true) {
   return useQuery({
-    queryKey: queryKeys.patches.preview(resourceId),
-    queryFn: () => getPatchPreview("mount", resourceId as number),
+    queryKey: queryKeys.patches.preview(resourceType, resourceId),
+    queryFn: () => getPatchPreview(resourceType, resourceId as number),
     enabled: enabled && resourceId !== null,
     staleTime: STALE_TIME.medium,
   });

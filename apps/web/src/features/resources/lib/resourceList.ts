@@ -195,7 +195,7 @@ export function sortResources(items: Resource[], key: SortKey, order: SortOrder)
         comparison = a.id - b.id;
         break;
       case "resource":
-        comparison = (a.name || a.model_folder).localeCompare(b.name || b.model_folder);
+        comparison = (a.name || a.model_folder || "").localeCompare(b.name || b.model_folder || "");
         break;
       case "resource_type":
         comparison = a.resource_type.localeCompare(b.resource_type);
@@ -323,7 +323,7 @@ function collectSearchableIds(resource: Resource): string[] {
 
 /** 搜索匹配：名称、模型文件夹、资源 ID、各类 DBC/DB ID、M2 模型文件路径 */
 export function matchesResourceSearch(resource: Resource, search: string): boolean {
-  if (resource.model_folder.toLowerCase().includes(search)) return true;
+  if ((resource.model_folder ?? "").toLowerCase().includes(search)) return true;
   if ((resource.name ?? "").toLowerCase().includes(search)) return true;
   if ((resource.official_db.name ?? "").toLowerCase().includes(search)) return true;
   if ((resource.notes ?? "").toLowerCase().includes(search)) return true;

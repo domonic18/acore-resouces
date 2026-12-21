@@ -34,6 +34,15 @@ export function useRecentResources() {
             sort_order: "desc",
           }),
       },
+      {
+        queryKey: queryKeys.resources.recent("costume"),
+        queryFn: () =>
+          listResources("costume", {
+            page_size: 5,
+            sort_by: "updated_at",
+            sort_order: "desc",
+          }),
+      },
     ],
   });
 

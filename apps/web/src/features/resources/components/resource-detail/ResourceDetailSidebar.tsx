@@ -15,7 +15,7 @@ interface ResourceDetailSidebarProps {
   resourceId: number;
   assets:
     | {
-        model_folder: string;
+        model_folder: string | null;
         resource_dir?: string;
         m2_files: AssetFile[];
         texture_files: AssetFile[];
@@ -77,7 +77,7 @@ export function ResourceDetailSidebar({
 }: ResourceDetailSidebarProps) {
   const [activeTab, setActiveTab] = useState<PreviewTab>("model");
 
-  const { data: modelPreview } = useModelPreview(assets?.model_folder, resourceType);
+  const { data: modelPreview } = useModelPreview(assets?.model_folder ?? undefined, resourceType);
 
   const effectivePreview = useMemo(
     () => buildEffectivePreview(modelPreview, modelName),
@@ -184,7 +184,7 @@ export function ResourceDetailSidebar({
               {assets.resource_dir && (
                 <div className="file-tree-item mb-1 font-medium text-text-primary">
                   <FolderTree className="h-4 w-4" />
-                  {assets.model_folder}
+                  {assets.model_folder ?? "—"}
                 </div>
               )}
               <AssetFileTree title="" icon=<Layers className="h-4 w-4" /> files={allFiles} />

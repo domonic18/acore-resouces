@@ -71,6 +71,62 @@ export function useResourceUpdate(resourceType: string, resourceId: number) {
     if (form.npc_type !== baseline.npc_type) {
       update.npc_type = form.npc_type || null;
     }
+    if (form.costume_type !== baseline.costume_type) {
+      update.costume_type = form.costume_type || null;
+    }
+
+    // 变装参数：仅回传有变化且非空的字段（后端按字段覆盖，null 会破坏非空字段）
+    const costume = resource.resource_type === "costume" ? resource : null;
+    if (costume) {
+      const costumeUpdate: NonNullable<ResourceUpdate["costume"]> = {};
+      const displayId = normalizeInt(form.costume_display_id);
+      if (displayId !== null && displayId !== costume.costume.display_id) {
+        costumeUpdate.display_id = displayId;
+      }
+      const soundId = normalizeInt(form.costume_sound_id);
+      if (soundId !== null && soundId !== costume.costume.sound_id) {
+        costumeUpdate.sound_id = soundId;
+      }
+      const scale = normalizeFloat(form.costume_scale);
+      if (scale !== null && scale !== costume.costume.scale) {
+        costumeUpdate.scale = scale;
+      }
+      const duration = normalizeInt(form.costume_duration);
+      if (duration !== null && duration !== costume.costume.duration) {
+        costumeUpdate.duration = duration;
+      }
+      const cooldown = normalizeInt(form.costume_cooldown);
+      if (cooldown !== null && cooldown !== costume.costume.cooldown) {
+        costumeUpdate.cooldown = cooldown;
+      }
+      if (Object.keys(costumeUpdate).length > 0) {
+        update.costume = costumeUpdate;
+      }
+    }
+
+    // 商人货架：已有则字段级部分更新；没有时填了 npc_entry 才新建（后端不支持清空）
+    if (costume) {
+      const vendorBaseline = costume.vendor;
+      const npcEntry = normalizeInt(form.vendor_npc_entry);
+      const extendedCost = normalizeInt(form.vendor_extended_cost);
+      if (vendorBaseline === null) {
+        if (npcEntry !== null) {
+          update.vendor = { npc_entry: npcEntry };
+          if (extendedCost !== null) update.vendor.extended_cost = extendedCost;
+        }
+      } else {
+        const vendorUpdate: NonNullable<ResourceUpdate["vendor"]> = {};
+        if (npcEntry !== null && npcEntry !== vendorBaseline.npc_entry) {
+          vendorUpdate.npc_entry = npcEntry;
+        }
+        if (extendedCost !== (vendorBaseline.extended_cost ?? null)) {
+          vendorUpdate.extended_cost = extendedCost;
+        }
+        if (Object.keys(vendorUpdate).length > 0) {
+          update.vendor = vendorUpdate;
+        }
+      }
+    }
     if (form.notes !== baseline.notes) update.notes = form.notes || null;
 
     // 载具配置：vehicle_id = 0 的草稿（未分配 ID）不写入，由 VehicleSection 提示

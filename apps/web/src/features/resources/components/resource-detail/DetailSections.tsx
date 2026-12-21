@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { ResourceDetailPageState } from "@/features/resources/hooks/useResourceDetailPage";
 import type { ResourceDetailSectionId } from "@/shared/resourceTypes";
 import { BasicInfoSection } from "./BasicInfoSection";
+import { CostumeSection } from "./CostumeSection";
 import { CreatureDisplayInfoSection } from "./CreatureDisplayInfoSection";
 import { CreatureModelDataSection } from "./CreatureModelDataSection";
 import { DropSection } from "./DropSection";
@@ -9,6 +10,7 @@ import { NotesSection } from "./NotesSection";
 import { RelationshipCheckSection } from "./RelationshipCheckSection";
 import { RawDataSection } from "./RawDataSection";
 import { VehicleSection } from "./VehicleSection";
+import { VendorSection } from "./VendorSection";
 import { ItemInfoSection } from "./item-info/ItemInfoSection";
 import { SpellInfoSection } from "./spell-info/SpellInfoSection";
 import { scrollToSection } from "@/features/resources/lib/detailHelpers";
@@ -96,6 +98,17 @@ export function DetailSections({ state }: DetailSectionsProps) {
       />
     ),
     drop: () => <DropSection form={formState.form} updateField={formState.updateField} compact />,
+    costume: () => (
+      <CostumeSection form={formState.form} updateField={formState.updateField} compact />
+    ),
+    vendor: () => (
+      <VendorSection
+        resource={resource}
+        form={formState.form}
+        updateField={formState.updateField}
+        compact
+      />
+    ),
     notes: () => <NotesSection form={formState.form} updateField={formState.updateField} compact />,
     relationships: () => (
       <RelationshipCheckSection

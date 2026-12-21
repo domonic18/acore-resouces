@@ -10,7 +10,7 @@ export function RequirePerm({
   perm,
   children,
 }: {
-  /** 需要的权限码；传 "RESOURCE_VIEW" 表示 mount/pet/npc 任一即可 */
+  /** 需要的权限码；传 "RESOURCE_VIEW" 表示 mount/pet/npc/costume 任一即可 */
   perm: string;
   children: ReactNode;
 }) {
@@ -18,7 +18,7 @@ export function RequirePerm({
   const allowed =
     isAdmin ||
     (perm === "RESOURCE_VIEW"
-      ? ["mount", "pet", "npc"].some((code) => hasPerm(code))
+      ? ["mount", "pet", "npc", "costume"].some((code) => hasPerm(code))
       : hasPerm(perm));
   if (!allowed) return <Navigate to={viewerHome(user)} replace />;
   return <>{children}</>;

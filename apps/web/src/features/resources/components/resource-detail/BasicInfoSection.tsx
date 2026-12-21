@@ -6,7 +6,7 @@ import { ExternalLink } from "lucide-react";
 import { ADDED_STATUS_OPTIONS, DEBUG_STATUS_OPTIONS } from "@/shared/resourceStatus";
 import type { AddedStatus, DebugStatus, Resource } from "@/shared/types";
 import { SPECIAL_FEATURE_META } from "../../lib/specialFeatures";
-import { PET_TYPES, NPC_TYPES } from "../../lib/constants/resourceTypes";
+import { PET_TYPES, NPC_TYPES, COSTUME_TYPES } from "../../lib/constants/resourceTypes";
 import type { FormState } from "../../hooks/useResourceForm";
 
 interface BasicInfoSectionProps {
@@ -27,7 +27,13 @@ export function BasicInfoSection({ resource, form, updateField, compact }: Basic
           <input type="text" className={inputCls} value={resource.id} readOnly />
         </FormGroup>
         <FormGroup label="模型文件夹" compact={compact}>
-          <input type="text" className={inputCls} value={resource.model_folder} readOnly />
+          <input
+            type="text"
+            className={inputCls}
+            value={resource.model_folder ?? ""}
+            placeholder={resource.resource_type === "costume" ? "原生 display 款无模型目录" : ""}
+            readOnly
+          />
         </FormGroup>
         <FormGroup label="官方名称" compact={compact}>
           <input
@@ -144,7 +150,23 @@ export function BasicInfoSection({ resource, form, updateField, compact }: Basic
             </FormGroup>
           </>
         )}
-        {resource.resource_type !== "mount" && (
+        {resource.resource_type === "costume" && (
+          <FormGroup label="变装分类" compact={compact}>
+            <select
+              className={selectCls}
+              value={form.costume_type}
+              onChange={(e) => updateField("costume_type", e.target.value)}
+            >
+              <option value="">未设置</option>
+              {COSTUME_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+          </FormGroup>
+        )}
+        {resource.resource_type !== "mount" && resource.resource_type !== "costume" && (
           <>
             {resource.resource_type === "pet" && (
               <>

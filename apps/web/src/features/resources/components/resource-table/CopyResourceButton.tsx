@@ -9,7 +9,8 @@ export function CopyResourceButton({ resource }: { resource: Resource }) {
   const handleCopy = async (event: React.MouseEvent<HTMLButtonElement>) => {
     event.preventDefault();
     event.stopPropagation();
-    const text = `${String(resource.id).padStart(4, "0")} ${resource.name || resource.model_folder} (${resource.model_folder})`;
+    const modelFolder = resource.model_folder ?? "—";
+    const text = `${String(resource.id).padStart(4, "0")} ${resource.name || modelFolder} (${modelFolder})`;
     await navigator.clipboard.writeText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), COPY_FEEDBACK_MS);
