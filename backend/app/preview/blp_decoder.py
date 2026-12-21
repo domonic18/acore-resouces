@@ -1,15 +1,71 @@
 """BLP 贴图解码服务。
 
 使用 Pillow 直接读取 Blizzard 的 `.blp` 格式并输出为 WebP。
-Pillow 从较新版本开始已内置 BLP 读取支持，因此本模块无需额外依赖。
+Pillow 从较新版本开始已内置 BLP 读取支持，因此本模块无需额外依赖；
+唯一例外是带独立 alpha 平面的调色板 BLP2（Pillow 会把 alpha 读成全 0），
+这种文件手动解码。
 """
 
 from __future__ import annotations
 
+import struct
 from pathlib import Path
 from typing import Any
 
 from PIL import Image
+
+# BLP2 头：宽高在 0x0C，第一级 mip 偏移/长度在 0x14，调色板（256 × BGRA）在 0x94。
+_BLP2_PALETTE_OFFSET = 0x94
+_BLP2_PALETTE_SIZE = 256 * 4
+_ENCODING_PALETTED = 1
+_ALPHA_DEPTH_8 = 8
+_ALPHA_DEPTH_4 = 4
+
+
+def _decode_blp2_paletted_alpha(data: bytes) -> Image.Image | None:
+    """解码带独立 alpha 平面的调色板 BLP2；不是这种布局时返回 None。
+
+    Args:
+        data: 文件完整字节。
+
+    Returns:
+        RGBA 图像；文件不符合该布局时返回 None（交给 Pillow）。
+    """
+    if data[:4] != b"BLP2" or len(data) < _BLP2_PALETTE_OFFSET + _BLP2_PALETTE_SIZE:
+        return None
+    encoding, alpha_depth = data[8], data[9]
+    if encoding != _ENCODING_PALETTED or alpha_depth == 0:
+        return None
+    width, height = struct.unpack_from("<2I", data, 12)
+    mip_offset = struct.unpack_from("<I", data, 20)[0]
+    mip_size = struct.unpack_from("<I", data, 84)[0]
+    pixel_count = width * height
+    alpha_bytes = (pixel_count * alpha_depth + 7) // 8
+    if mip_size < pixel_count + alpha_bytes:
+        return None
+
+    palette = data[_BLP2_PALETTE_OFFSET : _BLP2_PALETTE_OFFSET + _BLP2_PALETTE_SIZE]
+    indices = data[mip_offset : mip_offset + pixel_count]
+    alpha_plane = data[mip_offset + pixel_count : mip_offset + pixel_count + alpha_bytes]
+    if alpha_depth == _ALPHA_DEPTH_8:
+        alpha_values = alpha_plane
+    elif alpha_depth == _ALPHA_DEPTH_4:
+        alpha_values = bytes(
+            (alpha_plane[i // 2] >> 4 if i % 2 == 0 else alpha_plane[i // 2] & 0x0F) * 17
+            for i in range(pixel_count)
+        )
+    else:
+        alpha_values = bytes(
+            255 if alpha_plane[i // 8] >> (7 - i % 8) & 1 else 0 for i in range(pixel_count)
+        )
+
+    rgba = bytearray(pixel_count * 4)
+    for i, index in enumerate(indices):
+        rgba[i * 4 : i * 4 + 3] = palette[index * 4 : index * 4 + 3]
+        rgba[i * 4 + 3] = alpha_values[i]
+    image = Image.frombytes("RGBA", (width, height), bytes(rgba))
+    blue, green, red, alpha = image.split()
+    return Image.merge("RGBA", (red, green, blue, alpha))
 
 
 def decode_blp_to_image(input_path: Path) -> Image.Image:
@@ -27,6 +83,13 @@ def decode_blp_to_image(input_path: Path) -> Image.Image:
     """
     if not input_path.exists():
         raise FileNotFoundError(f"BLP 文件不存在：{input_path}")
+
+    try:
+        manual = _decode_blp2_paletted_alpha(input_path.read_bytes())
+    except (struct.error, ValueError):
+        manual = None
+    if manual is not None:
+        return manual
 
     try:
         with Image.open(input_path) as image:
