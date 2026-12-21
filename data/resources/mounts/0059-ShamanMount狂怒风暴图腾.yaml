@@ -11,7 +11,12 @@ notes: |-
   - **获取**：待查
   - [Wowhead 物品页](https://www.wowhead.com/cn/item=143489/%E7%8B%82%E6%80%92%E9%A3%8E%E6%9A%B4%E5%9B%BE%E8%85%BE)
   - **多人骑乘挂点**：1/2/15/16/19/20/21（位置未实测，启用前需客户端验证乘客落座点）
-drop: {}
+drop:
+  source: creature
+  entry: 38266
+  instance: 冰冠堡垒
+  boss: 辛达苟萨（10H）
+  rate: 0.03
 official_db:
   name: 先知的狂怒风暴
   spell_icon_name: inv_shamanmount

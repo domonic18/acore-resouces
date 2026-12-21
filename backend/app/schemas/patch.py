@@ -126,7 +126,8 @@ class PreviewAssets(BaseModel):
 
     resource_type: str
     resource_id: int
-    model_folder: str
+    # 变装原生 display 款没有模型目录，为 null（此时不存在模型文件，只有图标）
+    model_folder: str | None
     source_dir: str | None = None
     exists: bool = False
     model_name: str | None = None
@@ -140,10 +141,11 @@ class PreviewAssets(BaseModel):
 
 
 class MountPatchPreviewOut(BaseModel):
-    """坐骑补丁预览（所见即所得，纯读不落盘）。
+    """补丁预览（所见即所得，纯读不落盘）；坐骑 / 变装通用。
 
     与 dry-run 的区别：本预览在创建补丁任务之前进行，只在内存中计算，
-    不写 workspace/patch-jobs/*/plans/。
+    不写 workspace/patch-jobs/*/plans/。变装原生 display 款没有模型目录，
+    ``model_folder`` 与资产清单为空属正常。
     """
 
     model_config = ConfigDict(extra="allow")
@@ -151,7 +153,7 @@ class MountPatchPreviewOut(BaseModel):
     resource_type: str
     resource_id: int
     resource_name: str
-    model_folder: str
+    model_folder: str | None
     dbc_plan: DbcPlan
     sql_plan: SqlPlan
     assets: PreviewAssets

@@ -75,7 +75,7 @@ export function ResourceDetailPage() {
                 <div className="card-subtitle">创建补丁任务前预览将要写入的 DBC/SQL 记录</div>
               </div>
               <div className="card-body">
-                <MountPreviewPanel resourceId={resourceId} />
+                <MountPreviewPanel resourceType={resourceType} resourceId={resourceId} />
               </div>
             </div>
           )}

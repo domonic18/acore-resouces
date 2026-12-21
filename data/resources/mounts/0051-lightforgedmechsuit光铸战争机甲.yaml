@@ -4,7 +4,12 @@ debug_status: passed
 added_status: official
 notes: |-
   - **多人骑乘挂点**：1/2/15/16/19/20/21（位置未实测，启用前需客户端验证乘客落座点）
-drop: {}
+drop:
+  source: creature
+  entry: 39168
+  instance: 冰冠堡垒
+  boss: 巫妖王（25H）
+  rate: 1.0
 official_db:
   name: 光铸战争机甲
   spell_icon_name: inv_lightforgedmechsuit

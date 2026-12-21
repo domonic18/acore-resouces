@@ -14,9 +14,9 @@ notes: |-
   - **多人骑乘挂点**：1/2/15/16/19/20/21（位置未实测，启用前需客户端验证乘客落座点）
 drop:
   source: creature
-  entry: 30061
-  instance: 纳克萨玛斯
-  boss: 克尔苏加德（25N）
+  entry: 38433
+  instance: 阿尔卡冯的宝库
+  boss: 图拉旺（10N）
   rate: 0.03
 official_db:
   name: 联盟狮虎战车

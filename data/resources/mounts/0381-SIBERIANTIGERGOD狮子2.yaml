@@ -8,6 +8,7 @@ notes: |-
   - AC 机制（azerothcore-wotlk 源码定案）：同账号邮寄的开关是 `item_template.Flags` 位 `ITEM_FLAG_IS_BOUND_TO_ACCOUNT = 0x08000000`（ItemTemplate.h:174），不是 bonding=5（AC 枚举 5 = BIND_QUEST_ITEM1，未使用）。`Item::IsBoundAccountWide()` 命中该位后 `CanBeTraded(mail)` 放行已灵魂绑定物品，MailHandler.cpp:255 仅拒绝「已绑定的传家宝寄给不同账号」。bonding 保持 1（拾取绑定）——官方传家宝收集品同款配置（暴雪 Murloc Egg 等收藏品 class 15：bonding=1 + Flags 含 0x08000000）。
   - 客户端无需改 DBC：`SMSG_ITEM_QUERY_SINGLE_RESPONSE` 直接下发 `Flags`/`Bonding`（ItemHandler.cpp:424/507），「绑定至账号」提示由服务端模板驱动；Item.dbc 仅 8 字段，不含 flags/bonding。
   - 实施：`backend/app/schemas/sql.py::ItemTemplate` 新增可选字段 `Flags`（缺省 None 不写出，其他坐骑 SQL 不变；单测 `test_build_sql_plan_item_template_flags_passthrough`）；YAML `db.item_template` 增 `Flags: 134217728`。单 job `mount_0381 --force` 重建仅为重生成 `0381_mount_add.sql`（该单 job 补丁不部署）；SQL 手工导入测试库后需重启 worldserver 生效（AC 3.3.5 无 `.reload item_template`）。实机判读：把物品拖进邮件发给同账号小号可发送、小号可取出并学习；寄给不同账号应被服务器拒绝。
+  - 2026-12-19 实机反馈：同账号邮寄已生效，但物品提示仍显示「拾取绑定」。补 `Quality: 4 → 7`（`ITEM_QUALITY_HEIRLOOM`，官方 3.3.5 传家宝行 42943 等均为 quality=7 + bonding=1 + Flags 含 0x08000000）——传家宝品质由客户端按 Quality 7 渲染「账号绑定」提示；Quality/Flags 走 SMSG_ITEM_QUERY_SINGLE_RESPONSE，无需改 DBC/发补丁，重生成 SQL 导入 + 重启 worldserver 即可。
   ## 🔧 第六轮：幽灵半透明增强——身体 additive 发光层 + 显示透明度（2026-12-17，实机通过）
   - 实机反馈（`20261217_110140` 部署后）：飞行姿态确认正常；幽灵观感仍有差距，幽灵虎应呈半透明。查证：display alpha 160（63%）已生效但偏实；虎身材质为不透明 blend 0，素材自带 `siberiantigergodglow.blp`（TEX[1]，与身体同 UV 图集）从未被任何 batch 引用。官方依据：Ghost Saber（display 4472，blend 0 的 Tiger.mdx，alpha 128）证实 3.3.5 客户端对 blend 0 同样应用 display alpha；官方幽灵虎 SpectralTiger.M2 身体即 additive 层（材质 flags 0x11 blend 4）+ 不透明部件。
   - 修法：三张 skin（00/01/02）的身体 submesh 各追加一层 additive 发光 batch：材质 MAT[1]（flags 0x11 / blend 4）、贴图组合 1 → TEX[1] `siberiantigergodglow.blp`、权重组合 0（transparency_lookup[0]=0 → 静态 32767 满）、复用原身体 submesh（不新增顶点/骨骼/贴图），并追加对等 trail 条目 `(656, section, 1, 65535, 0)`。00/01 各 4→5 batch（43520→43564 B）；02 6→8 batch（43944→44016 B，客户端仅加载 00/01）。M2 本体未改（md5 229f55a4…，1,500,136 B）。YAML `opacity: 160 → 128`（50%，同官方 Ghost Saber）；`data/wow-dbc/src/dbc/CreatureDisplayInfo.dbc` 行 140377 alpha 同步 160→128（24488 行、ID 升序保持）。
@@ -178,7 +179,7 @@ db:
     spellcooldown_2: -1
     spellcategory_2: 0
     spellcategorycooldown_2: -1
-    Quality: 4
+    Quality: 7
     AllowableClass: -1
     AllowableRace: 2047
     BuyCount: 1

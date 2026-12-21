@@ -233,6 +233,7 @@ DBC 同步到部署侧沿用 `acore-update-dbc.sh --local-path data/wow-dbc/src/
 |------|------|
 | `backend/app/patches/exporter/` | 创建补丁任务目录、写 `job.json` |
 | `backend/app/patches/mount_builder/` | 现场读取真相源构建 `JobContext`，调用 `wow-dbc-tool` / `wow-mpq-cli` 构建 DBC/SQL/MPQ |
+| `backend/app/dbc/registry.py` | 补丁 DBC 表注册表（单一事实来源）：必发集 CreatureModelData / CreatureDisplayInfo / Spell / Item / ItemExtendedCost / MapDifficulty + 载具四表按需整套发送；自定义段修剪下界同处登记。MapDifficulty 是全局覆盖表（无自定义行、不修剪，2026-12-21 起）：patch-5 铺底带的是 40 人版 ID26，必须由合并结果覆盖，客户端才显示奥妮克希亚 10 人版与 80 级进场提示 |
 | `backend/app/patches/publisher.py` | 发布 MPQ 到 `workspace/dist/{timestamp}/` |
 | `backend/app/api/patches.py` | 只读 REST API：任务列表 / 详情 / 批次 / 预览 / 校验报告 / 计划 / 产物 / 审计（写操作无 HTTP 入口） |
 | `backend/app/cli/patch/` | `patch export/build/publish/lineup/status/list/get/update/audit/delete/clean/db-apply` CLI（Typer 子包） |
@@ -550,7 +551,7 @@ DBC 合并（补丁表必须是客户端生效表的超集，否则整表覆盖�
   > 不归属任何 YAML（CDI 7 / Spell 9 / Item 27），其中 42 行是 patch-5 发行方基线里的
   > 早期历史坐骑行（行保全必须保留、发行方行禁入名单）；Item 90008 只存在于 patch-6 基线，
   > 它是盲盒「冰封远征补给包」的手写渠道物品行（MCC `2026_12_01_01_mcc_wlk_blind_box_90008.sql`，
-  > 见 `docs/game-design/WLK坐骑掉落.md` §8），**必须保留、禁止入名单**——入名单会让
+  > 渠道与掉率以飞书「WLK 掉落总表」为准），**必须保留、禁止入名单**——入名单会让
   > 补丁删掉玩家客户端的这个物品。
 
 > 历史注记：卷加载时代链上曾含客户端卷里的 patch-5 数字形态档案

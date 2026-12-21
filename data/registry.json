@@ -1,9 +1,10 @@
 {
   "version": "1.0",
   "counts": {
-    "mounts": 429,
+    "mounts": 417,
     "pets": 107,
-    "npcs": 226
+    "npcs": 226,
+    "costumes": 2
   },
   "mounts": [
     {
@@ -79,14 +80,6 @@
       "added_status": "official"
     },
     {
-      "id": 12,
-      "name": "石牙斗猪",
-      "model_folder": "GiantBoar霜原野猪",
-      "file": "data/resources/mounts/0012-GiantBoar霜原野猪.yaml",
-      "debug_status": "failed",
-      "added_status": "not_added"
-    },
-    {
       "id": 13,
       "name": "黑马",
       "model_folder": "Horse2黑马坐骑",
@@ -143,14 +136,6 @@
       "added_status": "official"
     },
     {
-      "id": 20,
-      "name": "茉莉",
-      "model_folder": "alpacamount茉莉",
-      "file": "data/resources/mounts/0020-alpacamount茉莉.yaml",
-      "debug_status": "failed",
-      "added_status": "not_added"
-    },
-    {
       "id": 21,
       "name": "勇气灵豹",
       "model_folder": "automatonlionmount勇气灵豹缰绳1",
@@ -165,14 +150,6 @@
       "file": "data/resources/mounts/0022-armoredtrex骨龙坐骑.yaml",
       "debug_status": "passed",
       "added_status": "official"
-    },
-    {
-      "id": 23,
-      "name": "跃泽巨蛛",
-      "model_folder": "bloodtickmount跃泽吮血蛛",
-      "file": "data/resources/mounts/0023-bloodtickmount跃泽吮血蛛.yaml",
-      "debug_status": "failed",
-      "added_status": "not_added"
     },
     {
       "id": 24,
@@ -471,14 +448,6 @@
       "added_status": "not_added"
     },
     {
-      "id": 70,
-      "name": "魔化梦光符文牡鹿",
-      "model_folder": "ardenwealdstagmount2魔化梦光符文牡鹿",
-      "file": "data/resources/mounts/0070-ardenwealdstagmount2魔化梦光符文牡鹿.yaml",
-      "debug_status": "failed",
-      "added_status": "not_added"
-    },
-    {
       "id": 71,
       "name": "酸液喷射者",
       "model_folder": "argusfelstalkermount酸液喷射者",
@@ -647,22 +616,6 @@
       "added_status": "official"
     },
     {
-      "id": 97,
-      "name": "金黄骑乘仙鹤",
-      "model_folder": "Crane骑乘仙鹤",
-      "file": "data/resources/mounts/0097-Crane骑乘仙鹤.yaml",
-      "debug_status": "failed",
-      "added_status": "not_added"
-    },
-    {
-      "id": 98,
-      "name": "天蓝骑乘仙鹤",
-      "model_folder": "Crane骑乘仙鹤",
-      "file": "data/resources/mounts/0098-Crane骑乘仙鹤.yaml",
-      "debug_status": "failed",
-      "added_status": "not_added"
-    },
-    {
       "id": 99,
       "name": "布鲁斯",
       "model_folder": "crocoliskmount战犀坐骑",
@@ -751,28 +704,12 @@
       "added_status": "testing"
     },
     {
-      "id": 111,
-      "name": "黑曜石灭世者",
-      "model_folder": "deathwing死亡志龙坐骑",
-      "file": "data/resources/mounts/0111-deathwing死亡志龙坐骑.yaml",
-      "debug_status": "failed",
-      "added_status": "not_added"
-    },
-    {
       "id": 112,
       "name": "幽影镰角虫",
       "model_folder": "decomposermount幽影镰角虫",
       "file": "data/resources/mounts/0112-decomposermount幽影镰角虫.yaml",
       "debug_status": "passed",
       "added_status": "official"
-    },
-    {
-      "id": 113,
-      "name": "末日迷沼飞虫",
-      "model_folder": "devourersmallmount末日迷沼飞虫",
-      "file": "data/resources/mounts/0113-devourersmallmount末日迷沼飞虫.yaml",
-      "debug_status": "failed",
-      "added_status": "not_added"
     },
     {
       "id": 114,
@@ -1203,24 +1140,24 @@
       "name": "堕落火鹰",
       "model_folder": "FireHawk堕落火鹰",
       "file": "data/resources/mounts/0170-FireHawk堕落火鹰.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
+      "debug_status": "passed",
+      "added_status": "testing"
     },
     {
       "id": 171,
       "name": "纯血火鹰",
       "model_folder": "FireHawk堕落火鹰",
       "file": "data/resources/mounts/0171-FireHawk堕落火鹰.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
+      "debug_status": "passed",
+      "added_status": "testing"
     },
     {
       "id": 172,
       "name": "魔能火鹰",
       "model_folder": "FireHawk堕落火鹰",
       "file": "data/resources/mounts/0172-FireHawk堕落火鹰.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
+      "debug_status": "passed",
+      "added_status": "testing"
     },
     {
       "id": 173,
@@ -1429,14 +1366,6 @@
       "file": "data/resources/mounts/0200-goblinheadmech机甲大亨MK2型.yaml",
       "debug_status": "passed",
       "added_status": "official"
-    },
-    {
-      "id": 201,
-      "name": "地精热气球",
-      "model_folder": "goblinhotairballoonvehicle热气球坐骑",
-      "file": "data/resources/mounts/0201-goblinhotairballoonvehicle热气球坐骑.yaml",
-      "debug_status": "failed",
-      "added_status": "not_added"
     },
     {
       "id": 202,
@@ -2059,8 +1988,8 @@
       "name": "炮舰之子",
       "model_folder": "MushanBeast拳手的健壮穆山兽",
       "file": "data/resources/mounts/0287-MushanBeast拳手的健壮穆山兽.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
+      "debug_status": "passed",
+      "added_status": "testing"
     },
     {
       "id": 288,
@@ -2107,8 +2036,8 @@
       "name": "恩佐斯的黑蟒",
       "model_folder": "nzothserpentmount恩佐斯的黑蟒",
       "file": "data/resources/mounts/0294-nzothserpentmount恩佐斯的黑蟒.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
+      "debug_status": "passed",
+      "added_status": "testing"
     },
     {
       "id": 295,
@@ -2433,18 +2362,18 @@
     {
       "id": 335,
       "name": "幽灵飞翼龙",
-      "model_folder": "pterrordax2沃顿奈破沙者",
+      "model_folder": "pterrordax2mount钴蓝翼手龙",
       "file": "data/resources/mounts/0335-pterrordax2沃顿奈破沙者.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
+      "debug_status": "passed",
+      "added_status": "testing"
     },
     {
       "id": 336,
       "name": "达萨罗破风龙",
       "model_folder": "pterrordaxloa达萨罗破风龙",
       "file": "data/resources/mounts/0336-pterrordaxloa达萨罗破风龙.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
+      "debug_status": "passed",
+      "added_status": "testing"
     },
     {
       "id": 337,
@@ -2655,14 +2584,6 @@
       "added_status": "testing"
     },
     {
-      "id": 364,
-      "name": "法比乌斯",
-      "model_folder": "Seahorse瓦丝琪尔海马",
-      "file": "data/resources/mounts/0364-Seahorse瓦丝琪尔海马.yaml",
-      "debug_status": "failed",
-      "added_status": "not_added"
-    },
-    {
       "id": 365,
       "name": "深渊蠕虫",
       "model_folder": "serpentmount深渊蠕虫",
@@ -2827,7 +2748,7 @@
       "name": "火箭伐木机9001型",
       "model_folder": "siegeengineer机器人坐骑",
       "file": "data/resources/mounts/0385-siegeengineer机器人坐骑.yaml",
-      "debug_status": "pending",
+      "debug_status": "passed",
       "added_status": "testing"
     },
     {
@@ -2916,14 +2837,6 @@
       "model_folder": "SpiderMount血牙寡妇蛛",
       "file": "data/resources/mounts/0396-SpiderMount血牙寡妇蛛.yaml",
       "debug_status": "pending",
-      "added_status": "not_added"
-    },
-    {
-      "id": 397,
-      "name": "黑铁公羊战车",
-      "model_folder": "steamtank公羊战车",
-      "file": "data/resources/mounts/0397-steamtank公羊战车.yaml",
-      "debug_status": "failed",
       "added_status": "not_added"
     },
     {
@@ -3175,20 +3088,12 @@
       "added_status": "official"
     },
     {
-      "id": 429,
-      "name": "邪恶战蛛",
-      "model_folder": "viciousalliancespider邪恶战蛛",
-      "file": "data/resources/mounts/0429-viciousalliancespider邪恶战蛛.yaml",
-      "debug_status": "failed",
-      "added_status": "not_added"
-    },
-    {
       "id": 430,
       "name": "邪恶战龟",
       "model_folder": "viciousdragonturtlemount邪恶战龟",
       "file": "data/resources/mounts/0430-viciousdragonturtlemount邪恶战龟.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
+      "debug_status": "passed",
+      "added_status": "testing"
     },
     {
       "id": 431,
@@ -3227,72 +3132,72 @@
       "name": "勇猛的作战裂蹄牛",
       "model_folder": "vicioushordeclefthoof勇猛的作战裂蹄牛",
       "file": "data/resources/mounts/0435-vicioushordeclefthoof勇猛的作战裂蹄牛.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
+      "debug_status": "passed",
+      "added_status": "testing"
     },
     {
       "id": 437,
       "name": "勇猛的吉尔尼斯战马",
       "model_folder": "vicioushorse勇猛的吉尔尼斯战马",
       "file": "data/resources/mounts/0437-vicioushorse勇猛的吉尔尼斯战马.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
+      "debug_status": "passed",
+      "added_status": "testing"
     },
     {
       "id": 438,
       "name": "邪恶战蝎",
       "model_folder": "viciouskorkronannihilator邪恶战蝎",
       "file": "data/resources/mounts/0438-viciouskorkronannihilator邪恶战蝎.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
+      "debug_status": "passed",
+      "added_status": "testing"
     },
     {
       "id": 439,
       "name": "勇猛的战蜥",
       "model_folder": "viciouswarbasiliskalliance勇猛的战蜥",
       "file": "data/resources/mounts/0439-viciouswarbasiliskalliance勇猛的战蜥.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
+      "debug_status": "passed",
+      "added_status": "testing"
     },
     {
       "id": 440,
       "name": "勇猛的作战雷象",
       "model_folder": "viciouswarelekk勇猛的作战雷象",
       "file": "data/resources/mounts/0440-viciouswarelekk勇猛的作战雷象.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
+      "debug_status": "passed",
+      "added_status": "testing"
     },
     {
       "id": 441,
       "name": "勇猛的战狐",
       "model_folder": "viciouswarfoxalliance勇猛的战狐",
       "file": "data/resources/mounts/0441-viciouswarfoxalliance勇猛的战狐.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
+      "debug_status": "passed",
+      "added_status": "testing"
     },
     {
       "id": 442,
       "name": "勇猛的科多战兽",
       "model_folder": "ViciousWarKodo勇猛的科多战兽",
       "file": "data/resources/mounts/0442-ViciousWarKodo勇猛的科多战兽.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
+      "debug_status": "passed",
+      "added_status": "testing"
     },
     {
       "id": 443,
       "name": "勇猛的战斗机械陆行鸟",
       "model_folder": "viciouswarmechanostrider勇猛的战斗机械陆行鸟",
       "file": "data/resources/mounts/0443-viciouswarmechanostrider勇猛的战斗机械陆行鸟.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
+      "debug_status": "passed",
+      "added_status": "testing"
     },
     {
       "id": 444,
       "name": "勇猛战羊",
       "model_folder": "viciouswarram勇猛战羊",
       "file": "data/resources/mounts/0444-viciouswarram勇猛战羊.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
+      "debug_status": "passed",
+      "added_status": "testing"
     },
     {
       "id": 445,
@@ -3331,8 +3236,8 @@
       "name": "泥翼信天翁",
       "model_folder": "vulturemount泥翼信天翁",
       "file": "data/resources/mounts/0449-vulturemount泥翼信天翁.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
+      "debug_status": "passed",
+      "added_status": "testing"
     },
     {
       "id": 450,
@@ -3359,14 +3264,6 @@
       "added_status": "not_added"
     },
     {
-      "id": 454,
-      "name": "冰川狂潮",
-      "model_folder": "waterelemental2水元素坐骑",
-      "file": "data/resources/mounts/0454-waterelemental2水元素坐骑.yaml",
-      "debug_status": "failed",
-      "added_status": "not_added"
-    },
-    {
       "id": 455,
       "name": "猩红水黾",
       "model_folder": "WaterStrider水黾",
@@ -3387,8 +3284,8 @@
       "name": "翡翠鲸鲨",
       "model_folder": "whaleshark鲸鲨坐骑",
       "file": "data/resources/mounts/0457-whaleshark鲸鲨坐骑.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
+      "debug_status": "passed",
+      "added_status": "testing"
     },
     {
       "id": 458,
@@ -3435,6 +3332,14 @@
       "name": "奔波尔鲲",
       "model_folder": "MurlocMount鱼人坐骑",
       "file": "data/resources/mounts/0467-MurlocMount鱼人坐骑.yaml",
+      "debug_status": "passed",
+      "added_status": "testing"
+    },
+    {
+      "id": 468,
+      "name": "雄壮商队牦牛",
+      "model_folder": "TravelersYak潘达利亚旅行牛",
+      "file": "data/resources/mounts/0468-TravelersYak潘达利亚旅行牛.yaml",
       "debug_status": "passed",
       "added_status": "testing"
     }
@@ -6103,6 +6008,24 @@
       "name": "麦琳瑟拉",
       "model_folder": "ysera伊瑟拉NPC",
       "file": "data/resources/npcs/0226-ysera伊瑟拉NPC.yaml",
+      "debug_status": "pending",
+      "added_status": "not_added"
+    }
+  ],
+  "costumes": [
+    {
+      "id": 1,
+      "name": "伪装宝珠·憎恶",
+      "model_folder": null,
+      "file": "data/resources/costumes/0001-abomination.yaml",
+      "debug_status": "pending",
+      "added_status": "not_added"
+    },
+    {
+      "id": 2,
+      "name": "伪装宝珠·奈法里奥人形",
+      "model_folder": null,
+      "file": "data/resources/costumes/0002-nefarian.yaml",
       "debug_status": "pending",
       "added_status": "not_added"
     }

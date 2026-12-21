@@ -18,6 +18,7 @@ RESOURCE_TYPE_TO_SOURCE_DIR = {
     "mount": "mounts",
     "pet": "pets",
     "npc": "npcs",
+    "costume": "costumes",
 }
 
 ASSET_EXTENSIONS = {".m2", ".blp", ".png", ".gif", ".anim"}
@@ -35,9 +36,9 @@ class AssetFile:
 
 @dataclass
 class ResolvedAssets:
-    """资源解析结果。"""
+    """资源解析结果；无模型的变装原生款 model_folder 为空、文件列表恒空（图标仍可解析）。"""
 
-    model_folder: str
+    model_folder: str | None
     resource_dir: Path
     m2_files: list[AssetFile]
     texture_files: list[AssetFile]
@@ -52,17 +53,20 @@ class ResolvedAssets:
         return self.resource_dir.exists()
 
 
-def resolve_resource_dir(resource_type: str, model_folder: str) -> Path:
+def resolve_resource_dir(
+    resource_type: str, model_folder: str, asset_root: str | None = None
+) -> Path:
     """根据资源类型和模型文件夹名定位原始资源目录。
 
     Args:
-        resource_type: 资源类型：mount/pet/npc。
+        resource_type: 资源类型：mount/pet/npc/costume。
         model_folder: 模型文件夹名。
+        asset_root: 资产根目录名（变装 ``asset_root``：costumes / npcs），缺省按类型派生。
 
     Returns:
         原始资源目录绝对路径。
     """
-    subdir = RESOURCE_TYPE_TO_SOURCE_DIR.get(resource_type, f"{resource_type}s")
+    subdir = asset_root or RESOURCE_TYPE_TO_SOURCE_DIR.get(resource_type, f"{resource_type}s")
     return settings.sources_dir / subdir / model_folder
 
 
@@ -167,8 +171,19 @@ def resolve_resource_assets(resource: Resource) -> ResolvedAssets:
     Returns:
         ResolvedAssets，包含 M2、贴图、图片、图标及匹配到的贴图。
     """
-    resource_dir = resolve_resource_dir(resource.resource_type, resource.model_folder)
-    files = list_asset_files(resource_dir)
+    asset_root = getattr(resource, "asset_root", None)
+    subdir = asset_root or RESOURCE_TYPE_TO_SOURCE_DIR.get(
+        resource.resource_type, f"{resource.resource_type}s"
+    )
+    if resource.model_folder:
+        resource_dir = resolve_resource_dir(
+            resource.resource_type, resource.model_folder, asset_root
+        )
+        files = list_asset_files(resource_dir)
+    else:
+        # 变装原生 display 款没有模型目录：指向不存在的占位路径，避免落到 sources/<root>/ 整个根目录
+        resource_dir = settings.sources_dir / subdir / "__no_model__"
+        files = []
 
     m2_files = [f for f in files if f.file_type == "m2"]
     texture_files = [f for f in files if f.file_type == "blp"]

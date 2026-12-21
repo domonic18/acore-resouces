@@ -16,6 +16,7 @@ from app.patches.store import (
     read_job,
     write_job,
 )
+from app.resources.repository import resource_slug
 from app.resources.store import load_resource
 from app.schemas.patch import PatchJobManifest
 from app.schemas.resource import Resource
@@ -29,6 +30,15 @@ def _ensure_dir(path: Path) -> None:
 def _build_job_id(resource: Resource) -> str:
     """生成固定任务 ID，仅按资源类型与 ID 命名，避免重复目录。"""
     return f"{resource.resource_type}_{resource.id:04d}"
+
+
+def _display_fields(resource: Resource) -> tuple[str, str]:
+    """Manifest 展示快照 (resource_name, resource_model_folder)。
+
+    变装原生 display 款没有模型目录，目录位回落短名，保证快照字段非空。
+    """
+    slug = resource_slug(resource)
+    return resource.official_db.name or slug, slug
 
 
 def create_patch_job(resource_type: str, resource_id: int) -> PatchJobManifest:
@@ -60,6 +70,7 @@ def create_patch_job(resource_type: str, resource_id: int) -> PatchJobManifest:
 
     job_id = _build_job_id(resource)
     job_dir = settings.patch_jobs_dir / job_id
+    resource_name, model_folder = _display_fields(resource)
 
     # 已存在的任务：保留构建状态与产物登记，只刷新资源快照字段。
     # 早期实现是无条件 rmtree 重建，导致对一只**已经构建过**的坐骑再次
@@ -74,8 +85,8 @@ def create_patch_job(resource_type: str, resource_id: int) -> PatchJobManifest:
         # 状态归一化统一走 store.normalize_job_status。
         existing = {**existing, "status": normalize_job_status(existing.get("status"))}
         manifest = PatchJobManifest.model_validate(existing)
-        manifest.resource_name = resource.official_db.name or resource.model_folder
-        manifest.resource_model_folder = resource.model_folder
+        manifest.resource_name = resource_name
+        manifest.resource_model_folder = model_folder
         manifest.updated_at = datetime.now(UTC).isoformat()
         write_job(job_dir, manifest.model_dump(exclude_none=False))
         return manifest
@@ -91,8 +102,8 @@ def create_patch_job(resource_type: str, resource_id: int) -> PatchJobManifest:
         created_by="system",
         resource_type=resource.resource_type,
         resource_id=resource.id,
-        resource_name=resource.official_db.name or resource.model_folder,
-        resource_model_folder=resource.model_folder,
+        resource_name=resource_name,
+        resource_model_folder=model_folder,
         status="requested",
     )
     write_job(job_dir, manifest.model_dump(exclude_none=False))

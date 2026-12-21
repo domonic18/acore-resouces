@@ -11,6 +11,14 @@ export interface FormState {
   rarity: string;
   pet_type: string;
   npc_type: string;
+  costume_type: string;
+  costume_display_id: string | number;
+  costume_sound_id: string | number;
+  costume_scale: string | number;
+  costume_duration: string | number;
+  costume_cooldown: string | number;
+  vendor_npc_entry: string | number;
+  vendor_extended_cost: string | number;
   drop_entry: string | number;
   drop_instance: string;
   drop_boss: string;
@@ -25,15 +33,24 @@ export function buildForm(resource?: Resource): FormState {
   const mount = resource?.resource_type === "mount" ? resource : null;
   const pet = resource?.resource_type === "pet" ? resource : null;
   const npc = resource?.resource_type === "npc" ? resource : null;
+  const costume = resource?.resource_type === "costume" ? resource : null;
   return {
     name: resource?.official_db.name || resource?.name || "",
     mount_type: mount?.mount_type || "",
     star_rating: mount?.star_rating || "",
-    subtype: resource?.subtype || "",
+    subtype: mount?.subtype || pet?.subtype || npc?.subtype || "",
     special_features: mount?.special_features ?? [],
     rarity: pet?.rarity || npc?.rarity || "",
     pet_type: pet?.pet_type || "",
     npc_type: npc?.npc_type || "",
+    costume_type: costume?.costume_type || "",
+    costume_display_id: costume?.costume.display_id ?? "",
+    costume_sound_id: costume?.costume.sound_id ?? "",
+    costume_scale: costume?.costume.scale ?? "",
+    costume_duration: costume?.costume.duration ?? "",
+    costume_cooldown: costume?.costume.cooldown ?? "",
+    vendor_npc_entry: costume?.vendor?.npc_entry ?? "",
+    vendor_extended_cost: costume?.vendor?.extended_cost ?? "",
     drop_entry: resource?.drop.entry ?? "",
     drop_instance: resource?.drop.instance ?? "",
     drop_boss: resource?.drop.boss ?? "",
@@ -152,8 +169,24 @@ export function useResourceForm(resource?: Resource) {
       ...resource?.db,
       item_template: itemDb,
       creature_template: spellDb,
+      costume: {
+        display_id: form.costume_display_id,
+        sound_id: form.costume_sound_id,
+        scale: form.costume_scale,
+        duration: form.costume_duration,
+        cooldown: form.costume_cooldown,
+      },
     }),
-    [resource?.db, itemDb, spellDb],
+    [
+      resource?.db,
+      itemDb,
+      spellDb,
+      form.costume_display_id,
+      form.costume_sound_id,
+      form.costume_scale,
+      form.costume_duration,
+      form.costume_cooldown,
+    ],
   );
 
   return {

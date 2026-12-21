@@ -182,10 +182,11 @@ export function DashboardPage() {
                           <ResourceThumb resource={resource} />
                           <div>
                             <div className="resource-name">
-                              {resource.name || resource.model_folder}
+                              {resource.name || resource.model_folder || "—"}
                             </div>
                             <div className="resource-meta">
-                              id: {String(resource.id).padStart(4, "0")} · {resource.model_folder}
+                              id: {String(resource.id).padStart(4, "0")} ·{" "}
+                              {resource.model_folder ?? "—"}
                             </div>
                           </div>
                         </Link>

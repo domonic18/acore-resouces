@@ -128,8 +128,8 @@ PET_SPELL_TEMPLATE: dict[str, Any] = {
     "AuraDescription_Lang_Mask": 16712188,
 }
 
-# 补丁任务支持的资源类型；npc 无召唤法术/物品链，不支持。
-SUPPORTED_PATCH_RESOURCE_TYPES: tuple[str, ...] = ("mount", "pet")
+# 补丁任务支持的资源类型；npc 无召唤法术/物品链，不支持（变装走 Item.dbc + 模块 costume 表）。
+SUPPORTED_PATCH_RESOURCE_TYPES: tuple[str, ...] = ("mount", "pet", "costume")
 
 # 速度百分比覆盖：YAML 字段 → 光环类型，写入对应效果槽位的 EffectBasePoints（值 - 1）
 SPELL_SPEED_AURA_FIELDS: dict[str, int] = {

@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field, computed_field
 
 from app.schemas.flow import DuplicateIssueOut
 from app.schemas.patch import PreviewAssetFile
-from app.schemas.resource import Mount, Npc, Pet, ResourceBase, ResourceStage
+from app.schemas.resource import Costume, Mount, Npc, Pet, ResourceBase, ResourceStage
 
 
 class ResourceOutBase(ResourceBase):
@@ -58,7 +58,17 @@ class NpcOut(Npc, ResourceOutBase):
     """NPC 响应。"""
 
 
-ResourceOutUnion = MountOut | PetOut | NpcOut
+class CostumeOut(Costume, ResourceOutBase):
+    """变装响应。"""
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def name(self) -> str:
+        """展示名：变装目标名（official_db.name），缺省回落目录名 / 资源编号。"""
+        return self.official_db.name or self.model_folder or f"costume_{self.id:04d}"
+
+
+ResourceOutUnion = MountOut | PetOut | NpcOut | CostumeOut
 ResourceOut = Annotated[ResourceOutUnion, Field(discriminator="resource_type")]
 
 
@@ -72,9 +82,9 @@ class ResourceListOut(BaseModel):
 
 
 class ResourceAssetsOut(BaseModel):
-    """资源文件树、贴图关联与图标。"""
+    """资源文件树、贴图关联与图标；无模型的变装原生款 model_folder 为空、exists 恒假。"""
 
-    model_folder: str
+    model_folder: str | None
     resource_dir: str
     exists: bool
     m2_files: list[PreviewAssetFile] = Field(default_factory=list)

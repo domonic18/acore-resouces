@@ -24,6 +24,7 @@ from app.patches.context import sanitize_model_folder
 from app.patches.dbc_merge import sort_records_by_id
 from app.patches.errors import MountPatchBuilderError
 from app.patches.exporter import build_dbc_plan
+from app.resources.repository import resource_slug
 from app.schemas.resource import Resource
 from wow_dbc_tool import DBCFile
 
@@ -225,14 +226,17 @@ def plan_module_cleanup(
     *,
     backups_root: Path | None = None,
 ) -> ModuleCleanupPlan:
-    r"""模块 mounts/ 目录集合 == 阵容目录集合。
+    r"""模块 mounts/ 目录集合 == 坐骑阵容的目录集合。
 
+    只看坐骑：变装 SQL 落 ``updates/costumes/``，ID 空间与 mounts/ 独立。
     目录名 ``^(\\d{4})_``：id 0（调试分流等非资源目录）保留；无对应 YAML → 删；
     非阵容 → 删；阵容但 slug 与当前 model_folder 不一致 → 删（旧目录里的同名
     SQL 文件会让 AC 更新器按 basename 重复应用，甚至 FATAL）。首跑移到备份目录
     而非直接删，之后直接删。
     """
     mounts_dir = Path(mounts_dir)
+    lineup = [resource for resource in lineup if resource.resource_type == "mount"]
+    all_resources = [resource for resource in all_resources if resource.resource_type == "mount"]
     root = Path(backups_root) if backups_root is not None else default_backups_root()
     first_run = not (root / _INIT_MARKER).is_file()
     plan = ModuleCleanupPlan(
@@ -241,7 +245,7 @@ def plan_module_cleanup(
         first_run=first_run,
         backup_dir=root / f"{_BACKUP_PREFIX}{datetime.now():%Y%m%d}" if first_run else None,
     )
-    lineup_dirs = {f"{r.id:04d}_{sanitize_model_folder(r.model_folder)}" for r in lineup}
+    lineup_dirs = {f"{r.id:04d}_{sanitize_model_folder(resource_slug(r))}" for r in lineup}
     lineup_ids = {r.id for r in lineup}
     known_ids = {r.id for r in all_resources}
     if not mounts_dir.is_dir():

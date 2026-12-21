@@ -117,7 +117,7 @@ def test_login_success_updates_last_login(db: Session, configured: None) -> None
     token, user = service.login(db, "admin", "bootstrap-pass-123")
     assert token
     assert user.username == "admin" and user.role == "admin" and user.is_admin
-    assert user.permissions == frozenset({"dist", "mount", "pet", "npc"})
+    assert user.permissions == frozenset({"dist", "mount", "pet", "npc", "costume"})
     row = db.query(LocalUser).one()
     assert row.last_login_at is not None
 

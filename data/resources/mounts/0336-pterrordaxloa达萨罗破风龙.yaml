@@ -1,11 +1,12 @@
 id: 336
 model_folder: pterrordaxloa达萨罗破风龙
-debug_status: pending
-added_status: not_added
+debug_status: passed
+added_status: testing
 notes: |-
   ## 官方信息
   - **版本**：争霸艾泽拉斯（8.0）
   - **获取**：待查
+  - **投放（2026-12-20 裁定）**：达拉然特殊坐骑商人 梅·弗朗西斯（32216）金币直售 25000G
   - [Wowhead 物品页](https://www.wowhead.com/cn/item=166539/%E8%BE%BE%E8%90%A8%E7%BD%97%E7%A0%B4%E9%A3%8E%E9%BE%99)
   - **多人骑乘挂点**：1/2/15/16/19/20/21（位置未实测，启用前需客户端验证乘客落座点）
 drop: {}
@@ -25,7 +26,7 @@ dbc:
     model_id: 104332
     sound_id: 0
     extra_display_information_id: 0
-    scale: 1.0
+    scale: 0.8
     opacity: 255
   spell:
     id: 80332
@@ -98,7 +99,7 @@ db:
     AllowableClass: -1
     AllowableRace: 2047
     BuyCount: 1
-    BuyPrice: 1000000
+    BuyPrice: 250000000
     SellPrice: 250000
     InventoryType: 0
     ItemLevel: 40

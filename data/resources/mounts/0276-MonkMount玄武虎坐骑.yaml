@@ -3,6 +3,7 @@ model_folder: MonkMount玄武虎坐骑
 debug_status: passed
 added_status: official
 notes: |-
+  - **传家宝化（2026-12-20 用户裁定）**：本坐骑是 70 级硬核模式奖励包（90006，`challenge_modes.conf` 的 `IronManEnhanced.ItemRewards = "60 90004, 70 90006"`）内的奖励，改为传家宝属性——`item_template` 增 `Flags: 134217728`（`ITEM_FLAG_IS_BOUND_TO_ACCOUNT`，同账号可邮寄已绑定物品）；`Quality: 7` 原本就有，客户端按它渲染「账号绑定」提示。与 60 级包内 90005 迅捷祖利安猛虎、#0381 幽灵虎同款配方（机制与源码依据见 0381 notes）。Flags 走 `SMSG_ITEM_QUERY_SINGLE_RESPONSE`，无需改 DBC/发补丁；单 job `mount_0276 --force` 重建仅为重生成 `0276_mount_add.sql`（该单 job 补丁不部署），SQL 导入后需重启 worldserver。
   - **多人骑乘挂点**：1/2/15/16/19/20/21（位置未实测，启用前需客户端验证乘客落座点）
 drop: {}
 official_db:
@@ -105,6 +106,7 @@ db:
     RequiredSkill: 762
     RequiredSkillRank: 300
     bonding: 1
+    Flags: 134217728
     Material: 4
     sheath: 0
     stackable: 1

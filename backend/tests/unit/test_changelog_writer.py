@@ -78,9 +78,22 @@ def test_build_context_collects_materials(env: Path) -> None:
     assert mount["name"] == "云翼角鹰兽"
     assert mount["acquisition"] is not None
     assert mount["acquisition"]["boss"] == "阿尔泰鲁斯"
+    assert mount["acquisition"]["rate"] == "5%"
     assert ctx["files"] == {"total": 3, "by_kind": {"dbc": 1, "asset": 1, "icon": 1}}
     assert ctx["sql_files"] == ["data/sql/mounts/0146_Hippogryph2/0146_mount_add.sql"]
     assert ctx["validation"]["all_passed"] is True
+
+
+def test_render_template_formats_drop_rate_as_percent(env: Path) -> None:
+    ctx_obj = _mount_ctx(
+        drop=DropInfo(instance="卡拉赞", boss="玛克扎尔王子", rate=0.03),
+    )
+    ctx = changelog.build_context([ctx_obj], [], _manifest(), _report(env))
+
+    text = changelog.render_template(ctx)
+
+    assert "卡拉赞 · 玛克扎尔王子 · 3% 掉落" in text
+    assert "0.03%" not in text
 
 
 def test_render_template_two_sections(env: Path) -> None:

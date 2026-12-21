@@ -25,16 +25,14 @@ from app.patches.build_log import log
 from app.patches.constants import (
     COMPOSITE_KEY_COLUMNS,
     LOOT_TABLES,
+    SQL_TYPE_LABELS,
     TABLE_PRIMARY_KEYS,
     SqlTable,
 )
 from app.patches.context import JobContext, ensure_sql_symlink, sanitize_model_folder
 from app.patches.errors import MountPatchBuilderError
 from app.patches.sql_parsing import INSERT_RE, split_sql_values
-
-# SQL 生成文案：子目录名 / 文件名后缀 / 标题标签按资源类型区分。
-# mount 沿用历史「mounts/0001_x/0001_mount_add.sql」命名，不破坏幂等扫描。
-SQL_TYPE_LABELS: dict[str, str] = {"mount": "坐骑", "pet": "小宠物"}
+from app.resources.repository import resource_slug
 
 SqlOutput = Literal["job", "module"]
 
@@ -89,7 +87,8 @@ def sql_output_dir(ctx: JobContext, output: SqlOutput) -> Path:
         return ctx.job_dir / "sql"
     resource = ctx.resource
     resource_id = int(resource.id or 0)
-    slug = sanitize_model_folder(str(resource.model_folder or ctx.job_id))
+    # 变装原生款没有模型目录，短名回落目标名（Costume.slug）
+    slug = sanitize_model_folder(resource_slug(resource) or ctx.job_id)
     type_root = (
         sql_mounts_dir()
         if resource.resource_type == "mount"

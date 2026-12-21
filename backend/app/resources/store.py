@@ -13,19 +13,23 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.db.session import Base, SessionLocal, engine
 from app.resources.repository import (
+    ALL_RESOURCE_TYPES,
     RESOURCE_TYPE_MAP,
     TYPE_TO_DIR,
     file_timestamps,
     iter_entries,
     list_resources_cached,
     load_yaml,
+    resource_slug,
 )
 from app.schemas.resource import Resource
+
+_ALL_PLURAL_DIRS = tuple(TYPE_TO_DIR.values())
 
 
 def _ensure_dirs() -> None:
     settings.resources_dir.mkdir(parents=True, exist_ok=True)
-    for sub in ("mounts", "pets", "npcs"):
+    for sub in _ALL_PLURAL_DIRS:
         (settings.resources_dir / sub).mkdir(parents=True, exist_ok=True)
     settings.schemas_dir.mkdir(parents=True, exist_ok=True)
 
@@ -37,6 +41,7 @@ SQLITE_EXTRA_COLUMNS = (
     "rarity",
     "pet_type",
     "npc_type",
+    "costume_type",
     "tags",
 )
 
@@ -48,9 +53,9 @@ def _sqlite_extra_value(attr: str, value: Any) -> Any:
     return value
 
 
-def _yaml_path(resource_type: str, resource_id: int, model_folder: str) -> Path:
+def _yaml_path(resource_type: str, resource_id: int, slug: str) -> Path:
     plural = TYPE_TO_DIR.get(resource_type, resource_type + "s")
-    filename = f"{resource_id:04d}-{model_folder}.yaml"
+    filename = f"{resource_id:04d}-{slug}.yaml"
     return settings.resources_dir / plural / filename
 
 
@@ -78,20 +83,20 @@ def list_resources(resource_type: str | None = None) -> list[Resource]:
     """全部资源（进程内缓存，外部 YAML 修改自动感知）。"""
     _ensure_dirs()
     results: list[Resource] = []
-    types = [resource_type] if resource_type else ["mount", "pet", "npc"]
+    types = [resource_type] if resource_type else list(ALL_RESOURCE_TYPES)
     for t in types:
         results.extend(list_resources_cached(t))
     return results
 
 
 def save_resource(resource: Resource, *, filename_suffix: str | None = None) -> Path:
-    """写回 YAML（文件名 {id:04d}-{model_folder}），随后重建 registry 并同步 SQLite。"""
+    """写回 YAML（文件名 {id:04d}-{slug}），随后重建 registry 并同步 SQLite。"""
     _ensure_dirs()
     data = resource.model_dump(exclude_none=False, mode="json")
     data.pop("resource_type", None)
     data.pop("created_at", None)
     data.pop("updated_at", None)
-    path = _yaml_path(resource.resource_type, resource.id, resource.model_folder)
+    path = _yaml_path(resource.resource_type, resource.id, resource_slug(resource))
     if filename_suffix:
         path = path.with_name(f"{path.stem}-{filename_suffix}{path.suffix}")
     _save_yaml(path, data)
@@ -117,12 +122,11 @@ def _update_registry() -> None:
     """重建 registry.json（经进程内缓存，仅重析被外部修改的文件）。"""
     registry: dict[str, Any] = {
         "version": "1.0",
-        "counts": {"mounts": 0, "pets": 0, "npcs": 0},
-        "mounts": [],
-        "pets": [],
-        "npcs": [],
+        "counts": dict.fromkeys(_ALL_PLURAL_DIRS, 0),
     }
-    for resource_type in ("mount", "pet", "npc"):
+    for plural in _ALL_PLURAL_DIRS:
+        registry[plural] = []
+    for resource_type in ALL_RESOURCE_TYPES:
         plural = TYPE_TO_DIR[resource_type]
         counts = cast(dict[str, int], registry["counts"])
         for path, obj in iter_entries(resource_type):
@@ -130,7 +134,7 @@ def _update_registry() -> None:
             cast(list[dict[str, Any]], registry[plural]).append(
                 {
                     "id": obj.id,
-                    "name": obj.official_db.name or obj.model_folder,
+                    "name": obj.official_db.name or resource_slug(obj),
                     "model_folder": obj.model_folder,
                     "file": str(path.relative_to(settings.project_root)),
                     "debug_status": obj.debug_status.value,
@@ -242,7 +246,7 @@ def sync_all_to_sqlite() -> None:
     init_db()
     db = SessionLocal()
     try:
-        for plural in ("mounts", "pets", "npcs"):
+        for plural in _ALL_PLURAL_DIRS:
             model_cls, schema_cls = RESOURCE_TYPE_MAP[plural]
             db.query(model_cls).delete()
             dir_path = settings.resources_dir / plural

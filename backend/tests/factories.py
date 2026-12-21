@@ -25,8 +25,9 @@ from app.preview.m2_reader import (
     SKIN_SUBMESHES_COUNT_OFFSET,
 )
 from app.resources import store as resource_store
-from app.resources.repository import TYPE_TO_DIR
-from app.schemas.resource import Mount, Npc, Pet, Resource
+from app.resources.costume_validation import COSTUME_CDI_BASE, COSTUME_CMD_BASE, COSTUME_ENTRY_BASE
+from app.resources.repository import TYPE_TO_DIR, resource_slug
+from app.schemas.resource import Costume, Mount, Npc, Pet, Resource
 
 if TYPE_CHECKING:
     import pytest
@@ -54,8 +55,104 @@ def make_npc(npc_id: int, *, model_folder: str | None = None, **overrides: Any) 
     return Npc(id=npc_id, model_folder=model_folder or f"n{npc_id}", **overrides)
 
 
+def make_costume(
+    costume_id: int,
+    *,
+    model_folder: str | None = None,
+    icon_display_id: int = 62832,
+    **overrides: Any,
+) -> Costume:
+    """最小变装：物品 / 形态 / 掉落按 docs/arch/08 §2.1 口径写全。
+
+    ``ItemTemplate`` 默认值是坐骑画像，故逐项显式覆盖（slot 2 清空、不需要骑术）。
+    缺省原生 display（无模型目录，Patchwerk 16174）；给 ``model_folder`` 即自定义
+    模型款，CMD / CDI / 形态 display 按 120000 / 160000 + id 公式填入。
+    """
+    entry = COSTUME_ENTRY_BASE + costume_id
+    display_id = COSTUME_CDI_BASE + costume_id if model_folder else 16174
+    fields: dict[str, Any] = {
+        "id": costume_id,
+        "model_folder": model_folder,
+        "official_db": {"name": f"变装{costume_id}"},
+        "costume": {
+            "display_id": display_id,
+            "sound_id": 8910,
+            "scale": 1.0,
+            "duration": 3600,
+            "cooldown": 30,
+        },
+        "drop": {
+            "source": "creature",
+            "entry": 16028,
+            "instance": "纳克萨玛斯",
+            "difficulty": "25N",
+            "boss": "缝合者",
+            "rate": 0.03,
+        },
+        "dbc": {
+            "item": {
+                "id": entry,
+                "class": 0,
+                "subclass": 4,
+                "material": 7,
+                "display_id": icon_display_id,
+                "inventory_type": 0,
+            },
+            **(
+                {
+                    "creature_model_data": {
+                        "id": COSTUME_CMD_BASE + costume_id,
+                        "model_name": "test.m2",
+                    },
+                    "creature_display_info": {
+                        "id": display_id,
+                        "model_id": COSTUME_CMD_BASE + costume_id,
+                    },
+                }
+                if model_folder
+                else {}
+            ),
+        },
+        "db": {
+            "item_template": {
+                "entry": entry,
+                "name": f"伪装宝珠·变装{costume_id}",
+                "class": 0,
+                "subclass": 4,
+                "displayid": icon_display_id,
+                "Quality": 3,
+                "AllowableClass": -1,
+                "AllowableRace": -1,
+                "BuyPrice": 0,
+                "SellPrice": 0,
+                "InventoryType": 0,
+                "ItemLevel": 1,
+                "RequiredLevel": 0,
+                "RequiredSkill": 0,
+                "RequiredSkillRank": 0,
+                "bonding": 1,
+                "Material": 7,
+                "stackable": 1,
+                "maxcount": 1,
+                "description": f"使用：变成变装{costume_id}的外形。",
+                "spellid_1": 18282,
+                "spelltrigger_1": 0,
+                "spellcharges_1": 0,
+                "spellcooldown_1": -1,
+                "spellcategory_1": 0,
+                "spellcategorycooldown_1": -1,
+                "spellid_2": 0,
+                "spelltrigger_2": 0,
+                "spellcooldown_2": -1,
+            }
+        },
+    }
+    fields.update(overrides)
+    return Costume(**fields)
+
+
 def write_resource(resources_dir: Path, resource: Resource) -> Path:
-    """按 store 命名约定落 YAML：``{resources_dir}/{类型目录}/{id:04d}-{model_folder}.yaml``。
+    """按 store 命名约定落 YAML：``{resources_dir}/{类型目录}/{id:04d}-{slug}.yaml``。
 
     与 ``store.save_resource`` 同一序列化口径，但不重建 registry、不写 SQLite；
     需要缓存的测试先用 ``resource_workspace`` 隔离再调 store。
@@ -64,7 +161,7 @@ def write_resource(resources_dir: Path, resource: Resource) -> Path:
     for key in _RUNTIME_KEYS:
         data.pop(key, None)
     plural = TYPE_TO_DIR[resource.resource_type]
-    path = resources_dir / plural / f"{resource.id:04d}-{resource.model_folder}.yaml"
+    path = resources_dir / plural / f"{resource.id:04d}-{resource_slug(resource)}.yaml"
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8") as f:
         yaml.safe_dump(data, f, allow_unicode=True, sort_keys=False)
@@ -112,14 +209,15 @@ def write_job(
 
 
 def write_resource_job(job_dir: Path, resource: Resource, **fields: Any) -> Path:
-    """按资源落 job.json：job id 取目录名，名称取官方名（回落目录名）。"""
+    """按资源落 job.json：job id 取目录名，名称 / 目录字段回落资源短名（原生变装无模型目录）。"""
+    slug = resource_slug(resource)
     return write_job(
         job_dir.parent,
         job_dir.name,
         resource_type=resource.resource_type,
         resource_id=resource.id,
-        resource_name=resource.official_db.name or resource.model_folder,
-        resource_model_folder=resource.model_folder,
+        resource_name=resource.official_db.name or slug,
+        resource_model_folder=slug,
         created_at="2026-01-01T00:00:00+00:00",
         created_by="test",
         **fields,

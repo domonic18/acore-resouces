@@ -5,7 +5,7 @@ export interface AuthUser {
   account_id: number;
   username: string;
   role: "admin" | "viewer";
-  /** viewer 的查看权限（dist/mount/pet/npc）；admin 隐式全量，字段可能为空数组 */
+  /** viewer 的查看权限（dist/mount/pet/npc/costume）；admin 隐式全量，字段可能为空数组 */
   permissions: string[];
 }
 
@@ -19,6 +19,7 @@ export const PERMISSION_DEFS: { code: string; label: string }[] = [
   { code: "mount", label: "坐骑查看" },
   { code: "pet", label: "宠物查看" },
   { code: "npc", label: "NPC查看" },
+  { code: "costume", label: "变装查看" },
 ];
 
 export interface LocalAccount {

@@ -17,7 +17,12 @@ notes: |-
   - 处置：磁盘文件改名对齐 M2（`mv horse2ardenwealdmount_blue.blp
     → "horse2ardenwealdmount_blue .blp"`），先例见 babyhorse2 大眼马目录的
     `babyhorse2_bastion_yellow .blp`。M2 本体不动（改短字符串需平移整个字符串区，风险高）。
-drop: {}
+drop:
+  source: creature
+  entry: 34564
+  instance: 十字军的试炼
+  boss: 阿努巴拉克（10N）
+  rate: 0.03
 official_db:
   name: 迅捷厄蹄马
   spell_icon_name: inv_horse2ardenwealdmount_dark

@@ -15,10 +15,10 @@ from app.core.path_display import project_rel
 from app.core.paths import wow_dbc_dir
 from app.patches import store, workspace_cleaner
 from app.patches.build_log import log
+from app.patches.constants import SQL_TYPE_LABELS
 from app.patches.context import JobContext, write_yaml
 
 from ._checks import JobValidation
-from ._sql import SQL_TYPE_LABELS
 from ._validation import validate_job
 
 

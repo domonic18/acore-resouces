@@ -60,6 +60,12 @@ export const RELATIONSHIP_CHECK_LABELS: Record<string, string> = {
   model_display: "模型数据与显示信息一致",
   display_template_info: "显示信息与生物模板一致",
   entry_visual: "生物 entry 与召唤视觉一致",
+  entry_formula: "物品 Entry 与 ID 公式一致",
+  display_icon: "物品图标与 DBC DisplayInfo 一致",
+  costume_display: "形态 Display 与显示信息一致",
+  cmd_formula: "模型数据 ID 与 ID 公式一致",
+  item_spec: "变装物品规范字段一致",
+  reserved_id: "资源 ID 未占用预留段",
 };
 
 export function getRelationshipCheckLabel(key: string): string {

@@ -14,7 +14,12 @@ notes: |-
   - **获取**：待查
   - [Wowhead 物品页](https://www.wowhead.com/mop-classic/cn/item=109013/%E6%81%90%E6%83%A7%E6%B8%A1%E9%B8%A6%E7%BC%B0%E7%BB%B3)
   - **多人骑乘挂点**：1/2/15/16/19/20/21（位置未实测，启用前需客户端验证乘客落座点）
-drop: {}
+drop:
+  source: creature
+  entry: 38267
+  instance: 冰冠堡垒
+  boss: 辛达苟萨（25H）
+  rate: 0.04
 official_db:
   name: 恐惧渡鸦
   spell_icon_name: inv_ravenlordmount

@@ -11,10 +11,10 @@ notes: |-
   - **多人骑乘挂点**：1/2/15/16/19/20/21（位置未实测，启用前需客户端验证乘客落座点）
 drop:
   source: creature
-  entry: 31506
-  instance: 紫罗兰监狱
-  boss: 塞安妮苟萨（英雄）
-  rate: 0.01
+  entry: 39944
+  instance: 红玉圣殿
+  boss: 海里昂（10H）
+  rate: 0.04
 official_db:
   name: 秘魔刃豹
   spell_icon_name: inv_saber2mount

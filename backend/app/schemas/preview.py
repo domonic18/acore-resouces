@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-PreviewResourceType = Literal["mount", "pet", "npc"]
+PreviewResourceType = Literal["mount", "pet", "npc", "costume"]
 
 
 class M2TextureOut(BaseModel):

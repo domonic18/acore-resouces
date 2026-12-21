@@ -11,10 +11,10 @@ notes: |-
   - **多人骑乘挂点**：15/16/19/20/21（位置未实测，启用前需客户端验证乘客落座点）
 drop:
   source: creature
-  entry: 39864
-  instance: 红玉圣殿
-  boss: 海里昂（25N）
-  rate: 0.03
+  entry: 39166
+  instance: 冰冠堡垒
+  boss: 巫妖王（25N）
+  rate: 0.04
 official_db:
   name: 日光峰林飞鹰
   spell_icon_name: inv_helm_suncrown_d_01

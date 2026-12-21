@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   LayoutDashboard,
   Boxes,
+  Shirt,
   FolderTree,
   Database,
   Package,
@@ -25,6 +26,7 @@ const RESOURCE_TYPE_LABEL: Record<string, string> = {
   mount: "坐骑",
   pet: "宠物",
   npc: "NPC",
+  costume: "变装",
 };
 
 /** viewer 角色的导航分组：按实际权限（perms）生成可访问的入口。 */
@@ -65,6 +67,7 @@ export const adminNavGroups: NavGroup[] = [
     label: "资源制作",
     items: [
       { label: "资源管理", path: "/resources", icon: Boxes },
+      { label: "变装", path: "/resources?type=costume", icon: Shirt },
       { label: "资源目录", path: "/resources/folders", icon: FolderTree },
       { label: "DBC 数据", path: "/dbc", icon: Database },
     ],
@@ -86,10 +89,24 @@ export const adminNavGroups: NavGroup[] = [
   },
 ];
 
-/** 判断导航项是否处于激活态（/resources 排除资源目录子路由）。 */
-export function isActive(path: string, pathname: string): boolean {
+/** 判断导航项是否处于激活态（/resources 排除资源目录子路由与「变装」快捷入口）。 */
+export function isActive(path: string, pathname: string, search = ""): boolean {
+  const queryIndex = path.indexOf("?");
+  if (queryIndex !== -1) {
+    const base = path.slice(0, queryIndex);
+    if (pathname !== base) return false;
+    const current = new URLSearchParams(search);
+    return [...new URLSearchParams(path.slice(queryIndex + 1)).entries()].every(
+      ([key, value]) => current.get(key) === value,
+    );
+  }
   if (path === "/") return pathname === "/";
-  if (pathname === path) return true;
+  if (pathname === path) {
+    if (path === "/resources") {
+      return new URLSearchParams(search).get("type") !== "costume";
+    }
+    return true;
+  }
   if (path === "/resources") {
     return pathname.startsWith("/resources/") && !pathname.startsWith("/resources/folders");
   }

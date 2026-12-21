@@ -13,7 +13,7 @@ export function useCanWrite(): boolean {
   return useAuth().isAdmin;
 }
 
-const RESOURCE_PERMS = ["mount", "pet", "npc"] as const;
+const RESOURCE_PERMS = ["mount", "pet", "npc", "costume"] as const;
 
 /** 拥有的资源查看权限码（admin 全量；用于资源页签过滤） */
 export function resourcePermsOf(user: AuthUser | null): string[] {

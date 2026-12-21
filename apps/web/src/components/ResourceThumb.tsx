@@ -14,7 +14,7 @@ export function ResourceThumb({ resource, size = 40 }: { resource: Resource; siz
       {src ? (
         <img
           src={src}
-          alt={resource.name || resource.model_folder}
+          alt={resource.name || resource.model_folder || ""}
           className="h-full w-full rounded-md object-contain"
           onError={() => setImageError(true)}
         />

@@ -13,13 +13,15 @@ export function ResourceNameCell({ resource }: { resource: Resource }) {
         state={listState}
         onClick={saveScrollAndNavigate}
         className="name-cell min-w-0 flex-1"
-        title={resource.name || resource.model_folder}
+        title={resource.name || resource.model_folder || ""}
       >
         <ResourceThumb resource={resource} />
         <div className="min-w-0">
-          <div className="resource-name truncate">{resource.name || resource.model_folder}</div>
+          <div className="resource-name truncate">
+            {resource.name || resource.model_folder || "—"}
+          </div>
           <div className="resource-meta truncate">
-            id: {String(resource.id).padStart(4, "0")} · {resource.model_folder}
+            id: {String(resource.id).padStart(4, "0")} · {resource.model_folder ?? "—"}
           </div>
         </div>
       </Link>

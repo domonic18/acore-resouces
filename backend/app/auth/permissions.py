@@ -7,7 +7,7 @@ import json
 from app.auth.errors import AuthServiceError
 
 # viewer 可配置的查看权限码（用户组 permissions 存 JSON 数组）
-PERMISSION_CODES = ("dist", "mount", "pet", "npc")
+PERMISSION_CODES = ("dist", "mount", "pet", "npc", "costume")
 
 
 def parse_permissions(raw: str | None) -> list[str]:

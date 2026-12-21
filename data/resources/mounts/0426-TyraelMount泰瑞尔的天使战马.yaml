@@ -15,10 +15,10 @@ notes: |-
   - **多人骑乘挂点**：1/15/16/19/20（位置未实测，启用前需客户端验证乘客落座点）
 drop:
   source: creature
-  entry: 39944
+  entry: 39945
   instance: 红玉圣殿
-  boss: 海里昂（10H）
-  rate: 0.04
+  boss: 海里昂（25H）
+  rate: 0.05
 official_db:
   name: 泰瑞尔的天使战马
   spell_icon_name: ability_mount_tyraelmount

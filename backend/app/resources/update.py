@@ -18,8 +18,13 @@ from typing import Any
 from app.resources.store import list_resources, load_resource, save_resource
 from app.resources.validation import check_duplicate_resource_ids
 from app.schemas.dbc import CreatureDisplayInfo, CreatureModelData, Item, Spell
-from app.schemas.resource import AddedStatus, DebugStatus, Resource
-from app.schemas.resource_update import DropUpdate, ResourceUpdateRequest
+from app.schemas.resource import AddedStatus, Costume, DebugStatus, Resource, VendorInfo
+from app.schemas.resource_update import (
+    CostumeUpdate,
+    DropUpdate,
+    ResourceUpdateRequest,
+    VendorUpdate,
+)
 from app.schemas.sql import CreatureTemplate, ItemTemplate
 
 
@@ -110,7 +115,8 @@ def _normalize_display_info_value(key: str, value: Any) -> Any:
 
 _MOUNT_ONLY = frozenset({"mount"})
 _PET_AND_NPC = frozenset({"pet", "npc"})
-_ALL_TYPES = frozenset({"mount", "pet", "npc"})
+_COSTUME_ONLY = frozenset({"costume"})
+_ALL_TYPES = frozenset({"mount", "pet", "npc", "costume"})
 # 假值回落表意：``fallback`` 为该哨兵时请求值原样写入（含 None），否则 ``value or fallback``。
 _DIRECT = object()
 
@@ -147,6 +153,7 @@ _FIELD_RULES: tuple[_FieldRule, ...] = (
     _FieldRule("rarity", types=_PET_AND_NPC),
     _FieldRule("pet_type", types=frozenset({"pet"})),
     _FieldRule("npc_type", types=frozenset({"npc"})),
+    _FieldRule("costume_type", types=_COSTUME_ONLY),
     _FieldRule("tags", fallback=[]),
     _FieldRule("debug_status", fallback=DebugStatus.PENDING),
     _FieldRule("added_status", fallback=AddedStatus.NOT_ADDED),
@@ -174,6 +181,35 @@ def _apply_drop(resource: Resource, body: ResourceUpdateRequest) -> None:
     for field in DropUpdate.model_fields:
         if field in body.drop.model_fields_set:
             setattr(resource.drop, field, getattr(body.drop, field))
+
+
+def _apply_costume(resource: Resource, body: ResourceUpdateRequest) -> None:
+    """变装参数块按 CostumeUpdate 自身的 fields_set 做二级部分更新。"""
+    if (
+        not isinstance(resource, Costume)
+        or "costume" not in body.model_fields_set
+        or body.costume is None
+    ):
+        return
+    for field in CostumeUpdate.model_fields:
+        if field in body.costume.model_fields_set:
+            setattr(resource.costume, field, getattr(body.costume, field))
+
+
+def _apply_vendor(resource: Resource, body: ResourceUpdateRequest) -> None:
+    """商人货架：已有时二级部分更新，没有时以请求中显式给出的字段新建。"""
+    if (
+        not isinstance(resource, Costume)
+        or "vendor" not in body.model_fields_set
+        or body.vendor is None
+    ):
+        return
+    if resource.vendor is None:
+        resource.vendor = VendorInfo(**body.vendor.model_dump(exclude_unset=True))
+        return
+    for field in VendorUpdate.model_fields:
+        if field in body.vendor.model_fields_set:
+            setattr(resource.vendor, field, getattr(body.vendor, field))
 
 
 def _merge_nested_block(
@@ -221,8 +257,15 @@ def _apply_db_templates(resource: Resource, body: ResourceUpdateRequest) -> None
 
 
 def _ensure_unique_ids(resource: Resource) -> None:
-    """与其他全部坐骑比对全局唯一 ID，冲突即拒绝落盘。"""
-    others = [r for r in list_resources("mount") if r.id != resource.id]
+    """与其他全部资源比对全局唯一 ID，冲突即拒绝落盘。
+
+    跨类型比对：坐骑 / 变装的 CMD、CDI、物品段不得相撞。
+    """
+    others = [
+        r
+        for r in list_resources()
+        if not (r.resource_type == resource.resource_type and r.id == resource.id)
+    ]
     issues = check_duplicate_resource_ids([*others, resource], focus_resource=resource)
     if issues:
         raise DuplicateResourceIdError(
@@ -230,10 +273,7 @@ def _ensure_unique_ids(resource: Resource) -> None:
                 {
                     "field": issue.field.path,
                     "value": issue.value,
-                    "resources": [
-                        f"{other_id:04d}-{model_folder}"
-                        for other_id, model_folder in issue.resources
-                    ],
+                    "resources": [f"{other_id:04d}-{slug}" for other_id, slug in issue.resources],
                 }
                 for issue in issues
             ]
@@ -250,6 +290,7 @@ def update_resource_fields(
     Raises:
         ResourceNotFoundError: 资源不存在。
         DuplicateResourceIdError: 更新后与其他资源存在全局唯一 ID 冲突。
+        ValidationError: 合并后的资源不满足 schema（如词表外的类型值）。
     """
     resource = load_resource(resource_type, resource_id)
     if not resource:
@@ -257,8 +298,12 @@ def update_resource_fields(
 
     _apply_field_rules(resource, body)
     _apply_drop(resource, body)
+    _apply_costume(resource, body)
+    _apply_vendor(resource, body)
     _apply_dbc(resource, body)
     _apply_db_templates(resource, body)
+    # setattr 路径不触发 pydantic 校验：落盘前整体重验，避免写出加载时会报错的 YAML
+    resource = type(resource).model_validate(resource.model_dump(by_alias=True))
     _ensure_unique_ids(resource)
 
     save_resource(resource)

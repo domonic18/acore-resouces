@@ -31,6 +31,7 @@ export function useResourceListData(
     mount: 0,
     pet: 0,
     npc: 0,
+    costume: 0,
     all: 0,
   };
   ALL_RESOURCE_TYPES.forEach((type, index) => {

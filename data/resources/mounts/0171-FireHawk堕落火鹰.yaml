@@ -1,8 +1,12 @@
 id: 171
 model_folder: FireHawk堕落火鹰
-debug_status: pending
-added_status: not_added
+debug_status: passed
+added_status: testing
 notes: |-
+  ## 🔧 修复（2026-12-20 层A审计）
+  - icon_id 26604 → 2506：原值指向历史构建写入 SpellIcon.dbc 的**空行**（0 字段），
+    客户端必显空图标；`inv_misc_orb_05` 精确命中真实行 2506（该图标名经 Wowhead
+    高置信核实为官方原样）。空行 26604 仍留在 DBC，无引用、无害。
   ## 官方信息
   - **版本**：大地的裂变（4.2，火焰之地）
   - **获取**：掉落（拉格纳罗斯，火焰之地）
@@ -28,12 +32,12 @@ dbc:
     scale: 1.0
     opacity: 255
     texture_variation_1: firehawkred
-    texture_variation_2: firehawkred
+    texture_variation_2: firehawk_wingflamered
     texture_variation_3: firehawk_bodyflamered
   spell:
     id: 80166
     visual_id: 9140166
-    icon_id: 26604
+    icon_id: 2506
     name: 纯血火鹰
     description: 召唤或解散一只可供骑乘的纯血火鹰。只能在外域或诺森德召唤这种坐骑。
     speed: 100

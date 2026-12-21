@@ -23,9 +23,10 @@ from app.resources.import_check import (
     ImportCheckReport,
     run_prechecks,
 )
-from app.schemas.resource import Mount, Npc, Pet, ResourceUnion
+from app.schemas.resource import Mount, Npc, Pet
 
-SCHEMA_BY_TYPE: dict[str, type[ResourceUnion]] = {"mount": Mount, "pet": Pet, "npc": Npc}
+# 模型目录导入只覆盖自带模型的三类；变装（原生 display 款无模型目录）不在此登记
+SCHEMA_BY_TYPE: dict[str, type[Mount | Pet | Npc]] = {"mount": Mount, "pet": Pet, "npc": Npc}
 _UNSUPPORTED_ARCHIVE = (".rar", ".7z")
 
 
@@ -48,7 +49,7 @@ class ImportResult:
 
     report: ImportCheckReport
     source: ResolvedSource
-    resource: ResourceUnion | None
+    resource: Mount | Pet | Npc | None
 
 
 def _type_dir(resource_type: str) -> Path:
