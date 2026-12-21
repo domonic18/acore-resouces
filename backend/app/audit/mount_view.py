@@ -23,8 +23,10 @@ from app.patches.mount_builder import (
     find_existing_dbc_records,
     sanitize_model_folder,
 )
+from app.resources.repository import resource_slug
 from app.resources.store import list_resources
 from app.resources.validation import (
+    ID_CHECKED_RESOURCE_TYPES,
     check_duplicate_resource_ids,
     check_resource_relationships,
     compute_required_fields,
@@ -40,6 +42,13 @@ from app.schemas.patch import (
     SqlPlan,
 )
 from app.schemas.resource import Resource
+
+
+def _duplicate_scope(resource: Resource) -> list[Resource]:
+    """重复检查的资源范围：坐骑 / 变装跨类型，其余只看同类型。"""
+    if resource.resource_type in ID_CHECKED_RESOURCE_TYPES:
+        return list_resources()
+    return list_resources(resource.resource_type)
 
 
 def build_patch_preview(
@@ -63,9 +72,8 @@ def build_patch_preview(
 
     relationships = relationship_checks_to_out(check_resource_relationships(resource))
 
-    resources = (
-        all_resources if all_resources is not None else list_resources(resource.resource_type)
-    )
+    # 坐骑与变装共享 DBC / 物品 ID 空间，重复检查跨类型
+    resources = all_resources if all_resources is not None else _duplicate_scope(resource)
     duplicates: list[DuplicateIssueOut] = duplicate_issues_to_out(
         check_duplicate_resource_ids(resources, focus_resource=resource),
         resources,
@@ -108,7 +116,9 @@ def build_patch_preview(
         )
 
     assets = PreviewAssets(**build_assets_json(resource))
-    _check_assets(assets, issues)
+    # 变装原生 display 款没有模型目录，不查资产就位（只有图标链）
+    if resource.model_folder is not None:
+        _check_assets(assets, issues)
 
     for check in relationships:
         if check.status == "mismatch":
@@ -130,7 +140,9 @@ def build_patch_preview(
             )
 
     for duplicate in duplicates:
-        names = ", ".join(f"{r.id:04d}-{r.model_folder}" for r in duplicate.resources)
+        names = ", ".join(
+            f"{r.id:04d}-{r.model_folder or r.name or r.resource_type}" for r in duplicate.resources
+        )
         issues.append(
             PreviewIssue(
                 severity="error",
@@ -154,7 +166,7 @@ def build_patch_preview(
     return MountPatchPreviewOut(
         resource_type=resource.resource_type,
         resource_id=resource.id,
-        resource_name=resource.official_db.name or resource.model_folder,
+        resource_name=resource.official_db.name or resource_slug(resource),
         model_folder=resource.model_folder,
         dbc_plan=dbc_plan,
         sql_plan=sql_plan,
@@ -223,6 +235,8 @@ def _check_assets(assets: PreviewAssets, issues: list[PreviewIssue]) -> None:
             )
         )
 
+    if assets.model_folder is None:
+        return
     sanitized = sanitize_model_folder(assets.model_folder)
     if sanitized != assets.model_folder:
         issues.append(
@@ -248,10 +262,11 @@ def preview_relationship_report(resource: Resource) -> dict[str, Any]:
     relationships: list[RelationshipCheckOut] = relationship_checks_to_out(
         check_resource_relationships(resource)
     )
-    all_resources = list_resources(resource.resource_type)
+    # 坐骑与变装共享 DBC / 物品 ID 空间，重复检查跨类型
+    scope = _duplicate_scope(resource)
     duplicates = duplicate_issues_to_out(
-        check_duplicate_resource_ids(all_resources, focus_resource=resource),
-        all_resources,
+        check_duplicate_resource_ids(scope, focus_resource=resource),
+        scope,
     )
     required_fields: RequiredFieldsReport = compute_required_fields(resource)
     return {

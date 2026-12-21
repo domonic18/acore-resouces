@@ -1,11 +1,23 @@
-"""资源跨数据源关联校验。"""
+"""资源校验：关联检查分发、全局唯一 ID 重复检查与必填字段统计。"""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any, Literal, TypedDict
+from typing import Any
 
+from app.resources.costume_validation import (
+    COSTUME_REQUIRED_FIELD_DEFS,
+    check_costume_relationships,
+)
+from app.resources.relationships import (
+    RelationshipCheck,
+    check_mount_relationships,
+    check_pet_relationships,
+    get_field_value,
+    normalize_int,
+)
+from app.resources.repository import resource_slug
 from app.schemas.flow import (
     REQUIRED_FIELD_DEFS,
     DuplicateIssueOut,
@@ -18,174 +30,8 @@ from app.schemas.flow import (
 )
 from app.schemas.resource import Resource
 
-
-class RelationshipFieldSpec(TypedDict):
-    """关联规则涉及的一个字段。"""
-
-    source: Literal["dbc", "db"]
-    table: str
-    field: str
-
-
-@dataclass
-class RelationshipField:
-    """规则涉及的一个字段及其在资源上的取值。"""
-
-    source: Literal["dbc", "db"]
-    table: str
-    field: str
-    value: Any
-
-
-@dataclass
-class RelationshipRule:
-    """一条跨表一致性规则：若干字段应取相同值。"""
-
-    key: str
-    name: str
-    description: str
-    fields: list[RelationshipFieldSpec]
-
-
-@dataclass
-class RelationshipCheck:
-    """一次规则检查的结果：status 为 ok / mismatch / missing。"""
-
-    rule: RelationshipRule
-    status: str
-    values: list[RelationshipField]
-    common_value: Any
-
-
-MOUNT_RELATIONSHIPS: list[RelationshipRule] = [
-    RelationshipRule(
-        key="spell_item",
-        name="Spell ↔ Item",
-        description="法术 ID 必须与 item_template.spellid_2 一致",
-        fields=[
-            {"source": "dbc", "table": "spell", "field": "id"},
-            {"source": "db", "table": "item_template", "field": "spellid_2"},
-        ],
-    ),
-    RelationshipRule(
-        key="model_display",
-        name="Model → Display",
-        description="CreatureModelData.ID 必须与 CreatureDisplayInfo.ModelID 一致",
-        fields=[
-            {"source": "dbc", "table": "creature_model_data", "field": "id"},
-            {"source": "dbc", "table": "creature_display_info", "field": "model_id"},
-        ],
-    ),
-    RelationshipRule(
-        key="display_template_info",
-        name="Display ↔ ModelInfo",
-        description="CreatureDisplayInfo.ID 必须与 creature_model_info.display_id 一致",
-        fields=[
-            {"source": "dbc", "table": "creature_display_info", "field": "id"},
-            {"source": "db", "table": "creature_model_info", "field": "display_id"},
-        ],
-    ),
-    RelationshipRule(
-        key="entry_visual",
-        name="Entry ↔ Visual",
-        description="creature_template.entry 必须与 spell.visual_id 一致",
-        fields=[
-            {"source": "db", "table": "creature_template", "field": "entry"},
-            {"source": "dbc", "table": "spell", "field": "visual_id"},
-        ],
-    ),
-]
-
-
-def _normalize_int(value: Any) -> int | None:
-    if value is None or value == "":
-        return None
-    if isinstance(value, int):
-        return value
-    if isinstance(value, float):
-        return int(value) if value.is_integer() else None
-    try:
-        return int(str(value))
-    except (ValueError, TypeError):
-        return None
-
-
-def _get_field_value(
-    resource: Resource,
-    source: str,
-    table: str,
-    field: str,
-) -> Any:
-    source_data = getattr(resource, source, {})
-    if hasattr(source_data, "model_dump"):
-        source_data = source_data.model_dump()
-    table_data = source_data.get(table, {}) if isinstance(source_data, dict) else {}
-    return table_data.get(field)
-
-
-def _run_relationship_rules(
-    resource: Resource,
-    rules: list[RelationshipRule],
-) -> list[RelationshipCheck]:
-    """按规则表逐条检查跨数据源关联。"""
-    results: list[RelationshipCheck] = []
-    for rule in rules:
-        values = [
-            RelationshipField(
-                source=field["source"],
-                table=field["table"],
-                field=field["field"],
-                value=_get_field_value(
-                    resource,
-                    field["source"],
-                    field["table"],
-                    field["field"],
-                ),
-            )
-            for field in rule.fields
-        ]
-        normalized = [_normalize_int(v.value) for v in values]
-        present = [v for v in normalized if v is not None]
-
-        status = "missing"
-        common_value: Any = None
-        if len(present) == len(values):
-            first = present[0]
-            status = "ok" if all(v == first for v in present) else "mismatch"
-            common_value = first if status == "ok" else None
-        elif len(present) > 1:
-            first = present[0]
-            all_match = all(v == first for v in present)
-            status = "missing" if all_match else "mismatch"
-            common_value = first if all_match else None
-
-        results.append(
-            RelationshipCheck(
-                rule=rule,
-                status=status,
-                values=values,
-                common_value=common_value,
-            )
-        )
-    return results
-
-
-def check_mount_relationships(resource: Resource) -> list[RelationshipCheck]:
-    """检查坐骑资源的跨数据源关联关系。"""
-    return _run_relationship_rules(resource, MOUNT_RELATIONSHIPS)
-
-
-# 宠物共享坐骑的召唤链路三组关联；无 entry↔visual 载具链路。
-PET_RELATIONSHIPS: list[RelationshipRule] = [
-    rule
-    for rule in MOUNT_RELATIONSHIPS
-    if rule.key in ("spell_item", "model_display", "display_template_info")
-]
-
-
-def check_pet_relationships(resource: Resource) -> list[RelationshipCheck]:
-    """检查宠物资源的跨数据源关联关系。"""
-    return _run_relationship_rules(resource, PET_RELATIONSHIPS)
+# 在 YAML 里声明全局唯一 ID（CMD / CDI / 物品）的类型：重复检查跨类型进行
+ID_CHECKED_RESOURCE_TYPES: frozenset[str] = frozenset({"mount", "costume"})
 
 
 def check_resource_relationships(resource: Resource) -> list[RelationshipCheck]:
@@ -194,6 +40,8 @@ def check_resource_relationships(resource: Resource) -> list[RelationshipCheck]:
         return check_mount_relationships(resource)
     if resource.resource_type == "pet":
         return check_pet_relationships(resource)
+    if resource.resource_type == "costume":
+        return check_costume_relationships(resource)
     return []
 
 
@@ -233,11 +81,6 @@ MOUNT_UNIQUE_ID_FIELDS: list[UniqueIdField] = [
 ]
 
 
-def _is_valid_unique_id(value: int | None) -> bool:
-    """忽略空值、0 和负数。"""
-    return value is not None and value > 0
-
-
 def check_duplicate_resource_ids(
     resources: Sequence[Resource],
     *,
@@ -258,13 +101,13 @@ def check_duplicate_resource_ids(
     groups: dict[tuple[str, int], list[tuple[int, str]]] = {}
 
     for resource in resources:
-        resource_key = (resource.id, resource.model_folder)
+        res_key = resource_key(resource)
         for field in fields:
-            value = _get_field_value(resource, field.source, field.table, field.field)
-            normalized = _normalize_int(value)
+            value = get_field_value(resource, field.source, field.table, field.field)
+            normalized = normalize_int(value)
             if normalized is None or normalized <= 0:
                 continue
-            groups.setdefault((field.path, normalized), []).append(resource_key)
+            groups.setdefault((field.path, normalized), []).append(res_key)
 
     issues: list[DuplicateIdIssue] = []
     for (field_path, value), resource_keys in groups.items():
@@ -273,7 +116,7 @@ def check_duplicate_resource_ids(
         if len(unique_keys) == 1:
             continue
         if focus_resource is not None:
-            focus_key = (focus_resource.id, focus_resource.model_folder)
+            focus_key = resource_key(focus_resource)
             if focus_key not in unique_keys:
                 continue
         field = next(f for f in fields if f.path == field_path)
@@ -285,8 +128,9 @@ def check_duplicate_resource_ids(
 def compute_required_fields(resource: Resource) -> RequiredFieldsReport:
     """统计资源未填写的必填字段。
 
-    仅坐骑适用；字段定义与前端
-    apps/web/src/features/resources/requiredFields.ts 的 REQUIRED_FIELD_DEFS 对齐。
+    坐骑字段定义与前端 apps/web/src/features/resources/requiredFields.ts 的
+    REQUIRED_FIELD_DEFS 对齐；变装用后端独立的 COSTUME_REQUIRED_FIELD_DEFS，
+    并要求掉落 / 商人至少一个获取渠道。
 
     Args:
         resource: 待检查的资源。
@@ -294,6 +138,18 @@ def compute_required_fields(resource: Resource) -> RequiredFieldsReport:
     Returns:
         必填字段填写情况。
     """
+    if resource.resource_type == "costume":
+        missing = [
+            MissingRequiredField(path=def_["path"], label=def_["label"])
+            for def_ in COSTUME_REQUIRED_FIELD_DEFS
+            if _is_required_empty(_get_field_value_by_path(resource, def_["path"]))
+        ]
+        has_channel = bool(normalize_int(resource.drop.entry) or (resource.vendor is not None))
+        if not has_channel:
+            missing.append(
+                MissingRequiredField(path="drop", label="获取渠道（掉落或商人至少一个）")
+            )
+        return RequiredFieldsReport(missing=missing, ok=not missing)
     if resource.resource_type != "mount":
         return RequiredFieldsReport(missing=[], ok=True)
 
@@ -336,7 +192,7 @@ def _get_field_value_by_path(resource: Resource, path: str) -> Any:
 
 def format_duplicate_issue(issue: DuplicateIdIssue) -> str:
     """将重复问题格式化为人类可读字符串。"""
-    names = [f"{resource_id:04d}-{model_folder}" for resource_id, model_folder in issue.resources]
+    names = [f"{resource_id:04d}-{slug}" for resource_id, slug in issue.resources]
     return f"重复 ID: {issue.field.path}={issue.value} 出现在 {', '.join(names)}"
 
 
@@ -382,6 +238,30 @@ def relationship_checks_to_out(
     ]
 
 
+def resource_key(resource: Resource) -> tuple[int, str]:
+    """资源的全局唯一 key：(id, slug)；slug 为模型目录名，变装原生款回落目标名。"""
+    return (resource.id, resource_slug(resource))
+
+
+def _duplicate_resource_out(
+    resource_by_key: dict[tuple[int, str], Resource],
+    key: tuple[int, str],
+) -> DuplicateResourceOut:
+    """按资源 key 构造冲突方条目；找不到资源时回落 key 自身。"""
+    resource_id, slug = key
+    resource = resource_by_key.get(key)
+    if resource is None:
+        return DuplicateResourceOut(
+            id=resource_id, resource_type="mount", model_folder=slug, name=None
+        )
+    return DuplicateResourceOut(
+        id=resource_id,
+        resource_type=resource.resource_type,
+        model_folder=resource.model_folder,
+        name=resource.official_db.name,
+    )
+
+
 def duplicate_issues_to_out(
     issues: Sequence[DuplicateIdIssue],
     resources: Sequence[Resource],
@@ -390,33 +270,20 @@ def duplicate_issues_to_out(
 
     Args:
         issues: check_duplicate_resource_ids 的结果。
-        resources: 全部资源，用于补齐冲突资源的名称。
+        resources: 全部资源，用于补齐冲突资源的名称与类型。
 
     Returns:
         可直接序列化的重复 ID 条目。
     """
-    names = {(r.id, r.model_folder): r.official_db.name for r in resources}
+    resource_by_key = {resource_key(r): r for r in resources}
     return [
         DuplicateIssueOut(
             field=issue.field.path,
             value=issue.value,
-            resources=[
-                DuplicateResourceOut(
-                    id=resource_id,
-                    resource_type="mount",
-                    model_folder=model_folder,
-                    name=names.get((resource_id, model_folder)),
-                )
-                for resource_id, model_folder in issue.resources
-            ],
+            resources=[_duplicate_resource_out(resource_by_key, key) for key in issue.resources],
         )
         for issue in issues
     ]
-
-
-def resource_key(resource: Resource) -> tuple[int, str]:
-    """资源的全局唯一 key：(id, model_folder)。"""
-    return (resource.id, resource.model_folder)
 
 
 def build_duplicate_issue_map(
@@ -439,8 +306,12 @@ def build_duplicate_issue_map(
                 conflicts.append(
                     {
                         "id": other_key[0],
-                        "resource_type": "mount",
-                        "model_folder": other_key[1],
+                        "resource_type": other_resource.resource_type
+                        if other_resource
+                        else "mount",
+                        "model_folder": other_resource.model_folder
+                        if other_resource
+                        else other_key[1],
                         "name": other_resource.official_db.name if other_resource else None,
                     }
                 )

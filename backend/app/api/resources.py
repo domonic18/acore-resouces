@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query
-from pydantic import TypeAdapter
+from pydantic import TypeAdapter, ValidationError
 
 from app.audit.mount_flow import get_mount_flow_state
 from app.preview.asset_resolver import resolve_resource_assets
@@ -16,6 +16,7 @@ from app.resources.update import (
     update_resource_fields,
 )
 from app.resources.validation import (
+    ID_CHECKED_RESOURCE_TYPES,
     build_duplicate_issue_map,
     check_duplicate_resource_ids,
     check_resource_relationships,
@@ -64,10 +65,12 @@ def list_resources(
     resources = resource_store.list_resources(resource_type)
 
     duplicate_issue_map: dict[tuple[int, str], list[dict[str, Any]]] = {}
-    if resource_type == "mount":
+    if resource_type in ID_CHECKED_RESOURCE_TYPES:
+        # 坐骑与变装共享 DBC / 物品 ID 空间，重复检查跨类型进行
+        all_resources = resource_store.list_resources()
         duplicate_issue_map = build_duplicate_issue_map(
-            resources,
-            check_duplicate_resource_ids(resources),
+            all_resources,
+            check_duplicate_resource_ids(all_resources),
         )
 
     if search:
@@ -75,7 +78,7 @@ def list_resources(
         resources = [
             r
             for r in resources
-            if search_lower in r.model_folder.lower()
+            if (r.model_folder and search_lower in r.model_folder.lower())
             or (r.official_db.name and search_lower in r.official_db.name.lower())
             or (r.notes and search_lower in r.notes.lower())
         ]
@@ -145,6 +148,8 @@ def get_resource_relationships(
 
     relationships = relationship_checks_to_out(check_resource_relationships(resource))
     all_resources = resource_store.list_resources(resource_type)
+    if resource_type in ID_CHECKED_RESOURCE_TYPES:
+        all_resources = resource_store.list_resources()
     duplicates = duplicate_issues_to_out(
         check_duplicate_resource_ids(all_resources, focus_resource=resource),
         all_resources,
@@ -178,8 +183,8 @@ def get_resource_flow(
     resource = resource_store.load_resource(resource_type, resource_id)
     if resource is None:
         raise HTTPException(404, f"未找到 {resource_type} ID={resource_id}")
-    if resource.resource_type != "mount":
-        raise HTTPException(400, "第一阶段仅支持 mount 类型")
+    if resource.resource_type not in ("mount", "costume"):
+        raise HTTPException(400, "流程状态仅支持 mount / costume 类型")
     return get_mount_flow_state(resource)
 
 
@@ -198,6 +203,11 @@ def update_resource(
         raise HTTPException(
             status_code=400,
             detail={"error": "duplicate_id", "issues": exc.issues},
+        ) from exc
+    except ValidationError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail={"error": "validation_error", "message": str(exc)},
         ) from exc
     return _resource_response(resource)
 

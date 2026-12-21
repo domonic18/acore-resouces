@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 # /api/files/artifact；根目录绝不能用 project_root——容器里它是 /。
 STREAM_SUFFIXES = frozenset({".m2", ".skin", ".anim"})
 IMAGE_SUFFIXES = frozenset({".blp", ".png", ".gif", ".jpg", ".jpeg", ".webp"})
-RESOURCE_TYPES: tuple[PreviewResourceType, ...] = ("mount", "pet", "npc")
+RESOURCE_TYPES: tuple[PreviewResourceType, ...] = ("mount", "pet", "npc", "costume")
 
 
 def _preview_roots() -> tuple[Path, ...]:
@@ -145,11 +145,11 @@ def _list_files_by_extensions(
 )
 def preview_model(
     model_folder: str,
-    resource_type: str | None = Query(None, description="资源类型：mount/pet/npc"),
+    resource_type: str | None = Query(None, description="资源类型：mount/pet/npc/costume"),
 ) -> ModelPreviewOut:
     """获取 M2 模型元数据、贴图列表与 skin 文件列表，用于前端原生 M2 渲染。"""
     if resource_type is None:
-        # 依次尝试 mounts/pets/npcs 定位 model_folder
+        # 依次尝试 mounts/pets/npcs/costumes 定位 model_folder
         for candidate in RESOURCE_TYPES:
             resource_dir = resolve_resource_dir(candidate, model_folder)
             m2_files = _list_files_by_extensions(resource_dir, {".m2"})

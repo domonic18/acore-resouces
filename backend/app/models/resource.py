@@ -8,7 +8,7 @@ from app.db.session import Base
 
 @declarative_mixin
 class ResourceMixin:
-    """三种资源表共有的列：ID、目录名、状态位与原始 YAML。"""
+    """四类资源表共有的列：ID、目录名、状态位与原始 YAML。"""
 
     __abstract__ = True
 
@@ -22,7 +22,7 @@ class ResourceMixin:
 
     @declared_attr.directive
     def __tablename__(cls: type) -> str:  # noqa: N805
-        """表名 = 类名小写复数（mounts / pets / npcs）。"""
+        """表名 = 类名小写复数（mounts / pets / npcs / costumes）。"""
         return cls.__name__.lower() + "s"
 
 
@@ -48,3 +48,10 @@ class Npc(Base, ResourceMixin):
     rarity = Column(String, nullable=True)
     npc_type = Column(String, nullable=True)
     subtype = Column(String, nullable=True)
+
+
+class Costume(Base, ResourceMixin):
+    """变装缓存表；原生 display 款没有模型目录，model_folder 可空。"""
+
+    model_folder = Column(String, nullable=True, index=True)
+    costume_type = Column(String, nullable=True)

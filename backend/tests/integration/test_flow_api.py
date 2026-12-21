@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from app.core.config import settings
 from app.dbc import query
 from app.main import app
+from app.resources import store as resource_store
 
 client = TestClient(app)
 
@@ -93,6 +94,28 @@ def test_flow_state_covers_all_steps() -> None:
 def test_flow_404_for_missing_resource() -> None:
     response = client.get("/api/resources/mount/999999/flow")
     assert response.status_code == 404
+
+
+def test_flow_accepts_costume() -> None:
+    """flow 端点支持 costume，返回 9 步流程状态。"""
+    costume_file = settings.project_root / "data/resources/costumes/0001-abomination.yaml"
+    if not costume_file.exists():
+        pytest.skip("本地变装资源不存在")
+    response = client.get("/api/resources/costume/1/flow")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["resource_type"] == "costume"
+    assert len(data["steps"]) == 9
+
+
+def test_flow_rejects_unsupported_type() -> None:
+    """pet / npc 不在流程支持类型内：存在资源时报 400。"""
+    others = resource_store.list_resources("pet") or resource_store.list_resources("npc")
+    if not others:
+        pytest.skip("本地 pet / npc 资源不存在")
+    target = others[0]
+    response = client.get(f"/api/resources/{target.resource_type}/{target.id}/flow")
+    assert response.status_code == 400
 
 
 def test_batches_endpoint_lists_batches() -> None:
