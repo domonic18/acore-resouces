@@ -8,10 +8,17 @@ from typing import Literal
 
 from app.core.config import settings
 from app.preview.asset_resolver import resolve_resource_dir
+from app.preview.char_sections import resolve_char_texture_slots
 from app.preview.m2_reader import m2_metadata_to_dict, read_m2_metadata
 from app.preview.native_display import resolve_native_display
 from app.preview.texture_variations import TEXTURE_VARIATION_FIELDS
-from app.schemas.preview import M2MetadataOut, ModelPreviewOut, PreviewResourceType
+from app.schemas.preview import (
+    CompositeLayerOut,
+    M2MetadataOut,
+    ModelPreviewOut,
+    PreviewResourceType,
+    TextureSlotOut,
+)
 from app.schemas.resource import Costume, Resource
 
 TextureVariationSlots = tuple[str, str, str]
@@ -27,6 +34,7 @@ class PreviewTarget:
     model_name: str | None = None
     texture_variations: TextureVariationSlots | None = None
     native: bool = False
+    extended_display_info_id: int | None = None
 
 
 def variation_slots_from_resource(resource: Resource) -> TextureVariationSlots:
@@ -80,6 +88,7 @@ def resolve_preview_target(resource: Resource) -> PreviewTarget | None:
         model_name=native.model_name,
         texture_variations=native.texture_variations,
         native=True,
+        extended_display_info_id=native.extended_display_info_id,
     )
 
 
@@ -108,6 +117,35 @@ def _with_variations(preview: ModelPreviewOut, variations: list[str] | None) -> 
     if variations is None:
         return preview
     return preview.model_copy(update={"texture_variations": variations})
+
+
+def _texture_slots_out(
+    extended_display_info_id: int | None, resource_dir: Path, metadata: M2MetadataOut
+) -> list[TextureSlotOut]:
+    """玩家种族模型：按 M2 贴图表用到的类型解析 CharSections 合成配方。"""
+    if extended_display_info_id is None:
+        return []
+    slots = resolve_char_texture_slots(
+        extended_display_info_id, resource_dir, {texture.type for texture in metadata.textures}
+    )
+    return [
+        TextureSlotOut(
+            texture_type=slot.texture_type,
+            width=slot.width,
+            height=slot.height,
+            layers=[
+                CompositeLayerOut(
+                    path=str(layer.path.relative_to(settings.project_root)),
+                    x=layer.x,
+                    y=layer.y,
+                    width=layer.width,
+                    height=layer.height,
+                )
+                for layer in slot.layers
+            ],
+        )
+        for slot in slots
+    ]
 
 
 def not_found_preview(
@@ -174,6 +212,7 @@ def build_model_preview(target: PreviewTarget) -> ModelPreviewOut:
     metadata = read_m2_metadata(main_m2)
 
     status: Literal["available", "skin_missing"] = "available" if skin_files else "skin_missing"
+    metadata_out = M2MetadataOut.model_validate(m2_metadata_to_dict(metadata))
     preview = ModelPreviewOut(
         model_folder=target.model_folder,
         resource_type=target.resource_type,
@@ -183,6 +222,9 @@ def build_model_preview(target: PreviewTarget) -> ModelPreviewOut:
         skin_files=[str(p.relative_to(settings.project_root)) for p in skin_files],
         blp_files=[str(p.relative_to(settings.project_root)) for p in blp_files],
         anim_files=[str(p.relative_to(settings.project_root)) for p in anim_files],
-        metadata=M2MetadataOut.model_validate(m2_metadata_to_dict(metadata)),
+        metadata=metadata_out,
     )
+    texture_slots = _texture_slots_out(target.extended_display_info_id, resource_dir, metadata_out)
+    if texture_slots:
+        preview = preview.model_copy(update={"texture_slots": texture_slots})
     return _with_variations(preview, variations)
