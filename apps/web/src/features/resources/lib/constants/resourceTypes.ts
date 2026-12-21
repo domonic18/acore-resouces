@@ -1,4 +1,10 @@
-export const DBC_TABS = [
+export interface RawDataTab {
+  key: string;
+  label: string;
+  source: "dbc" | "sql";
+}
+
+export const DBC_TABS: RawDataTab[] = [
   { key: "creature_display_info", label: "CreatureDisplayInfo", source: "dbc" },
   { key: "creature_model_data", label: "CreatureModelData", source: "dbc" },
   { key: "spell", label: "Spell", source: "dbc" },
@@ -6,6 +12,14 @@ export const DBC_TABS = [
   { key: "creature_template", label: "CreatureTemplate", source: "sql" },
   { key: "creature_model_info", label: "CreatureModelInfo", source: "sql" },
   { key: "item_template", label: "ItemTemplate", source: "sql" },
+];
+
+export const COSTUME_RAW_DATA_TABS: RawDataTab[] = [
+  { key: "costume", label: "Costume", source: "sql" },
+  { key: "item", label: "Item", source: "dbc" },
+  { key: "item_template", label: "ItemTemplate", source: "sql" },
+  { key: "creature_display_info", label: "CreatureDisplayInfo", source: "dbc" },
+  { key: "creature_model_data", label: "CreatureModelData", source: "dbc" },
 ];
 
 // 宠物分类受控词表，与后端 backend/app/schemas/resource.py 的 PET_TYPES 保持同步

@@ -64,6 +64,10 @@ export function getModelPreview(modelFolder: string, resourceType?: string): Pro
   return apiGetJson(`/api/preview/model/${encodeURIComponent(modelFolder)}?${query.toString()}`);
 }
 
+export function getResourcePreview(resourceType: string, id: number): Promise<ModelPreview> {
+  return apiGetJson(`/api/preview/resource/${encodeURIComponent(resourceType)}/${id}`);
+}
+
 export function getBlpPreviewUrl(path: string, size?: number): string {
   const encoded = encodeURIComponent(path);
   if (size) {

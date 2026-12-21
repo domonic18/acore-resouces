@@ -12,9 +12,17 @@ from fastapi.responses import FileResponse
 from app.core.config import settings
 from app.preview.asset_resolver import resolve_resource_dir
 from app.preview.icon_index import find_icon_path, refresh_icon_index
-from app.preview.m2_reader import m2_metadata_to_dict, read_m2_metadata
+from app.preview.resource_preview import (
+    PreviewTarget,
+    build_model_preview,
+    list_files_by_extensions,
+    not_found_preview,
+    resolve_preview_target,
+)
 from app.preview.thumbnail_cache import get_or_create_thumbnail
-from app.schemas.preview import M2MetadataOut, ModelPreviewOut, PreviewResourceType
+from app.resources import store as resource_store
+from app.schemas.preview import ModelPreviewOut, PreviewResourceType
+from app.schemas.resource import Costume
 
 router = APIRouter(prefix="/api/preview", tags=["preview"])
 logger = logging.getLogger(__name__)
@@ -131,29 +139,23 @@ def list_icons() -> list[str]:
     return icons
 
 
-def _list_files_by_extensions(
-    directory: Path,
-    extensions: set[str],
-) -> list[Path]:
-    """大小写不敏感地收集指定扩展名的文件。"""
-    ext_lower = {ext.lower() for ext in extensions}
-    return sorted(p for p in directory.rglob("*") if p.is_file() and p.suffix.lower() in ext_lower)
-
-
 @router.get(
     "/model/{model_folder:path}", response_model=ModelPreviewOut, response_model_exclude_unset=True
 )
 def preview_model(
     model_folder: str,
     resource_type: str | None = Query(None, description="资源类型：mount/pet/npc/costume"),
+    asset_root: Literal["costumes", "npcs"] | None = Query(
+        None, description="变装资产根目录：costumes / npcs（缺省按资源类型派生）"
+    ),
 ) -> ModelPreviewOut:
     """获取 M2 模型元数据、贴图列表与 skin 文件列表，用于前端原生 M2 渲染。"""
     if resource_type is None:
         # 依次尝试 mounts/pets/npcs/costumes 定位 model_folder
         for candidate in RESOURCE_TYPES:
-            resource_dir = resolve_resource_dir(candidate, model_folder)
-            m2_files = _list_files_by_extensions(resource_dir, {".m2"})
-            if m2_files:
+            candidate_root = asset_root if candidate == "costume" else None
+            resource_dir = resolve_resource_dir(candidate, model_folder, candidate_root)
+            if list_files_by_extensions(resource_dir, {".m2"}):
                 resource_type = candidate
                 break
 
@@ -163,55 +165,63 @@ def preview_model(
     if resource_type not in RESOURCE_TYPES:
         raise HTTPException(status_code=400, detail=f"不支持的资源类型：{resource_type}")
 
-    resource_dir = resolve_resource_dir(resource_type, model_folder)
+    resource_dir = resolve_resource_dir(
+        resource_type, model_folder, asset_root if resource_type == "costume" else None
+    )
     if not resource_dir.resolve().is_relative_to(settings.sources_dir.resolve()):
         raise HTTPException(status_code=403, detail="非法路径")
     if not resource_dir.exists():
         raise HTTPException(status_code=404, detail=f"模型目录不存在：{model_folder}")
 
-    m2_files = _list_files_by_extensions(resource_dir, {".m2"})
-    if not m2_files:
-        return ModelPreviewOut(
-            model_folder=model_folder,
-            resource_type=resource_type,
-            status="not_found",
-            m2_files=[],
-            skin_files=[],
-            blp_files=[],
-            anim_files=[],
-            metadata=None,
-            message="未找到 .m2 文件",
-        )
-
-    # 优先选择主视图 .m2（排除 _lod、_saddle 等变体）
-    main_m2 = min(
-        (m2 for m2 in m2_files if all(s not in m2.stem.lower() for s in ("_lod", "_saddle"))),
-        key=lambda p: len(p.name),
-        default=min(m2_files, key=lambda p: len(p.name)),
+    target = PreviewTarget(
+        model_folder=model_folder,
+        resource_type=resource_type,
+        resource_dir=resource_dir,
     )
-
-    skin_files = _list_files_by_extensions(resource_dir, {".skin"})
-    blp_files = _list_files_by_extensions(resource_dir, {".blp"})
-    anim_files = _list_files_by_extensions(resource_dir, {".anim"})
-
     try:
-        metadata = read_m2_metadata(main_m2)
+        return build_model_preview(target)
     except (ValueError, FileNotFoundError) as exc:
         raise HTTPException(status_code=422, detail=f"无法解析 M2：{exc}") from exc
 
-    status: Literal["available", "skin_missing"] = "available" if skin_files else "skin_missing"
 
-    return ModelPreviewOut(
-        model_folder=model_folder,
-        resource_type=resource_type,
-        status=status,
-        m2_files=[str(p.relative_to(settings.project_root)) for p in m2_files],
-        main_m2=str(main_m2.relative_to(settings.project_root)),
-        skin_files=[str(p.relative_to(settings.project_root)) for p in skin_files],
-        blp_files=[str(p.relative_to(settings.project_root)) for p in blp_files],
-        anim_files=[str(p.relative_to(settings.project_root)) for p in anim_files],
-        metadata=M2MetadataOut.model_validate(m2_metadata_to_dict(metadata)),
-    )
+@router.get(
+    "/resource/{resource_type}/{resource_id}",
+    response_model=ModelPreviewOut,
+    response_model_exclude_unset=True,
+)
+def preview_resource(resource_type: str, resource_id: int) -> ModelPreviewOut:
+    """按资源解析预览目标并返回 M2 预览数据（自定义模型与变装原生形态统一入口）。"""
+    if resource_type not in RESOURCE_TYPES:
+        raise HTTPException(status_code=400, detail=f"不支持的资源类型：{resource_type}")
+    typed_type = resource_type
+    resource = resource_store.load_resource(resource_type, resource_id)
+    if resource is None:
+        raise HTTPException(status_code=404, detail=f"未找到 {resource_type} ID={resource_id}")
+
+    target = resolve_preview_target(resource)
+    if target is None:
+        display_id = resource.costume.display_id if isinstance(resource, Costume) else None
+        folder = f"native-{display_id}" if display_id is not None else ""
+        return not_found_preview(
+            folder,
+            typed_type,
+            f"无法在本地 CreatureDisplayInfo.dbc 解析形态：{display_id}",
+        )
+
+    if not target.resource_dir.resolve().is_relative_to(settings.sources_dir.resolve()):
+        raise HTTPException(status_code=403, detail="非法路径")
+    if target.native and not target.resource_dir.exists():
+        return not_found_preview(
+            target.model_folder,
+            typed_type,
+            f"模型目录不存在：{target.model_folder}"
+            f"（可将客户端模型文件提取到 sources/costumes/{target.model_folder} 目录）",
+            texture_variations=[str(slot) for slot in target.texture_variations or ()],
+        )
+    try:
+        return build_model_preview(target)
+    except (ValueError, FileNotFoundError) as exc:
+        raise HTTPException(status_code=422, detail=f"无法解析 M2：{exc}") from exc
 
 
 @router.get("/m2/{model_folder:path}/file/{relative_path:path}")

@@ -8,7 +8,7 @@ import {
 } from "@/features/resources/lib/patchFlow";
 import type { ResourceFlowState } from "@/shared/types";
 
-interface MountFlowStepperProps {
+interface ResourceFlowStepperProps {
   flow: ResourceFlowState;
 }
 
@@ -27,12 +27,12 @@ const STATUS_CLASS: Record<FlowStepStatus, string> = {
 };
 
 /**
- * 坐骑在 9 步生产流程中的位置。
+ * 资源在 9 步生产流程中的位置。
  *
  * 步骤目录来自 patch-flow.ts，各步状态由后端推导
  * （GET /api/resources/{type}/{id}/flow），前端不做任何判定。
  */
-export function MountFlowStepper({ flow }: MountFlowStepperProps) {
+export function ResourceFlowStepper({ flow }: ResourceFlowStepperProps) {
   const currentStep = getFlowStep(flow.current_step_id);
   const phaseLabel = currentStep ? FLOW_PHASE_LABELS[currentStep.phase] : "";
   const steps = flow.steps ?? [];
@@ -87,7 +87,7 @@ export function MountFlowStepper({ flow }: MountFlowStepperProps) {
       {flow.completed && (
         <div className="flex items-center gap-2 rounded-md border border-success/30 bg-success/10 px-3 py-2 text-xs text-success">
           <CheckCircle2 className="h-3.5 w-3.5" />
-          该坐骑已走完全部流程并通过验收。
+          该资源已走完全部流程并通过验收。
         </div>
       )}
     </div>

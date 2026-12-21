@@ -12,19 +12,19 @@ import type { Resource } from "@/shared/types";
 interface SpellDbcFieldsProps {
   form: ResourceFormState;
   resourceType: Resource["resource_type"];
-  mountType: string;
+  movementType: string;
   compact?: boolean;
 }
 
-export function SpellDbcFields({ form, resourceType, mountType, compact }: SpellDbcFieldsProps) {
+export function SpellDbcFields({ form, resourceType, movementType, compact }: SpellDbcFieldsProps) {
   const getReference = useFieldReference(resourceType);
   const iconRefValue = getReference("dbc.spell.icon_id")?.value ?? null;
   const speedRefValue = getReference("dbc.spell.speed")?.value ?? null;
   const flightSpeedRefValue = getReference("dbc.spell.flight_speed")?.value ?? null;
   const swimSpeedRefValue = getReference("dbc.spell.swim_speed")?.value ?? null;
 
-  const isFlying = mountType === "飞行坐骑";
-  const isWater = mountType === "水上坐骑";
+  const isFlying = movementType === "飞行坐骑";
+  const isWater = movementType === "水域坐骑";
 
   const { spellDbc, setSpellDbc, spellDb } = form;
   const [visualIdLocked, setVisualIdLocked] = useState(true);

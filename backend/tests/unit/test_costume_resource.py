@@ -14,7 +14,7 @@ from app.resources import update as update_svc
 from app.resources.costume_validation import check_costume_relationships
 from app.resources.repository import resource_slug
 from app.resources.store import load_resource
-from app.resources.validation import compute_required_fields
+from app.resources.validation import compute_required_fields, relationship_checks_to_out
 from app.schemas.resource import AddedStatus, Costume, DebugStatus, Resource
 from tests.factories import make_costume, write_resource
 from tests.unit.test_resource_update import _update
@@ -109,6 +109,50 @@ def test_relationship_reserved_id_and_custom_model_chain() -> None:
     statuses = _statuses(model_mismatch)
     assert statuses["model_display"] == "mismatch"
     assert statuses["cmd_formula"] == "ok"
+
+
+def test_relationship_rules_serialize_mode_and_expected() -> None:
+    """响应保留 rule.mode 与字段 expected，单字段 expected 规则也可独立呈现。"""
+    checks = check_costume_relationships(make_costume(1, model_folder="lichking"))
+    out = {item.rule.key: item for item in relationship_checks_to_out(checks)}
+
+    assert out["entry_formula"].rule.mode == "expected"
+    assert out["entry_formula"].values[0].expected == 97001
+    assert out["entry_formula"].common_value == 97001
+    assert out["display_icon"].rule.mode == "equal"
+    assert out["cmd_formula"].rule.mode == "expected"
+    assert [field.expected for field in out["cmd_formula"].rule.fields] == [120001]
+    assert [field.expected for field in out["cmd_formula"].values] == [120001]
+    assert out["item_spec"].rule.mode == "expected"
+    assert [value.expected for value in out["item_spec"].values] == [18282, 0, 0, -1, 0, 3]
+    assert out["item_spec"].common_value is None
+
+
+def test_relationship_expected_and_forbidden_missing_semantics() -> None:
+    """expected 字段空缺报 missing；forbidden 仅等于禁止值才报 mismatch。"""
+    missing = make_costume(1)
+    missing.db.item_template.spellid_1 = None
+    check = next(c for c in check_costume_relationships(missing) if c.rule.key == "item_spec")
+    assert check.status == "missing"
+    assert check.common_value is None
+
+    ok_forbidden = make_costume(3)
+    ok_forbidden.dbc.item.id = 97004
+    statuses = _statuses(ok_forbidden)
+    assert statuses["reserved_id"] == "ok"
+    assert statuses["entry_formula"] == "mismatch"
+
+    missing_forbidden = make_costume(3)
+    missing_forbidden.dbc.item.id = None
+    assert _statuses(missing_forbidden)["reserved_id"] == "missing"
+
+    single_missing = make_costume(1, model_folder="lichking")
+    single_missing.dbc.creature_model_data.id = None
+    check = next(
+        c for c in check_costume_relationships(single_missing) if c.rule.key == "cmd_formula"
+    )
+    assert check.status == "missing"
+    assert check.common_value is None
 
 
 def test_required_fields_demand_a_channel() -> None:

@@ -11,8 +11,9 @@ from pathlib import Path
 
 from app.core.config import settings
 from app.preview.icon_index import find_icon_path
+from app.preview.native_display import resolve_native_display
 from app.preview.texture_variations import TEXTURE_VARIATION_FIELDS
-from app.schemas.resource import Resource
+from app.schemas.resource import Costume, Resource
 
 RESOURCE_TYPE_TO_SOURCE_DIR = {
     "mount": "mounts",
@@ -36,7 +37,7 @@ class AssetFile:
 
 @dataclass
 class ResolvedAssets:
-    """资源解析结果；无模型的变装原生款 model_folder 为空、文件列表恒空（图标仍可解析）。"""
+    """资源解析结果；缺省语义下原生变装 model_folder 为空、文件列表恒空（图标仍可解析）。"""
 
     model_folder: str | None
     resource_dir: Path
@@ -162,11 +163,16 @@ def _match_texture_files(
     return matched
 
 
-def resolve_resource_assets(resource: Resource) -> ResolvedAssets:
+def resolve_resource_assets(
+    resource: Resource, *, include_native_preview: bool = False
+) -> ResolvedAssets:
     """解析资源的所有相关文件。
 
     Args:
         resource: 资源对象。
+        include_native_preview: 变装原生 display 款按 ``native-{display_id}``
+            约定目录与其贴图变体解析（预览界面用）；缺省保持导出语义，
+            原生款无模型目录、文件列表恒空。
 
     Returns:
         ResolvedAssets，包含 M2、贴图、图片、图标及匹配到的贴图。
@@ -175,22 +181,32 @@ def resolve_resource_assets(resource: Resource) -> ResolvedAssets:
     subdir = asset_root or RESOURCE_TYPE_TO_SOURCE_DIR.get(
         resource.resource_type, f"{resource.resource_type}s"
     )
-    if resource.model_folder:
-        resource_dir = resolve_resource_dir(
-            resource.resource_type, resource.model_folder, asset_root
-        )
+    model_folder = resource.model_folder
+    variations = _extract_texture_variations(resource)
+    if model_folder:
+        resource_dir = resolve_resource_dir(resource.resource_type, model_folder, asset_root)
         files = list_asset_files(resource_dir)
     else:
-        # 变装原生 display 款没有模型目录：指向不存在的占位路径，避免落到 sources/<root>/ 整个根目录
-        resource_dir = settings.sources_dir / subdir / "__no_model__"
-        files = []
+        native = (
+            resolve_native_display(resource.costume.display_id)
+            if include_native_preview and isinstance(resource, Costume)
+            else None
+        )
+        if native is not None:
+            model_folder = native.model_folder
+            resource_dir = native.resource_dir
+            files = list_asset_files(resource_dir)
+            variations = [slot for slot in native.texture_variations if slot]
+        else:
+            # 原生 display 款没有模型目录：指向不存在的占位路径，避免落到 sources 根目录
+            resource_dir = settings.sources_dir / subdir / "__no_model__"
+            files = []
 
     m2_files = [f for f in files if f.file_type == "m2"]
     texture_files = [f for f in files if f.file_type == "blp"]
     image_files = [f for f in files if f.file_type in ("png", "gif")]
     anim_files = [f for f in files if f.file_type == "anim"]
 
-    variations = _extract_texture_variations(resource)
     matched_textures = _match_texture_files(texture_files, variations)
 
     icon_files: list[AssetFile] = []
@@ -214,7 +230,7 @@ def resolve_resource_assets(resource: Resource) -> ResolvedAssets:
             )
 
     return ResolvedAssets(
-        model_folder=resource.model_folder,
+        model_folder=model_folder,
         resource_dir=resource_dir,
         m2_files=m2_files,
         texture_files=texture_files,
