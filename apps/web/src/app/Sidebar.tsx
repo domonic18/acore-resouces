@@ -23,7 +23,7 @@ interface SidebarContentProps {
 }
 
 function SidebarContent({ onOpenPassword, onSignOut, onClose }: SidebarContentProps) {
-  const { pathname, search } = useLocation();
+  const { pathname } = useLocation();
   const { user, isAdmin, hasPerm } = useAuth();
 
   const roleLabel = isAdmin ? "管理员" : "普通账号";
@@ -68,7 +68,7 @@ function SidebarContent({ onOpenPassword, onSignOut, onClose }: SidebarContentPr
                 onClick={onClose}
                 className={cn(
                   "mb-0.5 flex items-center gap-3 rounded-md px-3 py-2.5 text-[13px] font-medium text-text-secondary transition-all",
-                  isActive(item.path, pathname, search)
+                  isActive(item.path, pathname)
                     ? "bg-accent-soft text-accent"
                     : "hover:bg-bg-hover hover:text-text-primary",
                 )}
