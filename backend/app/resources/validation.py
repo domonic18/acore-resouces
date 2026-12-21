@@ -213,11 +213,13 @@ def relationship_checks_to_out(
                 key=check.rule.key,
                 name=check.rule.name,
                 description=check.rule.description,
+                mode=check.rule.mode,
                 fields=[
                     RelationshipFieldOut(
                         source=field["source"],
                         table=field["table"],
                         field=field["field"],
+                        expected=field.get("expected"),
                     )
                     for field in check.rule.fields
                 ],
@@ -229,6 +231,7 @@ def relationship_checks_to_out(
                     table=value.table,
                     field=value.field,
                     value=value.value,
+                    expected=value.expected,
                 )
                 for value in check.values
             ],
