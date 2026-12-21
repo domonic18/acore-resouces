@@ -1,6 +1,7 @@
 import { Check, AlertTriangle, Minus } from "lucide-react";
 import { cn } from "@/shared/utils";
 import type { RelationshipCheckOut } from "@/shared/types";
+import { isFieldOutOfSpec } from "../../lib/relationships";
 
 interface RelationshipChainProps {
   result: RelationshipCheckOut;
@@ -41,10 +42,12 @@ export function RelationshipChain({ result }: RelationshipChainProps) {
   const status = STATUS_CONFIG[result.status];
   const StatusIcon = status.icon;
   const values = result.values;
+  const mode = result.rule.mode ?? "equal";
+  const targetLabel = mode === "forbidden" ? "禁止值" : "期望值";
 
   return (
     <div className="rounded-md border border-border bg-bg-surface p-3">
-      <div className="mb-2 flex items-center gap-2">
+      <div className="mb-2 flex flex-wrap items-center gap-2">
         <span className={cn("badge", status.badge)}>
           <StatusIcon className="mr-1 h-3 w-3" />
           {status.label}
@@ -56,6 +59,13 @@ export function RelationshipChain({ result }: RelationshipChainProps) {
       <div className="flex flex-wrap items-center gap-2">
         {values.map((field, index) => {
           const isLast = index === values.length - 1;
+          const outOfSpec = isFieldOutOfSpec(result, field);
+          const valueClass =
+            result.status === "mismatch"
+              ? outOfSpec
+                ? "text-danger"
+                : "text-text-primary"
+              : status.valueClass;
           return (
             <div
               key={`${field.source}-${field.table}-${field.field}`}
@@ -69,18 +79,16 @@ export function RelationshipChain({ result }: RelationshipChainProps) {
                   <span className="text-xs font-medium text-text-secondary">{field.table}</span>
                 </div>
                 <div className="text-[11px] text-text-tertiary">{field.field}</div>
-                <div
-                  className={cn(
-                    "text-sm font-semibold",
-                    result.status === "mismatch" &&
-                      field.value !== result.common_value &&
-                      result.common_value !== null
-                      ? "text-danger"
-                      : status.valueClass,
-                  )}
-                >
+                <div className={cn("text-sm font-semibold", valueClass)}>
                   {formatValue(field.value)}
                 </div>
+                {field.expected !== null && field.expected !== undefined && (
+                  <div
+                    className={cn("text-[10px]", outOfSpec ? "text-danger" : "text-text-tertiary")}
+                  >
+                    {targetLabel} {field.expected}
+                  </div>
+                )}
               </div>
               {!isLast && <span className="text-text-tertiary">→</span>}
             </div>

@@ -4,7 +4,8 @@ import { FolderTree, Layers, Eye, Box, Image as ImageIcon, Maximize2 } from "luc
 import { AssetFileTree } from "@/components/viewer/AssetFileTree";
 import { ImageGallery } from "@/components/media/ImageGallery";
 import { ModelViewer } from "@/components/viewer/ModelViewer";
-import { useModelPreview } from "@/features/resources/hooks/useModelPreview";
+import { useResourcePreview } from "@/features/resources/hooks/useResourcePreview";
+import { resolvePreviewVariations } from "@/features/resources/lib/previewTarget";
 import { uniqueFiles } from "@/shared/utils";
 import type { AssetFile, ModelPreview } from "@/shared/types";
 
@@ -77,11 +78,15 @@ export function ResourceDetailSidebar({
 }: ResourceDetailSidebarProps) {
   const [activeTab, setActiveTab] = useState<PreviewTab>("model");
 
-  const { data: modelPreview } = useModelPreview(assets?.model_folder ?? undefined, resourceType);
+  const { data: modelPreview } = useResourcePreview(resourceType, resourceId);
 
   const effectivePreview = useMemo(
     () => buildEffectivePreview(modelPreview, modelName),
     [modelPreview, modelName],
+  );
+  const effectiveVariations = useMemo(
+    () => resolvePreviewVariations(selectedVariations, effectivePreview),
+    [selectedVariations, effectivePreview],
   );
 
   const galleryFiles = assets
@@ -141,7 +146,7 @@ export function ResourceDetailSidebar({
               <ModelViewer
                 preview={effectivePreview}
                 resourceType={resourceType}
-                selectedVariations={selectedVariations}
+                selectedVariations={effectiveVariations}
                 scale={scale}
               />
             )}
@@ -150,7 +155,7 @@ export function ResourceDetailSidebar({
                 <p>
                   {effectivePreview?.status === "skin_missing"
                     ? "缺少 skin 文件，无法预览"
-                    : "暂无可用的 3D 模型数据"}
+                    : (effectivePreview?.message ?? "暂无可用的 3D 模型数据")}
                 </p>
               </div>
             )}
