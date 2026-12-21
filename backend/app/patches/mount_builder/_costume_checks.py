@@ -84,7 +84,7 @@ def _icon_check(sql_plan: dict[str, Any], item_fields: dict[str, Any]) -> Valida
         expected="item_template.displayid == Item.dbc DisplayInfoID > 0",
         actual={"displayid": sql_display, "DisplayInfoID": dbc_display},
         message="物品图标：item_template.displayid 必须与 Item.dbc DisplayInfoID 一致"
-        "且大于 0（一款一图）",
+        "且大于 0（全部变装统一 INV_Misc_Orb_02）",
     )
 
 
