@@ -16,7 +16,12 @@ from app.dbc import reader as dbc_reader
 from app.patches.db_applier import mysql as db_mysql
 from app.patches.db_applier.errors import DbApplyError
 from app.resources import store
-from app.resources.item_adoption import build_item, compose_dbc_item, to_yaml_dict
+from app.resources.item_adoption import (
+    ItemBuildSpec,
+    build_item,
+    compose_dbc_item,
+    to_yaml_dict,
+)
 from app.resources.item_adoption_sql import (
     ITEM_TEMPLATE_COLUMNS,
     item_template_from_row,
@@ -32,6 +37,7 @@ from app.resources.item_adoption_sql import (
 )
 from app.schemas.dbc import ItemDisplayInfoEntry
 from app.schemas.resource import Item
+from app.schemas.sql import ItemTemplate
 from tests.factories import make_item, make_wdbc, write_resource
 
 runner = CliRunner()
@@ -157,6 +163,16 @@ def test_sql_builders_cover_expected_tables() -> None:
     assert "`RewardItem4` = 90007" in quest_sql and "ORDER BY `ID`" in quest_sql
 
 
+def test_item_template_columns_cover_model_fields() -> None:
+    """列映射派生自 ItemTemplate：字段全覆盖、随声明顺序、class 走别名列、列名无重复。"""
+    fields = [field for _, field in ITEM_TEMPLATE_COLUMNS]
+    assert fields == list(ItemTemplate.model_fields)
+    assert ("class", "class_") in ITEM_TEMPLATE_COLUMNS
+    assert ("FlagsExtra", "flags_extra") in ITEM_TEMPLATE_COLUMNS
+    columns = [column for column, _ in ITEM_TEMPLATE_COLUMNS]
+    assert len(columns) == len(set(columns))
+
+
 def test_item_template_from_row_sets_explicit_fields_and_parse_empty() -> None:
     assert parse_item_template("") is None
     template = parse_item_template(
@@ -239,14 +255,16 @@ def test_to_yaml_dict_compact_alias_and_explicit_fields() -> None:
     assert template is not None
     dbc, _ = compose_dbc_item(_dbc_record(90001), template)
     item = build_item(
-        item_id=3,
-        template=template,
-        dbc_item=dbc,
-        icon_name="INV_Test",
-        acquisition=[],
-        contents=[{"item": 90099, "chance": 100}],
-        item_type="容器",
-        slug="demo-pack",
+        ItemBuildSpec(
+            item_id=3,
+            template=template,
+            dbc_item=dbc,
+            icon_name="INV_Test",
+            acquisition=[],
+            contents=[{"item": 90099, "chance": 100}],
+            item_type="容器",
+            slug="demo-pack",
+        )
     )
     data = to_yaml_dict(item)
     assert "resource_type" not in data

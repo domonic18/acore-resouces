@@ -6517,7 +6517,7 @@ export interface operations {
     preview_model_api_preview_model__model_folder__get: {
         parameters: {
             query?: {
-                /** @description 资源类型：mount/pet/npc/costume */
+                /** @description 资源类型：mount/pet/npc/costume/item */
                 resource_type?: string | null;
                 /** @description 变装资产根目录：costumes / npcs（缺省按资源类型派生） */
                 asset_root?: ("costumes" | "npcs") | null;

@@ -241,7 +241,7 @@ def validate_resource(
     else:
         resources = store.list_resources(type)
 
-    errors, relationship_issues, pet_missing_notes = _collect_resource_issues(resources)
+    errors, relationship_issues, soft_notes = _collect_resource_issues(resources)
     # 重复检查跨类型（坐骑 / 变装共享 DBC 与物品 ID 空间）；单资源校验只报涉及该资源的冲突
     id_resources = [
         r for r in store.list_resources() if r.resource_type in ID_CHECKED_RESOURCE_TYPES
@@ -254,7 +254,7 @@ def validate_resource(
 
     _print_issues(errors, "red")
     _print_issues(relationship_issues, "yellow")
-    _print_issues(pet_missing_notes, "dim")
+    _print_issues(soft_notes, "dim")
     _print_issues(duplicate_issues, "red")
 
     if errors or relationship_issues or duplicate_issues:
@@ -268,18 +268,22 @@ def _print_issues(lines: list[str], style: str) -> None:
         console.print(f"[{style}]{line}[/{style}]")
 
 
+# 这些类型的数据补全仍在逐只推进：关系字段缺失只软提示，不判校验失败
+_SOFT_MISSING_TYPES = frozenset({"pet"})
+
+
 def _collect_resource_issues(
     resources: list[Resource],
 ) -> tuple[list[str], list[str], list[str]]:
     """逐资源检查必填字段与跨表关系。
 
     Returns:
-        (错误, 关系问题, 宠物缺失提示)。宠物数据补全仍在逐只推进，缺失属常态：
-        只提示不判失败。
+        (错误, 关系问题, 软提示)。软提示来自 ``_SOFT_MISSING_TYPES`` 的缺失字段
+        与非 error 级物品规则问题，只提示不判失败。
     """
     errors: list[str] = []
     relationship_issues: list[str] = []
-    pet_missing_notes: list[str] = []
+    soft_notes: list[str] = []
     id_cache: dict[str, set[int]] = {}
     peers = store.list_resources() if any(isinstance(r, Item) for r in resources) else []
     for r in resources:
@@ -289,26 +293,26 @@ def _collect_resource_issues(
         tags = getattr(r, "tags", None) or []
         if not r.official_db.name and "no_official_data" not in tags:
             errors.append(f"ID={r.id} 缺少 official_db.name")
-        issues, pet_notes = _relationship_issue_lines(r)
+        issues, missing_notes = _relationship_issue_lines(r)
         relationship_issues.extend(issues)
-        pet_missing_notes.extend(pet_notes)
+        soft_notes.extend(missing_notes)
         for item_issue in check_item_rules(r, peers=peers, id_cache=id_cache):
             line = f"ID={r.id} [{item_issue.code}] {item_issue.message}"
             if item_issue.severity == "error":
                 errors.append(line)
             else:
-                pet_missing_notes.append(line)
-    return errors, relationship_issues, pet_missing_notes
+                soft_notes.append(line)
+    return errors, relationship_issues, soft_notes
 
 
 def _relationship_issue_lines(r: Resource) -> tuple[list[str], list[str]]:
     """把单资源的跨表关系检查结果转成输出行。
 
     Returns:
-        (关系问题, 宠物缺失提示)。
+        (关系问题, 软提示)。
     """
     issues: list[str] = []
-    pet_notes: list[str] = []
+    missing_notes: list[str] = []
     for check in check_resource_relationships(r):
         if check.status == "mismatch":
             values_str = ", ".join(
@@ -323,8 +327,8 @@ def _relationship_issue_lines(r: Resource) -> tuple[list[str], list[str]]:
             ]
             if missing_fields:
                 line = f"ID={r.id} {check.rule.name} 缺失: {', '.join(missing_fields)}"
-                if r.resource_type == "pet":
-                    pet_notes.append(line)
+                if r.resource_type in _SOFT_MISSING_TYPES:
+                    missing_notes.append(line)
                 else:
                     issues.append(line)
-    return issues, pet_notes
+    return issues, missing_notes

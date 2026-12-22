@@ -21,7 +21,7 @@ from app.patches.exporter import (
 from app.patches.mount_builder import _feature_checks, _sql, _validation
 from app.schemas.resource import AddedStatus, DebugStatus, DropInfo, Mount
 from app.schemas.vehicle import VehicleAccessory, VehicleConfig
-from tests.factories import make_job_context, write_resource_job
+from tests.factories import make_item, make_job_context, make_npc, write_resource_job
 
 _real_cmd = settings.wow_dbc_dir / "CreatureModelData.dbc"
 _real_vehicle = settings.wow_dbc_dir / "Vehicle.dbc"
@@ -713,6 +713,16 @@ def test_build_sql_plan_structure(sample_mount: Mount) -> None:
         "creature_template_model",
         "item_template",
     }
+
+
+def test_build_sql_plan_dispatch_by_type() -> None:
+    """显式分派按类型：npc 无生成器抛 ValueError；item 只出 item_template 与掉落表。"""
+    with pytest.raises(ValueError, match="npc"):
+        build_sql_plan(make_npc(1))
+
+    plan = build_sql_plan(make_item(1, drop={"entry": 1853, "rate": 0.01}))
+    assert [table.name for table in plan.tables] == ["item_template", "creature_loot_template"]
+    assert plan.tables[1].records[0]["Chance"] == 1.0
 
 
 def test_build_sql_plan_creature_template_model(sample_mount: Mount) -> None:

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { resourceVehicle } from "@/shared/resourceTypes";
+import { deepEqual } from "@/shared/deepEqual";
 import type {
   AddedStatus,
   DebugStatus,
@@ -131,27 +132,18 @@ export function useResourceForm(resource?: Resource) {
   const hasChanges = useMemo(() => {
     if (!resource) return false;
     const baseForm = buildForm(resource);
-    if (JSON.stringify(form) !== JSON.stringify(baseForm)) return true;
+    if (!deepEqual(form, baseForm)) return true;
     if (itemIcon !== (resource.official_db.icon_name || "")) return true;
     if (spellIcon !== (resource.official_db.spell_icon_name || "")) return true;
     if (itemWowheadUrl !== (resource.official_db.item_wowhead_url || "")) return true;
     if (spellWowheadUrl !== (resource.official_db.spell_wowhead_url || "")) return true;
-    if (JSON.stringify(itemDbc) !== JSON.stringify(resource.dbc.item ?? {})) return true;
-    if (JSON.stringify(itemDb) !== JSON.stringify(resource.db.item_template ?? {})) return true;
-    if (JSON.stringify(spellDbc) !== JSON.stringify(resource.dbc.spell ?? {})) return true;
-    if (JSON.stringify(spellDb) !== JSON.stringify(resource.db.creature_template ?? {}))
-      return true;
-    if (
-      JSON.stringify(creatureDisplayInfoDbc) !==
-      JSON.stringify(resource.dbc.creature_display_info ?? {})
-    )
-      return true;
-    if (
-      JSON.stringify(creatureModelDataDbc) !==
-      JSON.stringify(resource.dbc.creature_model_data ?? {})
-    )
-      return true;
-    if (JSON.stringify(vehicle) !== JSON.stringify(resourceVehicle(resource))) return true;
+    if (!deepEqual(itemDbc, resource.dbc.item ?? {})) return true;
+    if (!deepEqual(itemDb, resource.db.item_template ?? {})) return true;
+    if (!deepEqual(spellDbc, resource.dbc.spell ?? {})) return true;
+    if (!deepEqual(spellDb, resource.db.creature_template ?? {})) return true;
+    if (!deepEqual(creatureDisplayInfoDbc, resource.dbc.creature_display_info ?? {})) return true;
+    if (!deepEqual(creatureModelDataDbc, resource.dbc.creature_model_data ?? {})) return true;
+    if (!deepEqual(vehicle, resourceVehicle(resource))) return true;
     return false;
   }, [
     form,
