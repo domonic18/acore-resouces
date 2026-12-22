@@ -54,6 +54,10 @@ export interface ResourceTypeMeta {
   /** 星级/稀有度字段；变装无此维度，缺省 */
   tierField?: ResourceTierField;
   tierLabel?: string;
+  /** 特殊功能标签字段（仅坐骑） */
+  featuresField?: "special_features";
+  /** 多人骑乘载具配置字段（仅坐骑） */
+  vehicleField?: "vehicle";
   detailSections: readonly ResourceDetailSectionId[];
   /** 特殊功能标签（载具、乘客等） */
   hasFeatures: boolean;
@@ -65,9 +69,13 @@ export interface ResourceTypeMeta {
   hasPatchFlow: boolean;
   /** 资源列表补丁任务状态列（任务映射按资源 ID 索引，仅坐骑） */
   hasPatchJobs: boolean;
+  /** 资源管理产品范围（页签 / 列表计数 / 仪表盘 / 详情路由） */
+  managed: boolean;
+  /** 补丁流水线支持（与后端 SUPPORTED_PATCH_RESOURCE_TYPES 对齐） */
+  patch: boolean;
 }
 
-export const RESOURCE_TYPE_REGISTRY: Record<ResourceType, ResourceTypeMeta> = {
+export const RESOURCE_TYPE_REGISTRY = {
   mount: {
     key: "mount",
     label: "坐骑",
@@ -78,6 +86,8 @@ export const RESOURCE_TYPE_REGISTRY: Record<ResourceType, ResourceTypeMeta> = {
     categoryFilterLabel: "类型",
     tierField: "star_rating",
     tierLabel: "星级",
+    featuresField: "special_features",
+    vehicleField: "vehicle",
     detailSections: [
       "basic",
       "vehicle",
@@ -96,6 +106,8 @@ export const RESOURCE_TYPE_REGISTRY: Record<ResourceType, ResourceTypeMeta> = {
     hasRequiredFields: true,
     hasPatchFlow: true,
     hasPatchJobs: true,
+    managed: true,
+    patch: true,
   },
   pet: {
     key: "pet",
@@ -114,6 +126,8 @@ export const RESOURCE_TYPE_REGISTRY: Record<ResourceType, ResourceTypeMeta> = {
     hasRequiredFields: false,
     hasPatchFlow: false,
     hasPatchJobs: false,
+    managed: true,
+    patch: true,
   },
   npc: {
     key: "npc",
@@ -132,6 +146,8 @@ export const RESOURCE_TYPE_REGISTRY: Record<ResourceType, ResourceTypeMeta> = {
     hasRequiredFields: false,
     hasPatchFlow: false,
     hasPatchJobs: false,
+    managed: false,
+    patch: false,
   },
   costume: {
     key: "costume",
@@ -157,6 +173,8 @@ export const RESOURCE_TYPE_REGISTRY: Record<ResourceType, ResourceTypeMeta> = {
     hasRequiredFields: false,
     hasPatchFlow: true,
     hasPatchJobs: false,
+    managed: true,
+    patch: true,
   },
   item: {
     key: "item",
@@ -181,28 +199,42 @@ export const RESOURCE_TYPE_REGISTRY: Record<ResourceType, ResourceTypeMeta> = {
     hasRequiredFields: false,
     hasPatchFlow: true,
     hasPatchJobs: false,
+    managed: true,
+    patch: false,
   },
-};
+} as const satisfies Record<ResourceType, ResourceTypeMeta>;
 
-/** 后端全部资源类型（含 NPC）；registry / 描述器按它齐全，wire 行总能渲染 */
-export const RESOURCE_TYPES: readonly ResourceType[] = ["mount", "pet", "npc", "costume", "item"];
+/** 后端全部资源类型（含 NPC）；按注册表定义顺序，registry / 描述器按它齐全 */
+export const RESOURCE_TYPES = Object.keys(RESOURCE_TYPE_REGISTRY) as ResourceType[];
+
+function metaOf(type: ResourceType): ResourceTypeMeta {
+  return RESOURCE_TYPE_REGISTRY[type];
+}
+
+type TypesWhere<K extends "managed" | "patch"> = {
+  [T in ResourceType]: (typeof RESOURCE_TYPE_REGISTRY)[T][K] extends true ? T : never;
+}[ResourceType];
 
 /**
  * 资源管理的产品范围：页签、列表计数、仪表盘统计、详情路由只覆盖游戏内确定要管理的类型。
  * NPC 不在此列（预览走资源目录），但仍是后端资源类型。
  */
-export const MANAGED_RESOURCE_TYPES = ["mount", "pet", "costume", "item"] as const;
-export type ManagedResourceType = (typeof MANAGED_RESOURCE_TYPES)[number];
+export type ManagedResourceType = TypesWhere<"managed">;
+export const MANAGED_RESOURCE_TYPES: readonly ManagedResourceType[] = RESOURCE_TYPES.filter(
+  (type): type is ManagedResourceType => RESOURCE_TYPE_REGISTRY[type].managed,
+);
 
 export function isManagedResourceType(value: string): value is ManagedResourceType {
   return (MANAGED_RESOURCE_TYPES as readonly string[]).includes(value);
 }
 
 /** 补丁流水线支持的资源类型（与后端 SUPPORTED_PATCH_RESOURCE_TYPES 对齐） */
-export const PATCH_RESOURCE_TYPES = ["mount", "pet", "costume"] as const;
-export type PatchResourceType = (typeof PATCH_RESOURCE_TYPES)[number];
+export type PatchResourceType = TypesWhere<"patch">;
+export const PATCH_RESOURCE_TYPES: readonly PatchResourceType[] = RESOURCE_TYPES.filter(
+  (type): type is PatchResourceType => RESOURCE_TYPE_REGISTRY[type].patch,
+);
 
-export const resourceTypeFilterSchema = z.enum(["all", "mount", "pet", "costume", "item"]);
+export const resourceTypeFilterSchema = z.enum(["all", ...MANAGED_RESOURCE_TYPES] as const);
 
 export function parseResourceType(value: string | null): ResourceTypeFilter {
   const result = resourceTypeFilterSchema.safeParse(value);
@@ -218,20 +250,15 @@ export function getUnofficialLabel(type: ResourceType | "all"): string {
   return type === "all" ? "非官方" : RESOURCE_TYPE_REGISTRY[type].unofficialLabel;
 }
 
+function readResourceField(resource: Resource, field: string): unknown {
+  return (resource as unknown as Record<string, unknown>)[field];
+}
+
 export function resourceCategory(resource: Resource | undefined): string | null {
   if (!resource) return null;
-  switch (resource.resource_type) {
-    case "mount":
-      return resource.mount_type ?? null;
-    case "pet":
-      return resource.pet_type ?? null;
-    case "npc":
-      return resource.npc_type ?? null;
-    case "costume":
-      return resource.costume_type ?? null;
-    case "item":
-      return resource.item_type ?? null;
-  }
+  const { categoryField } = metaOf(resource.resource_type);
+  const value = readResourceField(resource, categoryField);
+  return typeof value === "string" ? value : null;
 }
 
 /** 星级/稀有度的规范顺序（一星 → 五星），下拉选项与按星级列排序共用 */
@@ -250,17 +277,24 @@ export function compareTier(a: string | null | undefined, b: string | null | und
 
 export function resourceTier(resource: Resource | undefined): string | null {
   if (!resource) return null;
-  if (resource.resource_type === "costume" || resource.resource_type === "item") return null;
-  if (resource.resource_type === "mount") return resource.star_rating ?? null;
-  return resource.rarity ?? null;
+  const { tierField } = metaOf(resource.resource_type);
+  if (!tierField) return null;
+  const value = readResourceField(resource, tierField);
+  return typeof value === "string" ? value : null;
 }
 
 export function resourceFeatures(resource: Resource | undefined): string[] {
-  if (!resource || resource.resource_type !== "mount") return [];
-  return resource.special_features ?? [];
+  if (!resource) return [];
+  const { featuresField } = metaOf(resource.resource_type);
+  if (!featuresField) return [];
+  const value = readResourceField(resource, featuresField);
+  return Array.isArray(value) ? (value as string[]) : [];
 }
 
 export function resourceVehicle(resource: Resource | undefined): VehicleConfig | null {
-  if (!resource || resource.resource_type !== "mount") return null;
-  return resource.vehicle ?? null;
+  if (!resource) return null;
+  const { vehicleField } = metaOf(resource.resource_type);
+  if (!vehicleField) return null;
+  const value = readResourceField(resource, vehicleField);
+  return (value as VehicleConfig | undefined) ?? null;
 }
