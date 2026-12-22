@@ -4171,7 +4171,10 @@ export interface components {
         };
         /**
          * RelationshipFieldOut
-         * @description 关联校验涉及的单个字段值；``expected`` 为固定目标值（expected / forbidden 规则）。
+         * @description 关联校验涉及的单个字段值。
+         *
+         *     ``expected`` 为固定目标值（expected / forbidden 规则），``allowed`` 为允许取值集合
+         *     （allowed 规则）。
          */
         RelationshipFieldOut: {
             /**
@@ -4187,13 +4190,15 @@ export interface components {
             value?: unknown | null;
             /** Expected */
             expected?: number | null;
+            /** Allowed */
+            allowed?: number[] | null;
         };
         /**
          * RelationshipRuleOut
          * @description 一条关联规则的定义。
          *
          *     ``mode`` 决定判定方式：equal=字段间互等，expected=等于固定目标值，
-         *     forbidden=不得等于固定目标值。
+         *     forbidden=不得等于固定目标值，allowed=取值落在允许集合内。
          */
         RelationshipRuleOut: {
             /** Key */
@@ -4207,7 +4212,7 @@ export interface components {
              * @default equal
              * @enum {string}
              */
-            mode?: "equal" | "expected" | "forbidden";
+            mode?: "equal" | "expected" | "forbidden" | "allowed";
             /** Fields */
             fields?: components["schemas"]["RelationshipFieldOut"][];
         };
