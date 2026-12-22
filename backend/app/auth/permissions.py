@@ -5,9 +5,13 @@ from __future__ import annotations
 import json
 
 from app.auth.errors import AuthServiceError
+from app.models.resource_registry import ALL_RESOURCE_TYPES
 
 # viewer 可配置的查看权限码（用户组 permissions 存 JSON 数组）
-PERMISSION_CODES = ("dist", "mount", "pet", "npc", "costume", "item")
+# dist 为分发站权限；资源查看码从资源类型注册表派生
+PERMISSION_CODES = ("dist", *ALL_RESOURCE_TYPES)
+# 资源查看权限码（PERMISSION_CODES 的资源子集），viewer 按前缀路由与 /api/preview 门控共用
+RESOURCE_PERM_CODES = ALL_RESOURCE_TYPES
 
 
 def parse_permissions(raw: str | None) -> list[str]:

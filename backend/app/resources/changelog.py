@@ -19,6 +19,22 @@ from app.schemas.resource import AddedStatus
 
 logger = logging.getLogger(__name__)
 
+# 批次计数输出键：契约固定为 mount_count / costume_count / item_count；
+# mount_count 沿用「其余任务均按坐骑计」的历史口径。
+_COUNT_KEY_BY_TYPE: dict[str, str] = {
+    "mount": "mount_count",
+    "costume": "costume_count",
+    "item": "item_count",
+}
+# 资源类型专属的展示字段（常量列在条目上，没有该字段的类型取 None）
+_TAG_FIELDS: tuple[str, ...] = (
+    "mount_type",
+    "subtype",
+    "star_rating",
+    "costume_type",
+    "item_type",
+)
+
 SYSTEM_PROMPT = (
     "你是魔兽世界私服的补丁公告撰写助手。根据用户给出的结构化批次数据（JSON），"
     "用中文撰写补丁变更日志，输出纯 Markdown 文本（不要用代码块包裹），"
@@ -69,31 +85,26 @@ def build_context(
             logger.warning("校验报告读取失败，changelog 略过校验摘要：%s", report_path)
 
     mounts: list[dict[str, Any]] = []
-    costume_count = 0
-    item_count = 0
+    counts: dict[str, int] = dict.fromkeys(_COUNT_KEY_BY_TYPE.values(), 0)
     for ctx in contexts:
         res = ctx.resource
         name = res.official_db.name or ctx.job_id
         drop = _drop_context(res)
-        if res.resource_type == "costume":
-            costume_count += 1
-        elif res.resource_type == "item":
-            item_count += 1
+        count_key = _COUNT_KEY_BY_TYPE.get(res.resource_type)
+        if count_key is not None and count_key != "mount_count":
+            counts[count_key] += 1
         mounts.append(
             {
                 "job_id": ctx.job_id,
                 "name": name,
                 "resource_type": res.resource_type,
-                "mount_type": getattr(res, "mount_type", None),
-                "subtype": getattr(res, "subtype", None),
-                "star_rating": getattr(res, "star_rating", None),
-                "costume_type": getattr(res, "costume_type", None),
-                "item_type": getattr(res, "item_type", None),
+                **{field: getattr(res, field, None) for field in _TAG_FIELDS},
                 "already_in_game": res.added_status is AddedStatus.OFFICIAL,
                 "item_wowhead_url": res.official_db.item_wowhead_url,
                 "acquisition": drop,
             }
         )
+    counts["mount_count"] = len(contexts) - counts["costume_count"] - counts["item_count"]
 
     by_kind: dict[str, int] = {}
     for entry in manifest.get("files", []):
@@ -110,9 +121,7 @@ def build_context(
     return {
         "batch": manifest.get("batch"),
         "generated_at": datetime.now(UTC).isoformat(),
-        "mount_count": len(contexts) - costume_count - item_count,
-        "costume_count": costume_count,
-        "item_count": item_count,
+        **counts,
         "mounts": mounts,
         "files": {"total": len(manifest.get("files", [])), "by_kind": by_kind},
         "obfuscation": manifest.get("obfuscation"),

@@ -136,6 +136,11 @@ class ResourceBase(BaseModel):
         return self.debug_status is DebugStatus.PASSED
 
     @property
+    def file_slug(self) -> str:
+        """YAML 文件名短名：默认模型目录名；无模型目录的类型在子类覆写。"""
+        return self.model_folder
+
+    @property
     def added(self) -> bool:
         """是否已进入补丁包（正式添加与测试添加都算）。"""
         return self.added_status is not AddedStatus.NOT_ADDED
@@ -295,6 +300,11 @@ class Costume(ResourceBase):
         """是否自带模型（需要 CMD/CDI 自定义行、资产闭包与 MPQ 打包）；原生 display 为假。"""
         return self.model_folder is not None
 
+    @property
+    def file_slug(self) -> str:
+        """YAML 文件名短名：slug → 模型目录 → 目标名 → costume{id}。"""
+        return self.slug or self.model_folder or self.official_db.name or f"costume{self.id:04d}"
+
 
 class Item(ResourceBase):
     """物品：独立功能物品的元数据（docs/arch/09 §三）。
@@ -328,9 +338,13 @@ class Item(ResourceBase):
             raise ValueError("物品没有模型目录，model_folder 必须为空")
         return self
 
+    @property
+    def file_slug(self) -> str:
+        """YAML 文件名短名：slug → 物品名 → item{id}。"""
+        return self.slug or self.official_db.name or f"item{self.id:04d}"
+
 
 Resource = Annotated[Mount | Pet | Npc | Costume | Item, Field(discriminator="resource_type")]
 
 
-# 兼容仍需要 plain union 的场景（如函数返回类型注解）
-ResourceUnion = Mount | Pet | Npc | Costume | Item
+ResourceUnion = Mount | Pet | Npc | Costume | Item  # 仍需 plain union 的函数注解

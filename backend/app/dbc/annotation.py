@@ -17,6 +17,7 @@ from typing import Any
 import yaml
 
 from app.core.config import settings
+from app.models.resource_registry import ALL_RESOURCE_TYPES, TYPE_TO_DIR
 
 logger = logging.getLogger(__name__)
 
@@ -58,8 +59,8 @@ def _registry_cache_key() -> tuple[int, int]:
 def _build_map() -> AnnotationMap:
     """扫描全部资源 YAML，构建 (dbc_file, record_id) → 来源资源列表。"""
     result: AnnotationMap = {}
-    for resource_type in ("mount", "pet", "npc", "costume", "item"):
-        plural = f"{resource_type}s"
+    for resource_type in ALL_RESOURCE_TYPES:
+        plural = TYPE_TO_DIR[resource_type]
         dir_path = settings.resources_dir / plural
         for path in sorted(dir_path.glob("*.yaml")):
             _accumulate_file(path, resource_type, result)

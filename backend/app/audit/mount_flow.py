@@ -19,9 +19,6 @@ from app.schemas.resource import (
     ADDED_STATUS_LABELS,
     DEBUG_STATUS_LABELS,
     AddedStatus,
-    Costume,
-    Item,
-    Mount,
     Resource,
 )
 
@@ -33,6 +30,17 @@ BUILT_JOB_STATUSES = ("generated", "applied")
 
 # 单步结果：(是否完成, 展示文案)；None 表示尚无判定依据（未构建）。
 StepResult = tuple[bool | None, str]
+
+# 无模型目录的类型在「模型贴图就位」步骤直接视为就位（文案按类型区分）
+_NO_MODEL_MESSAGES: dict[str, str] = {
+    "costume": "原生 display 款，无模型文件",
+    "item": "物品无模型文件",
+}
+# 官方数据步骤按类型要求不同的 Wowhead 链接字段；缺省同时要求物品与法术链接
+_DEFAULT_OFFICIAL_URL_FIELDS: tuple[str, ...] = ("item_wowhead_url", "spell_wowhead_url")
+_OFFICIAL_URL_FIELDS: dict[str, tuple[str, ...]] = {
+    "item": ("item_wowhead_url",),
+}
 
 
 def get_mount_flow_state(resource: Resource) -> ResourceFlowStateOut:
@@ -96,11 +104,9 @@ def get_mount_flow_state(resource: Resource) -> ResourceFlowStateOut:
 
 
 def _assets_step(preview: MountPatchPreviewOut, resource: Resource) -> StepResult:
-    """第 2 步：模型与贴图文件就位；变装原生 display 款 / 物品无模型文件，直接视为就位。"""
-    if isinstance(resource, Costume) and resource.model_folder is None:
-        return True, "原生 display 款，无模型文件"
-    if isinstance(resource, Item):
-        return True, "物品无模型文件"
+    """第 2 步：模型与贴图文件就位；无模型目录的类型（变装原生款 / 物品）直接视为就位。"""
+    if resource.model_folder is None:
+        return True, _NO_MODEL_MESSAGES.get(resource.resource_type, "无模型目录，无模型文件")
     assets = preview.assets
     completed = bool(assets.exists and assets.m2_files and assets.matched_textures)
     message = (
@@ -112,24 +118,20 @@ def _assets_step(preview: MountPatchPreviewOut, resource: Resource) -> StepResul
 
 
 def _yaml_step(resource: Resource) -> StepResult:
-    """第 3 步：YAML 必填字段齐全（坐骑另需 mount_type）。"""
+    """第 3 步：YAML 必填字段齐全（schema 含 mount_type 字段的类型另需填写）。"""
     required_fields = compute_required_fields(resource)
     message = (
         "必填字段齐全" if required_fields.ok else f"缺 {len(required_fields.missing)} 个必填字段"
     )
-    typed = bool(resource.mount_type) if isinstance(resource, Mount) else True
+    typed = bool(resource.mount_type) if hasattr(resource, "mount_type") else True
     return required_fields.ok and typed, message
 
 
 def _official_step(resource: Resource) -> StepResult:
     """第 4 步：官方数据已补全，或显式标记「无官方数据」。"""
     official = resource.official_db
-    # 物品没有召唤法术，只要求名称与物品 Wowhead 链接
-    has_data = bool(
-        official.name
-        and official.item_wowhead_url
-        and (isinstance(resource, Item) or official.spell_wowhead_url)
-    )
+    url_fields = _OFFICIAL_URL_FIELDS.get(resource.resource_type, _DEFAULT_OFFICIAL_URL_FIELDS)
+    has_data = bool(official.name and all(getattr(official, field) for field in url_fields))
     exempted = NO_OFFICIAL_DATA_TAG in resource.tags
     message = (
         "已补全" if has_data else ("已标记无官方数据" if exempted else "缺少名称或 Wowhead 链接")

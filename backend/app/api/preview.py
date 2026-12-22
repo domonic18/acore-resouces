@@ -5,12 +5,13 @@ from __future__ import annotations
 import logging
 import re
 from pathlib import Path
-from typing import Literal
+from typing import Literal, cast
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse
 
 from app.core.config import settings
+from app.models.resource_registry import ALL_RESOURCE_TYPES
 from app.preview.asset_resolver import resolve_resource_dir
 from app.preview.composite import CompositeLayer, get_or_create_composite
 from app.preview.icon_index import find_icon_path, refresh_icon_index
@@ -34,7 +35,9 @@ logger = logging.getLogger(__name__)
 # /api/files/artifact；根目录绝不能用 project_root——容器里它是 /。
 STREAM_SUFFIXES = frozenset({".m2", ".skin", ".anim"})
 IMAGE_SUFFIXES = frozenset({".blp", ".png", ".gif", ".jpg", ".jpeg", ".webp"})
-RESOURCE_TYPES: tuple[PreviewResourceType, ...] = ("mount", "pet", "npc", "costume", "item")
+RESOURCE_TYPES: tuple[PreviewResourceType, ...] = cast(
+    tuple[PreviewResourceType, ...], ALL_RESOURCE_TYPES
+)
 
 
 def _preview_roots() -> tuple[Path, ...]:

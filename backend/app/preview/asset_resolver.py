@@ -10,17 +10,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app.core.config import settings
+from app.models.resource_registry import plural_dir
 from app.preview.icon_index import find_icon_path
 from app.preview.native_display import resolve_native_display
 from app.preview.texture_variations import TEXTURE_VARIATION_FIELDS
 from app.schemas.resource import Costume, Resource
-
-RESOURCE_TYPE_TO_SOURCE_DIR = {
-    "mount": "mounts",
-    "pet": "pets",
-    "npc": "npcs",
-    "costume": "costumes",
-}
 
 ASSET_EXTENSIONS = {".m2", ".blp", ".png", ".gif", ".anim"}
 
@@ -67,7 +61,7 @@ def resolve_resource_dir(
     Returns:
         原始资源目录绝对路径。
     """
-    subdir = asset_root or RESOURCE_TYPE_TO_SOURCE_DIR.get(resource_type, f"{resource_type}s")
+    subdir = asset_root or plural_dir(resource_type)
     return settings.sources_dir / subdir / model_folder
 
 
@@ -178,9 +172,7 @@ def resolve_resource_assets(
         ResolvedAssets，包含 M2、贴图、图片、图标及匹配到的贴图。
     """
     asset_root = getattr(resource, "asset_root", None)
-    subdir = asset_root or RESOURCE_TYPE_TO_SOURCE_DIR.get(
-        resource.resource_type, f"{resource.resource_type}s"
-    )
+    subdir = asset_root or plural_dir(resource.resource_type)
     model_folder = resource.model_folder
     variations = _extract_texture_variations(resource)
     if model_folder:

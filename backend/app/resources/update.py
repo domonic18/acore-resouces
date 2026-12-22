@@ -118,7 +118,8 @@ _MOUNT_ONLY = frozenset({"mount"})
 _PET_AND_NPC = frozenset({"pet", "npc"})
 _COSTUME_ONLY = frozenset({"costume"})
 _ITEM_ONLY = frozenset({"item"})
-_ALL_TYPES = frozenset({"mount", "pet", "npc", "costume"})
+# 有 subtype 字段的类型（物品没有该字段）
+_SUBTYPE_TYPES = frozenset({"mount", "pet", "npc", "costume"})
 # 假值回落表意：``fallback`` 为该哨兵时请求值原样写入（含 None），否则 ``value or fallback``。
 _DIRECT = object()
 
@@ -149,7 +150,7 @@ _FIELD_RULES: tuple[_FieldRule, ...] = (
     _FieldRule("notes", fallback=None),
     _FieldRule("mount_type", types=_MOUNT_ONLY),
     _FieldRule("star_rating", types=_MOUNT_ONLY),
-    _FieldRule("subtype", types=_ALL_TYPES),
+    _FieldRule("subtype", types=_SUBTYPE_TYPES),
     _FieldRule("special_features", types=_MOUNT_ONLY, fallback=[]),
     _FieldRule("vehicle", types=_MOUNT_ONLY),
     _FieldRule("rarity", types=_PET_AND_NPC),
@@ -270,6 +271,19 @@ def _apply_db_templates(resource: Resource, body: ResourceUpdateRequest) -> None
         resource.db.creature_template = body.db_creature_template or CreatureTemplate()
 
 
+# 类型专属块：请求体里哪些块属于哪种资源类型（块内部仍按自身 fields_set 二级部分更新）
+_TYPE_BLOCK_APPLIERS: dict[str, tuple[Callable[[Resource, ResourceUpdateRequest], None], ...]] = {
+    "costume": (_apply_costume, _apply_vendor),
+    "item": (_apply_item_blocks,),
+}
+
+
+def _apply_type_blocks(resource: Resource, body: ResourceUpdateRequest) -> None:
+    """按资源类型分派专属块（未登记的块类型不再被任何类型接收）。"""
+    for applier in _TYPE_BLOCK_APPLIERS.get(resource.resource_type, ()):
+        applier(resource, body)
+
+
 def _ensure_unique_ids(resource: Resource) -> None:
     """与其他全部资源比对全局唯一 ID，冲突即拒绝落盘。
 
@@ -312,9 +326,7 @@ def update_resource_fields(
 
     _apply_field_rules(resource, body)
     _apply_drop(resource, body)
-    _apply_costume(resource, body)
-    _apply_vendor(resource, body)
-    _apply_item_blocks(resource, body)
+    _apply_type_blocks(resource, body)
     _apply_dbc(resource, body)
     _apply_db_templates(resource, body)
     # setattr 路径不触发 pydantic 校验：落盘前整体重验，避免写出加载时会报错的 YAML
