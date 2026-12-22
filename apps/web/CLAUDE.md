@@ -139,6 +139,10 @@ npm test             # vitest run（纯函数层测试，同目录 *.test.ts）
   `RESOURCE_TYPE_REGISTRY.detailSections`；基础信息字段、明细数据 tab 与缺省 tab、
   预览占位等类型差异统一配置在 `features/resources/lib/detailDescriptors.ts`，
   组件只按描述器渲染，禁止写 `resource_type === "mount"` 这类内联分支。
+- **资源管理范围 = `MANAGED_RESOURCE_TYPES`**（坐骑 / 宠物 / 变装）：页签、列表计数、仪表盘
+  统计、最近更新、viewer 权限过滤、详情路由守卫一律按它枚举，不要手写类型数组。NPC 不在
+  资源管理露出（预览走资源目录），但仍是后端资源类型：`RESOURCE_TYPE_REGISTRY` /
+  描述器按 `RESOURCE_TYPES` 保留其渲染元数据，wire 行总能渲染。
 - **资源级 3D 预览**：详情页侧栏与 `/preview/:type/:id` 一律走
   `useResourcePreview`（`GET /api/preview/resource/{type}/{id}`），由后端按资源解析
   模型目录与形态（含变装原生 display），不要直接拿 `model_folder` 调

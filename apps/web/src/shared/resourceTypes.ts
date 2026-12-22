@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Resource, ResourceType, VehicleConfig } from "@/shared/types";
 
-export type ResourceTypeFilter = ResourceType | "all";
+export type ResourceTypeFilter = ManagedResourceType | "all";
 
 /** 详情页分区 id：按资源类型配置在 RESOURCE_TYPE_REGISTRY.detailSections 内 */
 export type ResourceDetailSectionId =
@@ -155,17 +155,25 @@ export const RESOURCE_TYPE_REGISTRY: Record<ResourceType, ResourceTypeMeta> = {
   },
 };
 
-export const ALL_RESOURCE_TYPES: readonly ResourceType[] = ["mount", "pet", "npc", "costume"];
+/** 后端全部资源类型（含 NPC）；registry / 描述器按它齐全，wire 行总能渲染 */
+export const RESOURCE_TYPES: readonly ResourceType[] = ["mount", "pet", "npc", "costume"];
 
-export function isResourceType(value: string): value is ResourceType {
-  return (ALL_RESOURCE_TYPES as readonly string[]).includes(value);
+/**
+ * 资源管理的产品范围：页签、列表计数、仪表盘统计、详情路由只覆盖游戏内确定要管理的类型。
+ * NPC 不在此列（预览走资源目录），但仍是后端资源类型。
+ */
+export const MANAGED_RESOURCE_TYPES = ["mount", "pet", "costume"] as const;
+export type ManagedResourceType = (typeof MANAGED_RESOURCE_TYPES)[number];
+
+export function isManagedResourceType(value: string): value is ManagedResourceType {
+  return (MANAGED_RESOURCE_TYPES as readonly string[]).includes(value);
 }
 
 /** 补丁流水线支持的资源类型（与后端 SUPPORTED_PATCH_RESOURCE_TYPES 对齐） */
 export const PATCH_RESOURCE_TYPES = ["mount", "pet", "costume"] as const;
 export type PatchResourceType = (typeof PATCH_RESOURCE_TYPES)[number];
 
-export const resourceTypeFilterSchema = z.enum(["all", "mount", "pet", "npc", "costume"]);
+export const resourceTypeFilterSchema = z.enum(["all", "mount", "pet", "costume"]);
 
 export function parseResourceType(value: string | null): ResourceTypeFilter {
   const result = resourceTypeFilterSchema.safeParse(value);
@@ -176,9 +184,9 @@ export function getResourceTypeMeta(type: ResourceTypeFilter): ResourceTypeMeta 
   return type === "all" ? null : RESOURCE_TYPE_REGISTRY[type];
 }
 
-export function getUnofficialLabel(type: ResourceTypeFilter): string {
-  const meta = getResourceTypeMeta(type);
-  return meta ? meta.unofficialLabel : "非官方";
+/** 接受 wire 类型（含 NPC）：registry 对全部后端类型齐全，非资源管理范围的行也能渲染标签 */
+export function getUnofficialLabel(type: ResourceType | "all"): string {
+  return type === "all" ? "非官方" : RESOURCE_TYPE_REGISTRY[type].unofficialLabel;
 }
 
 export function resourceCategory(resource: Resource | undefined): string | null {
