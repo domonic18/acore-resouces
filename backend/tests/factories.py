@@ -27,7 +27,7 @@ from app.preview.m2_reader import (
 from app.resources import store as resource_store
 from app.resources.costume_validation import COSTUME_CDI_BASE, COSTUME_CMD_BASE, COSTUME_ENTRY_BASE
 from app.resources.repository import TYPE_TO_DIR, resource_slug
-from app.schemas.resource import Costume, Mount, Npc, Pet, Resource
+from app.schemas.resource import Costume, Item, Mount, Npc, Pet, Resource
 
 if TYPE_CHECKING:
     import pytest
@@ -151,13 +151,87 @@ def make_costume(
     return Costume(**fields)
 
 
+# docs/arch/09 §2.2：ItemTemplate 缺省是坐骑画像，物品 YAML 必须显式写全的字段
+# （class / subclass / displayid / entry / name 由 make_item 按场景拼好）。
+ITEM_TEMPLATE_EXPLICIT_FIELDS: dict[str, Any] = {
+    "spellid_1": 0,
+    "spelltrigger_1": 0,
+    "spellcharges_1": 0,
+    "spellcooldown_1": -1,
+    "spellcategory_1": 0,
+    "spellcategorycooldown_1": -1,
+    "Quality": 1,
+    "BuyPrice": 0,
+    "SellPrice": 0,
+    "ItemLevel": 1,
+    "RequiredLevel": 0,
+    "RequiredSkill": 0,
+    "RequiredSkillRank": 0,
+    "bonding": 1,
+    "Material": 7,
+    "sheath": 0,
+    "stackable": 1,
+    "description": "",
+    "Flags": 0,
+}
+
+
+def make_item(
+    item_id: int,
+    *,
+    entry: int | None = None,
+    item_type: str = "其他",
+    acquisition: Sequence[Mapping[str, Any]] = (),
+    contents: Sequence[Mapping[str, Any]] = (),
+    **overrides: Any,
+) -> Item:
+    """最小物品：entry 缺省 ``90000 + id``，class/subclass/display 两表一致。
+
+    item_template 按 docs/arch/09 §2.2 写全显式字段（ItemTemplate 缺省为坐骑画像）；
+    ``acquisition`` / ``contents`` 传映射列表。
+    """
+    actual_entry = entry if entry is not None else 90000 + item_id
+    display_id = 37851
+    name = f"物品{item_id}"
+    fields: dict[str, Any] = {
+        "id": item_id,
+        "slug": f"item-{item_id}",
+        "item_type": item_type,
+        "acquisition": list(acquisition),
+        "contents": list(contents),
+        "official_db": {"name": name},
+        "dbc": {
+            "item": {
+                "id": actual_entry,
+                "class": 0,
+                "subclass": 0,
+                "material": 7,
+                "display_id": display_id,
+                "inventory_type": 0,
+            }
+        },
+        "db": {
+            "item_template": {
+                "entry": actual_entry,
+                "name": name,
+                "class": 0,
+                "subclass": 0,
+                "displayid": display_id,
+                **ITEM_TEMPLATE_EXPLICIT_FIELDS,
+            }
+        },
+    }
+    fields.update(overrides)
+    return Item(**fields)
+
+
 def write_resource(resources_dir: Path, resource: Resource) -> Path:
     """按 store 命名约定落 YAML：``{resources_dir}/{类型目录}/{id:04d}-{slug}.yaml``。
 
     与 ``store.save_resource`` 同一序列化口径，但不重建 registry、不写 SQLite；
     需要缓存的测试先用 ``resource_workspace`` 隔离再调 store。
     """
-    data = resource.model_dump(exclude_none=False, mode="json")
+    data = resource.model_dump(by_alias=True, exclude_none=False, mode="json")
     for key in _RUNTIME_KEYS:
         data.pop(key, None)
     plural = TYPE_TO_DIR[resource.resource_type]

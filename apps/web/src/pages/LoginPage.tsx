@@ -60,15 +60,7 @@ export function LoginPage() {
     setSubmitting(true);
     try {
       const result = await login(username.trim(), password);
-      signIn(
-        {
-          account_id: result.account_id,
-          username: result.username,
-          role: result.role,
-          permissions: result.permissions,
-        },
-        result.token,
-      );
+      signIn(result, result.token);
       navigate(from, { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : "登录失败，请稍后重试");

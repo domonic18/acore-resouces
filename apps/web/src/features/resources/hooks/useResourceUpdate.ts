@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { updateResource } from "@/shared/resources";
 import { queryKeys } from "@/shared/queryKeys";
 import { resourceVehicle } from "@/shared/resourceTypes";
+import { deepEqual } from "@/shared/deepEqual";
 import { buildForm, type FormState } from "./useResourceForm";
 import { normalizeInt, normalizeFloat } from "../lib/detailHelpers";
 import type { Resource, ResourceUpdate, VehicleConfig } from "@/shared/types";
@@ -77,7 +78,7 @@ export function useResourceUpdate(resourceType: string, resourceId: number) {
       update.star_rating = form.star_rating || null;
     }
     if (form.subtype !== baseline.subtype) update.subtype = form.subtype || null;
-    if (JSON.stringify(form.special_features) !== JSON.stringify(baseline.special_features)) {
+    if (!deepEqual(form.special_features, baseline.special_features)) {
       update.special_features = form.special_features;
     }
     if (form.rarity !== baseline.rarity) update.rarity = form.rarity || null;
@@ -89,6 +90,18 @@ export function useResourceUpdate(resourceType: string, resourceId: number) {
     }
     if (form.costume_type !== baseline.costume_type) {
       update.costume_type = form.costume_type || null;
+    }
+    if (form.item_type !== baseline.item_type) {
+      update.item_type = form.item_type || null;
+    }
+    if (form.external_sql_owner !== baseline.external_sql_owner) {
+      update.external_sql_owner = form.external_sql_owner || null;
+    }
+    if (!deepEqual(form.acquisition, baseline.acquisition)) {
+      update.acquisition = form.acquisition;
+    }
+    if (!deepEqual(form.contents, baseline.contents)) {
+      update.contents = form.contents;
     }
 
     // 变装参数：仅回传有变化且非空的字段（后端按字段覆盖，null 会破坏非空字段）
@@ -146,7 +159,7 @@ export function useResourceUpdate(resourceType: string, resourceId: number) {
     if (form.notes !== baseline.notes) update.notes = form.notes || null;
 
     // 载具配置：vehicle_id = 0 的草稿（未分配 ID）不写入，由 VehicleSection 提示
-    if (JSON.stringify(vehicle) !== JSON.stringify(resourceVehicle(resource))) {
+    if (!deepEqual(vehicle, resourceVehicle(resource))) {
       if (vehicle === null || vehicle.vehicle_id > 0) {
         update.vehicle = vehicle;
       }
@@ -190,28 +203,22 @@ export function useResourceUpdate(resourceType: string, resourceId: number) {
       update.spell_wowhead_url = spellWowheadUrl || null;
     }
 
-    if (JSON.stringify(itemDbc) !== JSON.stringify(resource.dbc.item ?? {})) {
+    if (!deepEqual(itemDbc, resource.dbc.item ?? {})) {
       update.dbc_item = itemDbc;
     }
-    if (JSON.stringify(itemDb) !== JSON.stringify(resource.db.item_template ?? {})) {
+    if (!deepEqual(itemDb, resource.db.item_template ?? {})) {
       update.db_item_template = itemDb;
     }
-    if (JSON.stringify(spellDbc) !== JSON.stringify(resource.dbc.spell ?? {})) {
+    if (!deepEqual(spellDbc, resource.dbc.spell ?? {})) {
       update.dbc_spell = spellDbc;
     }
-    if (JSON.stringify(spellDb) !== JSON.stringify(resource.db.creature_template ?? {})) {
+    if (!deepEqual(spellDb, resource.db.creature_template ?? {})) {
       update.db_creature_template = spellDb;
     }
-    if (
-      JSON.stringify(creatureDisplayInfoDbc) !==
-      JSON.stringify(resource.dbc.creature_display_info ?? {})
-    ) {
+    if (!deepEqual(creatureDisplayInfoDbc, resource.dbc.creature_display_info ?? {})) {
       update.dbc_creature_display_info = creatureDisplayInfoDbc;
     }
-    if (
-      JSON.stringify(creatureModelDataDbc) !==
-      JSON.stringify(resource.dbc.creature_model_data ?? {})
-    ) {
+    if (!deepEqual(creatureModelDataDbc, resource.dbc.creature_model_data ?? {})) {
       update.dbc_creature_model_data = creatureModelDataDbc;
     }
 

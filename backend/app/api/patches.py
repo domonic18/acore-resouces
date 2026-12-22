@@ -18,7 +18,7 @@ from app.audit.reports import (
 from app.patches.artifacts import load_job_artifacts
 from app.patches.batches import list_patch_batches
 from app.patches.exporter import (
-    SUPPORTED_PATCH_RESOURCE_TYPES,
+    PREVIEW_RESOURCE_TYPES,
     get_patch_job,
     has_validation_report,
     list_patch_jobs,
@@ -102,10 +102,10 @@ def preview_patch(resource_type: str, resource_id: int) -> MountPatchPreviewOut:
     纯读：在创建补丁任务之前计算「这次构建会往 DBC/SQL 写入什么」，
     并列出关联不一致、ID 冲突、资源缺失等问题，不落盘。
     """
-    if resource_type not in SUPPORTED_PATCH_RESOURCE_TYPES:
+    if resource_type not in PREVIEW_RESOURCE_TYPES:
         raise HTTPException(
             400,
-            f"补丁任务仅支持 {'、'.join(SUPPORTED_PATCH_RESOURCE_TYPES)} 类型",
+            f"补丁预览仅支持 {'、'.join(PREVIEW_RESOURCE_TYPES)} 类型",
         )
     resource = load_resource(resource_type, resource_id)
     if resource is None:

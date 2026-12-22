@@ -1,4 +1,4 @@
-"""资源真相源的 Pydantic 结构：坐骑 / 小宠物 / NPC / 变装的 YAML 字段、状态位与阶段推导。"""
+"""资源真相源的 Pydantic 结构：坐骑 / 小宠物 / NPC / 变装 / 物品的 YAML 字段、状态位与阶段推导。"""
 
 from __future__ import annotations
 
@@ -9,8 +9,10 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.schemas.costume import COSTUME_TYPES, CostumeParams, VendorInfo
-from app.schemas.dbc import CreatureDisplayInfo, CreatureModelData, Item, Spell
+from app.schemas.dbc import CreatureDisplayInfo, CreatureModelData, Spell
+from app.schemas.dbc import Item as DbcItemRecord
 from app.schemas.field_normalize import normalize_dict_values
+from app.schemas.item import ITEM_TYPES, AcquisitionChannel, LootContent
 from app.schemas.sql import CreatureModelInfo, CreatureTemplate, ItemTemplate
 from app.schemas.vehicle import VehicleConfig
 
@@ -97,7 +99,7 @@ class DbcInfo(BaseModel):
         default_factory=CreatureDisplayInfo,
     )
     spell: Spell = Field(default_factory=Spell)
-    item: Item = Field(default_factory=Item)
+    item: DbcItemRecord = Field(default_factory=DbcItemRecord)
 
 
 class DbInfo(BaseModel):
@@ -132,6 +134,11 @@ class ResourceBase(BaseModel):
     def debug_passed(self) -> bool:
         """是否调试通过（仅通过态为真；「调试不通过」不算通过）。"""
         return self.debug_status is DebugStatus.PASSED
+
+    @property
+    def file_slug(self) -> str:
+        """YAML 文件名短名：默认模型目录名；无模型目录的类型在子类覆写。"""
+        return self.model_folder
 
     @property
     def added(self) -> bool:
@@ -293,9 +300,51 @@ class Costume(ResourceBase):
         """是否自带模型（需要 CMD/CDI 自定义行、资产闭包与 MPQ 打包）；原生 display 为假。"""
         return self.model_folder is not None
 
+    @property
+    def file_slug(self) -> str:
+        """YAML 文件名短名：slug → 模型目录 → 目标名 → costume{id}。"""
+        return self.slug or self.model_folder or self.official_db.name or f"costume{self.id:04d}"
 
-Resource = Annotated[Mount | Pet | Npc | Costume, Field(discriminator="resource_type")]
+
+class Item(ResourceBase):
+    """物品：独立功能物品的元数据（docs/arch/09 §三）。
+
+    没有模型目录；获取渠道与容器内容物在发布链落服务端 SQL，
+    ``external_sql_owner`` 非空表示 SQL 由外部模块维护、系统只管理元数据。
+    """
+
+    resource_type: Literal["item"] = "item"
+    # 物品没有模型目录，覆写为可空且恒为空；mypy 对可变属性覆写按不变量检查，故显式忽略
+    model_folder: str | None = None  # type: ignore[assignment]
+    # ASCII 短名：文件名与 SQL 目录 updates/items/{id:04d}_{slug} 用；缺省回落物品名 / 编号
+    slug: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9-]*$")
+    item_type: str | None = None
+    external_sql_owner: str | None = None
+    acquisition: list[AcquisitionChannel] = Field(default_factory=list)
+    contents: list[LootContent] = Field(default_factory=list)
+
+    @field_validator("item_type")
+    @classmethod
+    def _validate_item_type(cls, value: str | None) -> str | None:
+        """item_type 为单值受控字段，词表外值直接报错以暴露手误。"""
+        if value is None or value in ITEM_TYPES:
+            return value
+        raise ValueError(f"未知 item_type: {value}，可选：{', '.join(ITEM_TYPES)}")
+
+    @model_validator(mode="after")
+    def _no_model_folder(self) -> Item:
+        """物品没有模型目录，model_folder 恒为空。"""
+        if self.model_folder is not None:
+            raise ValueError("物品没有模型目录，model_folder 必须为空")
+        return self
+
+    @property
+    def file_slug(self) -> str:
+        """YAML 文件名短名：slug → 物品名 → item{id}。"""
+        return self.slug or self.official_db.name or f"item{self.id:04d}"
 
 
-# 兼容仍需要 plain union 的场景（如函数返回类型注解）
-ResourceUnion = Mount | Pet | Npc | Costume
+Resource = Annotated[Mount | Pet | Npc | Costume | Item, Field(discriminator="resource_type")]
+
+
+ResourceUnion = Mount | Pet | Npc | Costume | Item  # 仍需 plain union 的函数注解

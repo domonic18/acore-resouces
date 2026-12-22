@@ -2,17 +2,18 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from app.patches.constants import SqlTable
 from app.patches.exporter.templates import LOOT_TABLE_BY_SOURCE
 from app.schemas.patch import SqlPlan, SqlPlanTable
-from app.schemas.resource import Costume, Mount, Resource
+from app.schemas.resource import Costume, Item, Mount, Pet, Resource
 from app.schemas.vehicle import VehicleConfig
 
 
 def build_sql_plan(resource: Resource) -> SqlPlan:
-    """根据资源生成 SQL 计划。
+    """按资源类型分派 SQL 补丁计划。
 
     mount/pet 共用：creature_model_info / creature_template / item_template /
     creature_template_model / 掉落表按资源现场生成；载具相关两表
@@ -21,38 +22,68 @@ def build_sql_plan(resource: Resource) -> SqlPlan:
 
     costume：item_template + costume 表 + 来源行（掉落 loot 表或 npc_vendor）；
     没有服务端生物， creature_* 四表都不生成。
+
+    item：item_template + 掉落表。
+
+    Raises:
+        ValueError: 资源类型没有 SQL 计划生成器（如 npc）。
     """
-    if isinstance(resource, Costume):
-        tables = [
-            table
-            for table in (
-                _item_template_table(resource),
-                _costume_table(resource),
-                _vendor_table(resource),
-                _loot_table(resource),
-            )
-            if table is not None
-        ]
-    else:
-        vehicle = resource.vehicle if isinstance(resource, Mount) else None
-        tables = [
-            table
-            for table in (
-                _creature_model_info_table(resource),
-                _creature_template_table(resource, vehicle),
-                _item_template_table(resource),
-                _creature_template_model_table(resource),
-                _spellclick_table(resource, vehicle),
-                _accessory_table(resource, vehicle),
-                _loot_table(resource),
-            )
-            if table is not None
-        ]
+    builder = _SQL_TABLE_BUILDERS.get(resource.resource_type)
+    if builder is None:
+        raise ValueError(f"SQL 计划不支持资源类型：{resource.resource_type}")
     return SqlPlan(
         target_database="acore_world",
         output_sql_file="output/db_patch.sql",
-        tables=tables,
+        tables=[table for table in builder(resource) if table is not None],
     )
+
+
+def _creature_tables(
+    resource: Resource, vehicle: VehicleConfig | None
+) -> list[SqlPlanTable | None]:
+    """坐骑 / 宠物共用的生物表与物品、掉落表清单。"""
+    return [
+        _creature_model_info_table(resource),
+        _creature_template_table(resource, vehicle),
+        _item_template_table(resource),
+        _creature_template_model_table(resource),
+        _spellclick_table(resource, vehicle),
+        _accessory_table(resource, vehicle),
+        _loot_table(resource),
+    ]
+
+
+def _mount_tables(mount: Mount) -> list[SqlPlanTable | None]:
+    """坐骑：生物表 + 物品 / 掉落 + 配置了 vehicle 时的载具关联两表。"""
+    return _creature_tables(mount, mount.vehicle)
+
+
+def _pet_tables(pet: Pet) -> list[SqlPlanTable | None]:
+    """宠物：与坐骑共用生物表，无载具配置。"""
+    return _creature_tables(pet, None)
+
+
+def _costume_tables(costume: Costume) -> list[SqlPlanTable | None]:
+    """变装：物品 + costume 表 + 来源行（掉落或商人）。"""
+    return [
+        _item_template_table(costume),
+        _costume_table(costume),
+        _vendor_table(costume),
+        _loot_table(costume),
+    ]
+
+
+def _item_tables(item: Item) -> list[SqlPlanTable | None]:
+    """物品：item_template + 掉落表。"""
+    return [_item_template_table(item), _loot_table(item)]
+
+
+_SQL_TABLE_BUILDERS: dict[str, Callable[[Any], list[SqlPlanTable | None]]] = {
+    "mount": _mount_tables,
+    "pet": _pet_tables,
+    "costume": _costume_tables,
+    "item": _item_tables,
+}
 
 
 def _creature_model_info_table(resource: Resource) -> SqlPlanTable | None:

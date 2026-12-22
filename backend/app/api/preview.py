@@ -5,12 +5,13 @@ from __future__ import annotations
 import logging
 import re
 from pathlib import Path
-from typing import Literal
+from typing import Literal, cast
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse
 
 from app.core.config import settings
+from app.models.resource_registry import ALL_RESOURCE_TYPES
 from app.preview.asset_resolver import resolve_resource_dir
 from app.preview.composite import CompositeLayer, get_or_create_composite
 from app.preview.icon_index import find_icon_path, refresh_icon_index
@@ -24,7 +25,7 @@ from app.preview.resource_preview import (
 from app.preview.thumbnail_cache import get_or_create_thumbnail
 from app.resources import store as resource_store
 from app.schemas.preview import ModelPreviewOut, PreviewResourceType
-from app.schemas.resource import Costume
+from app.schemas.resource import Costume, Item
 
 router = APIRouter(prefix="/api/preview", tags=["preview"])
 logger = logging.getLogger(__name__)
@@ -34,7 +35,9 @@ logger = logging.getLogger(__name__)
 # /api/files/artifact；根目录绝不能用 project_root——容器里它是 /。
 STREAM_SUFFIXES = frozenset({".m2", ".skin", ".anim"})
 IMAGE_SUFFIXES = frozenset({".blp", ".png", ".gif", ".jpg", ".jpeg", ".webp"})
-RESOURCE_TYPES: tuple[PreviewResourceType, ...] = ("mount", "pet", "npc", "costume")
+RESOURCE_TYPES: tuple[PreviewResourceType, ...] = cast(
+    tuple[PreviewResourceType, ...], ALL_RESOURCE_TYPES
+)
 
 
 def _preview_roots() -> tuple[Path, ...]:
@@ -195,14 +198,14 @@ def list_icons() -> list[str]:
 )
 def preview_model(
     model_folder: str,
-    resource_type: str | None = Query(None, description="资源类型：mount/pet/npc/costume"),
+    resource_type: str | None = Query(None, description=f"资源类型：{'/'.join(RESOURCE_TYPES)}"),
     asset_root: Literal["costumes", "npcs"] | None = Query(
         None, description="变装资产根目录：costumes / npcs（缺省按资源类型派生）"
     ),
 ) -> ModelPreviewOut:
     """获取 M2 模型元数据、贴图列表与 skin 文件列表，用于前端原生 M2 渲染。"""
     if resource_type is None:
-        # 依次尝试 mounts/pets/npcs/costumes 定位 model_folder
+        # 按注册表顺序逐类型尝试定位 model_folder
         for candidate in RESOURCE_TYPES:
             candidate_root = asset_root if candidate == "costume" else None
             resource_dir = resolve_resource_dir(candidate, model_folder, candidate_root)
@@ -251,6 +254,8 @@ def preview_resource(resource_type: str, resource_id: int) -> ModelPreviewOut:
 
     target = resolve_preview_target(resource)
     if target is None:
+        if isinstance(resource, Item):
+            return not_found_preview("", typed_type, "物品无 3D 模型预览")
         display_id = resource.costume.display_id if isinstance(resource, Costume) else None
         folder = f"native-{display_id}" if display_id is not None else ""
         return not_found_preview(

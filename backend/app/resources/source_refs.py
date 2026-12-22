@@ -12,7 +12,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Literal
 
-from app.preview.asset_resolver import RESOURCE_TYPE_TO_SOURCE_DIR
+from app.models.resource_registry import plural_dir
 from app.preview.native_display import NATIVE_DISPLAY_FOLDER_PREFIX
 from app.preview.texture_variations import TEXTURE_VARIATION_FIELDS
 from app.resources.store import list_resources
@@ -120,9 +120,7 @@ def _resource_folder_rel(resource: Resource) -> str | None:
     目录解析，这里按同一约定登记。
     """
     asset_root = getattr(resource, "asset_root", None)
-    subdir = asset_root or RESOURCE_TYPE_TO_SOURCE_DIR.get(
-        resource.resource_type, f"{resource.resource_type}s"
-    )
+    subdir = asset_root or plural_dir(resource.resource_type)
     if resource.model_folder:
         return f"{subdir}/{resource.model_folder}"
     if isinstance(resource, Costume):

@@ -88,6 +88,10 @@ class Settings(BaseSettings):
     auth_sso_redirect_uri: str = ""
     auth_sso_frontend_url: str = ""
 
+    # acore-wowdb 站点根地址：资源页的掉落来源（creature / gameobject entry）跳转
+    # wowdb 的 /npc/{entry} / /object/{entry}；经 GET /api/auth/me 下发给前端，空 = 不出链接。
+    wowdb_base_url: str = "https://db.lokta.cn"
+
     def model_post_init(self, __context: Any) -> None:
         """把相对路径解析到 project_root 下，并推导 SQLite 连接串。"""
         root = self.project_root

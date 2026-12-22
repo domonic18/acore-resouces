@@ -579,10 +579,48 @@ DBC 合并（补丁表必须是客户端生效表的超集，否则整表覆盖�
 （不可逆、对玩家可见；下线/改号见 `PATCH/DELETE /api/patches/distro/*`）。
 当前主链路不经过它——系统内 dist 即终态。
 
-## 十七、相关文档
+## 十七、Quest.dbc 能力（立项，未实施）
+
+> **状态**：2026-12-22 立项（物品方案的 P2，见 [09 §七](09物品资源管理方案.md)）。实施前先过 §17.0 必要性实测门；门不过则只做归档（§17.1），不做发行。
+
+### 17.0 必要性实测门（先做）
+
+3.3.5 客户端的任务信息主通道是服务端 `SMSG_QUEST_QUERY_RESPONSE`（落 `Cache/WDB/zhCN/questcache.wdb`），标题 / 目标 / 奖励 / 日常标记都来自服务端；Quest.dbc 在客户端的读取面没有权威清单，**它对自定义任务与奖励槽的客户端表现是否有影响未经实测**。实施前在测试客户端做对照：同一任务（建议 13245，`RewardItem2=90008`）在「客户端 Quest.dbc 无该行 / 有该行」两种状态下比较任务日志奖励展示、任务面板与地图 POI、日常标记与重置、UI 报错，每种状态都先清 `Cache/WDB` 再测。全部无差异 → 降级为「只归档不发行」（§17.1 仍做，§17.2–17.4 不做）。
+
+### 17.1 归档与 schema
+
+- 现状：`data/wow-dbc/src/dbc/` 245 张表里**没有 Quest.dbc**，`tools/wow-dbc-tool/schemas/` 也没有 `Quest.schema.json`（只有 QuestFactionReward / QuestInfo / QuestSort / QuestXP）。两件都要补。
+- schema：按 [WoWDBDefs](https://github.com/wowdev/WoWDBDefs) `Quest.dbd` 的 3.3.5 分支整理 `Quest.schema.json`（字段顺序 / 类型 / 字符串列），与现有 schema 文件的 `source` 同源。**必须用已知客户端文件校验**：取 `workspace/patch5-baseline/patch-zhCN-5.mpq` 与高清端根目录包里的 `DBFilesClient\Quest.dbc`，按 schema 解析后核对「20 字节头 + record_count × record_size + string_block_size == 文件大小」（`dbc/reader.py` 的头轻读口径）；对不上即 schema 错，不得带病入库。
+- 归档：以**高清端根目录包**的 Quest.dbc 为源（含发行方 / HD 自定义行，原因见 §17.3），经 `wow-dbc-tool` 规范化重建后入子模块（同 Item.dbc，字符串块规范化便于字节级比较）。
+- 注册：`dbc/registry.py` 新增 `QUEST = DbcTableSpec("Quest.dbc", prune_min_id=None)`。任务 ID 是官方连续段、自定义任务没有独立 ID 段 → **永不修剪**（与 ItemExtendedCost 同类：共享表只改行不删行）；`required_in_patch` 由 §17.0 结论决定——发行时必须为 `True`（否则整表覆盖语义会丢行，§16.2）。
+
+### 17.2 写入路径（物品 YAML → Quest.dbc 行）
+
+- 真相源仍是物品资源的 `acquisition.quest_reward`（[09 §三](09物品资源管理方案.md)）：它改**服务端** `quest_template` 的奖励槽；Quest.dbc 行是同一声明的**客户端镜像**（奖励槽 / 数量 / 可选奖励等列，具体列名以 §17.1 schema 为准）。
+- Quest.dbc 行**不是**资源 YAML 独立声明的整行：任务行有上百字段且属官方 / 模块数据，YAML 只持有奖励槽真相。写法 = 「以档案现有行为底 + 覆盖 YAML 声明的奖励槽」，与 MapDifficulty ID26 的整行覆盖不同。
+- 实现点：`exporter/dbc_plan.py` 增 `_build_quest_plan(item)`，对每条 `quest_reward`（含 `detach`）生成 `DbcPlanOperation(action="update", record_id=quest_id, fields=奖励槽列)`；`mount_builder/_dbc.py` 的 update 语义 = 读现有行、覆盖字段、按 ID 升序回写（ID 乱序 = 客户端二分查找失败的崩溃雷区，同 Item.dbc）；档案里没有该任务行 → 构建报 error 并列出任务 ID（不静默新增官方不存在的任务）。
+
+### 17.3 合并、行保全与基线
+
+- 进入 `DBC_TABLES` 后自动纳入现有机制：`dbc_merge.resolve_merge_copies`（发行方 patch-5 基线 + 正式补丁基线并集）、`check_client_preservation` 发布守卫（新包不得比档案链少行）、`baseline.mpq` 滚动快照、混淆包按 manifest `files[].path` 显式传表名（§16.2）。
+- **整表覆盖风险**：高清端根目录包若自带 Quest.dbc 自定义行，而合并源只有 patch-5 + 正式补丁基线，第一次发版就会把它们抹掉（2026-12-20 ItemDisplayInfo 等五表核对过的同类风险）。首次纳入发行前必须枚举**高清端根目录包 + patch-5 + 正式补丁基线**三源的 Quest.dbc 行集，并集全部进入合并源后才能打开 `required_in_patch`。
+- `data/dbc-retired.yaml` 对 Quest.dbc 不适用（永不修剪，无退役语义）。
+
+### 17.4 首次发行顺序
+
+1. §17.0 实测有差异 → §17.1 schema 校验 + 归档 → Linux 容器跑 pytest（大小写 / 路径匹配）。
+2. §17.3 三源行集核对 → 合并源完整 → 首个含 Quest.dbc 的 `patch build --release` → 发布守卫通过 → **人工比对新旧包 Quest.dbc 行集**（守卫失明不报错，§16.2）。
+3. 发版后公告玩家清 `Cache/WDB`（questcache 与 DBC 不一致时客户端可能沿用旧缓存）。
+
+### 17.5 不在范围
+
+`LFGRewards.dbc` / `LFGDungeons.dbc` 的随机英雄首通奖励（24788 不挂接，[09 §九](09物品资源管理方案.md) 裁定 3）；任务标题 / 正文本地化（客户端文本走 questcache，不走 DBC）。
+
+## 十八、相关文档
 
 | 文档 | 路径 |
 |------|------|
 | Agent 交互架构 | `docs/arch/03Agent交互架构.md` |
 | 数据存储设计 | `docs/arch/02数据存储设计.md` |
 | 整体架构设计 | `docs/arch/01整体架构设计.md` |
+| 物品资源管理方案 | `docs/arch/09物品资源管理方案.md` |

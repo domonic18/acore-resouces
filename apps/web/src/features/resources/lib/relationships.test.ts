@@ -11,7 +11,7 @@ import {
 } from "./relationships";
 
 function makeRule(
-  mode: "equal" | "expected" | "forbidden",
+  mode: "equal" | "expected" | "forbidden" | "allowed",
   fields: Array<
     Partial<RelationshipFieldOut> & { source: "dbc" | "db"; table: string; field: string }
   >,
@@ -27,6 +27,7 @@ function makeRule(
       field: field.field,
       value: field.value ?? null,
       expected: field.expected ?? null,
+      allowed: field.allowed ?? null,
     })),
   };
 }
@@ -171,6 +172,31 @@ describe("evaluateRelationship forbidden 模式", () => {
   });
 });
 
+describe("evaluateRelationship allowed 模式", () => {
+  const rule = makeRule("allowed", [
+    { source: "db", table: "item_template", field: "Quality", allowed: [3, 4] },
+  ]);
+
+  it("取值在允许集合内 → ok，values 透传 allowed", () => {
+    const result = evaluate(rule, ["4"]);
+    expect(result.status).toBe("ok");
+    expect(result.common_value).toBeNull();
+    expect(result.values[0]?.allowed).toEqual([3, 4]);
+  });
+
+  it("取值不在允许集合 → mismatch", () => {
+    const result = evaluate(rule, [5]);
+    expect(result.status).toBe("mismatch");
+    expect(result.common_value).toBeNull();
+  });
+
+  it("字段缺失 → missing", () => {
+    const result = evaluate(rule, [null]);
+    expect(result.status).toBe("missing");
+    expect(result.common_value).toBeNull();
+  });
+});
+
 describe("isFieldOutOfSpec", () => {
   it("expected 模式只标记偏离固定值的字段", () => {
     const rule = makeRule("expected", [
@@ -187,6 +213,15 @@ describe("isFieldOutOfSpec", () => {
     ]);
     const result = evaluate(rule, [97003]);
     expect(result.values.map((field) => isFieldOutOfSpec(result, field))).toEqual([true]);
+  });
+
+  it("allowed 模式只标记不在允许集合内的字段", () => {
+    const rule = makeRule("allowed", [
+      { source: "db", table: "item_template", field: "Quality", allowed: [3, 4] },
+      { source: "db", table: "item_template", field: "InventoryType", allowed: [0] },
+    ]);
+    const result = evaluate(rule, [5, 0]);
+    expect(result.values.map((field) => isFieldOutOfSpec(result, field))).toEqual([true, false]);
   });
 
   it("equal 无共同值时所有已填字段都视为违规", () => {

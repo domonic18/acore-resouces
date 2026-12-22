@@ -1,6 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { resourceVehicle } from "@/shared/resourceTypes";
-import type { AddedStatus, DebugStatus, Resource, VehicleConfig } from "@/shared/types";
+import { deepEqual } from "@/shared/deepEqual";
+import type {
+  AddedStatus,
+  DebugStatus,
+  Resource,
+  ResourceAcquisition,
+  ResourceLootContent,
+  VehicleConfig,
+} from "@/shared/types";
 
 export interface FormState {
   name: string;
@@ -12,6 +20,10 @@ export interface FormState {
   pet_type: string;
   npc_type: string;
   costume_type: string;
+  item_type: string;
+  external_sql_owner: string;
+  acquisition: ResourceAcquisition[];
+  contents: ResourceLootContent[];
   costume_display_id: string | number;
   costume_sound_id: string | number;
   costume_scale: string | number;
@@ -34,6 +46,7 @@ export function buildForm(resource?: Resource): FormState {
   const pet = resource?.resource_type === "pet" ? resource : null;
   const npc = resource?.resource_type === "npc" ? resource : null;
   const costume = resource?.resource_type === "costume" ? resource : null;
+  const item = resource?.resource_type === "item" ? resource : null;
   return {
     name: resource?.official_db.name || resource?.name || "",
     mount_type: mount?.mount_type || "",
@@ -44,6 +57,10 @@ export function buildForm(resource?: Resource): FormState {
     pet_type: pet?.pet_type || "",
     npc_type: npc?.npc_type || "",
     costume_type: costume?.costume_type || "",
+    item_type: item?.item_type || "",
+    external_sql_owner: item?.external_sql_owner || "",
+    acquisition: item?.acquisition ?? [],
+    contents: item?.contents ?? [],
     costume_display_id: costume?.costume.display_id ?? "",
     costume_sound_id: costume?.costume.sound_id ?? "",
     costume_scale: costume?.costume.scale ?? "",
@@ -115,27 +132,18 @@ export function useResourceForm(resource?: Resource) {
   const hasChanges = useMemo(() => {
     if (!resource) return false;
     const baseForm = buildForm(resource);
-    if (JSON.stringify(form) !== JSON.stringify(baseForm)) return true;
+    if (!deepEqual(form, baseForm)) return true;
     if (itemIcon !== (resource.official_db.icon_name || "")) return true;
     if (spellIcon !== (resource.official_db.spell_icon_name || "")) return true;
     if (itemWowheadUrl !== (resource.official_db.item_wowhead_url || "")) return true;
     if (spellWowheadUrl !== (resource.official_db.spell_wowhead_url || "")) return true;
-    if (JSON.stringify(itemDbc) !== JSON.stringify(resource.dbc.item ?? {})) return true;
-    if (JSON.stringify(itemDb) !== JSON.stringify(resource.db.item_template ?? {})) return true;
-    if (JSON.stringify(spellDbc) !== JSON.stringify(resource.dbc.spell ?? {})) return true;
-    if (JSON.stringify(spellDb) !== JSON.stringify(resource.db.creature_template ?? {}))
-      return true;
-    if (
-      JSON.stringify(creatureDisplayInfoDbc) !==
-      JSON.stringify(resource.dbc.creature_display_info ?? {})
-    )
-      return true;
-    if (
-      JSON.stringify(creatureModelDataDbc) !==
-      JSON.stringify(resource.dbc.creature_model_data ?? {})
-    )
-      return true;
-    if (JSON.stringify(vehicle) !== JSON.stringify(resourceVehicle(resource))) return true;
+    if (!deepEqual(itemDbc, resource.dbc.item ?? {})) return true;
+    if (!deepEqual(itemDb, resource.db.item_template ?? {})) return true;
+    if (!deepEqual(spellDbc, resource.dbc.spell ?? {})) return true;
+    if (!deepEqual(spellDb, resource.db.creature_template ?? {})) return true;
+    if (!deepEqual(creatureDisplayInfoDbc, resource.dbc.creature_display_info ?? {})) return true;
+    if (!deepEqual(creatureModelDataDbc, resource.dbc.creature_model_data ?? {})) return true;
+    if (!deepEqual(vehicle, resourceVehicle(resource))) return true;
     return false;
   }, [
     form,

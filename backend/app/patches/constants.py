@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from enum import StrEnum
 
+from app.models.resource_registry import RESOURCE_SPECS
+
 # 正式补丁统一编号（2026-12-13 定案）：5 号是我们 1 年前自制的旧补丁（玩家
 # 客户端保留），6 号是唯一的正式槽位；7–9 虽在客户端加载名单内，但玩家残留的
 # 高号包会压住后续重发的 6 号（「重下补丁仍崩」即此因），严禁再发。
@@ -36,7 +38,7 @@ class SqlTable(StrEnum):
 
 # SQL 生成文案：子目录名 / 文件名后缀 / 标题标签按资源类型区分。
 # mount 沿用历史「mounts/0001_x/0001_mount_add.sql」命名，不破坏幂等扫描。
-SQL_TYPE_LABELS: dict[str, str] = {"mount": "坐骑", "pet": "小宠物", "costume": "变装"}
+SQL_TYPE_LABELS: dict[str, str] = {spec.type: spec.label for spec in RESOURCE_SPECS}
 
 
 # loot 三表：自定义物品按 Item 整体删除，挂点变更不遗留旧行

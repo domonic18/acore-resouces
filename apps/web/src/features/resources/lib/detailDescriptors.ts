@@ -4,13 +4,22 @@ import {
   COSTUME_RAW_DATA_TABS,
   COSTUME_TYPES,
   DBC_TABS,
+  ITEM_RAW_DATA_TABS,
+  ITEM_TYPES,
   NPC_TYPES,
   PET_TYPES,
   type RawDataTab,
 } from "./constants/resourceTypes";
 
 export type BasicStringFieldKey =
-  "mount_type" | "star_rating" | "subtype" | "rarity" | "pet_type" | "npc_type" | "costume_type";
+  | "mount_type"
+  | "star_rating"
+  | "subtype"
+  | "rarity"
+  | "pet_type"
+  | "npc_type"
+  | "costume_type"
+  | "item_type";
 
 export type BasicFieldDescriptor =
   | {
@@ -78,6 +87,12 @@ const RESOURCE_DETAIL_DESCRIPTORS: Record<ResourceType, ResourceDetailDescriptor
     rawDataTabs: COSTUME_RAW_DATA_TABS,
     defaultRawDataTab: "costume",
     modelFolderPlaceholder: "原生 display 款无模型目录",
+  },
+  item: {
+    basicFields: [{ kind: "select", key: "item_type", label: "物品分类", options: ITEM_TYPES }],
+    rawDataTabs: ITEM_RAW_DATA_TABS,
+    defaultRawDataTab: "item_template",
+    modelFolderPlaceholder: "物品无模型目录",
   },
 };
 

@@ -155,7 +155,7 @@ def test_admin_permissions_are_all_codes(db: Session, configured: None) -> None:
     service.ensure_bootstrapped(db)
     account = service.list_users(db)[0]
     assert account.role == "admin"
-    assert account.permissions == ["costume", "dist", "mount", "npc", "pet"]
+    assert account.permissions == ["costume", "dist", "item", "mount", "npc", "pet"]
     assert AuthUser(1, "admin", "admin", frozenset({"dist"})).has_perm("npc")
 
 

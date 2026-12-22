@@ -15,6 +15,7 @@ describe("detail descriptors", () => {
       pet: "pet_type",
       npc: "npc_type",
       costume: "costume_type",
+      item: "item_type",
     } as const;
 
     for (const type of RESOURCE_TYPES) {
@@ -50,5 +51,6 @@ describe("detail descriptors", () => {
     expect(getResourceDetailDescriptor("pet").spellMovementField).toBeUndefined();
     expect(getResourceDetailDescriptor("npc").spellMovementField).toBeUndefined();
     expect(getResourceDetailDescriptor("costume").spellMovementField).toBeUndefined();
+    expect(getResourceDetailDescriptor("item").spellMovementField).toBeUndefined();
   });
 });

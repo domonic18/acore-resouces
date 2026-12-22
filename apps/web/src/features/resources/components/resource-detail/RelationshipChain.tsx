@@ -43,7 +43,7 @@ export function RelationshipChain({ result }: RelationshipChainProps) {
   const StatusIcon = status.icon;
   const values = result.values;
   const mode = result.rule.mode ?? "equal";
-  const targetLabel = mode === "forbidden" ? "禁止值" : "期望值";
+  const targetLabel = mode === "forbidden" ? "禁止值" : mode === "allowed" ? "允许值" : "期望值";
 
   return (
     <div className="rounded-md border border-border bg-bg-surface p-3">
@@ -66,6 +66,12 @@ export function RelationshipChain({ result }: RelationshipChainProps) {
                 ? "text-danger"
                 : "text-text-primary"
               : status.valueClass;
+          const targetText =
+            mode === "allowed" && field.allowed
+              ? field.allowed.join(" / ")
+              : field.expected !== null && field.expected !== undefined
+                ? String(field.expected)
+                : null;
           return (
             <div
               key={`${field.source}-${field.table}-${field.field}`}
@@ -82,11 +88,11 @@ export function RelationshipChain({ result }: RelationshipChainProps) {
                 <div className={cn("text-sm font-semibold", valueClass)}>
                   {formatValue(field.value)}
                 </div>
-                {field.expected !== null && field.expected !== undefined && (
+                {targetText !== null && (
                   <div
                     className={cn("text-[10px]", outOfSpec ? "text-danger" : "text-text-tertiary")}
                   >
-                    {targetLabel} {field.expected}
+                    {targetLabel} {targetText}
                   </div>
                 )}
               </div>
