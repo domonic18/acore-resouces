@@ -7,16 +7,20 @@ from typing import Any, Literal, NotRequired, TypedDict
 
 from app.schemas.resource import Costume, Resource
 
-RelationshipMode = Literal["equal", "expected", "forbidden"]
+RelationshipMode = Literal["equal", "expected", "forbidden", "allowed"]
 
 
 class RelationshipFieldSpec(TypedDict):
-    """关联规则涉及的一个字段；expected 为固定目标值（expected / forbidden 规则）。"""
+    """关联规则涉及的一个字段。
+
+    expected 为固定目标值（expected / forbidden 规则），allowed 为允许取值集合（allowed 规则）。
+    """
 
     source: Literal["dbc", "db"]
     table: str
     field: str
     expected: NotRequired[int]
+    allowed: NotRequired[list[int]]
 
 
 @dataclass
@@ -28,6 +32,7 @@ class RelationshipField:
     field: str
     value: Any
     expected: int | None = None
+    allowed: list[int] | None = None
 
 
 @dataclass
@@ -35,7 +40,8 @@ class RelationshipRule:
     """一条跨表一致性规则。
 
     mode 决定判定方式：equal（缺省）要求字段取值互等；expected 要求各字段等于
-    expected；forbidden 要求字段不得等于 expected。
+    expected；forbidden 要求字段不得等于 expected；allowed 要求字段取值在
+    allowed 允许集合内。
     """
 
     key: str
@@ -60,11 +66,14 @@ def _spec(
     table: str,
     field: str,
     expected: int | None = None,
+    allowed: list[int] | None = None,
 ) -> RelationshipFieldSpec:
     """构造关联规则的字段引用。"""
     spec: RelationshipFieldSpec = {"source": source, "table": table, "field": field}
     if expected is not None:
         spec["expected"] = expected
+    if allowed is not None:
+        spec["allowed"] = list(allowed)
     return spec
 
 
@@ -201,6 +210,19 @@ def _evaluate_forbidden(values: list[RelationshipField]) -> tuple[str, Any]:
     return "ok", None
 
 
+def _evaluate_allowed(values: list[RelationshipField]) -> tuple[str, Any]:
+    """Allowed 规则：每个字段取值须落在自己的允许集合内。"""
+    normalized = [normalize_int(v.value) for v in values]
+    if any(
+        value is not None and allowed is not None and value not in allowed
+        for value, allowed in zip(normalized, [v.allowed for v in values], strict=True)
+    ):
+        return "mismatch", None
+    if any(value is None for value in normalized):
+        return "missing", None
+    return "ok", None
+
+
 def _run_relationship_rules(
     resource: Resource,
     rules: list[RelationshipRule],
@@ -210,7 +232,7 @@ def _run_relationship_rules(
 
     Args:
         resource: 待检查的资源。
-        rules: 规则表；判定语义由 rule.mode 决定（equal / expected / forbidden）。
+        rules: 规则表；判定语义由 rule.mode 决定（equal / expected / forbidden / allowed）。
         expected_by_key: 规则 key → equal 规则的外部目标值；命中时各字段须等于该值，
             缺省按规则内字段互相比对。
     """
@@ -228,6 +250,7 @@ def _run_relationship_rules(
                     field["field"],
                 ),
                 expected=field.get("expected"),
+                allowed=field.get("allowed"),
             )
             for field in rule.fields
         ]
@@ -235,6 +258,8 @@ def _run_relationship_rules(
             status, common_value = _evaluate_expected(values)
         elif rule.mode == "forbidden":
             status, common_value = _evaluate_forbidden(values)
+        elif rule.mode == "allowed":
+            status, common_value = _evaluate_allowed(values)
         else:
             status, common_value = _evaluate_equal(values, (expected_by_key or {}).get(rule.key))
 

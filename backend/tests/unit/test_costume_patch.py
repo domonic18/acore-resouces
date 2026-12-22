@@ -226,12 +226,32 @@ def test_validate_job_native_costume_passes(
         "costume_item_entry_chain",
         "costume_icon_display_matches",
         "costume_item_spec",
+        "costume_item_quality",
         "costume_item_class_matches_item_dbc",
         "costume_channel_present",
         "costume_display_exists",
         "costume_model_dir_exists",
     }
     assert all(c.passed for c in result.checks)
+
+
+def test_validate_job_item_quality_blue_or_purple(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """物品品质 4（紫）通过；非 3/4 取值失败。"""
+    purple = make_costume(1)
+    purple.db.item_template.Quality = 4
+    ctx = make_job_context(tmp_path / "patch-jobs" / "costume_0001", purple, monkeypatch)
+    _stub_display_record(monkeypatch, 16174, {"ID": 16174, "ModelID": 2229})
+    assert _check(mpb.validate_job(ctx, []), "costume_item_quality").passed is True
+
+    invalid = make_costume(1)
+    invalid.db.item_template.Quality = 5
+    ctx = make_job_context(tmp_path / "patch-jobs" / "costume_0001", invalid, monkeypatch)
+    quality = _check(mpb.validate_job(ctx, []), "costume_item_quality")
+    assert quality.passed is False
+    assert quality.actual == 5
 
 
 def test_validate_job_channel_missing_fails(

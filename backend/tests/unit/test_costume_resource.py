@@ -65,6 +65,7 @@ def test_relationship_checks_pass_native_and_custom() -> None:
         "entry_formula": "ok",
         "display_icon": "ok",
         "item_spec": "ok",
+        "item_quality": "ok",
     }
     custom = _statuses(make_costume(1, model_folder="lichking"))
     assert set(custom) == {
@@ -74,6 +75,7 @@ def test_relationship_checks_pass_native_and_custom() -> None:
         "cmd_formula",
         "model_display",
         "item_spec",
+        "item_quality",
     }
     assert set(custom.values()) == {"ok"}
 
@@ -91,6 +93,21 @@ def test_relationship_entry_formula_and_item_spec_mismatch() -> None:
     icon_mismatch = make_costume(1)
     icon_mismatch.db.item_template.displayid = 6506
     assert _statuses(icon_mismatch)["display_icon"] == "mismatch"
+
+
+def test_relationship_item_quality_allowed_values() -> None:
+    """物品品质允许 3（蓝）或 4（紫），其余取值报 mismatch，缺省报 missing。"""
+    purple = make_costume(1)
+    purple.db.item_template.Quality = 4
+    assert _statuses(purple)["item_quality"] == "ok"
+
+    invalid = make_costume(1)
+    invalid.db.item_template.Quality = 5
+    assert _statuses(invalid)["item_quality"] == "mismatch"
+
+    missing = make_costume(1)
+    missing.db.item_template.Quality = None
+    assert _statuses(missing)["item_quality"] == "missing"
 
 
 def test_relationship_reserved_id_and_custom_model_chain() -> None:
@@ -124,8 +141,12 @@ def test_relationship_rules_serialize_mode_and_expected() -> None:
     assert [field.expected for field in out["cmd_formula"].rule.fields] == [120001]
     assert [field.expected for field in out["cmd_formula"].values] == [120001]
     assert out["item_spec"].rule.mode == "expected"
-    assert [value.expected for value in out["item_spec"].values] == [18282, 0, 0, -1, 0, 3]
+    assert [value.expected for value in out["item_spec"].values] == [18282, 0, 0, -1, 0]
     assert out["item_spec"].common_value is None
+    assert out["item_quality"].rule.mode == "allowed"
+    assert out["item_quality"].rule.fields[0].allowed == [3, 4]
+    assert out["item_quality"].values[0].allowed == [3, 4]
+    assert out["item_quality"].common_value is None
 
 
 def test_relationship_expected_and_forbidden_missing_semantics() -> None:

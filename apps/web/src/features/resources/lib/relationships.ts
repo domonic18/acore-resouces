@@ -12,7 +12,7 @@ export type RelationshipStatus = "ok" | "mismatch" | "missing";
  *
  * 规则定义（字段与判定模式）来自后端
  * GET /api/resources/{type}/{id}/relationships，本文件只负责
- * 拿表单里的实时值按同一套语义（equal / expected / forbidden）跑一遍比较——
+ * 拿表单里的实时值按同一套语义（equal / expected / forbidden / allowed）跑一遍比较——
  * 编辑页需要在用户改字段时立刻反馈，而后端判定的是已保存的 YAML。
  */
 
@@ -85,6 +85,19 @@ function evaluateForbidden(values: RelationshipFieldOut[]): Evaluation {
   return { status: "ok", commonValue: null };
 }
 
+function evaluateAllowed(values: RelationshipFieldOut[]): Evaluation {
+  const normalized = values.map((v) => normalizeInt(v.value));
+  const outOfSet = normalized.some((value, index) => {
+    const allowed = values[index]?.allowed ?? null;
+    return value !== null && allowed !== null && !allowed.includes(value);
+  });
+  if (outOfSet) return { status: "mismatch", commonValue: null };
+  if (normalized.some((value) => value === null)) {
+    return { status: "missing", commonValue: null };
+  }
+  return { status: "ok", commonValue: null };
+}
+
 /** 按规则求值一组字段，得到与后端同构的校验结果。 */
 export function evaluateRelationship(
   rule: RelationshipRuleOut,
@@ -97,6 +110,7 @@ export function evaluateRelationship(
     field: spec.field,
     value: getFieldValue(spec, liveDbc, liveDb),
     expected: spec.expected ?? null,
+    allowed: spec.allowed ?? null,
   }));
 
   const mode = rule.mode ?? "equal";
@@ -105,7 +119,9 @@ export function evaluateRelationship(
       ? evaluateExpected(values)
       : mode === "forbidden"
         ? evaluateForbidden(values)
-        : evaluateEqual(values);
+        : mode === "allowed"
+          ? evaluateAllowed(values)
+          : evaluateEqual(values);
 
   return {
     rule,
@@ -126,6 +142,10 @@ export function isFieldOutOfSpec(
   const expected = normalizeInt(field.expected);
   if (mode === "expected") return expected !== null && value !== null && value !== expected;
   if (mode === "forbidden") return expected !== null && value !== null && value === expected;
+  if (mode === "allowed") {
+    const allowed = field.allowed ?? null;
+    return value !== null && allowed !== null && !allowed.includes(value);
+  }
   if (result.common_value === null) return value !== null;
   return value !== normalizeInt(result.common_value);
 }

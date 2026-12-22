@@ -63,26 +63,31 @@ class RequiredFieldsReport(BaseModel):
 
 
 class RelationshipFieldOut(BaseModel):
-    """关联校验涉及的单个字段值；``expected`` 为固定目标值（expected / forbidden 规则）。"""
+    """关联校验涉及的单个字段值。
+
+    ``expected`` 为固定目标值（expected / forbidden 规则），``allowed`` 为允许取值集合
+    （allowed 规则）。
+    """
 
     source: Literal["dbc", "db"]
     table: str
     field: str
     value: Any | None = None
     expected: int | None = None
+    allowed: list[int] | None = None
 
 
 class RelationshipRuleOut(BaseModel):
     """一条关联规则的定义。
 
     ``mode`` 决定判定方式：equal=字段间互等，expected=等于固定目标值，
-    forbidden=不得等于固定目标值。
+    forbidden=不得等于固定目标值，allowed=取值落在允许集合内。
     """
 
     key: str
     name: str
     description: str
-    mode: Literal["equal", "expected", "forbidden"] = "equal"
+    mode: Literal["equal", "expected", "forbidden", "allowed"] = "equal"
     fields: list[RelationshipFieldOut] = Field(default_factory=list)
 
 
