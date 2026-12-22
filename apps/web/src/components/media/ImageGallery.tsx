@@ -84,7 +84,7 @@ export function ImageGallery({
     return (
       <>
         <div className="viewer-canvas">{mainImage}</div>
-        <div className="viewer-toolbar flex-wrap">{thumbnails}</div>
+        <div className="viewer-toolbar justify-center">{thumbnails}</div>
       </>
     );
   }

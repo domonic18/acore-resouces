@@ -22,6 +22,7 @@ from app.patches.mount_builder import (
     ReleasePreflightError,
 )
 from app.patches.publisher import PatchPublisherError
+from app.schemas.patch import DbcPlan, MountPatchPreviewOut, PatchJobManifest, PreviewIssue, SqlPlan
 from app.schemas.resource import AddedStatus, DebugStatus, Mount
 from tests.factories import make_mount
 
@@ -40,6 +41,113 @@ def _mount(mount_id: int, *, debug: DebugStatus, added: AddedStatus) -> Mount:
 
 def _stdout_json(result: Any) -> dict[str, Any]:
     return json.loads(result.stdout)
+
+
+# ------------------------------------------------------------------ export
+
+
+def _preview(*issues: PreviewIssue) -> MountPatchPreviewOut:
+    return MountPatchPreviewOut(
+        resource_type="mount",
+        resource_id=1,
+        resource_name="坐骑1",
+        model_folder="Mount1",
+        dbc_plan=DbcPlan(source_dbc_dir="", output_dbc_dir="", plans=[]),
+        sql_plan=SqlPlan(target_database="", output_sql_file="", tables=[]),
+        assets={"resource_type": "mount", "resource_id": 1, "model_folder": "Mount1"},
+        issues=list(issues),
+        ready=not any(issue.severity == "error" for issue in issues),
+    )
+
+
+def _manifest(job_id: str = "mount_0001") -> PatchJobManifest:
+    return PatchJobManifest(
+        job_id=job_id,
+        created_at="2026-12-22T00:00:00+00:00",
+        created_by="system",
+        resource_type="mount",
+        resource_id=1,
+        resource_name="坐骑1",
+        resource_model_folder="Mount1",
+        status="requested",
+    )
+
+
+_EXPORT_ISSUES = (
+    PreviewIssue(severity="error", code="missing_required_field", message="必填字段未填写：模型"),
+    PreviewIssue(severity="warning", code="dbc_record_exists", message="Item.dbc #90001 已存在"),
+)
+
+
+def _stub_export(
+    monkeypatch: pytest.MonkeyPatch, created: list[str], *issues: PreviewIssue
+) -> None:
+    mount = _mount(1, debug=DebugStatus.PENDING, added=AddedStatus.NOT_ADDED)
+    monkeypatch.setattr(lifecycle, "resolve_patch_resource", lambda *_args: mount)
+    monkeypatch.setattr(lifecycle, "build_patch_preview", lambda _resource: _preview(*issues))
+    monkeypatch.setattr(
+        lifecycle,
+        "create_patch_job",
+        lambda resource_type, resource_id: (
+            created.append(f"{resource_type}_{resource_id}") or _manifest()
+        ),
+    )
+
+
+def test_export_preflight_errors_block_with_exit_4(monkeypatch: pytest.MonkeyPatch) -> None:
+    """error 级预检问题阻止创建任务（exit 4），--force 放行并把问题带进输出。"""
+    created: list[str] = []
+    _stub_export(monkeypatch, created, *_EXPORT_ISSUES)
+
+    result = runner.invoke(patch_cli.app, ["export", "--id", "1", "--json"])
+    assert result.exit_code == 4
+    payload = _stdout_json(result)
+    assert payload["ok"] is False and payload["exit_code"] == 4
+    assert [issue["code"] for issue in payload["issues"]] == ["missing_required_field"]
+    assert "--force" in payload["hint"]
+    assert created == []
+
+    plain = runner.invoke(patch_cli.app, ["export", "--id", "1"])
+    assert plain.exit_code == 4
+    assert "必填字段未填写" in plain.output and "--force" in plain.output
+    assert created == []
+
+    result = runner.invoke(patch_cli.app, ["export", "--id", "1", "--force", "--json"])
+    assert result.exit_code == 0
+    payload = _stdout_json(result)
+    assert payload["ok"] is True and payload["job_id"] == "mount_0001"
+    assert payload["forced"] is True and payload["preflight"]["ready"] is False
+    assert [issue["code"] for issue in payload["preflight"]["errors"]] == ["missing_required_field"]
+    assert [issue["code"] for issue in payload["preflight"]["warnings"]] == ["dbc_record_exists"]
+    assert created == ["mount_1"]
+
+
+def test_export_ready_with_warnings_passes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """warning 级问题不阻断：任务照常创建，警告在文本模式下黄字列出。"""
+    created: list[str] = []
+    _stub_export(monkeypatch, created, _EXPORT_ISSUES[1])
+
+    result = runner.invoke(patch_cli.app, ["export", "--id", "1", "--json"])
+    assert result.exit_code == 0
+    payload = _stdout_json(result)
+    assert payload["forced"] is False and payload["preflight"]["ready"] is True
+    assert payload["preflight"]["errors"] == []
+    assert len(payload["preflight"]["warnings"]) == 1
+
+    result = runner.invoke(patch_cli.app, ["export", "--id", "1"])
+    assert result.exit_code == 0
+    assert "已创建补丁任务: mount_0001" in result.output
+    assert "预检警告 1 条" in result.output and "Item.dbc #90001" in result.output
+
+
+def test_export_unknown_resource_exit_1(monkeypatch: pytest.MonkeyPatch) -> None:
+    def _raise(resource_type: str, resource_id: int) -> Mount:
+        raise ValueError(f"未找到 {resource_type} ID={resource_id}")
+
+    monkeypatch.setattr(lifecycle, "resolve_patch_resource", _raise)
+    result = runner.invoke(patch_cli.app, ["export", "--id", "9999", "--json"])
+    assert result.exit_code == 1
+    assert "9999" in _stdout_json(result)["error"]
 
 
 # ------------------------------------------------------------------ build

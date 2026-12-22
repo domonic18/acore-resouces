@@ -49,6 +49,11 @@ def dist_superseded_dir() -> Path:
     return settings.workspace_dir / "dist-superseded"
 
 
+def trash_dir() -> Path:
+    """资源目录页删除的回收站根：workspace/trash/{时间戳}/{原相对路径}/。"""
+    return settings.workspace_dir / "trash"
+
+
 def baseline_dir() -> Path:
     """正式补丁基线快照（publish 滚动写入）：workspace/baseline/。"""
     return settings.workspace_dir / "baseline"

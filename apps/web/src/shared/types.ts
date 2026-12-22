@@ -52,13 +52,18 @@ export type ModelPreview = S["ModelPreviewOut"];
 export type TextureSlot = S["TextureSlotOut"];
 export type CompositeTextureLayer = S["CompositeLayerOut"];
 
+/* ---------- 资源目录（sources）删除 / 重命名 ---------- */
+
+export type FileRef = Serialized<S["FileRefOut"]>;
+export type FileImpact = Serialized<S["FileImpactOut"]>;
+export type FileRenameResult = Serialized<S["FileRenameResultOut"]>;
+export type FileUpdateFailure = Serialized<S["FileUpdateFailureOut"]>;
+export type FileDeleteResult = Serialized<S["FileDeleteResultOut"]>;
+
 /* ---------- 补丁域（只读） ---------- */
 
 export type PatchJob = Serialized<S["PatchJobOut"]>;
-export type JobArtifactsOut = Serialized<S["JobArtifactsOut"]>;
-export type JobPlansOut = Serialized<S["JobPlansOut"]>;
 export type MountPatchPreview = Serialized<S["MountPatchPreviewOut"]>;
-export type ValidationReportOut = Serialized<S["ValidationReportOut"]>;
 export type RelationshipCheckOut = Serialized<S["RelationshipCheckOut"]>;
 export type RelationshipFieldOut = Serialized<S["RelationshipFieldOut"]>;
 export type RelationshipRuleOut = Serialized<S["RelationshipRuleOut"]>;

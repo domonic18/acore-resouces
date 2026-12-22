@@ -41,6 +41,32 @@ def _display_fields(resource: Resource) -> tuple[str, str]:
     return resource.official_db.name or slug, slug
 
 
+def resolve_patch_resource(resource_type: str, resource_id: int) -> Resource:
+    """加载并校验补丁任务的目标资源。
+
+    Args:
+        resource_type: 资源类型，如 mount。
+        resource_id: 资源 ID。
+
+    Returns:
+        目标资源。
+
+    Raises:
+        ValueError: 资源不存在、类型不匹配或类型不在补丁支持范围。
+    """
+    resource = load_resource(resource_type, resource_id)
+    if resource is None:
+        raise ValueError(f"未找到 {resource_type} ID={resource_id}")
+    if resource.resource_type != resource_type:
+        raise ValueError(f"资源类型不匹配：期望 {resource_type}，实际 {resource.resource_type}")
+    if resource.resource_type not in SUPPORTED_PATCH_RESOURCE_TYPES:
+        raise ValueError(
+            f"补丁任务仅支持 {'、'.join(SUPPORTED_PATCH_RESOURCE_TYPES)}，"
+            f"当前类型 {resource.resource_type}"
+        )
+    return resource
+
+
 def create_patch_job(resource_type: str, resource_id: int) -> PatchJobManifest:
     """为单个资源创建补丁任务。
 
@@ -57,16 +83,7 @@ def create_patch_job(resource_type: str, resource_id: int) -> PatchJobManifest:
     Raises:
         ValueError: 资源不存在或类型不匹配。
     """
-    resource = load_resource(resource_type, resource_id)
-    if resource is None:
-        raise ValueError(f"未找到 {resource_type} ID={resource_id}")
-    if resource.resource_type != resource_type:
-        raise ValueError(f"资源类型不匹配：期望 {resource_type}，实际 {resource.resource_type}")
-    if resource.resource_type not in SUPPORTED_PATCH_RESOURCE_TYPES:
-        raise ValueError(
-            f"补丁任务仅支持 {'、'.join(SUPPORTED_PATCH_RESOURCE_TYPES)}，"
-            f"当前类型 {resource.resource_type}"
-        )
+    resource = resolve_patch_resource(resource_type, resource_id)
 
     job_id = _build_job_id(resource)
     job_dir = settings.patch_jobs_dir / job_id

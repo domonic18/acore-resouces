@@ -6,8 +6,7 @@ import { DetailSectionNav } from "@/features/resources/components/resource-detai
 import { DetailSections } from "@/features/resources/components/resource-detail/DetailSections";
 import { DetailPickers } from "@/features/resources/components/resource-detail/DetailPickers";
 import { ResourceDetailSidebar } from "@/features/resources/components/resource-detail/ResourceDetailSidebar";
-import { ResourceFlowStepper } from "@/features/resources/components/resource-detail/ResourceFlowStepper";
-import { PatchPreviewPanel } from "@/features/resources/components/resource-detail/PatchPreviewPanel";
+import { ResourceFlowCard } from "@/features/resources/components/resource-detail/ResourceFlowCard";
 import { cn } from "@/shared/utils";
 
 export function ResourceDetailPage() {
@@ -61,23 +60,12 @@ export function ResourceDetailPage() {
           className={cn("detail-main space-y-4", !canWrite && "viewer-readonly")}
         >
           {state.hasPatchFlow && state.flowQuery.data && (
-            <div className="card">
-              <div className="card-body">
-                <ResourceFlowStepper flow={state.flowQuery.data} />
-              </div>
-            </div>
-          )}
-
-          {state.hasPatchFlow && canWrite && (
-            <div className="card">
-              <div className="card-header">
-                <div className="card-title">补丁预检</div>
-                <div className="card-subtitle">创建补丁任务前预览将要写入的 DBC/SQL 记录</div>
-              </div>
-              <div className="card-body">
-                <PatchPreviewPanel resourceType={resourceType} resourceId={resourceId} />
-              </div>
-            </div>
+            <ResourceFlowCard
+              flow={state.flowQuery.data}
+              resourceType={resourceType}
+              resourceId={resourceId}
+              canWrite={canWrite}
+            />
           )}
 
           <DetailSections state={state} />

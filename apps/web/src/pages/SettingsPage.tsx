@@ -1,4 +1,4 @@
-import { Compass, Database, FolderCog, PawPrint, Users } from "lucide-react";
+import { Compass, Database, FolderCog, PawPrint, VenetianMask } from "lucide-react";
 import { AiConfigCard } from "@/features/settings/components/AiConfigCard";
 import { useSystemInfo } from "@/features/settings/hooks/useSystemInfo";
 
@@ -31,9 +31,9 @@ export function SettingsPage() {
       colorClass: "bg-purple-500/15 text-purple-400",
     },
     {
-      label: "NPC 资源",
-      value: data?.counts.npcs,
-      icon: <Users className="h-5 w-5" />,
+      label: "变装资源",
+      value: data?.counts.costumes,
+      icon: <VenetianMask className="h-5 w-5" />,
       colorClass: "bg-green-500/15 text-green-400",
     },
   ];

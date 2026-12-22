@@ -1,14 +1,11 @@
 import { API_BASE, apiGetJson } from "@/shared/api";
 import { getAccessToken } from "@/shared/token";
 import type {
-  JobArtifactsOut,
-  JobPlansOut,
   MountPatchPreview,
   Paginated,
   PatchJob,
   ResourceFlowState,
   ResourceRelationshipReport,
-  ValidationReportOut,
 } from "@/shared/types";
 
 export function listPatchJobs(params: {
@@ -56,27 +53,4 @@ export function getResourceFlow(
   resourceId: number,
 ): Promise<ResourceFlowState> {
   return apiGetJson<ResourceFlowState>(`/api/resources/${resourceType}/${resourceId}/flow`);
-}
-
-/** 单个任务的校验报告切片 */
-export function getJobValidationReport(jobId: string): Promise<ValidationReportOut> {
-  return apiGetJson<ValidationReportOut>(`/api/patches/jobs/${jobId}/validation-report`);
-}
-
-/** 批次的完整校验报告 */
-export function getBatchValidationReport(batch: string): Promise<ValidationReportOut> {
-  return apiGetJson<ValidationReportOut>(`/api/patches/reports/${batch}/validation-report`);
-}
-
-/** 任务的 DBC/SQL 生成计划：stored 读 dry-run 落盘结果，live 现场重算 */
-export function getJobPlans(
-  jobId: string,
-  source: "stored" | "live" = "stored",
-): Promise<JobPlansOut> {
-  return apiGetJson<JobPlansOut>(`/api/patches/jobs/${jobId}/plans?source=${source}`);
-}
-
-/** 任务的产物清单（含可下载链接） */
-export function getJobArtifacts(jobId: string): Promise<JobArtifactsOut> {
-  return apiGetJson<JobArtifactsOut>(`/api/patches/jobs/${jobId}/artifacts`);
 }

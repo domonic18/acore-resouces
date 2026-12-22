@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { ALL_RESOURCE_TYPES } from "@/shared/resourceTypes";
+import { RESOURCE_TYPES } from "@/shared/resourceTypes";
 import { getResourceDetailDescriptor } from "./detailDescriptors";
 
 describe("detail descriptors", () => {
   it("covers every resource type", () => {
-    for (const type of ALL_RESOURCE_TYPES) {
+    for (const type of RESOURCE_TYPES) {
       expect(getResourceDetailDescriptor(type).basicFields.length).toBeGreaterThan(0);
     }
   });
@@ -17,7 +17,7 @@ describe("detail descriptors", () => {
       costume: "costume_type",
     } as const;
 
-    for (const type of ALL_RESOURCE_TYPES) {
+    for (const type of RESOURCE_TYPES) {
       const fields = getResourceDetailDescriptor(type).basicFields;
       const category = fields.find((field) => field.key === categoryKeys[type]);
       expect(category?.kind).toBe("select");
@@ -25,7 +25,7 @@ describe("detail descriptors", () => {
   });
 
   it("defines raw data tabs containing the default tab", () => {
-    for (const type of ALL_RESOURCE_TYPES) {
+    for (const type of RESOURCE_TYPES) {
       const descriptor = getResourceDetailDescriptor(type);
       expect(descriptor.rawDataTabs.length).toBeGreaterThan(0);
       expect(descriptor.rawDataTabs.some((tab) => tab.key === descriptor.defaultRawDataTab)).toBe(

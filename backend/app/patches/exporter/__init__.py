@@ -17,6 +17,7 @@ from app.patches.exporter.jobs import (
     get_patch_job,
     has_validation_report,
     list_patch_jobs,
+    resolve_patch_resource,
     update_patch_job_status,
 )
 from app.patches.exporter.sql_plan import build_sql_plan
@@ -63,6 +64,7 @@ __all__ = [
     "get_patch_job",
     "has_validation_report",
     "list_patch_jobs",
+    "resolve_patch_resource",
     "scan_zero_ref_warnings",
     "update_patch_job_status",
 ]

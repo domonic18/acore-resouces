@@ -1,18 +1,45 @@
-"""文件系统目录树 API 路由。"""
+"""文件系统目录树 API 路由与资源目录（sources）删除 / 重命名入口。"""
 
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
 
+from app.api.deps import require_admin
+from app.auth.security import AuthUser
 from app.core.config import settings
-from app.schemas.files import FileTreeNodeOut
+from app.resources import source_files
+from app.resources.source_file_errors import (
+    SourceFileConflictError,
+    SourceFileError,
+    SourceFileForbiddenError,
+    SourceFileNameInvalidError,
+    SourceFileNotFoundError,
+)
+from app.schemas.files import (
+    FileDeleteRequest,
+    FileDeleteResultOut,
+    FileImpactOut,
+    FileRenameRequest,
+    FileRenameResultOut,
+    FileTreeNodeOut,
+)
 
 router = APIRouter(prefix="/api/files", tags=["files"])
+
+# sources 文件服务的领域异常 → HTTP 状态码（本模块沿用 HTTPException 风格，不走 AppError 映射）
+_SOURCE_FILE_STATUS: dict[type[SourceFileError], int] = {
+    SourceFileNotFoundError: 404,
+    SourceFileForbiddenError: 403,
+    SourceFileNameInvalidError: 400,
+    SourceFileConflictError: 409,
+}
+_T = TypeVar("_T")
 
 
 def _allowed_roots() -> dict[str, Path]:
@@ -166,6 +193,56 @@ def get_file_subtree(
         raise HTTPException(status_code=404, detail=f"路径不存在：{path}")
 
     return FileTreeNodeOut.model_validate(tree)
+
+
+def _require_sources_root(root: str) -> None:
+    """删除 / 重命名只对资源目录（sources）开放；数据目录（resources）只读。"""
+    roots = _allowed_roots()
+    if root not in roots:
+        raise HTTPException(
+            status_code=400,
+            detail=f"不支持的根目录：{root}。允许的值为：{', '.join(roots)}",
+        )
+    if root != "sources":
+        raise HTTPException(
+            status_code=400, detail="数据目录只读，删除 / 重命名仅支持资源目录（sources）"
+        )
+
+
+def _call_source_file(action: Callable[[], _T]) -> _T:
+    """执行 sources 文件服务并把领域异常转成带状态码的 HTTPException。"""
+    try:
+        return action()
+    except SourceFileError as exc:
+        raise HTTPException(status_code=_SOURCE_FILE_STATUS[type(exc)], detail=str(exc)) from exc
+
+
+@router.get("/{root}/impact", response_model=FileImpactOut)
+def get_file_impact(
+    root: str,
+    path: str = Query(..., min_length=1, description="相对 root 的路径，如 mounts/deer"),
+) -> FileImpactOut:
+    """删除 / 重命名前的影响：引用该路径的资源清单与两条规则的允许态。"""
+    _require_sources_root(root)
+    return _call_source_file(lambda: source_files.inspect(path))
+
+
+@router.post("/{root}/rename", response_model=FileRenameResultOut)
+def rename_file_entry(
+    root: str, body: FileRenameRequest, _admin: AuthUser = Depends(require_admin)
+) -> FileRenameResultOut:
+    """重命名目录 / 文件并同步改写引用它的 YAML；改写失败的资源在 ``failed`` 中返回。"""
+    _require_sources_root(root)
+    return _call_source_file(lambda: source_files.rename(body.path, body.new_name))
+
+
+@router.post("/{root}/delete", response_model=FileDeleteResultOut)
+def delete_file_entry(
+    root: str, body: FileDeleteRequest, _admin: AuthUser = Depends(require_admin)
+) -> FileDeleteResultOut:
+    """把目录 / 文件移入回收站 workspace/trash/{时间戳}/；被资源引用时须 ``acknowledge``。"""
+    _require_sources_root(root)
+    return _call_source_file(lambda: source_files.delete(body.path, acknowledge=body.acknowledge))
 
 
 def _resolve_artifact_path(path: str) -> Path:

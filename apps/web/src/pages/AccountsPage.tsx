@@ -63,7 +63,7 @@ export function AccountsPage() {
       <p className="mt-4 flex items-center gap-1.5 text-xs text-text-tertiary">
         <ShieldCheck className="h-3.5 w-3.5" />
         管理员可执行导出、发布与账号/用户组设置；普通账号的查看权限来自绑定的用户组（下载补丁 / 坐骑
-        / 宠物 / NPC），未绑定用户组无查看权限，仅含「下载补丁」的用户组可查看补丁分发页。
+        / 宠物 / 变装），未绑定用户组无查看权限，仅含「下载补丁」的用户组可查看补丁分发页。
         用户组与账号绑定变更实时生效，无需重新登录。 首次部署的 admin
         账号请在侧边栏「修改密码」中更新初始密码。
       </p>

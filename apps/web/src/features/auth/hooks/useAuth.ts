@@ -1,6 +1,7 @@
 import { useContext } from "react";
 import type { AuthUser } from "@/shared/auth";
 import { AuthContext } from "@/features/auth/context";
+import { MANAGED_RESOURCE_TYPES } from "@/shared/resourceTypes";
 
 export function useAuth() {
   const ctx = useContext(AuthContext);
@@ -13,13 +14,11 @@ export function useCanWrite(): boolean {
   return useAuth().isAdmin;
 }
 
-const RESOURCE_PERMS = ["mount", "pet", "npc", "costume"] as const;
-
-/** 拥有的资源查看权限码（admin 全量；用于资源页签过滤） */
+/** 拥有的资源管理查看权限码（admin 全量；用于资源页签过滤）。NPC 不在资源管理范围，不计入 */
 export function resourcePermsOf(user: AuthUser | null): string[] {
   if (!user) return [];
-  if (user.role === "admin") return [...RESOURCE_PERMS];
-  return RESOURCE_PERMS.filter((code) => (user.permissions ?? []).includes(code));
+  if (user.role === "admin") return [...MANAGED_RESOURCE_TYPES];
+  return MANAGED_RESOURCE_TYPES.filter((code) => (user.permissions ?? []).includes(code));
 }
 
 /** viewer 的落脚页：按权限选首个可访问页面；无任何权限 → /no-access */
@@ -27,6 +26,6 @@ export function viewerHome(user: AuthUser | null): string {
   if (!user) return "/login";
   const perms = user.permissions ?? [];
   if (perms.includes("dist")) return "/dist";
-  if (RESOURCE_PERMS.some((code) => perms.includes(code))) return "/resources";
+  if (MANAGED_RESOURCE_TYPES.some((code) => perms.includes(code))) return "/resources";
   return "/no-access";
 }
