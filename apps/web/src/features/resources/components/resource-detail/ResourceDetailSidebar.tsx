@@ -148,6 +148,7 @@ export function ResourceDetailSidebar({
                 resourceType={resourceType}
                 selectedVariations={effectiveVariations}
                 scale={scale}
+                variant="compact"
               />
             )}
             {activeTab === "model" && !canShowModel && (

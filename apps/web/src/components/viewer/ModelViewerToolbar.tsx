@@ -1,14 +1,4 @@
-import {
-  RotateCw,
-  ZoomIn,
-  ZoomOut,
-  RefreshCw,
-  Hexagon,
-  Maximize,
-  Camera,
-  Play,
-  Pause,
-} from "lucide-react";
+import { RotateCw, ZoomIn, ZoomOut, RefreshCw, Hexagon, Maximize, Play, Pause } from "lucide-react";
 import { PLAYBACK_RATE_OPTIONS } from "./constants";
 import { PRESET_LABELS, type CameraPreset } from "./types";
 import type { AnimationState } from "@/lib/m2/animationIds";
@@ -38,6 +28,16 @@ interface ModelViewerToolbarProps {
   onFullscreen: () => void;
 }
 
+const SELECT_CLASS =
+  "h-8 rounded-md border border-border bg-bg-input px-2 text-sm text-text-primary outline-none focus:border-border-focus";
+
+const ANIMATION_STATE_OPTIONS: readonly [AnimationState, string][] = [
+  ["stand", "站立"],
+  ["walk", "行走"],
+  ["run", "奔跑"],
+  ["flight", "飞行"],
+];
+
 export function ModelViewerToolbar({
   parsed,
   autoRotate,
@@ -62,37 +62,37 @@ export function ModelViewerToolbar({
   onFullscreen,
 }: ModelViewerToolbarProps) {
   return (
-    <div className="viewer-toolbar flex-wrap">
-      <button
-        className={`btn btn-sm ${autoRotate ? "btn-primary" : "btn-ghost"}`}
-        title={autoRotate ? "停止旋转" : "自动旋转"}
-        onClick={() => setAutoRotate(!autoRotate)}
-      >
-        <RotateCw className="h-4 w-4" />
-      </button>
-      <button className="btn btn-sm btn-ghost" title="放大" onClick={onZoomIn}>
-        <ZoomIn className="h-4 w-4" />
-      </button>
-      <button className="btn btn-sm btn-ghost" title="缩小" onClick={onZoomOut}>
-        <ZoomOut className="h-4 w-4" />
-      </button>
-      <button className="btn btn-sm btn-ghost" title="重置视角" onClick={onReset}>
-        <RefreshCw className="h-4 w-4" />
-      </button>
-      <button
-        className={`btn btn-sm ${wireframe ? "btn-primary" : "btn-ghost"}`}
-        title="线框模式"
-        onClick={() => setWireframe(!wireframe)}
-      >
-        <Hexagon className="h-4 w-4" />
-      </button>
-      <button className="btn btn-sm btn-ghost" title="全屏" onClick={onFullscreen}>
-        <Maximize className="h-4 w-4" />
-      </button>
-      <div className="flex items-center gap-1 border-l border-border pl-2">
-        <Camera className="h-4 w-4 text-text-tertiary" />
+    <div className="viewer-toolbar">
+      <div className="flex items-center gap-1">
+        <span className="mr-1 text-xs text-text-tertiary">视角</span>
+        <button
+          className={`btn btn-sm ${autoRotate ? "btn-primary" : "btn-ghost"}`}
+          title={autoRotate ? "停止旋转" : "自动旋转"}
+          onClick={() => setAutoRotate(!autoRotate)}
+        >
+          <RotateCw className="h-4 w-4" />
+        </button>
+        <button className="btn btn-sm btn-ghost" title="放大" onClick={onZoomIn}>
+          <ZoomIn className="h-4 w-4" />
+        </button>
+        <button className="btn btn-sm btn-ghost" title="缩小" onClick={onZoomOut}>
+          <ZoomOut className="h-4 w-4" />
+        </button>
+        <button className="btn btn-sm btn-ghost" title="重置视角" onClick={onReset}>
+          <RefreshCw className="h-4 w-4" />
+        </button>
+        <button
+          className={`btn btn-sm ${wireframe ? "btn-primary" : "btn-ghost"}`}
+          title="线框模式"
+          onClick={() => setWireframe(!wireframe)}
+        >
+          <Hexagon className="h-4 w-4" />
+        </button>
+        <button className="btn btn-sm btn-ghost" title="全屏" onClick={onFullscreen}>
+          <Maximize className="h-4 w-4" />
+        </button>
         <select
-          className="h-8 rounded-md border border-border bg-bg-input px-2 text-sm text-text-primary outline-none focus:border-border-focus"
+          className={SELECT_CLASS}
           value={cameraPreset ?? ""}
           onChange={(e) => setCameraPreset((e.target.value as CameraPreset) || null)}
           title="视角预设"
@@ -107,15 +107,9 @@ export function ModelViewerToolbar({
       </div>
       {parsed && parsed.m2.bones.length > 0 && (
         <>
-          <div className="flex items-center gap-1 border-l border-border pl-2">
-            {(
-              [
-                ["stand", "站立"],
-                ["walk", "行走"],
-                ["run", "奔跑"],
-                ["flight", "飞行"],
-              ] as [AnimationState, string][]
-            ).map(([state, label]) => (
+          <div className="flex items-center gap-1 border-l border-border pl-3">
+            <span className="mr-1 text-xs text-text-tertiary">动画</span>
+            {ANIMATION_STATE_OPTIONS.map(([state, label]) => (
               <button
                 key={state}
                 className={`btn btn-sm ${animationState === state ? "btn-primary" : "btn-ghost"}`}
@@ -125,8 +119,6 @@ export function ModelViewerToolbar({
                 {label}
               </button>
             ))}
-          </div>
-          <div className="flex items-center gap-1 border-l border-border pl-2">
             <button
               className={`btn btn-sm ${isPlaying ? "btn-primary" : "btn-ghost"}`}
               title={isPlaying ? "暂停" : "播放"}
@@ -135,7 +127,7 @@ export function ModelViewerToolbar({
               {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
             </button>
             <select
-              className="h-8 rounded-md border border-border bg-bg-input px-2 text-sm text-text-primary outline-none focus:border-border-focus"
+              className={SELECT_CLASS}
               value={playbackRate}
               onChange={(e) => setPlaybackRate(Number(e.target.value))}
               title="播放速度"
@@ -147,8 +139,8 @@ export function ModelViewerToolbar({
               ))}
             </select>
           </div>
-          <div className="flex items-center gap-1 border-l border-border pl-2">
-            <span className="text-xs text-text-tertiary">AnimID</span>
+          <div className="flex items-center gap-1 border-l border-border pl-3">
+            <span className="mr-1 text-xs text-text-tertiary">动画 ID</span>
             <input
               type="number"
               className="h-8 w-16 rounded-md border border-border bg-bg-input px-2 text-sm text-text-primary outline-none focus:border-border-focus"

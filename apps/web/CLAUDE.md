@@ -147,7 +147,9 @@ npm test             # vitest run（纯函数层测试，同目录 *.test.ts）
   `useResourcePreview`（`GET /api/preview/resource/{type}/{id}`），由后端按资源解析
   模型目录与形态（含变装原生 display），不要直接拿 `model_folder` 调
   `getModelPreview`；贴图替换槽用 `resolvePreviewVariations`，缩放用
-  `resourcePreviewScale` / `livePreviewScale`。
+  `resourcePreviewScale` / `livePreviewScale`。工具条分两档：详情页侧栏传
+  `variant="compact"`（只留重置视角 / 播放暂停，固定自动旋转与站立），完整预览页与
+  资源目录页用默认完整分组工具条（视角 / 动画 / 动画 ID）；新控制一律加在完整版，不要往 compact 加。
 - **响应式（移动优先）**：断点沿用 Tailwind 默认（`sm 640 / md 768 / lg 1024 / xl 1280`），
   桌面样式用 `lg:` 还原。`< lg` 侧栏改为抽屉 + 顶部移动栏（`AppLayout` 汉堡按钮），
   多栏布局单列堆叠，3D 画布面板给出确定高度（如 `h-[60vh]`）。`.topbar` / `.content` /
