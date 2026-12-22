@@ -2364,7 +2364,7 @@ export interface components {
             /** Name */
             name: string;
             /** Model Folder */
-            model_folder: string;
+            model_folder?: string | null;
         };
         /**
          * DbcRecordRow
@@ -2857,6 +2857,72 @@ export interface components {
             total: number;
         };
         /**
+         * ItemOut
+         * @description 物品响应。
+         */
+        ItemOut: {
+            /** Id */
+            id: number;
+            /** Model Folder */
+            model_folder?: string | null;
+            /** Preview Image */
+            preview_image?: string | null;
+            /** @default pending */
+            debug_status?: components["schemas"]["DebugStatus"];
+            /** @default not_added */
+            added_status?: components["schemas"]["AddedStatus"];
+            /** Created At */
+            created_at?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Tags */
+            tags?: string[];
+            drop?: components["schemas"]["DropInfo"];
+            official_db?: components["schemas"]["OfficialDbInfo"];
+            dbc?: components["schemas"]["DbcInfo"];
+            db?: components["schemas"]["DbInfo"];
+            /** Duplicate Issues */
+            duplicate_issues?: components["schemas"]["DuplicateIssueOut"][];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            resource_type: "item";
+            /** Slug */
+            slug?: string | null;
+            /** Item Type */
+            item_type?: string | null;
+            /** External Sql Owner */
+            external_sql_owner?: string | null;
+            /** Acquisition */
+            acquisition?: (components["schemas"]["LootAcquisition"] | components["schemas"]["QuestRewardAcquisition"] | components["schemas"]["VendorAcquisition"] | components["schemas"]["ScriptAcquisition"])[];
+            /** Contents */
+            contents?: components["schemas"]["LootContent"][];
+            /**
+             * Name
+             * @description 展示名：official_db.name，缺省回落 item_template.name / 资源编号。
+             */
+            readonly name: string;
+            /**
+             * In Lineup
+             * @description 是否在发布阵容。
+             */
+            readonly in_lineup: boolean;
+            /**
+             * Stage
+             * @description 资源所处阶段的展示态。
+             * @enum {string}
+             */
+            readonly stage: "candidate" | "testing" | "shipped" | "retired" | "eliminated";
+            /**
+             * Stage Label
+             * @description 阶段的中文标签。
+             */
+            readonly stage_label: string;
+        };
+        /**
          * ItemTemplate
          * @description item_template 表记录。
          *
@@ -3067,6 +3133,14 @@ export interface components {
              * @default 0
              */
             arcane_res?: number | null;
+            /** Sound Override Subclass */
+            sound_override_subclass?: number | null;
+            /** Flags Extra */
+            flags_extra?: number | null;
+            /** Bag Family */
+            bag_family?: number | null;
+            /** Container Slots */
+            container_slots?: number | null;
             /**
              * Verifiedbuild
              * @default 12340
@@ -3150,7 +3224,7 @@ export interface components {
         };
         /**
          * LoginOut
-         * @description 登录成功：JWT 与账号概要。
+         * @description 登录成功：JWT 与账号概要（含 wowdb_base_url，前端登录后免再拉 /me）。
          */
         LoginOut: {
             /** Token */
@@ -3163,6 +3237,8 @@ export interface components {
             role: string;
             /** Permissions */
             permissions: string[];
+            /** Wowdb Base Url */
+            wowdb_base_url?: string | null;
         };
         /**
          * LoginRequest
@@ -3173,6 +3249,78 @@ export interface components {
             username: string;
             /** Password */
             password: string;
+        };
+        /**
+         * LootAcquisition
+         * @description 掉落渠道：落对应 ``*_loot_template`` 行 (Entry=entry, Item=物品)。
+         *
+         *     rate 为小数（0.03 = 3%），导出时乘 100 作为 Chance；instance / boss 仅展示用。
+         */
+        LootAcquisition: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            channel: "loot";
+            /**
+             * Source
+             * @default creature
+             * @enum {string}
+             */
+            source?: "creature" | "gameobject";
+            /** Entry */
+            entry: number;
+            /** Instance */
+            instance?: string | null;
+            /** Boss */
+            boss?: string | null;
+            /** Rate */
+            rate: number;
+            /**
+             * Min Count
+             * @default 1
+             */
+            min_count?: number;
+            /**
+             * Max Count
+             * @default 1
+             */
+            max_count?: number;
+            /**
+             * Loot Mode
+             * @default 1
+             */
+            loot_mode?: number;
+        };
+        /**
+         * LootContent
+         * @description 容器内容物：落 ``item_loot_template`` 行（Entry = 本物品，Item = 内容物 entry）。
+         */
+        LootContent: {
+            /** Item */
+            item: number;
+            /** Chance */
+            chance: number;
+            /**
+             * Min Count
+             * @default 1
+             */
+            min_count?: number;
+            /**
+             * Max Count
+             * @default 1
+             */
+            max_count?: number;
+            /**
+             * Group Id
+             * @default 0
+             */
+            group_id?: number;
+            /**
+             * Loot Mode
+             * @default 1
+             */
+            loot_mode?: number;
         };
         /**
          * M2MetadataOut
@@ -3239,7 +3387,7 @@ export interface components {
         };
         /**
          * MeOut
-         * @description 当前登录用户信息（前端启动引导用）。
+         * @description 当前登录用户信息（前端启动引导用）；wowdb_base_url 为掉落来源跳转的站点根地址。
          */
         MeOut: {
             /** Account Id */
@@ -3250,6 +3398,8 @@ export interface components {
             role: string;
             /** Permissions */
             permissions: string[];
+            /** Wowdb Base Url */
+            wowdb_base_url?: string | null;
         };
         /**
          * MessageOut
@@ -3285,7 +3435,7 @@ export interface components {
              * Resource Type
              * @enum {string}
              */
-            resource_type: "mount" | "pet" | "npc" | "costume";
+            resource_type: "mount" | "pet" | "npc" | "costume" | "item";
             /**
              * Status
              * @enum {string}
@@ -3975,6 +4125,35 @@ export interface components {
             actual?: unknown | null;
         };
         /**
+         * QuestRewardAcquisition
+         * @description 任务奖励渠道：挂到 ``quest_template`` 的 RewardItem{slot} 槽位。
+         *
+         *     ``detach`` 为真表示「卸下」：导出时把仍是本物品的该槽清零（退役外部模块的误挂接）。
+         */
+        QuestRewardAcquisition: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            channel: "quest_reward";
+            /** Quest Id */
+            quest_id: number;
+            /** Slot */
+            slot: number;
+            /**
+             * Count
+             * @default 1
+             */
+            count?: number;
+            /**
+             * Detach
+             * @default false
+             */
+            detach?: boolean;
+            /** Note */
+            note?: string | null;
+        };
+        /**
          * RelationshipCheckOut
          * @description 一条关联规则的校验结果。
          */
@@ -4110,7 +4289,7 @@ export interface components {
             /** Page Size */
             page_size: number;
             /** Items */
-            items: (components["schemas"]["MountOut"] | components["schemas"]["PetOut"] | components["schemas"]["NpcOut"] | components["schemas"]["CostumeOut"])[];
+            items: (components["schemas"]["MountOut"] | components["schemas"]["PetOut"] | components["schemas"]["NpcOut"] | components["schemas"]["CostumeOut"] | components["schemas"]["ItemOut"])[];
         };
         /**
          * ResourceRelationshipReportOut
@@ -4171,6 +4350,14 @@ export interface components {
             costume_type?: string | null;
             costume?: components["schemas"]["CostumeUpdate"] | null;
             vendor?: components["schemas"]["VendorUpdate"] | null;
+            /** Item Type */
+            item_type?: string | null;
+            /** External Sql Owner */
+            external_sql_owner?: string | null;
+            /** Acquisition */
+            acquisition?: (components["schemas"]["LootAcquisition"] | components["schemas"]["QuestRewardAcquisition"] | components["schemas"]["VendorAcquisition"] | components["schemas"]["ScriptAcquisition"])[] | null;
+            /** Contents */
+            contents?: components["schemas"]["LootContent"][] | null;
             /** Tags */
             tags?: string[] | null;
             drop?: components["schemas"]["DropUpdate"] | null;
@@ -4190,6 +4377,21 @@ export interface components {
         RoleUpdateRequest: {
             /** Role */
             role: string;
+        };
+        /**
+         * ScriptAcquisition
+         * @description 脚本发放渠道：无 SQL，由外部模块脚本发放（仅记录）。
+         */
+        ScriptAcquisition: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            channel: "script";
+            /** Module */
+            module: string;
+            /** Note */
+            note?: string | null;
         };
         /**
          * Spell
@@ -4512,6 +4714,34 @@ export interface components {
              * @default 0
              */
             offset_z?: number;
+        };
+        /**
+         * VendorAcquisition
+         * @description 商人货架渠道：落 ``npc_vendor`` 行 (entry, item, ExtendedCost)，口径同变装 VendorInfo。
+         */
+        VendorAcquisition: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            channel: "vendor";
+            /** Npc Entry */
+            npc_entry: number;
+            /**
+             * Extended Cost
+             * @default 0
+             */
+            extended_cost?: number;
+            /**
+             * Maxcount
+             * @default 0
+             */
+            maxcount?: number;
+            /**
+             * Incrtime
+             * @default 0
+             */
+            incrtime?: number;
         };
         /**
          * VendorInfo
@@ -5456,7 +5686,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MountOut"] | components["schemas"]["PetOut"] | components["schemas"]["NpcOut"] | components["schemas"]["CostumeOut"];
+                    "application/json": components["schemas"]["MountOut"] | components["schemas"]["PetOut"] | components["schemas"]["NpcOut"] | components["schemas"]["CostumeOut"] | components["schemas"]["ItemOut"];
                 };
             };
             /** @description Validation Error */
@@ -5492,7 +5722,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MountOut"] | components["schemas"]["PetOut"] | components["schemas"]["NpcOut"] | components["schemas"]["CostumeOut"];
+                    "application/json": components["schemas"]["MountOut"] | components["schemas"]["PetOut"] | components["schemas"]["NpcOut"] | components["schemas"]["CostumeOut"] | components["schemas"]["ItemOut"];
                 };
             };
             /** @description Validation Error */
@@ -5592,7 +5822,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MountOut"] | components["schemas"]["PetOut"] | components["schemas"]["NpcOut"] | components["schemas"]["CostumeOut"];
+                    "application/json": components["schemas"]["MountOut"] | components["schemas"]["PetOut"] | components["schemas"]["NpcOut"] | components["schemas"]["CostumeOut"] | components["schemas"]["ItemOut"];
                 };
             };
             /** @description Validation Error */

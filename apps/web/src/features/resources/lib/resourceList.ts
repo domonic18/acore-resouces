@@ -91,11 +91,11 @@ export function parseResourceTagList(value: string | null): ResourceTagValue[] {
     .filter((v): v is ResourceTagValue => resourceTagValueSchema.safeParse(v).success);
 }
 
+/** 掉落文案：「副本 · Boss (#entry)」；缺 Boss 或 entry 自动降级，全空回落破折号。 */
 export function formatDrop(drop: Resource["drop"]): string {
-  const parts: string[] = [];
-  if (drop.instance) parts.push(drop.instance);
-  if (drop.boss) parts.push(drop.boss);
-  return parts.length > 0 ? parts.join(" · ") : "—";
+  const entry = drop.entry && drop.entry > 0 ? drop.entry : null;
+  const boss = drop.boss ? `${drop.boss}${entry ? ` (#${entry})` : ""}` : entry ? `#${entry}` : "";
+  return [drop.instance, boss].filter(Boolean).join(" · ") || "—";
 }
 
 export function formatDateInputValue(date: Date): string {

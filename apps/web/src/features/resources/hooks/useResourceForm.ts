@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { resourceVehicle } from "@/shared/resourceTypes";
-import type { AddedStatus, DebugStatus, Resource, VehicleConfig } from "@/shared/types";
+import type {
+  AddedStatus,
+  DebugStatus,
+  Resource,
+  ResourceAcquisition,
+  ResourceLootContent,
+  VehicleConfig,
+} from "@/shared/types";
 
 export interface FormState {
   name: string;
@@ -12,6 +19,10 @@ export interface FormState {
   pet_type: string;
   npc_type: string;
   costume_type: string;
+  item_type: string;
+  external_sql_owner: string;
+  acquisition: ResourceAcquisition[];
+  contents: ResourceLootContent[];
   costume_display_id: string | number;
   costume_sound_id: string | number;
   costume_scale: string | number;
@@ -34,6 +45,7 @@ export function buildForm(resource?: Resource): FormState {
   const pet = resource?.resource_type === "pet" ? resource : null;
   const npc = resource?.resource_type === "npc" ? resource : null;
   const costume = resource?.resource_type === "costume" ? resource : null;
+  const item = resource?.resource_type === "item" ? resource : null;
   return {
     name: resource?.official_db.name || resource?.name || "",
     mount_type: mount?.mount_type || "",
@@ -44,6 +56,10 @@ export function buildForm(resource?: Resource): FormState {
     pet_type: pet?.pet_type || "",
     npc_type: npc?.npc_type || "",
     costume_type: costume?.costume_type || "",
+    item_type: item?.item_type || "",
+    external_sql_owner: item?.external_sql_owner || "",
+    acquisition: item?.acquisition ?? [],
+    contents: item?.contents ?? [],
     costume_display_id: costume?.costume.display_id ?? "",
     costume_sound_id: costume?.costume.sound_id ?? "",
     costume_scale: costume?.costume.scale ?? "",

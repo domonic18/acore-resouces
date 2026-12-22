@@ -1,16 +1,25 @@
 import { SectionCard } from "@/features/resources/components/form/SectionCard";
 import { FormGroup } from "@/features/resources/components/form/FormGroup";
 import { FieldHint } from "@/features/resources/components/form/FieldHint";
+import { DropSourceLink } from "@/features/resources/components/DropSourceLink";
+import { normalizeInt } from "@/features/resources/lib/detailHelpers";
 import { cn } from "@/shared/utils";
+import type { Resource } from "@/shared/types";
 import type { FormState } from "../../hooks/useResourceForm";
 
 interface DropSectionProps {
+  resource: Resource;
   form: FormState;
   updateField: <K extends keyof FormState>(key: K, value: FormState[K]) => void;
   compact?: boolean;
 }
 
-export function DropSection({ form, updateField, compact }: DropSectionProps) {
+/** 掉落挂点（loot 表的 Entry 侧）：creature / gameobject entry、副本、Boss 与掉率。 */
+export function DropSection({ resource, form, updateField, compact }: DropSectionProps) {
+  // 链接跟表单实时值走（entry 改动未保存也能点开 wowdb 核对）；来源类型无编辑入口，取已保存值
+  const liveEntry = normalizeInt(form.drop_entry);
+  const liveBoss = typeof form.drop_boss === "string" ? form.drop_boss.trim() : "";
+
   return (
     <SectionCard title="掉落信息" compact={compact}>
       <div className={cn("form-grid", compact && "form-grid-compact")}>
@@ -45,6 +54,16 @@ export function DropSection({ form, updateField, compact }: DropSectionProps) {
             value={form.drop_boss}
             onChange={(e) => updateField("drop_boss", e.target.value)}
           />
+          {liveEntry !== null && liveEntry > 0 && (
+            <div className="mt-1">
+              <DropSourceLink
+                source={resource.drop.source}
+                entry={liveEntry}
+                label={`${liveBoss || "掉落来源"} (#${liveEntry})`}
+                className="inline-flex items-center text-[11px] text-accent hover:text-accent-hover"
+              />
+            </div>
+          )}
         </FormGroup>
         <FormGroup
           label="掉率 (%)"

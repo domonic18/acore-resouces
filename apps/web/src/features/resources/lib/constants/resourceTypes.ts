@@ -22,6 +22,14 @@ export const COSTUME_RAW_DATA_TABS: RawDataTab[] = [
   { key: "creature_model_data", label: "CreatureModelData", source: "dbc" },
 ];
 
+export const ITEM_RAW_DATA_TABS: RawDataTab[] = [
+  { key: "item", label: "Item", source: "dbc" },
+  { key: "item_template", label: "ItemTemplate", source: "sql" },
+];
+
+// 物品分类受控词表，与后端 backend/app/schemas/item.py 的 ITEM_TYPES 保持同步
+export const ITEM_TYPES = ["消耗品", "容器", "货币", "凭证", "其他"];
+
 // 宠物分类受控词表，与后端 backend/app/schemas/resource.py 的 PET_TYPES 保持同步
 export const PET_TYPES = [
   "龙类",

@@ -5,8 +5,10 @@ export interface AuthUser {
   account_id: number;
   username: string;
   role: "admin" | "viewer";
-  /** viewer 的查看权限（dist/mount/pet/npc/costume）；admin 隐式全量，字段可能为空数组 */
+  /** viewer 的查看权限（dist/mount/pet/npc/costume/item）；admin 隐式全量，字段可能为空数组 */
   permissions: string[];
+  /** acore-wowdb 站点根地址（/api/auth/me 与 /login 下发）；空 = 掉落来源不出跳转链接 */
+  wowdb_base_url: string | null;
 }
 
 export interface LoginResponse extends AuthUser {
@@ -20,6 +22,7 @@ export const PERMISSION_DEFS: { code: string; label: string }[] = [
   { code: "pet", label: "宠物查看" },
   { code: "npc", label: "NPC查看" },
   { code: "costume", label: "变装查看" },
+  { code: "item", label: "物品查看" },
 ];
 
 export interface LocalAccount {

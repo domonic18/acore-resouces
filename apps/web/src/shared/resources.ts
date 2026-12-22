@@ -103,6 +103,16 @@ export function getIconWowheadUrl(iconName: string): string {
   return `https://wow.zamimg.com/images/wow/icons/medium/${encodeURIComponent(iconName)}.jpg`;
 }
 
+/** 掉落来源的 acore-wowdb 页面地址：creature → /npc/{entry}，gameobject → /object/{entry}。 */
+export function getWowdbEntryUrl(
+  baseUrl: string | null | undefined,
+  source: "creature" | "gameobject",
+  entry: number | null | undefined,
+): string | null {
+  if (!baseUrl || !entry || entry <= 0) return null;
+  return `${baseUrl}/${source === "gameobject" ? "object" : "npc"}/${entry}`;
+}
+
 export function getFilePreviewUrl(path: string): string {
   return buildPreviewUrl(`/api/preview/file/${encodeURIComponent(path)}`);
 }

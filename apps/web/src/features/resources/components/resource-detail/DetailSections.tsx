@@ -11,6 +11,8 @@ import { RelationshipCheckSection } from "./RelationshipCheckSection";
 import { RawDataSection } from "./RawDataSection";
 import { VehicleSection } from "./VehicleSection";
 import { VendorSection } from "./VendorSection";
+import { AcquisitionSection } from "./AcquisitionSection";
+import { ContentsSection } from "./ContentsSection";
 import { ItemInfoSection } from "./item-info/ItemInfoSection";
 import { SpellInfoSection } from "./spell-info/SpellInfoSection";
 import { scrollToSection } from "@/features/resources/lib/detailHelpers";
@@ -103,7 +105,14 @@ export function DetailSections({ state }: DetailSectionsProps) {
         compact
       />
     ),
-    drop: () => <DropSection form={formState.form} updateField={formState.updateField} compact />,
+    drop: () => (
+      <DropSection
+        resource={resource}
+        form={formState.form}
+        updateField={formState.updateField}
+        compact
+      />
+    ),
     costume: () => (
       <CostumeSection form={formState.form} updateField={formState.updateField} compact />
     ),
@@ -114,6 +123,12 @@ export function DetailSections({ state }: DetailSectionsProps) {
         updateField={formState.updateField}
         compact
       />
+    ),
+    acquisition: () => (
+      <AcquisitionSection form={formState.form} updateField={formState.updateField} compact />
+    ),
+    contents: () => (
+      <ContentsSection form={formState.form} updateField={formState.updateField} compact />
     ),
     notes: () => <NotesSection form={formState.form} updateField={formState.updateField} compact />,
     relationships: () => (

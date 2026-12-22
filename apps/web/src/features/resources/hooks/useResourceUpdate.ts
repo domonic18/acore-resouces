@@ -90,6 +90,18 @@ export function useResourceUpdate(resourceType: string, resourceId: number) {
     if (form.costume_type !== baseline.costume_type) {
       update.costume_type = form.costume_type || null;
     }
+    if (form.item_type !== baseline.item_type) {
+      update.item_type = form.item_type || null;
+    }
+    if (form.external_sql_owner !== baseline.external_sql_owner) {
+      update.external_sql_owner = form.external_sql_owner || null;
+    }
+    if (JSON.stringify(form.acquisition) !== JSON.stringify(baseline.acquisition)) {
+      update.acquisition = form.acquisition;
+    }
+    if (JSON.stringify(form.contents) !== JSON.stringify(baseline.contents)) {
+      update.contents = form.contents;
+    }
 
     // 变装参数：仅回传有变化且非空的字段（后端按字段覆盖，null 会破坏非空字段）
     const costume = resource.resource_type === "costume" ? resource : null;

@@ -53,7 +53,7 @@ const officialDbSchema: z.ZodType<ResourceWire["official_db"]> = z.looseObject({
 
 export const resourceSchema: z.ZodType<ResourceWire> = z.looseObject({
   id: z.number(),
-  resource_type: z.enum(["mount", "pet", "npc", "costume"]),
+  resource_type: z.enum(["mount", "pet", "npc", "costume", "item"]),
   model_folder: z.string().nullable(),
   name: z.string(),
   preview_image: z.string().nullable(),

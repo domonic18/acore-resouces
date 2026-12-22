@@ -14,6 +14,8 @@ export type ResourceDetailSectionId =
   | "drop"
   | "vendor"
   | "costume"
+  | "acquisition"
+  | "contents"
   | "notes"
   | "relationships"
   | "rawdata";
@@ -28,12 +30,15 @@ export const DETAIL_SECTION_LABELS: Record<ResourceDetailSectionId, string> = {
   drop: "掉落信息",
   vendor: "商人信息",
   costume: "变装参数",
+  acquisition: "获取渠道",
+  contents: "内容物",
   notes: "备注",
   relationships: "关联校验",
   rawdata: "明细数据",
 };
 
-export type ResourceCategoryField = "mount_type" | "pet_type" | "npc_type" | "costume_type";
+export type ResourceCategoryField =
+  "mount_type" | "pet_type" | "npc_type" | "costume_type" | "item_type";
 export type ResourceTierField = "star_rating" | "rarity";
 
 export interface ResourceTypeMeta {
@@ -153,16 +158,40 @@ export const RESOURCE_TYPE_REGISTRY: Record<ResourceType, ResourceTypeMeta> = {
     hasPatchFlow: true,
     hasPatchJobs: false,
   },
+  item: {
+    key: "item",
+    label: "物品",
+    unofficialLabel: "非官方物品",
+    badgeClass: "badge-cyan",
+    categoryField: "item_type",
+    categoryLabel: "物品分类",
+    categoryFilterLabel: "分类",
+    detailSections: [
+      "basic",
+      "item",
+      "acquisition",
+      "contents",
+      "notes",
+      "relationships",
+      "rawdata",
+    ],
+    hasFeatures: false,
+    hasVehicle: false,
+    hasItem: true,
+    hasRequiredFields: false,
+    hasPatchFlow: true,
+    hasPatchJobs: false,
+  },
 };
 
 /** 后端全部资源类型（含 NPC）；registry / 描述器按它齐全，wire 行总能渲染 */
-export const RESOURCE_TYPES: readonly ResourceType[] = ["mount", "pet", "npc", "costume"];
+export const RESOURCE_TYPES: readonly ResourceType[] = ["mount", "pet", "npc", "costume", "item"];
 
 /**
  * 资源管理的产品范围：页签、列表计数、仪表盘统计、详情路由只覆盖游戏内确定要管理的类型。
  * NPC 不在此列（预览走资源目录），但仍是后端资源类型。
  */
-export const MANAGED_RESOURCE_TYPES = ["mount", "pet", "costume"] as const;
+export const MANAGED_RESOURCE_TYPES = ["mount", "pet", "costume", "item"] as const;
 export type ManagedResourceType = (typeof MANAGED_RESOURCE_TYPES)[number];
 
 export function isManagedResourceType(value: string): value is ManagedResourceType {
@@ -173,7 +202,7 @@ export function isManagedResourceType(value: string): value is ManagedResourceTy
 export const PATCH_RESOURCE_TYPES = ["mount", "pet", "costume"] as const;
 export type PatchResourceType = (typeof PATCH_RESOURCE_TYPES)[number];
 
-export const resourceTypeFilterSchema = z.enum(["all", "mount", "pet", "costume"]);
+export const resourceTypeFilterSchema = z.enum(["all", "mount", "pet", "costume", "item"]);
 
 export function parseResourceType(value: string | null): ResourceTypeFilter {
   const result = resourceTypeFilterSchema.safeParse(value);
@@ -200,6 +229,8 @@ export function resourceCategory(resource: Resource | undefined): string | null 
       return resource.npc_type ?? null;
     case "costume":
       return resource.costume_type ?? null;
+    case "item":
+      return resource.item_type ?? null;
   }
 }
 
@@ -219,7 +250,7 @@ export function compareTier(a: string | null | undefined, b: string | null | und
 
 export function resourceTier(resource: Resource | undefined): string | null {
   if (!resource) return null;
-  if (resource.resource_type === "costume") return null;
+  if (resource.resource_type === "costume" || resource.resource_type === "item") return null;
   if (resource.resource_type === "mount") return resource.star_rating ?? null;
   return resource.rarity ?? null;
 }
