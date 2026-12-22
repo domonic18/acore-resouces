@@ -17,57 +17,18 @@ from app.schemas.item import (
 )
 from app.schemas.sql import ItemTemplate
 
-# item_template 读取列 → ItemTemplate 字段名（通用列全集，class 为别名列）
-ITEM_TEMPLATE_COLUMNS: tuple[tuple[str, str], ...] = (
-    ("entry", "entry"),
-    ("name", "name"),
-    ("class", "class_"),
-    ("subclass", "subclass"),
-    ("displayid", "displayid"),
-    ("spellid_1", "spellid_1"),
-    ("spelltrigger_1", "spelltrigger_1"),
-    ("spellcharges_1", "spellcharges_1"),
-    ("spellppmRate_1", "spellppmRate_1"),
-    ("spellcooldown_1", "spellcooldown_1"),
-    ("spellcategory_1", "spellcategory_1"),
-    ("spellcategorycooldown_1", "spellcategorycooldown_1"),
-    ("spellid_2", "spellid_2"),
-    ("spelltrigger_2", "spelltrigger_2"),
-    ("spellcharges_2", "spellcharges_2"),
-    ("spellppmRate_2", "spellppmRate_2"),
-    ("spellcooldown_2", "spellcooldown_2"),
-    ("spellcategory_2", "spellcategory_2"),
-    ("spellcategorycooldown_2", "spellcategorycooldown_2"),
-    ("Quality", "Quality"),
-    ("AllowableClass", "AllowableClass"),
-    ("AllowableRace", "AllowableRace"),
-    ("BuyCount", "BuyCount"),
-    ("BuyPrice", "BuyPrice"),
-    ("SellPrice", "SellPrice"),
-    ("InventoryType", "InventoryType"),
-    ("ItemLevel", "ItemLevel"),
-    ("RequiredLevel", "RequiredLevel"),
-    ("RequiredSkill", "RequiredSkill"),
-    ("RequiredSkillRank", "RequiredSkillRank"),
-    ("bonding", "bonding"),
-    ("Flags", "Flags"),
-    ("Material", "Material"),
-    ("sheath", "sheath"),
-    ("stackable", "stackable"),
-    ("maxcount", "maxcount"),
-    ("description", "description"),
-    ("delay", "delay"),
-    ("holy_res", "holy_res"),
-    ("fire_res", "fire_res"),
-    ("nature_res", "nature_res"),
-    ("frost_res", "frost_res"),
-    ("shadow_res", "shadow_res"),
-    ("arcane_res", "arcane_res"),
-    ("SoundOverrideSubclass", "sound_override_subclass"),
-    ("FlagsExtra", "flags_extra"),
-    ("BagFamily", "bag_family"),
-    ("ContainerSlots", "container_slots"),
-    ("VerifiedBuild", "VerifiedBuild"),
+# ItemTemplate 字段名与 item_template 列名不一致的蛇形字段（其余列名即字段名或 alias）
+_SQL_COLUMN_BY_FIELD = {
+    "sound_override_subclass": "SoundOverrideSubclass",
+    "flags_extra": "FlagsExtra",
+    "bag_family": "BagFamily",
+    "container_slots": "ContainerSlots",
+}
+
+# item_template 读取列 → ItemTemplate 字段名（按 ItemTemplate 字段声明顺序派生）
+ITEM_TEMPLATE_COLUMNS: tuple[tuple[str, str], ...] = tuple(
+    (_SQL_COLUMN_BY_FIELD.get(name, field.alias or name), name)
+    for name, field in ItemTemplate.model_fields.items()
 )
 
 _TEXT_TEMPLATE_FIELDS = frozenset({"name", "description"})

@@ -17,6 +17,7 @@ from app.schemas.dbc import (
     SpellIconCandidate,
     SpellIconLookupOut,
 )
+from app.schemas.resource import Mount
 
 router = APIRouter(prefix="/api/dbc", tags=["dbc"])
 
@@ -97,7 +98,7 @@ def next_free_id(
     reserved: set[int] = set()
     if file.removesuffix(".dbc") == "Vehicle":
         for mount in list_resources("mount"):
-            if mount.resource_type == "mount" and mount.vehicle is not None:
+            if isinstance(mount, Mount) and mount.vehicle is not None:
                 reserved.add(mount.vehicle.vehicle_id)
     try:
         free_id = query.next_free_id(file, start, reserved=reserved)

@@ -198,14 +198,14 @@ def list_icons() -> list[str]:
 )
 def preview_model(
     model_folder: str,
-    resource_type: str | None = Query(None, description="资源类型：mount/pet/npc/costume"),
+    resource_type: str | None = Query(None, description=f"资源类型：{'/'.join(RESOURCE_TYPES)}"),
     asset_root: Literal["costumes", "npcs"] | None = Query(
         None, description="变装资产根目录：costumes / npcs（缺省按资源类型派生）"
     ),
 ) -> ModelPreviewOut:
     """获取 M2 模型元数据、贴图列表与 skin 文件列表，用于前端原生 M2 渲染。"""
     if resource_type is None:
-        # 依次尝试 mounts/pets/npcs/costumes 定位 model_folder
+        # 按注册表顺序逐类型尝试定位 model_folder
         for candidate in RESOURCE_TYPES:
             candidate_root = asset_root if candidate == "costume" else None
             resource_dir = resolve_resource_dir(candidate, model_folder, candidate_root)

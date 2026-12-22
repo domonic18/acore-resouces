@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any
 
 from app.resources.item_validation import ITEM_EXPLICIT_TEMPLATE_FIELDS
@@ -60,33 +61,37 @@ def compose_dbc_item(
     return DbcItem(**fields), warnings
 
 
-def build_item(  # noqa: PLR0913 - 组装入口按字段平铺，仅 CLI 一处调用
-    *,
-    item_id: int,
-    template: ItemTemplate,
-    dbc_item: DbcItem,
-    icon_name: str | None,
-    acquisition: Sequence[AcquisitionChannel],
-    contents: Sequence[LootContent],
-    item_type: str | None = "其他",
-    slug: str | None = None,
-    external_sql_owner: str | None = None,
-    debug_status: DebugStatus = DebugStatus.PASSED,
-    added_status: AddedStatus = AddedStatus.OFFICIAL,
-) -> Item:
-    """组装物品资源草稿。"""
+@dataclass(frozen=True, kw_only=True)
+class ItemBuildSpec:
+    """组装物品草稿的输入规格。"""
+
+    item_id: int
+    template: ItemTemplate
+    dbc_item: DbcItem
+    icon_name: str | None
+    acquisition: Sequence[AcquisitionChannel]
+    contents: Sequence[LootContent]
+    item_type: str | None = "其他"
+    slug: str | None = None
+    external_sql_owner: str | None = None
+    debug_status: DebugStatus = DebugStatus.PASSED
+    added_status: AddedStatus = AddedStatus.OFFICIAL
+
+
+def build_item(spec: ItemBuildSpec) -> Item:
+    """按输入规格组装物品资源草稿。"""
     return Item(
-        id=item_id,
-        slug=slug,
-        item_type=item_type,
-        external_sql_owner=external_sql_owner,
-        debug_status=debug_status,
-        added_status=added_status,
-        acquisition=list(acquisition),
-        contents=list(contents),
-        official_db=OfficialDbInfo(name=template.name, icon_name=icon_name),
-        dbc=DbcInfo(item=dbc_item),
-        db=DbInfo(item_template=template),
+        id=spec.item_id,
+        slug=spec.slug,
+        item_type=spec.item_type,
+        external_sql_owner=spec.external_sql_owner,
+        debug_status=spec.debug_status,
+        added_status=spec.added_status,
+        acquisition=list(spec.acquisition),
+        contents=list(spec.contents),
+        official_db=OfficialDbInfo(name=spec.template.name, icon_name=spec.icon_name),
+        dbc=DbcInfo(item=spec.dbc_item),
+        db=DbInfo(item_template=spec.template),
     )
 
 

@@ -89,17 +89,19 @@ def _adopt(
     ]
     dbc_item, warnings = item_adoption.compose_dbc_item(_dbc_values(entry), template)
     item = item_adoption.build_item(
-        item_id=item_id,
-        template=template,
-        dbc_item=dbc_item,
-        icon_name=_icon_name(dbc_item.display_id),
-        acquisition=acquisition,
-        contents=contents,
-        item_type=item_type,
-        slug=slug,
-        external_sql_owner=external_sql_owner,
-        debug_status=debug_status,
-        added_status=added_status,
+        item_adoption.ItemBuildSpec(
+            item_id=item_id,
+            template=template,
+            dbc_item=dbc_item,
+            icon_name=_icon_name(dbc_item.display_id),
+            acquisition=acquisition,
+            contents=contents,
+            item_type=item_type,
+            slug=slug,
+            external_sql_owner=external_sql_owner,
+            debug_status=debug_status,
+            added_status=added_status,
+        )
     )
     return item, warnings
 

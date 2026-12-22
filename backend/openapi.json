@@ -2854,10 +2854,10 @@
                   "type": "null"
                 }
               ],
-              "description": "资源类型：mount/pet/npc/costume",
+              "description": "资源类型：mount/pet/npc/costume/item",
               "title": "Resource Type"
             },
-            "description": "资源类型：mount/pet/npc/costume"
+            "description": "资源类型：mount/pet/npc/costume/item"
           },
           {
             "name": "asset_root",
