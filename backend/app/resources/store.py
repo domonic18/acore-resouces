@@ -13,10 +13,15 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.db.session import Base, SessionLocal, engine
-from app.resources.repository import (
+from app.models.resource_registry import (
     ALL_RESOURCE_TYPES,
-    RESOURCE_TYPE_MAP,
+    RESOURCE_SPEC_BY_TYPE,
+    RESOURCE_SPECS,
+    SQLITE_TYPE_EXTRA_COLUMNS,
     TYPE_TO_DIR,
+    plural_dir,
+)
+from app.resources.repository import (
     file_timestamps,
     iter_entries,
     list_resources_cached,
@@ -35,16 +40,8 @@ def _ensure_dirs() -> None:
     settings.schemas_dir.mkdir(parents=True, exist_ok=True)
 
 
-SQLITE_EXTRA_COLUMNS = (
-    "mount_type",
-    "star_rating",
-    "subtype",
-    "rarity",
-    "pet_type",
-    "npc_type",
-    "costume_type",
-    "tags",
-)
+# tags 为公共列但按逗号拼接串落库，与类型特有列一起走扩展列赋值
+SQLITE_EXTRA_COLUMNS = ("tags", *SQLITE_TYPE_EXTRA_COLUMNS)
 
 
 def _sqlite_extra_value(attr: str, value: Any) -> Any:
@@ -55,7 +52,7 @@ def _sqlite_extra_value(attr: str, value: Any) -> Any:
 
 
 def _yaml_path(resource_type: str, resource_id: int, slug: str) -> Path:
-    plural = TYPE_TO_DIR.get(resource_type, resource_type + "s")
+    plural = plural_dir(resource_type)
     filename = f"{resource_id:04d}-{slug}.yaml"
     return settings.resources_dir / plural / filename
 
@@ -67,16 +64,16 @@ def _save_yaml(path: Path, data: dict[str, Any]) -> None:
 
 
 def load_resource(resource_type: str, resource_id: int) -> Resource | None:
-    """按类型与 ID 读取单个资源 YAML；不存在返回 None。"""
+    """按类型与 ID 读取单个资源 YAML；不存在或类型未知返回 None。"""
     _ensure_dirs()
-    plural = TYPE_TO_DIR.get(resource_type, resource_type + "s")
-    dir_path = settings.resources_dir / plural
+    spec = RESOURCE_SPEC_BY_TYPE.get(resource_type)
+    if spec is None:
+        return None
+    dir_path = settings.resources_dir / spec.plural
     for path in dir_path.glob(f"{resource_id:04d}-*.yaml"):
         data = load_yaml(path)
         data["created_at"], data["updated_at"] = file_timestamps(path)
-        _, schema_cls = RESOURCE_TYPE_MAP.get(plural, (None, None))
-        if schema_cls:
-            return cast(Resource, schema_cls(**data))
+        return cast(Resource, spec.schema_cls(**data))
     return None
 
 
@@ -91,18 +88,25 @@ def list_resources(resource_type: str | None = None) -> list[Resource]:
 
 
 def save_resource(
-    resource: Resource, *, filename_suffix: str | None = None, retire: Sequence[Path] | None = None
+    resource: Resource,
+    *,
+    filename_suffix: str | None = None,
+    retire: Sequence[Path] | None = None,
+    data: dict[str, Any] | None = None,
 ) -> Path:
     """写回 YAML（文件名 {id:04d}-{slug}），随后重建 registry 并同步 SQLite。
 
+    ``data`` 为预渲染的紧凑载荷（如物品建档 ``item_adoption.to_yaml_dict``），
+    缺省按全字段、别名（``class``）口径导出并剔除运行时派生键。
     ``retire`` 是该资源改名前的旧 YAML 路径集合：slug 随 model_folder 变化时新文件名
     不同，写回成功后精确退役旧文件（不用 glob，避免误删同 id 的其他文件）。
     """
     _ensure_dirs()
-    data = resource.model_dump(exclude_none=False, mode="json")
-    data.pop("resource_type", None)
-    data.pop("created_at", None)
-    data.pop("updated_at", None)
+    if data is None:
+        data = resource.model_dump(by_alias=True, exclude_none=False, mode="json")
+        data.pop("resource_type", None)
+        data.pop("created_at", None)
+        data.pop("updated_at", None)
     path = _yaml_path(resource.resource_type, resource.id, resource_slug(resource))
     if filename_suffix:
         path = path.with_name(f"{path.stem}-{filename_suffix}{path.suffix}")
@@ -119,7 +123,7 @@ def save_resource(
 def delete_resource(resource_type: str, resource_id: int) -> bool:
     """删除资源 YAML 并同步 registry 与 SQLite；返回是否删到了文件。"""
     _ensure_dirs()
-    plural = TYPE_TO_DIR.get(resource_type, resource_type + "s")
+    plural = plural_dir(resource_type)
     dir_path = settings.resources_dir / plural
     for path in dir_path.glob(f"{resource_id:04d}-*.yaml"):
         path.unlink()
@@ -171,10 +175,11 @@ def _migrate_status_columns() -> None:
     """
     # 列信息必须在写事务之外读取：inspector 用独立连接，事务内读会撞上 SQLite 写锁
     inspector = inspect(engine)
+    existing_tables = set(inspector.get_table_names())
     table_columns = {
-        table: {col["name"] for col in inspector.get_columns(table)}
-        for table in ("mounts", "pets", "npcs")
-        if table in inspector.get_table_names()
+        spec.plural: {col["name"] for col in inspector.get_columns(spec.plural)}
+        for spec in RESOURCE_SPECS
+        if spec.plural in existing_tables
     }
     with engine.begin() as conn:
         for table, columns in table_columns.items():
@@ -207,8 +212,10 @@ def _sync_to_sqlite(resource: Resource) -> None:
     init_db()
     db = SessionLocal()
     try:
-        plural = TYPE_TO_DIR.get(resource.resource_type, resource.resource_type + "s")
-        model_cls, _ = RESOURCE_TYPE_MAP[plural]
+        spec = RESOURCE_SPEC_BY_TYPE.get(resource.resource_type)
+        if spec is None:
+            raise ValueError(f"未知资源类型：{resource.resource_type}")
+        model_cls = spec.orm_cls
         data = resource.model_dump(exclude_none=False, mode="json")
         data.pop("resource_type", None)
         data.pop("created_at", None)
@@ -244,9 +251,10 @@ def _sync_to_sqlite(resource: Resource) -> None:
 def _remove_from_sqlite(resource_type: str, resource_id: int) -> None:
     db = SessionLocal()
     try:
-        plural = TYPE_TO_DIR.get(resource_type, resource_type + "s")
-        model_cls, _ = RESOURCE_TYPE_MAP[plural]
-        db.query(model_cls).filter(model_cls.id == resource_id).delete()
+        spec = RESOURCE_SPEC_BY_TYPE.get(resource_type)
+        if spec is None:
+            return
+        db.query(spec.orm_cls).filter(spec.orm_cls.id == resource_id).delete()
         db.commit()
     finally:
         db.close()
@@ -257,10 +265,10 @@ def sync_all_to_sqlite() -> None:
     init_db()
     db = SessionLocal()
     try:
-        for plural in _ALL_PLURAL_DIRS:
-            model_cls, schema_cls = RESOURCE_TYPE_MAP[plural]
+        for spec in RESOURCE_SPECS:
+            model_cls, schema_cls = spec.orm_cls, spec.schema_cls
             db.query(model_cls).delete()
-            dir_path = settings.resources_dir / plural
+            dir_path = settings.resources_dir / spec.plural
             for path in sorted(dir_path.glob("*.yaml")):
                 data = load_yaml(path)
                 obj = schema_cls(**data)

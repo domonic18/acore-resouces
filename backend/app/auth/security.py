@@ -4,7 +4,7 @@
 是 SPA 的一部分）。规则：任何已登录用户可 GET；写操作（非 GET）仅 admin，
 例外清单见 WRITE_EXEMPTS。
 
-角色边界：admin 不受限；viewer 按生效权限（用户组预设的 dist/mount/pet/npc/costume）访问
+角色边界：admin 不受限；viewer 按生效权限（用户组预设的 dist/资源查看码）访问
 对应前缀——`/api/auth*` 自助恒通，`/api/dist*`、`/api/resources/<type>*`、`/api/preview*`
 （任一资源查看权限即可，图标/缩略图跨类型共用）按权限放行，其余一律 403。
 
@@ -30,7 +30,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.responses import JSONResponse, Response
 
-from app.auth.permissions import effective_permissions
+from app.auth.permissions import RESOURCE_PERM_CODES, effective_permissions
 from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.local_user import LocalUser
@@ -38,9 +38,6 @@ from app.models.user_group import UserGroup
 
 TOKEN_HEADER = "Authorization"
 TOKEN_QUERY = "token"
-
-# 资源查看权限码（与 PERMISSION_CODES 中的资源子集对应），viewer 按前缀路由
-RESOURCE_PERM_CODES = ("mount", "pet", "npc", "costume")
 
 # 允许 ?token= 兜底鉴权的路由前缀（浏览器原生下载 / 图片链接）
 QUERY_TOKEN_PREFIXES = (

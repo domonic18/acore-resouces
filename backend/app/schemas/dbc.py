@@ -196,7 +196,7 @@ class DbcRecordResource(BaseModel):
     id: int
     type: str
     name: str
-    model_folder: str
+    model_folder: str | None = None
 
 
 class DbcRecordAnnotation(BaseModel):

@@ -19,6 +19,7 @@ from typing import Any
 from app.core import paths
 from app.core.config import settings
 from app.dbc.reader import load_dbc_record_ids
+from app.models.resource_registry import types_where
 from app.patches import db_applier, store
 from app.patches.exporter import build_dbc_plan
 from app.resources import store as resource_store
@@ -33,7 +34,7 @@ from app.schemas.resource import (
 from wow_dbc_tool import DBCFile
 
 # 当前发布范围（docs/arch/06「不在范围」：宠物/NPC 发布流程现状不变）
-RELEASE_RESOURCE_TYPES: tuple[str, ...] = ("mount", "costume")
+RELEASE_RESOURCE_TYPES: tuple[str, ...] = types_where("releasable")
 
 
 def load_release_resources(resource_types: Sequence[str] | None = None) -> list[Resource]:

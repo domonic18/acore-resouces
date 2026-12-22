@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from app.models.resource_registry import types_where
 from app.resources.costume_validation import (
     COSTUME_REQUIRED_FIELD_DEFS,
     check_costume_relationships,
+)
+from app.resources.item_validation import (
+    ITEM_REQUIRED_FIELD_DEFS,
+    check_item_relationships,
 )
 from app.resources.relationships import (
     RelationshipCheck,
@@ -28,21 +33,23 @@ from app.schemas.flow import (
     RelationshipRuleOut,
     RequiredFieldsReport,
 )
-from app.schemas.resource import Resource
+from app.schemas.resource import Costume, Resource
 
 # 在 YAML 里声明全局唯一 ID（CMD / CDI / 物品）的类型：重复检查跨类型进行
-ID_CHECKED_RESOURCE_TYPES: frozenset[str] = frozenset({"mount", "costume"})
+ID_CHECKED_RESOURCE_TYPES: frozenset[str] = frozenset(types_where("checks_duplicate_ids"))
+
+_RELATIONSHIP_CHECKERS: dict[str, Callable[[Resource], list[RelationshipCheck]]] = {
+    "mount": check_mount_relationships,
+    "pet": check_pet_relationships,
+    "costume": check_costume_relationships,
+    "item": check_item_relationships,
+}
 
 
 def check_resource_relationships(resource: Resource) -> list[RelationshipCheck]:
-    """根据资源类型执行关联校验。"""
-    if resource.resource_type == "mount":
-        return check_mount_relationships(resource)
-    if resource.resource_type == "pet":
-        return check_pet_relationships(resource)
-    if resource.resource_type == "costume":
-        return check_costume_relationships(resource)
-    return []
+    """按资源类型分派关联校验（未配置校验器的类型返回空列表）。"""
+    checker = _RELATIONSHIP_CHECKERS.get(resource.resource_type)
+    return checker(resource) if checker is not None else []
 
 
 @dataclass
@@ -125,12 +132,33 @@ def check_duplicate_resource_ids(
     return issues
 
 
+_REQUIRED_FIELD_DEFS_BY_TYPE: dict[str, Sequence[dict[str, str]]] = {
+    "mount": REQUIRED_FIELD_DEFS,
+    "costume": COSTUME_REQUIRED_FIELD_DEFS,
+    "item": ITEM_REQUIRED_FIELD_DEFS,
+}
+
+
+def _costume_channel_missing(resource: Resource) -> list[MissingRequiredField]:
+    """变装要求掉落 / 商人至少一个获取渠道。"""
+    vendor = resource.vendor if isinstance(resource, Costume) else None
+    has_channel = bool(normalize_int(resource.drop.entry) or (vendor is not None))
+    if has_channel:
+        return []
+    return [MissingRequiredField(path="drop", label="获取渠道（掉落或商人至少一个）")]
+
+
+_EXTRA_REQUIRED_CHECKS: dict[str, Callable[[Resource], list[MissingRequiredField]]] = {
+    "costume": _costume_channel_missing,
+}
+
+
 def compute_required_fields(resource: Resource) -> RequiredFieldsReport:
     """统计资源未填写的必填字段。
 
-    坐骑字段定义与前端 apps/web/src/features/resources/requiredFields.ts 的
-    REQUIRED_FIELD_DEFS 对齐；变装用后端独立的 COSTUME_REQUIRED_FIELD_DEFS，
-    并要求掉落 / 商人至少一个获取渠道。
+    必填字段定义按资源类型查表（坐骑与前端 REQUIRED_FIELD_DEFS 对齐；变装用
+    COSTUME_REQUIRED_FIELD_DEFS 并额外要求至少一个获取渠道；物品用
+    ITEM_REQUIRED_FIELD_DEFS）；未登记的类型视为无必填字段。
 
     Args:
         resource: 待检查的资源。
@@ -138,26 +166,17 @@ def compute_required_fields(resource: Resource) -> RequiredFieldsReport:
     Returns:
         必填字段填写情况。
     """
-    if resource.resource_type == "costume":
-        missing = [
-            MissingRequiredField(path=def_["path"], label=def_["label"])
-            for def_ in COSTUME_REQUIRED_FIELD_DEFS
-            if _is_required_empty(_get_field_value_by_path(resource, def_["path"]))
-        ]
-        has_channel = bool(normalize_int(resource.drop.entry) or (resource.vendor is not None))
-        if not has_channel:
-            missing.append(
-                MissingRequiredField(path="drop", label="获取渠道（掉落或商人至少一个）")
-            )
-        return RequiredFieldsReport(missing=missing, ok=not missing)
-    if resource.resource_type != "mount":
+    defs = _REQUIRED_FIELD_DEFS_BY_TYPE.get(resource.resource_type)
+    if defs is None:
         return RequiredFieldsReport(missing=[], ok=True)
-
     missing = [
         MissingRequiredField(path=def_["path"], label=def_["label"])
-        for def_ in REQUIRED_FIELD_DEFS
+        for def_ in defs
         if _is_required_empty(_get_field_value_by_path(resource, def_["path"]))
     ]
+    extra_check = _EXTRA_REQUIRED_CHECKS.get(resource.resource_type)
+    if extra_check is not None:
+        missing.extend(extra_check(resource))
     return RequiredFieldsReport(missing=missing, ok=not missing)
 
 
@@ -250,13 +269,9 @@ def _duplicate_resource_out(
     resource_by_key: dict[tuple[int, str], Resource],
     key: tuple[int, str],
 ) -> DuplicateResourceOut:
-    """按资源 key 构造冲突方条目；找不到资源时回落 key 自身。"""
-    resource_id, slug = key
-    resource = resource_by_key.get(key)
-    if resource is None:
-        return DuplicateResourceOut(
-            id=resource_id, resource_type="mount", model_folder=slug, name=None
-        )
+    """按资源 key 构造冲突方条目（key 必来自待查重资源列表，缺失即调用方传错了列表）。"""
+    resource_id, _ = key
+    resource = resource_by_key[key]
     return DuplicateResourceOut(
         id=resource_id,
         resource_type=resource.resource_type,
@@ -305,17 +320,13 @@ def build_duplicate_issue_map(
             for other_key in issue.resources:
                 if other_key == res_key:
                     continue
-                other_resource = resource_by_key.get(other_key)
+                other_resource = resource_by_key[other_key]
                 conflicts.append(
                     {
                         "id": other_key[0],
-                        "resource_type": other_resource.resource_type
-                        if other_resource
-                        else "mount",
-                        "model_folder": other_resource.model_folder
-                        if other_resource
-                        else other_key[1],
-                        "name": other_resource.official_db.name if other_resource else None,
+                        "resource_type": other_resource.resource_type,
+                        "model_folder": other_resource.model_folder,
+                        "name": other_resource.official_db.name,
                     }
                 )
             mapping.setdefault(res_key, []).append(

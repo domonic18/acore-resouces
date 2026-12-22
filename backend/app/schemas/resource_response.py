@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field, computed_field
 
 from app.schemas.flow import DuplicateIssueOut
 from app.schemas.patch import PreviewAssetFile
-from app.schemas.resource import Costume, Mount, Npc, Pet, ResourceBase, ResourceStage
+from app.schemas.resource import Costume, Item, Mount, Npc, Pet, ResourceBase, ResourceStage
 
 
 class ResourceOutBase(ResourceBase):
@@ -68,7 +68,17 @@ class CostumeOut(Costume, ResourceOutBase):
         return self.official_db.name or self.model_folder or f"costume_{self.id:04d}"
 
 
-ResourceOutUnion = MountOut | PetOut | NpcOut | CostumeOut
+class ItemOut(Item, ResourceOutBase):
+    """物品响应。"""
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def name(self) -> str:
+        """展示名：official_db.name，缺省回落 item_template.name / 资源编号。"""
+        return self.official_db.name or self.db.item_template.name or f"item_{self.id:04d}"
+
+
+ResourceOutUnion = MountOut | PetOut | NpcOut | CostumeOut | ItemOut
 ResourceOut = Annotated[ResourceOutUnion, Field(discriminator="resource_type")]
 
 

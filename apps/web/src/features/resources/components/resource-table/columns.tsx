@@ -11,6 +11,7 @@ import { ResourceNameCell } from "./ResourceNameCell";
 import { MissingRequiredBadge } from "./MissingRequiredBadge";
 import { SpecialFeatureBadges } from "./SpecialFeatureBadges";
 import { ItemCell } from "../ItemCell";
+import { DropSourceLink } from "../DropSourceLink";
 import { formatDrop, type SortKey, type SortOrder } from "../../lib/resourceList";
 import type { ResourceColumnKey } from "../../lib/tableColumns";
 import type { PatchJob, Resource } from "@/shared/types";
@@ -78,7 +79,12 @@ export function buildColumnDefs({
         const text = formatDrop(resource.drop);
         return (
           <span className="block max-w-[150px] truncate" title={text}>
-            {text}
+            <DropSourceLink
+              source={resource.drop.source}
+              entry={resource.drop.entry}
+              label={text}
+              className="text-accent hover:text-accent-hover hover:underline"
+            />
           </span>
         );
       },

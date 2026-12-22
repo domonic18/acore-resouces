@@ -110,7 +110,9 @@ def build_job_context(job_dir: Path) -> JobContext:
         raise MountPatchBuilderError(f"job.json {reason}: {job_json}") from exc
 
     job_id = str(manifest.get("job_id") or job_dir.name)
-    resource_type = str(manifest.get("resource_type") or "mount")
+    resource_type = manifest.get("resource_type")
+    if not resource_type:
+        raise MountPatchBuilderError(f"job.json 缺少 resource_type: {job_json}")
     resource_id = int(manifest.get("resource_id") or 0)
 
     resource = resource_store.load_resource(resource_type, resource_id)

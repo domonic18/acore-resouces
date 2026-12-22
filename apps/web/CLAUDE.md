@@ -146,7 +146,7 @@ npm test             # vitest run（纯函数层测试，同目录 *.test.ts）
   `RESOURCE_TYPE_REGISTRY.detailSections`；基础信息字段、明细数据 tab 与缺省 tab、
   预览占位等类型差异统一配置在 `features/resources/lib/detailDescriptors.ts`，
   组件只按描述器渲染，禁止写 `resource_type === "mount"` 这类内联分支。
-- **资源管理范围 = `MANAGED_RESOURCE_TYPES`**（坐骑 / 宠物 / 变装）：页签、列表计数、仪表盘
+- **资源管理范围 = `MANAGED_RESOURCE_TYPES`**（坐骑 / 宠物 / 变装 / 物品）：页签、列表计数、仪表盘
   统计、最近更新、viewer 权限过滤、详情路由守卫一律按它枚举，不要手写类型数组。NPC 不在
   资源管理露出（预览走资源目录），但仍是后端资源类型：`RESOURCE_TYPE_REGISTRY` /
   描述器按 `RESOURCE_TYPES` 保留其渲染元数据，wire 行总能渲染。
@@ -173,6 +173,10 @@ npm test             # vitest run（纯函数层测试，同目录 *.test.ts）
   删除 / 重命名只对 `sources` 根 + 管理员开放（`resources/` 数据目录只读），右键菜单必须有
   「⋯」按钮等价物（顶层条目后端禁止操作，不渲染入口）；成功后经 `treeState.renamed/deleted`
   同步树状态，并失效目录树与「从 YAML 推导」的资源查询（`useFileEntryMutations` 统一收口）。
+- **掉落来源 wowdb 跳转**：列表「掉落来源」列与详情「掉落信息」的 `Boss (#entry)` 经
+  `DropSourceLink` 链到 acore-wowdb（creature → `/npc/`、gameobject → `/object/`）；站点根地址
+  只取 `user.wowdb_base_url`（后端 `/api/auth/me` 与 `/login` 下发），为空或无 entry 时回落纯文本，
+  不要手写 wowdb 域名。
 - **文案硬编码中文**，项目没有 i18n 框架；不要引入。
 - **图标统一用 lucide-react**，不要混用字符图标。
 

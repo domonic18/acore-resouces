@@ -223,10 +223,10 @@ def test_viewer_with_mount_perm_only(
 def test_viewer_with_all_resource_perms_sees_types(
     client: TestClient, secret: str, accounts: dict[int, tuple[str, int, frozenset[str]]]
 ) -> None:
-    """四类型权限齐备：mount/pet/npc/costume 全通。"""
-    accounts[VIEWER_ID] = ("viewer", 0, _perms("mount", "pet", "npc", "costume"))
-    headers = _auth(secret, perms=_perms("mount", "pet", "npc", "costume"))
-    for code in ("mount", "pet", "npc", "costume"):
+    """五类型权限齐备：mount/pet/npc/costume/item 全通。"""
+    accounts[VIEWER_ID] = ("viewer", 0, _perms("mount", "pet", "npc", "costume", "item"))
+    headers = _auth(secret, perms=_perms("mount", "pet", "npc", "costume", "item"))
+    for code in ("mount", "pet", "npc", "costume", "item"):
         assert client.get(f"/api/resources/{code}", headers=headers).status_code == 200, code
 
 
@@ -240,6 +240,19 @@ def test_viewer_with_costume_perm_only(
     assert client.get("/api/resources/costume/1/relationships", headers=headers).status_code == 200
     assert client.get("/api/preview/icon/inv_check", headers=headers).status_code == 200
     assert client.get("/api/resources/mount", headers=headers).status_code == 403
+    assert client.get("/api/dist/tree", headers=headers).status_code == 403
+
+
+def test_viewer_with_item_perm_only(
+    client: TestClient, secret: str, accounts: dict[int, tuple[str, int, frozenset[str]]]
+) -> None:
+    """item 权限：物品资源与预览可用，变装 / 下载不可用。"""
+    accounts[VIEWER_ID] = ("viewer", 0, _perms("item"))
+    headers = _auth(secret, perms=_perms("item"))
+    assert client.get("/api/resources/item", headers=headers).status_code == 200
+    assert client.get("/api/resources/item/1/relationships", headers=headers).status_code == 200
+    assert client.get("/api/preview/icon/inv_check", headers=headers).status_code == 200
+    assert client.get("/api/resources/costume", headers=headers).status_code == 403
     assert client.get("/api/dist/tree", headers=headers).status_code == 403
 
 

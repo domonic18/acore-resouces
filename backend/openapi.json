@@ -1270,6 +1270,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/CostumeOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ItemOut"
                     }
                   ],
                   "discriminator": {
@@ -1278,7 +1281,8 @@
                       "mount": "#/components/schemas/MountOut",
                       "pet": "#/components/schemas/PetOut",
                       "npc": "#/components/schemas/NpcOut",
-                      "costume": "#/components/schemas/CostumeOut"
+                      "costume": "#/components/schemas/CostumeOut",
+                      "item": "#/components/schemas/ItemOut"
                     }
                   },
                   "title": "Response Get Resource Api Resources  Resource Type   Resource Id  Get"
@@ -1353,6 +1357,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/CostumeOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ItemOut"
                     }
                   ],
                   "discriminator": {
@@ -1361,7 +1368,8 @@
                       "mount": "#/components/schemas/MountOut",
                       "pet": "#/components/schemas/PetOut",
                       "npc": "#/components/schemas/NpcOut",
-                      "costume": "#/components/schemas/CostumeOut"
+                      "costume": "#/components/schemas/CostumeOut",
+                      "item": "#/components/schemas/ItemOut"
                     }
                   },
                   "title": "Response Update Resource Api Resources  Resource Type   Resource Id  Put"
@@ -1542,6 +1550,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/CostumeOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ItemOut"
                     }
                   ],
                   "discriminator": {
@@ -1550,7 +1561,8 @@
                       "mount": "#/components/schemas/MountOut",
                       "pet": "#/components/schemas/PetOut",
                       "npc": "#/components/schemas/NpcOut",
-                      "costume": "#/components/schemas/CostumeOut"
+                      "costume": "#/components/schemas/CostumeOut",
+                      "item": "#/components/schemas/ItemOut"
                     }
                   },
                   "title": "Response Update Resource Icon Api Resources  Resource Type   Resource Id  Icon Put"
@@ -6134,7 +6146,14 @@
             "title": "Name"
           },
           "model_folder": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Model Folder"
           }
         },
@@ -6142,8 +6161,7 @@
         "required": [
           "id",
           "type",
-          "name",
-          "model_folder"
+          "name"
         ],
         "title": "DbcRecordResource",
         "description": "引用该记录的来源资源摘要（派生自资源 YAML 的 dbc.* 子树）。"
@@ -7383,6 +7401,222 @@
         "title": "ItemDisplayInfoPage",
         "description": "ItemDisplayInfo.dbc 分页搜索结果。"
       },
+      "ItemOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "model_folder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Folder"
+          },
+          "preview_image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Image"
+          },
+          "debug_status": {
+            "$ref": "#/components/schemas/DebugStatus",
+            "default": "pending"
+          },
+          "added_status": {
+            "$ref": "#/components/schemas/AddedStatus",
+            "default": "not_added"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
+          "drop": {
+            "$ref": "#/components/schemas/DropInfo"
+          },
+          "official_db": {
+            "$ref": "#/components/schemas/OfficialDbInfo"
+          },
+          "dbc": {
+            "$ref": "#/components/schemas/DbcInfo"
+          },
+          "db": {
+            "$ref": "#/components/schemas/DbInfo"
+          },
+          "duplicate_issues": {
+            "items": {
+              "$ref": "#/components/schemas/DuplicateIssueOut"
+            },
+            "type": "array",
+            "title": "Duplicate Issues"
+          },
+          "resource_type": {
+            "type": "string",
+            "const": "item",
+            "title": "Resource Type",
+            "default": "item"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slug"
+          },
+          "item_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Type"
+          },
+          "external_sql_owner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Sql Owner"
+          },
+          "acquisition": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/LootAcquisition"
+                },
+                {
+                  "$ref": "#/components/schemas/QuestRewardAcquisition"
+                },
+                {
+                  "$ref": "#/components/schemas/VendorAcquisition"
+                },
+                {
+                  "$ref": "#/components/schemas/ScriptAcquisition"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "channel",
+                "mapping": {
+                  "loot": "#/components/schemas/LootAcquisition",
+                  "quest_reward": "#/components/schemas/QuestRewardAcquisition",
+                  "script": "#/components/schemas/ScriptAcquisition",
+                  "vendor": "#/components/schemas/VendorAcquisition"
+                }
+              }
+            },
+            "type": "array",
+            "title": "Acquisition"
+          },
+          "contents": {
+            "items": {
+              "$ref": "#/components/schemas/LootContent"
+            },
+            "type": "array",
+            "title": "Contents"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "展示名：official_db.name，缺省回落 item_template.name / 资源编号。",
+            "readOnly": true
+          },
+          "in_lineup": {
+            "type": "boolean",
+            "title": "In Lineup",
+            "description": "是否在发布阵容。",
+            "readOnly": true
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "candidate",
+              "testing",
+              "shipped",
+              "retired",
+              "eliminated"
+            ],
+            "title": "Stage",
+            "description": "资源所处阶段的展示态。",
+            "readOnly": true
+          },
+          "stage_label": {
+            "type": "string",
+            "title": "Stage Label",
+            "description": "阶段的中文标签。",
+            "readOnly": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "in_lineup",
+          "stage",
+          "stage_label"
+        ],
+        "title": "ItemOut",
+        "description": "物品响应。"
+      },
       "ItemTemplate": {
         "properties": {
           "entry": {
@@ -7907,6 +8141,50 @@
             "title": "Arcane Res",
             "default": 0
           },
+          "sound_override_subclass": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sound Override Subclass"
+          },
+          "flags_extra": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flags Extra"
+          },
+          "bag_family": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bag Family"
+          },
+          "container_slots": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Container Slots"
+          },
           "VerifiedBuild": {
             "anyOf": [
               {
@@ -8119,6 +8397,17 @@
             },
             "type": "array",
             "title": "Permissions"
+          },
+          "wowdb_base_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wowdb Base Url"
           }
         },
         "type": "object",
@@ -8130,7 +8419,7 @@
           "permissions"
         ],
         "title": "LoginOut",
-        "description": "登录成功：JWT 与账号概要。"
+        "description": "登录成功：JWT 与账号概要（含 wowdb_base_url，前端登录后免再拉 /me）。"
       },
       "LoginRequest": {
         "properties": {
@@ -8150,6 +8439,116 @@
         ],
         "title": "LoginRequest",
         "description": "登录请求。"
+      },
+      "LootAcquisition": {
+        "properties": {
+          "channel": {
+            "type": "string",
+            "const": "loot",
+            "title": "Channel"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "creature",
+              "gameobject"
+            ],
+            "title": "Source",
+            "default": "creature"
+          },
+          "entry": {
+            "type": "integer",
+            "title": "Entry"
+          },
+          "instance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instance"
+          },
+          "boss": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Boss"
+          },
+          "rate": {
+            "type": "number",
+            "title": "Rate"
+          },
+          "min_count": {
+            "type": "integer",
+            "title": "Min Count",
+            "default": 1
+          },
+          "max_count": {
+            "type": "integer",
+            "title": "Max Count",
+            "default": 1
+          },
+          "loot_mode": {
+            "type": "integer",
+            "title": "Loot Mode",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "channel",
+          "entry",
+          "rate"
+        ],
+        "title": "LootAcquisition",
+        "description": "掉落渠道：落对应 ``*_loot_template`` 行 (Entry=entry, Item=物品)。\n\nrate 为小数（0.03 = 3%），导出时乘 100 作为 Chance；instance / boss 仅展示用。"
+      },
+      "LootContent": {
+        "properties": {
+          "item": {
+            "type": "integer",
+            "title": "Item"
+          },
+          "chance": {
+            "type": "number",
+            "title": "Chance"
+          },
+          "min_count": {
+            "type": "integer",
+            "title": "Min Count",
+            "default": 1
+          },
+          "max_count": {
+            "type": "integer",
+            "title": "Max Count",
+            "default": 1
+          },
+          "group_id": {
+            "type": "integer",
+            "title": "Group Id",
+            "default": 0
+          },
+          "loot_mode": {
+            "type": "integer",
+            "title": "Loot Mode",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "item",
+          "chance"
+        ],
+        "title": "LootContent",
+        "description": "容器内容物：落 ``item_loot_template`` 行（Entry = 本物品，Item = 内容物 entry）。"
       },
       "M2MetadataOut": {
         "properties": {
@@ -8317,6 +8716,17 @@
             },
             "type": "array",
             "title": "Permissions"
+          },
+          "wowdb_base_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wowdb Base Url"
           }
         },
         "type": "object",
@@ -8327,7 +8737,7 @@
           "permissions"
         ],
         "title": "MeOut",
-        "description": "当前登录用户信息（前端启动引导用）。"
+        "description": "当前登录用户信息（前端启动引导用）；wowdb_base_url 为掉落来源跳转的站点根地址。"
       },
       "MessageOut": {
         "properties": {
@@ -8374,7 +8784,8 @@
               "mount",
               "pet",
               "npc",
-              "costume"
+              "costume",
+              "item"
             ],
             "title": "Resource Type"
           },
@@ -10197,6 +10608,54 @@
         "title": "PreviewIssue",
         "description": "补丁预览中的一条问题。"
       },
+      "QuestRewardAcquisition": {
+        "properties": {
+          "channel": {
+            "type": "string",
+            "const": "quest_reward",
+            "title": "Channel"
+          },
+          "quest_id": {
+            "type": "integer",
+            "title": "Quest Id"
+          },
+          "slot": {
+            "type": "integer",
+            "maximum": 4.0,
+            "minimum": 1.0,
+            "title": "Slot"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count",
+            "default": 1
+          },
+          "detach": {
+            "type": "boolean",
+            "title": "Detach",
+            "default": false
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "channel",
+          "quest_id",
+          "slot"
+        ],
+        "title": "QuestRewardAcquisition",
+        "description": "任务奖励渠道：挂到 ``quest_template`` 的 RewardItem{slot} 槽位。\n\n``detach`` 为真表示「卸下」：导出时把仍是本物品的该槽清零（退役外部模块的误挂接）。"
+      },
       "RelationshipCheckOut": {
         "properties": {
           "rule": {
@@ -10510,12 +10969,16 @@
                 },
                 {
                   "$ref": "#/components/schemas/CostumeOut"
+                },
+                {
+                  "$ref": "#/components/schemas/ItemOut"
                 }
               ],
               "discriminator": {
                 "propertyName": "resource_type",
                 "mapping": {
                   "costume": "#/components/schemas/CostumeOut",
+                  "item": "#/components/schemas/ItemOut",
                   "mount": "#/components/schemas/MountOut",
                   "npc": "#/components/schemas/NpcOut",
                   "pet": "#/components/schemas/PetOut"
@@ -10771,6 +11234,78 @@
               }
             ]
           },
+          "item_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Type"
+          },
+          "external_sql_owner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Sql Owner"
+          },
+          "acquisition": {
+            "anyOf": [
+              {
+                "items": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/LootAcquisition"
+                    },
+                    {
+                      "$ref": "#/components/schemas/QuestRewardAcquisition"
+                    },
+                    {
+                      "$ref": "#/components/schemas/VendorAcquisition"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ScriptAcquisition"
+                    }
+                  ],
+                  "discriminator": {
+                    "propertyName": "channel",
+                    "mapping": {
+                      "loot": "#/components/schemas/LootAcquisition",
+                      "quest_reward": "#/components/schemas/QuestRewardAcquisition",
+                      "script": "#/components/schemas/ScriptAcquisition",
+                      "vendor": "#/components/schemas/VendorAcquisition"
+                    }
+                  }
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acquisition"
+          },
+          "contents": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/LootContent"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contents"
+          },
           "tags": {
             "anyOf": [
               {
@@ -10893,6 +11428,37 @@
         ],
         "title": "RoleUpdateRequest",
         "description": "管理员改角色；生效后该账号已签发令牌全部失效。"
+      },
+      "ScriptAcquisition": {
+        "properties": {
+          "channel": {
+            "type": "string",
+            "const": "script",
+            "title": "Channel"
+          },
+          "module": {
+            "type": "string",
+            "title": "Module"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "channel",
+          "module"
+        ],
+        "title": "ScriptAcquisition",
+        "description": "脚本发放渠道：无 SQL，由外部模块脚本发放（仅记录）。"
       },
       "Spell": {
         "properties": {
@@ -11559,6 +12125,41 @@
         ],
         "title": "VehicleSeatSpec",
         "description": "自建 VehicleSeat.dbc 记录（乘客位的挂点）。\n\nattachment_id 为模型骨骼索引；官方座位只覆盖到骨骼 21，\n而载具模型的骨骼可以到 50+，想挂在模型后半段必须自建记录。\noffset_x/y/z 是相对挂点的偏移（米），可用来微调座位落点。"
+      },
+      "VendorAcquisition": {
+        "properties": {
+          "channel": {
+            "type": "string",
+            "const": "vendor",
+            "title": "Channel"
+          },
+          "npc_entry": {
+            "type": "integer",
+            "title": "Npc Entry"
+          },
+          "extended_cost": {
+            "type": "integer",
+            "title": "Extended Cost",
+            "default": 0
+          },
+          "maxcount": {
+            "type": "integer",
+            "title": "Maxcount",
+            "default": 0
+          },
+          "incrtime": {
+            "type": "integer",
+            "title": "Incrtime",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "channel",
+          "npc_entry"
+        ],
+        "title": "VendorAcquisition",
+        "description": "商人货架渠道：落 ``npc_vendor`` 行 (entry, item, ExtendedCost)，口径同变装 VendorInfo。"
       },
       "VendorInfo": {
         "properties": {

@@ -154,4 +154,9 @@ class ItemTemplate(SqlRecord):
     frost_res: int | None = Field(default=0)
     shadow_res: int | None = Field(default=0)
     arcane_res: int | None = Field(default=0)
+    # 物品资源使用的通用列（坐骑模板不写出）：声音子类覆盖 / 额外标志 / 包族 / 容器格数
+    sound_override_subclass: int | None = Field(default=None)
+    flags_extra: int | None = Field(default=None)
+    bag_family: int | None = Field(default=None)
+    container_slots: int | None = Field(default=None)
     VerifiedBuild: int | None = Field(default=12340)

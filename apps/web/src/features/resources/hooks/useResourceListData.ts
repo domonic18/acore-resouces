@@ -34,6 +34,7 @@ export function useResourceListData(
     mount: 0,
     pet: 0,
     costume: 0,
+    item: 0,
     all: 0,
   };
   MANAGED_RESOURCE_TYPES.forEach((type, index) => {

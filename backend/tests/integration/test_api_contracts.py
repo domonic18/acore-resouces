@@ -23,9 +23,10 @@ from app.auth.security import AuthUser
 from app.core.config import settings
 from app.main import app
 from app.patches import mpq_inspector
-from app.schemas.resource import Mount, Pet, ResourceBase
+from app.schemas.resource import Item, Mount, Pet, ResourceBase
 from tests.factories import (
     make_batch_dir,
+    make_item,
     make_mount,
     make_pet,
     make_wdbc,
@@ -494,6 +495,14 @@ def test_pet_list_shape(resource_workspace: dict[str, Path]) -> None:
     assert set(page["items"][0]) == set(Pet.model_fields) | _RESOURCE_RESPONSE_EXTRAS
 
 
+def test_item_list_shape(resource_workspace: dict[str, Path]) -> None:
+    write_resource(resource_workspace["resources"], make_item(1, item_type="容器"))
+    page = client.get("/api/resources/item").json()
+    assert set(page["items"][0]) == set(Item.model_fields) | _RESOURCE_RESPONSE_EXTRAS
+    assert page["items"][0]["model_folder"] is None
+    assert page["items"][0]["name"] == "物品1"
+
+
 def test_resource_assets_shape(resource_workspace: dict[str, Path], model_dir: Path) -> None:
     write_resource(resource_workspace["resources"], make_mount(1, model_folder="contract-mount"))
     body = client.get("/api/resources/mount/1/assets").json()
@@ -671,7 +680,8 @@ def test_auth_verify_shape_with_and_without_credentials(monkeypatch: pytest.Monk
 
 def test_auth_message_and_me_shapes(admin_override: Any) -> None:
     me = client.get("/api/auth/me").json()
-    assert set(me) == {"account_id", "username", "role", "permissions"}
+    assert set(me) == {"account_id", "username", "role", "permissions", "wowdb_base_url"}
+    assert me["wowdb_base_url"] == settings.wowdb_base_url
     assert client.post("/api/auth/logout").json() == {"detail": "admin 已登出"}
     assert client.delete("/api/auth/accounts/2").json() == {"detail": "账号已删除"}
     assert client.put(

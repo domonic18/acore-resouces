@@ -17,40 +17,32 @@ from typing import Any, NamedTuple, cast
 import yaml
 
 from app.core.config import settings
-from app.models.resource import Costume, Mount, Npc, Pet
-from app.schemas.resource import Costume as CostumeSchema
-from app.schemas.resource import Mount as MountSchema
-from app.schemas.resource import Npc as NpcSchema
-from app.schemas.resource import Pet as PetSchema
+from app.models.resource_registry import (
+    ALL_RESOURCE_TYPES,
+    RESOURCE_SPEC_BY_PLURAL,
+    RESOURCE_TYPE_MAP,
+    TYPE_TO_DIR,
+    plural_dir,
+)
 from app.schemas.resource import Resource
 
-RESOURCE_TYPE_MAP: dict[str, tuple[Any, type]] = {
-    "mounts": (Mount, MountSchema),
-    "pets": (Pet, PetSchema),
-    "npcs": (Npc, NpcSchema),
-    "costumes": (Costume, CostumeSchema),
-}
-
-TYPE_TO_DIR = {
-    "mount": "mounts",
-    "pet": "pets",
-    "npc": "npcs",
-    "costume": "costumes",
-}
-
-ALL_RESOURCE_TYPES: tuple[str, ...] = ("mount", "pet", "npc", "costume")
+__all__ = [
+    "ALL_RESOURCE_TYPES",
+    "RESOURCE_SPEC_BY_PLURAL",
+    "RESOURCE_TYPE_MAP",
+    "TYPE_TO_DIR",
+    "file_timestamps",
+    "iter_entries",
+    "list_resources_cached",
+    "load_yaml",
+    "plural_dir",
+    "resource_slug",
+]
 
 
 def resource_slug(resource: Resource) -> str:
-    """文件名 / 目录名用的短名：模型目录名；变装无模型目录时回落 ASCII slug → 目标名 → 编号。"""
-    if isinstance(resource, CostumeSchema):
-        return (
-            resource.slug
-            or resource.model_folder
-            or resource.official_db.name
-            or f"costume{resource.id:04d}"
-        )
-    return resource.model_folder
+    """文件名 / 目录名短名：资源自身的 ``file_slug``（模型目录，无模型目录类型见子类覆写）。"""
+    return resource.file_slug
 
 
 def file_timestamps(path: Path) -> tuple[datetime | None, datetime | None]:
@@ -90,7 +82,7 @@ _registry_lock = threading.Lock()
 
 
 def _cache_key(resource_type: str) -> tuple[str, str]:
-    plural = TYPE_TO_DIR.get(resource_type, resource_type + "s")
+    plural = plural_dir(resource_type)
     return plural, str(settings.resources_dir / plural)
 
 
@@ -112,7 +104,10 @@ def _refresh(key: tuple[str, str]) -> dict[Path, _Entry]:
     """按指纹差异增量重建缓存；调用方必须持有该 key 的刷新锁。"""
     plural = key[0]
     dir_path = Path(key[1])
-    _, schema_cls = RESOURCE_TYPE_MAP[plural]
+    spec = RESOURCE_SPEC_BY_PLURAL.get(plural)
+    if spec is None:
+        raise ValueError(f"未知资源类型目录：{plural}")
+    schema_cls = spec.schema_cls
     current = _scan_fingerprints(dir_path)
     cached = _entries.get(key)
     if (

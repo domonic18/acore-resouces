@@ -17,6 +17,7 @@ from app.auth.errors import AccountNotFoundError, AuthServiceError, GroupNotFoun
 from app.auth.security import AuthError, AuthUser
 from app.auth.service import LocalAccount
 from app.auth.throttle import LoginThrottledError
+from app.core.config import settings
 from app.schemas.auth import (
     AccountCreateRequest,
     AccountOut,
@@ -76,6 +77,7 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> LoginOut:
         username=user.username,
         role=user.role,
         permissions=sorted(user.permissions),
+        wowdb_base_url=settings.wowdb_base_url.rstrip("/") or None,
     )
 
 
@@ -113,6 +115,7 @@ def me(user: AuthUser = Depends(get_current_user)) -> MeOut:
         username=user.username,
         role=user.role,
         permissions=sorted(user.permissions),
+        wowdb_base_url=settings.wowdb_base_url.rstrip("/") or None,
     )
 
 

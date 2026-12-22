@@ -2,21 +2,18 @@
 
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Callable
+from typing import Any, cast
 
 from app.core.config import settings
 from app.dbc.registry import (
     CREATURE_DISPLAY_INFO,
     CREATURE_MODEL_DATA,
     ITEM,
-    SPELL,
 )
+from app.patches.exporter.spell_plan import build_mount_spell_plan, build_pet_spell_plan
 from app.patches.exporter.templates import (
     PET_SPELL_TEMPLATE,
-    SPELL_AURA_DESCRIPTIONS,
-    SPELL_COMMON_FIELDS,
-    SPELL_DESCRIPTION_FALLBACKS,
-    SPELL_SPEED_AURA_FIELDS,
     SPELL_TYPE_TEMPLATES,
     SWIM_SPEED_EFFECT_FIELDS,
     WATER_WALK_EFFECT_FIELDS,
@@ -24,44 +21,25 @@ from app.patches.exporter.templates import (
 from app.patches.exporter.vehicle_plan import build_vehicle_plan, build_vehicle_seat_plan
 from app.preview.texture_variations import TEXTURE_VARIATION_DBC_FIELDS, TEXTURE_VARIATION_FIELDS
 from app.schemas.patch import DbcPlan, DbcPlanFile, DbcPlanOperation
-from app.schemas.resource import Costume, Mount, Resource
+from app.schemas.resource import Mount, Resource
 
 
 def build_dbc_plan(resource: Resource) -> DbcPlan:
-    """根据资源生成 DBC 修改计划。
+    """按资源类型分派 DBC 修改计划。
 
-    mount/pet 共用：CreatureModelData / CreatureDisplayInfo / Spell / Item
-    四块按资源现场生成；Spell 字段模板按资源类型选择（坐骑按 mount_type
-    分模板并注入特性效果，宠物用官方观赏宠物族模板）；载具相关两块
-    （Vehicle / VehicleSeat）仅坐骑配置了 vehicle 时生成。
-
-    costume：只有 Item 一块是必有的；自定义模型（model_folder 非空）才带
-    CreatureModelData / CreatureDisplayInfo，没有 Spell 行（变身走模块法术 18282）。
+    Raises:
+        ValueError: 资源类型没有 DBC 计划生成器（如 npc）。
     """
-    if isinstance(resource, Costume):
-        return _build_costume_plan(resource)
+    builder = _PLAN_BUILDERS.get(resource.resource_type)
+    if builder is None:
+        raise ValueError(f"DBC 计划不支持资源类型：{resource.resource_type}")
+    return builder(resource)
 
-    mount = resource if isinstance(resource, Mount) else None
-    # pet 无 mount_type；取「陆地坐骑」仅作 dict.get 的占位键，pet 分支不使用
-    mount_type = (mount.mount_type or "陆地坐骑") if mount else "陆地坐骑"
-    spell_template: dict[str, Any] = (
-        _prepare_mount_spell_template(mount, mount_type) if mount is not None else {}
-    )
-    vehicle = mount.vehicle if mount else None
 
-    plan_files = (
-        _build_cmd_plan(resource),
-        _build_cdi_plan(resource),
-        _build_spell_plan(resource, mount, mount_type, spell_template),
-        _build_item_plan(resource),
-        build_vehicle_plan(vehicle),
-        build_vehicle_seat_plan(vehicle),
-    )
-
-    spell_profile: dict[str, Any] = {"resource_type": resource.resource_type}
-    if mount is not None:
-        spell_profile["mount_type"] = mount_type
-    spell_profile.update(spell_template if mount is not None else PET_SPELL_TEMPLATE)
+def _make_plan(
+    spell_profile: dict[str, Any], plan_files: tuple[DbcPlanFile | None, ...]
+) -> DbcPlan:
+    """组装 DbcPlan（过滤未生成的计划块）。"""
     return DbcPlan(
         source_dbc_dir=str(settings.wow_dbc_dir),
         output_dbc_dir="output/dbc",
@@ -70,19 +48,59 @@ def build_dbc_plan(resource: Resource) -> DbcPlan:
     )
 
 
-def _build_costume_plan(resource: Costume) -> DbcPlan:
+def _build_mount_plan(resource: Resource) -> DbcPlan:
+    """坐骑 DBC 计划：CMD / CDI / Spell / Item 四块 + 自定义载具两块。
+
+    Spell 字段模板按 mount_type 分模板并注入特性第三效果组；载具相关两块
+    仅配置了 vehicle 时生成。
+    """
+    mount = cast(Mount, resource)
+    mount_type = mount.mount_type or "陆地坐骑"
+    spell_template = _prepare_mount_spell_template(mount, mount_type)
+    plan_files = (
+        _build_cmd_plan(resource),
+        _build_cdi_plan(resource),
+        build_mount_spell_plan(resource, spell_template, mount_type),
+        _build_item_plan(resource),
+        build_vehicle_plan(mount.vehicle),
+        build_vehicle_seat_plan(mount.vehicle),
+    )
+    spell_profile: dict[str, Any] = {
+        "resource_type": resource.resource_type,
+        "mount_type": mount_type,
+        **spell_template,
+    }
+    return _make_plan(spell_profile, plan_files)
+
+
+def _build_pet_plan(resource: Resource) -> DbcPlan:
+    """宠物 DBC 计划：CMD / CDI / Spell（观赏宠物族模板）/ Item，无载具块。"""
+    plan_files = (
+        _build_cmd_plan(resource),
+        _build_cdi_plan(resource),
+        build_pet_spell_plan(resource),
+        _build_item_plan(resource),
+    )
+    spell_profile: dict[str, Any] = {
+        "resource_type": resource.resource_type,
+        **PET_SPELL_TEMPLATE,
+    }
+    return _make_plan(spell_profile, plan_files)
+
+
+def _build_costume_plan(resource: Resource) -> DbcPlan:
     """变装 DBC 计划：Item 必有；CMD / CDI 仅自定义模型款（YAML 显式声明 id 才生成）。"""
     plan_files = (
         _build_cmd_plan(resource),
         _build_cdi_plan(resource),
         _build_item_plan(resource),
     )
-    return DbcPlan(
-        source_dbc_dir=str(settings.wow_dbc_dir),
-        output_dbc_dir="output/dbc",
-        spell_profile={"resource_type": "costume"},
-        plans=[plan for plan in plan_files if plan is not None],
-    )
+    return _make_plan({"resource_type": "costume"}, plan_files)
+
+
+def _build_item_dbc_plan(resource: Resource) -> DbcPlan:
+    """物品 DBC 计划：仅写 Item.dbc 一行（无模型、无法术）。"""
+    return _make_plan({"resource_type": "item"}, (_build_item_plan(resource),))
 
 
 def _prepare_mount_spell_template(mount: Mount, mount_type: str) -> dict[str, Any]:
@@ -183,110 +201,6 @@ def _build_cdi_plan(resource: Resource) -> DbcPlanFile | None:
     )
 
 
-def _build_spell_plan(
-    resource: Resource,
-    mount: Mount | None,
-    mount_type: str,
-    spell_template: dict[str, Any],
-) -> DbcPlanFile | None:
-    """Spell.dbc 计划。
-
-    召唤法术挂载的生物来自 creature_template.entry（EffectMiscValue_1），
-    因此缺少生物 entry 时不生成法术计划（校验层会另行提示不一致）。
-    """
-    spell = resource.dbc.spell.model_dump(exclude_none=True)
-    ct_entry = resource.db.creature_template.entry
-    if not (spell and spell.get("id") and ct_entry):
-        return None
-    spell_name = str(spell.get("name") or resource.official_db.name or resource.model_folder)
-    if mount is not None:
-        spell_fields = _mount_spell_fields(
-            spell, spell_name, int(ct_entry), spell_template, mount_type
-        )
-        spell_reason = "新增坐骑召唤法术"
-    else:
-        spell_fields = _pet_spell_fields(spell, spell_name, int(ct_entry))
-        spell_reason = "新增宠物召唤法术"
-    # 真正的 SpellVisualID_1 覆盖（visual_id 字段存的是挂载生物 entry，与此无关）
-    if spell.get("spell_visual_id"):
-        spell_fields["SpellVisualID_1"] = int(spell["spell_visual_id"])
-    return DbcPlanFile(
-        dbc_file=SPELL.name,
-        operations=[
-            DbcPlanOperation(
-                action="add",
-                record_id=int(spell["id"]),
-                reason=spell_reason,
-                fields=spell_fields,
-            )
-        ],
-    )
-
-
-def _mount_spell_fields(
-    spell: dict[str, Any],
-    spell_name: str,
-    ct_entry: int,
-    spell_template: dict[str, Any],
-    mount_type: str,
-) -> dict[str, Any]:
-    """坐骑召唤法术字段：公共字段 + 类型模板 + 光环描述与速度覆盖。"""
-    aura_desc_text, aura_desc_mask = SPELL_AURA_DESCRIPTIONS.get(
-        mount_type, SPELL_AURA_DESCRIPTIONS["陆地坐骑"]
-    )
-    description = str(spell.get("description", "")).strip()
-    if not description:
-        # 描述为空时按类型自动生成，与 MCC 已部署法术的文案结构一致
-        fallback = SPELL_DESCRIPTION_FALLBACKS.get(
-            mount_type, SPELL_DESCRIPTION_FALLBACKS["陆地坐骑"]
-        )
-        description = f"召唤或解散一只可供骑乘的{spell_name}。{fallback}"
-    spell_fields: dict[str, Any] = {
-        "ID": int(spell["id"]),
-        **SPELL_COMMON_FIELDS,
-        **spell_template,
-        "EffectMiscValue_1": ct_entry,
-        # 缺 icon_id 静默取 0 是客户端除零雷区（见 DBC_ZERO_REF_FIELDS）
-        "SpellIconID": int(spell.get("icon_id", 0)),
-        "Name_Lang_deDE": spell_name,
-        "Description_Lang_deDE": description,
-        "AuraDescription_Lang_deDE": aura_desc_text,
-        "AuraDescription_Lang_Mask": aura_desc_mask,
-    }
-    _apply_speed_overrides(spell_fields, spell, spell_template)
-    return spell_fields
-
-
-def _apply_speed_overrides(
-    spell_fields: dict[str, Any],
-    spell: dict[str, Any],
-    spell_template: dict[str, Any],
-) -> None:
-    """速度百分比覆盖：按光环类型定位效果槽位（如飞行坐骑 310% → 207 光环槽位 309）。"""
-    for speed_field, aura_id in SPELL_SPEED_AURA_FIELDS.items():
-        speed_value = spell.get(speed_field)
-        if not speed_value:
-            continue
-        for slot in (1, 2, 3):
-            if spell_template.get(f"EffectAura_{slot}") == aura_id:
-                spell_fields[f"EffectBasePoints_{slot}"] = int(speed_value) - 1
-
-
-def _pet_spell_fields(spell: dict[str, Any], spell_name: str, ct_entry: int) -> dict[str, Any]:
-    """宠物召唤法术字段：官方观赏宠物族模板，无光环叠加；描述沿用「右键点击以召唤」句式。"""
-    description = str(spell.get("description", "")).strip()
-    if not description:
-        description = f"右键点击以召唤或解散你的{spell_name}。"
-    return {
-        "ID": int(spell["id"]),
-        **PET_SPELL_TEMPLATE,
-        "EffectMiscValue_1": ct_entry,
-        "SpellIconID": int(spell.get("icon_id", 0)),
-        "Name_Lang_deDE": spell_name,
-        "Description_Lang_deDE": description,
-    }
-
-
 def _build_item_plan(resource: Resource) -> DbcPlanFile | None:
     """Item.dbc 计划。"""
     item = resource.dbc.item.model_dump(by_alias=True, exclude_none=True)
@@ -313,3 +227,12 @@ def _build_item_plan(resource: Resource) -> DbcPlanFile | None:
             )
         ],
     )
+
+
+# 资源类型 → DBC 计划生成器（npc 无 DBC 计划，故意不登记）
+_PLAN_BUILDERS: dict[str, Callable[[Resource], DbcPlan]] = {
+    "mount": _build_mount_plan,
+    "pet": _build_pet_plan,
+    "costume": _build_costume_plan,
+    "item": _build_item_dbc_plan,
+}

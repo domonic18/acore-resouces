@@ -25,6 +25,7 @@ const RESOURCE_TYPE_LABEL: Record<string, string> = {
   mount: "坐骑",
   pet: "宠物",
   costume: "变装",
+  item: "物品",
 };
 
 /** viewer 角色的导航分组：按实际权限（perms）生成可访问的入口。 */

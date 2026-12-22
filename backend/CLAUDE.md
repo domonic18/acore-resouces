@@ -41,7 +41,7 @@ def get_mount_by_id(
 | 常量 | UPPER_SNAKE_CASE | `DEFAULT_PAGE_SIZE` |
 | 私有方法 | 前导下划线 | `_validate_input` |
 | Pydantic 模型 | PascalCase（缩写词首字母大写；请求 `*Request`、路由顶层响应 `*Out`） | `DbcPlan`、`LoginOut` |
-| 数据库模型 | PascalCase | `Mount`, `Pet`, `Npc`, `Costume` |
+| 数据库模型 | PascalCase | `Mount`, `Pet`, `Npc`, `Costume`, `Item` |
 | API 端点 | snake_case | `get_mount` |
 
 ### 文档要求
@@ -82,7 +82,7 @@ def resolve_texture_files(
 - `core/`：横切基础 —— `config.py`、`json_io.py`、`errors.py`（`AppError` 基类）、`paths.py`（工作区/发布区路径、回收站 `trash_dir()` 与批次命名单一来源）、`path_display.py`。
 - `dbc/`（叶子）：`registry.py`（DBC 表注册表）、`reader.py`、`query.py`、`record_filter.py`（记录查询单字段过滤）、`annotation.py`、`constants.py`（`CUSTOM_ITEM_MIN_ENTRY`、`DBC_ARCHIVE_DIR`，`Item.dbc` 自定义段下界唯一真相源）。
 - `preview/`：`.m2`/`.blp` 解析与模型/贴图预览（含 `texture_variations.py` 贴图替换槽映射）；不依赖任何业务域。
-- `resources/`：`store.py`（YAML 主存储）、`repository.py`（SQLite 查询缓存）、`update.py`、`validation.py`、`relationships.py`（通用关系校验规则引擎）、`costume_validation.py`（变装 ID 段 / 物品口径 / 形态校验，`docs/arch/08`）、`source_refs.py`（资源 YAML → `sources/` 路径引用索引）、`source_file_errors.py` / `source_file_rules.py` / `source_files.py`（资源目录条目删除 / 重命名：领域异常、目标类型规则与 YAML 改写计划、服务与回收站，`docs/arch/02` §7.3）、`importer.py`、`import_check.py`、`changelog.py`、`asset_closure.py`。
+- `resources/`：`store.py`（YAML 主存储）、`repository.py`（SQLite 查询缓存）、`update.py`、`validation.py`、`relationships.py`（通用关系校验规则引擎）、`costume_validation.py`（变装 ID 段 / 物品口径 / 形态校验，`docs/arch/08`）、`item_validation.py`（物品跨表一致性与渠道 / 内容物规则，`docs/arch/09`）、`item_adoption.py` / `item_adoption_sql.py`（物品建档：DBC 对照、组装与紧凑 YAML / 测试库 SQL 查询与 TSV 解析）、`source_refs.py`（资源 YAML → `sources/` 路径引用索引）、`source_file_errors.py` / `source_file_rules.py` / `source_files.py`（资源目录条目删除 / 重命名：领域异常、目标类型规则与 YAML 改写计划、服务与回收站，`docs/arch/02` §7.3）、`importer.py`、`import_check.py`、`changelog.py`、`asset_closure.py`。
 - `patches/`：补丁域 —— `store.py`（任务/批次索引）、`errors.py`（领域异常）、`context.py`（`JobContext` 与 job 发现）、`constants.py`（`SqlTable` 表名与 DELETE 定位列、正式补丁槽位编号）、`plans.py`、`artifacts.py`、`batches.py`、`lineup.py`、`publisher.py` + `superseded.py` / `preservation.py` / `publish_baseline.py`（旧批次归档 / 行保全校验 / 基线快照收尾）、`dist_site.py`、`workspace_cleaner.py`、`sql_parsing.py`、`build_log.py`、`audit_report.py`、`icon_infra.py`、`mpq_obfuscator.py`；子包 `exporter/`（`templates.py` 字段模板、`dbc_plan.py` / `vehicle_plan.py` / `sql_plan.py` 计划生成、`jobs.py` job CRUD、`assets.py` / `zero_ref.py` 资产快照与除零扫描）、`mount_builder/`（坐骑补丁构建，包内 `_*.py` 只经 `__init__` 门面）、`mpq_inspector/`（`archives.py` / `listing.py` / `extract.py`）、`db_applier/`、`dbc_merge/`、`client_state/`。
 - `audit/`：审计域（只读组合资源与补丁状态）—— 坐骑静态审计 `mount.py` + `issues.py` / `mount_dbc.py` / `mount_textures.py` / `mount_assets.py`、`mount_view.py`、`mount_flow.py`、`patch.py`（审计报告读取）、`compare.py`、`reports.py`（校验报告读取）。
 - `auth/`：`service.py`（账号与令牌）、`sso.py`（lokta 主站 SSO 协议）、`groups.py`（用户组与分组绑定）、`permissions.py`（权限码与生效权限）、`errors.py`、`throttle.py`（登录限流）、`security.py`（JWT 中间件）。
@@ -150,6 +150,7 @@ uv add --group dev <package>
 
 - **共享工厂** `tests/factories.py`（纯函数）：资源 `make_mount` / `make_pet` / `make_npc` /
   `make_costume` /
+  `make_item` /
   `write_resource`，任务 `write_job` / `write_resource_job` / `make_job_context`，批次
   `make_batch_dir`，二进制夹具 `make_wdbc` / `make_m2_bytes` / `write_m2` / `make_skin_bytes` /
   `write_skin` / `make_anim_record`。**禁止在测试文件里重复定义同类 helper**：机制相同直接调
@@ -184,12 +185,12 @@ uv add --group dev <package>
   并管理用户组与账号分组。
 - **用户组与查看权限**：查看权限是用户组预设（`user_group` 表，`local_user.group_id`
   外键绑定，一账号一组）：权限码 `PERMISSION_CODES = ("dist", "mount", "pet",
-  "npc", "costume")` 存 `user_group.permissions`（JSON 数组）。admin 隐式全量；viewer 取所属
+  "npc", "costume", "item")` 存 `user_group.permissions`（JSON 数组）。admin 隐式全量；viewer 取所属
   用户组预设，**未分组即无任何查看权限**（→ 前端 `/no-access`）。有成员的用户组
   禁止删除。**权限实时生效**：JWT 的 `perms` claim 仅作登录时快照，中间件每请求
   `load_account_state` 按库内当前用户组解析生效权限，改组成员或改组权限无需重新
   登录；改角色则吊销令牌。中间件按前缀路由：`/api/auth*` 恒通、`/api/dist*` 需
-  dist、`/api/resources/{mount|pet|npc|costume}*` 需对应权限（list/detail/relationships/
+  dist、`/api/resources/{mount|pet|npc|costume|item}*` 需对应权限（list/detail/relationships/
   flow/assets 全覆盖）、`/api/preview*` 任一资源权限即可（图标/缩略图跨类型共用，
   松散门控——决策已确认）；其余路径（dbc/mpq/patches/settings/system/wowhead/
   files）仅 admin。写权限不依赖此组模型：非 GET 仅 admin 规则照旧。

@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import TypeAdapter, ValidationError
 
 from app.audit.mount_flow import get_mount_flow_state
+from app.models.resource_registry import ResourceSpec, get_spec
 from app.preview.asset_resolver import resolve_resource_assets
 from app.resources import store as resource_store
 from app.resources.update import (
@@ -41,6 +42,14 @@ router = APIRouter(prefix="/api/resources", tags=["resources"])
 _RESPONSE_ADAPTER: TypeAdapter[ResourceOutUnion] = TypeAdapter(ResourceOut)
 
 
+def _require_spec(resource_type: str) -> ResourceSpec:
+    """路由入口：未知 resource_type 直接 404，避免空类型穿透到存储层。"""
+    spec = get_spec(resource_type)
+    if spec is None:
+        raise HTTPException(status_code=404, detail=f"未知资源类型：{resource_type}")
+    return spec
+
+
 def _resource_response(
     resource: Resource,
     duplicate_issues: list[dict[str, Any]] | None = None,
@@ -62,6 +71,7 @@ def list_resources(
     sort_order: str = Query("desc", description="排序方向：asc 或 desc"),
 ) -> ResourceListOut:
     """分页列出资源。"""
+    _require_spec(resource_type)
     resources = resource_store.list_resources(resource_type)
 
     duplicate_issue_map: dict[tuple[int, str], list[dict[str, Any]]] = {}
@@ -122,6 +132,7 @@ def get_resource(
     resource_id: int,
 ) -> ResourceOutUnion:
     """获取单个资源详情。"""
+    _require_spec(resource_type)
     resource = resource_store.load_resource(resource_type, resource_id)
     if not resource:
         raise HTTPException(
@@ -142,6 +153,7 @@ def get_resource_relationships(
 
     这是关联校验的唯一实现入口——CLI 与界面共用同一份判定口径。
     """
+    _require_spec(resource_type)
     resource = resource_store.load_resource(resource_type, resource_id)
     if resource is None:
         raise HTTPException(404, f"未找到 {resource_type} ID={resource_id}")
@@ -180,11 +192,12 @@ def get_resource_flow(
     resource_id: int,
 ) -> ResourceFlowStateOut:
     """获取资源在坐骑生产流程中的位置与各步状态。"""
+    spec = _require_spec(resource_type)
     resource = resource_store.load_resource(resource_type, resource_id)
     if resource is None:
         raise HTTPException(404, f"未找到 {resource_type} ID={resource_id}")
-    if resource.resource_type not in ("mount", "costume"):
-        raise HTTPException(400, "流程状态仅支持 mount / costume 类型")
+    if not spec.supports_flow:
+        raise HTTPException(400, f"流程状态不支持 {resource_type} 类型")
     return get_mount_flow_state(resource)
 
 
@@ -195,6 +208,7 @@ def update_resource(
     body: ResourceUpdateRequest,
 ) -> ResourceOutUnion:
     """更新资源基础字段。"""
+    _require_spec(resource_type)
     try:
         resource = update_resource_fields(resource_type, resource_id, body)
     except ResourceNotFoundError as exc:
@@ -219,6 +233,7 @@ def update_resource_icon(
     body: IconUpdateRequest,
 ) -> ResourceOutUnion:
     """更新资源的图标字段。"""
+    spec = _require_spec(resource_type)
     resource = resource_store.load_resource(resource_type, resource_id)
     if not resource:
         raise HTTPException(
@@ -226,7 +241,8 @@ def update_resource_icon(
             detail=f"未找到 {resource_type} ID={resource_id}",
         )
     resource.official_db.icon_name = body.icon_name
-    resource.official_db.spell_icon_name = body.icon_name
+    if spec.writes_spell_icon:
+        resource.official_db.spell_icon_name = body.icon_name
     resource_store.save_resource(resource)
     return _resource_response(resource)
 
@@ -237,6 +253,7 @@ def get_resource_assets(
     resource_id: int,
 ) -> ResourceAssetsOut:
     """获取指定资源的文件树、贴图关联与图标。"""
+    _require_spec(resource_type)
     resource = resource_store.load_resource(resource_type, resource_id)
     if not resource:
         raise HTTPException(

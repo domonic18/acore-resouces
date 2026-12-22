@@ -5,12 +5,13 @@ from __future__ import annotations
 import logging
 import re
 from pathlib import Path
-from typing import Literal
+from typing import Literal, cast
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse
 
 from app.core.config import settings
+from app.models.resource_registry import ALL_RESOURCE_TYPES
 from app.preview.asset_resolver import resolve_resource_dir
 from app.preview.composite import CompositeLayer, get_or_create_composite
 from app.preview.icon_index import find_icon_path, refresh_icon_index
@@ -24,7 +25,7 @@ from app.preview.resource_preview import (
 from app.preview.thumbnail_cache import get_or_create_thumbnail
 from app.resources import store as resource_store
 from app.schemas.preview import ModelPreviewOut, PreviewResourceType
-from app.schemas.resource import Costume
+from app.schemas.resource import Costume, Item
 
 router = APIRouter(prefix="/api/preview", tags=["preview"])
 logger = logging.getLogger(__name__)
@@ -34,7 +35,9 @@ logger = logging.getLogger(__name__)
 # /api/files/artifact；根目录绝不能用 project_root——容器里它是 /。
 STREAM_SUFFIXES = frozenset({".m2", ".skin", ".anim"})
 IMAGE_SUFFIXES = frozenset({".blp", ".png", ".gif", ".jpg", ".jpeg", ".webp"})
-RESOURCE_TYPES: tuple[PreviewResourceType, ...] = ("mount", "pet", "npc", "costume")
+RESOURCE_TYPES: tuple[PreviewResourceType, ...] = cast(
+    tuple[PreviewResourceType, ...], ALL_RESOURCE_TYPES
+)
 
 
 def _preview_roots() -> tuple[Path, ...]:
@@ -251,6 +254,8 @@ def preview_resource(resource_type: str, resource_id: int) -> ModelPreviewOut:
 
     target = resolve_preview_target(resource)
     if target is None:
+        if isinstance(resource, Item):
+            return not_found_preview("", typed_type, "物品无 3D 模型预览")
         display_id = resource.costume.display_id if isinstance(resource, Costume) else None
         folder = f"native-{display_id}" if display_id is not None else ""
         return not_found_preview(

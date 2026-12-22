@@ -1,25 +1,28 @@
 import { apiFetch, apiGetJson } from "@/shared/api";
+import { RESOURCE_TYPES, RESOURCE_TYPE_REGISTRY } from "@/shared/resourceTypes";
 import { clearAccessToken, getAccessToken, setAccessToken } from "@/shared/token";
 
 export interface AuthUser {
   account_id: number;
   username: string;
   role: "admin" | "viewer";
-  /** viewer 的查看权限（dist/mount/pet/npc/costume）；admin 隐式全量，字段可能为空数组 */
+  /** viewer 的查看权限（dist/mount/pet/npc/costume/item）；admin 隐式全量，字段可能为空数组 */
   permissions: string[];
+  /** acore-wowdb 站点根地址（/api/auth/me 与 /login 下发）；空 = 掉落来源不出跳转链接 */
+  wowdb_base_url: string | null;
 }
 
 export interface LoginResponse extends AuthUser {
   token: string;
 }
 
-/** 可配置的查看权限（与后端 PERMISSION_CODES 对应，前端单一真相） */
+/** 可配置的查看权限（与后端 PERMISSION_CODES 对应，码表从资源注册表派生） */
 export const PERMISSION_DEFS: { code: string; label: string }[] = [
   { code: "dist", label: "下载补丁" },
-  { code: "mount", label: "坐骑查看" },
-  { code: "pet", label: "宠物查看" },
-  { code: "npc", label: "NPC查看" },
-  { code: "costume", label: "变装查看" },
+  ...RESOURCE_TYPES.map((type) => ({
+    code: type,
+    label: `${RESOURCE_TYPE_REGISTRY[type].label}查看`,
+  })),
 ];
 
 export interface LocalAccount {

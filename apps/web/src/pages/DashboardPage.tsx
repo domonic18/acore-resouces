@@ -1,6 +1,15 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useState } from "react";
-import { Eye, Search, Compass, PawPrint, VenetianMask, Bug, ArrowRight } from "lucide-react";
+import {
+  Eye,
+  Search,
+  Compass,
+  PawPrint,
+  VenetianMask,
+  Package,
+  Bug,
+  ArrowRight,
+} from "lucide-react";
 import { ResourceThumb } from "@/components/ResourceThumb";
 import { StatCard } from "@/features/dashboard/components/StatCard";
 import { DistributionCard } from "@/features/dashboard/components/DistributionCard";
@@ -50,6 +59,13 @@ export function DashboardPage() {
       colorClass: "bg-green-500/15 text-green-400",
     },
     {
+      label: "物品资源",
+      value: totalOf("item"),
+      to: "/resources?type=item",
+      icon: <Package className="h-5 w-5" />,
+      colorClass: "bg-cyan-500/15 text-cyan-400",
+    },
+    {
       label: "待调试资源",
       value: pending,
       to: "/resources?status=pending",
@@ -79,7 +95,7 @@ export function DashboardPage() {
         </div>
       </header>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {statItems.map((item) => (
           <StatCard
             key={item.label}

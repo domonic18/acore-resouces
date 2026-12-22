@@ -23,6 +23,7 @@ from app.patches.mount_builder import (
     find_existing_dbc_records,
     sanitize_model_folder,
 )
+from app.resources.item_validation import check_item_rules
 from app.resources.repository import resource_slug
 from app.resources.store import list_resources
 from app.resources.validation import (
@@ -41,7 +42,7 @@ from app.schemas.patch import (
     PreviewIssue,
     SqlPlan,
 )
-from app.schemas.resource import Resource
+from app.schemas.resource import Item, Resource
 
 
 def _duplicate_scope(resource: Resource) -> list[Resource]:
@@ -149,6 +150,24 @@ def build_patch_preview(
                 code="duplicate_id",
                 message=f"{duplicate.field}={duplicate.value} 与其它资源重复：{names}",
                 actual=duplicate.value,
+            )
+        )
+
+    issues.extend(
+        PreviewIssue(
+            severity=item_issue.severity,
+            code=item_issue.code,
+            message=item_issue.message,
+        )
+        for item_issue in check_item_rules(resource, peers=resources, id_cache=id_cache)
+    )
+    if isinstance(resource, Item) and resource.external_sql_owner:
+        owner = resource.external_sql_owner
+        issues.append(
+            PreviewIssue(
+                severity="warning",
+                code="external_sql_owner",
+                message=f"SQL 由外部模块维护（{owner}），系统不导出该物品 SQL",
             )
         )
 
