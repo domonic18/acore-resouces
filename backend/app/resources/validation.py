@@ -239,6 +239,7 @@ def relationship_checks_to_out(
                         table=field["table"],
                         field=field["field"],
                         expected=field.get("expected"),
+                        allowed=field.get("allowed"),
                     )
                     for field in check.rule.fields
                 ],
@@ -251,6 +252,7 @@ def relationship_checks_to_out(
                     field=value.field,
                     value=value.value,
                     expected=value.expected,
+                    allowed=value.allowed,
                 )
                 for value in check.values
             ],

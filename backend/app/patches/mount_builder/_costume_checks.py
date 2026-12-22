@@ -15,7 +15,11 @@ from app.dbc.registry import CREATURE_DISPLAY_INFO, ITEM
 from app.patches.constants import LOOT_TABLES, SqlTable
 from app.patches.context import JobContext
 from app.preview.asset_resolver import resolve_resource_dir
-from app.resources.costume_validation import COSTUME_ENTRY_BASE, COSTUME_ITEM_SPEC
+from app.resources.costume_validation import (
+    COSTUME_ENTRY_BASE,
+    COSTUME_ITEM_SPEC,
+    COSTUME_QUALITY_VALUES,
+)
 from app.schemas.patch import DbcPlan
 from app.schemas.resource import Costume
 
@@ -91,13 +95,14 @@ def _icon_check(sql_plan: dict[str, Any], item_fields: dict[str, Any]) -> Valida
 def _item_spec_checks(
     sql_plan: dict[str, Any], item_fields: dict[str, Any]
 ) -> list[ValidationResult]:
-    """校验 3：SQL 行的物品口径固定值；class/subclass/Material 与 Item.dbc 行一致。"""
+    """校验 3：SQL 行的物品口径固定值、品质取值；class/subclass/Material 与 Item.dbc 一致。"""
     item_row = find_sql_record(sql_plan, SqlTable.ITEM_TEMPLATE) or {}
     mismatches = {
         name: item_row.get(name)
         for name, expected in COSTUME_ITEM_SPEC
         if item_row.get(name) != expected
     }
+    quality = item_row.get("Quality")
     paired = {
         "class": (item_row.get("class"), item_fields.get("ClassID")),
         "subclass": (item_row.get("subclass"), item_fields.get("SubclassID")),
@@ -110,7 +115,15 @@ def _item_spec_checks(
             expected=dict(COSTUME_ITEM_SPEC),
             actual=mismatches or "全部一致",
             message="物品口径：spellid_1=18282、spelltrigger_1=0、spellcharges_1=0、"
-            "spellcooldown_1=-1、InventoryType=0、Quality=3",
+            "spellcooldown_1=-1、InventoryType=0",
+        ),
+        ValidationResult(
+            name="costume_item_quality",
+            passed=quality in COSTUME_QUALITY_VALUES,
+            expected=list(COSTUME_QUALITY_VALUES),
+            actual=quality,
+            message="物品品质：Quality 只能是 3（蓝：精英怪 / 五人本 Boss）"
+            "或 4（紫：团本 Boss / 阵营首领）",
         ),
         ValidationResult(
             name="costume_item_class_matches_item_dbc",

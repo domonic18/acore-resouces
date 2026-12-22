@@ -25,8 +25,11 @@ COSTUME_ITEM_SPEC: tuple[tuple[str, int], ...] = (
     ("spellcharges_1", 0),
     ("spellcooldown_1", -1),
     ("InventoryType", 0),
-    ("Quality", 3),
 )
+
+# 物品品质（docs/arch/08 §2.1，2026-12-22 裁定）：团本 Boss / 阵营首领 = 4（紫），
+# 精英怪 / 五人本 Boss = 3（蓝）。
+COSTUME_QUALITY_VALUES: tuple[int, ...] = (3, 4)
 
 # 变装导出时不会自动补默认值的必填字段（仅后端口径，前端不镜像）。
 COSTUME_REQUIRED_FIELD_DEFS: list[dict[str, str]] = [
@@ -83,11 +86,21 @@ _COSTUME_ITEM_SPEC_RULE = RelationshipRule(
     key="item_spec",
     name="物品规范",
     description="spellid_1=18282、spelltrigger_1=0、spellcharges_1=0、"
-    "spellcooldown_1=-1、InventoryType=0、Quality=3（docs/arch/08 §2.1）",
+    "spellcooldown_1=-1、InventoryType=0（docs/arch/08 §2.1）",
     mode="expected",
     fields=[
         _spec("db", "item_template", name, expected=expected)
         for name, expected in COSTUME_ITEM_SPEC
+    ],
+)
+_COSTUME_QUALITY_RULE = RelationshipRule(
+    key="item_quality",
+    name="物品品质",
+    description="Quality 只能是 3（蓝：精英怪 / 五人本 Boss）或 4（紫：团本 Boss / 阵营首领）"
+    "（docs/arch/08 §2.1）",
+    mode="allowed",
+    fields=[
+        _spec("db", "item_template", "Quality", allowed=list(COSTUME_QUALITY_VALUES)),
     ],
 )
 
@@ -117,6 +130,7 @@ def check_costume_relationships(resource: Resource) -> list[RelationshipCheck]:
             _COSTUME_MODEL_DISPLAY_RULE,
         ]
     rules.append(_COSTUME_ITEM_SPEC_RULE)
+    rules.append(_COSTUME_QUALITY_RULE)
     if resource.id in COSTUME_RESERVED_IDS:
         rules.append(_costume_reserved_rule(COSTUME_ENTRY_BASE + resource.id))
     return _run_relationship_rules(resource, rules)
