@@ -38,6 +38,8 @@ model: sonnet
    ```bash
    uv run --project backend python -m app.cli patch export --type mount --id <mount-id>
    ```
+   命令内置补丁预检：error 级问题（关联不一致 / ID 重复 / 必填缺失 / 资产缺失）会拒绝创建并
+   退出码 4——先修 YAML 再重跑；确认某条 error 无碍时才加 `--force`，不要默认带。
 2. **确认静态审计通过**：本次改动的坐骑应已通过 `/verify-model mount <mount-id>`（至少层 A 无 error）。
 3. **核对现役 dist 批次**（正常只应有 1 个批次目录）：
    ```bash

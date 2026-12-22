@@ -88,7 +88,7 @@ uv run --project backend python -m app.cli patch <command> [options]
 
 | 命令 | 用途 | 关键参数 |
 |------|------|---------|
-| `patch export` | 为单个资源创建补丁任务 | `--type`、`--id` |
+| `patch export` | 为单个资源创建补丁任务；创建前先跑与 `GET /api/patches/preview` 同源的补丁预检，error 级问题拒绝创建（逐条打印，warning 只提示） | `--type`、`--id`；`--force`（放行 error 强制创建）；`--json`（结果带 `preflight`）；退出码 4 = 预检未过 |
 | `patch build` | 调试构建：批量构建 DBC/SQL/MPQ，批次 `mode: staging`；SQL 只写 `workspace/patch-jobs/{job}/sql/`，不进模块 | `--all-requested` 或 `--jobs`（可重复或逗号分隔）；`--dry-run`；`--force`（已存在 DBC 记录按计划重写）；`--json` |
 | `patch build --release` | 发布构建：按 YAML 发布阵容（`debug passed ∧ added testing/official`）重建发布区——模块 SQL 重生成、模块 `mounts/` 非阵容目录清理、wow-dbc 非阵容行修剪——并产出 `mode: production` 批次（[arch/06](./06坐骑调试与发布分层方案.md)） | `--dry-run`（结构化计划 `workspace/reports/release-plan-<时间>.json`，零写入）；`--accept-lineup-shrink`（预检「现役补丁 − 阵容」非空时确认收缩）；`--json`；退出码 3 = 预检未过 |
 | `patch publish` | 发布到 `workspace/dist/`（落盘即上架）。**只接受 `mode: production` 批次**；调试批次与分层前无 `mode` 的历史批次一律拒绝（显式 `--batch` 也拒） | `--batch`（未发布的发布批次多于一个时必填）、`--start-number`（缺省 6，正式补丁统一占 6 号槽位，见 §16.3）、`--dry-run`、`--json` |
