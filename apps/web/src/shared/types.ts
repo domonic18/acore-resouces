@@ -55,10 +55,7 @@ export type CompositeTextureLayer = S["CompositeLayerOut"];
 /* ---------- 补丁域（只读） ---------- */
 
 export type PatchJob = Serialized<S["PatchJobOut"]>;
-export type JobArtifactsOut = Serialized<S["JobArtifactsOut"]>;
-export type JobPlansOut = Serialized<S["JobPlansOut"]>;
 export type MountPatchPreview = Serialized<S["MountPatchPreviewOut"]>;
-export type ValidationReportOut = Serialized<S["ValidationReportOut"]>;
 export type RelationshipCheckOut = Serialized<S["RelationshipCheckOut"]>;
 export type RelationshipFieldOut = Serialized<S["RelationshipFieldOut"]>;
 export type RelationshipRuleOut = Serialized<S["RelationshipRuleOut"]>;

@@ -36,6 +36,16 @@ export function useResourceUpdate(resourceType: string, resourceId: number) {
       queryClient.invalidateQueries({
         queryKey: queryKeys.resources.resourcePreview(resourceType, resourceId),
       });
+      // 流程位置 / 关联校验 / 补丁预检都从 YAML 真相源推导，保存后必须重算
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.resources.flow(resourceType, resourceId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.resources.relationships(resourceType, resourceId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.patches.preview(resourceType, resourceId),
+      });
       queryClient.invalidateQueries({ queryKey: queryKeys.resources.allLists() });
     },
   });

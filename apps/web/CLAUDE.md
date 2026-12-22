@@ -24,7 +24,7 @@
 apps/web/src/
 ├── app/                  # 路由壳（router / AppLayout / Sidebar / 鉴权守卫）
 ├── features/
-│   ├── resources/        # 资源业务（列表 / 详情 / 只读补丁流程面板）
+│   ├── resources/        # 资源业务（列表 / 详情 / 只读生产流程卡）
 │   │   ├── components/   # 含 form/ badges/ resource-detail/ 等本域组件
 │   │   ├── hooks/
 │   │   └── lib/          # 业务常量与纯函数（camelCase 文件名）
@@ -133,8 +133,15 @@ npm test             # vitest run（纯函数层测试，同目录 *.test.ts）
   徽标用 `<Badge tone="...">`。不要再手写 `fixed inset-0 z-50` 的遮罩层。
 - **四态齐全**：每个数据区域都要有 loading / empty / error / success 四种表现，
   空态用 `.empty-state`，错误用 `.badge-danger` 风格的边框条。
-- **流程步骤条**：资源详情页 `ResourceFlowStepper` 的步骤从 `patchFlow.ts` 的
-  `PATCH_FLOW_STEPS` **单一常量**取，不要在组件里硬编码步骤数组。
+- **生产流程卡只读观测**：资源详情页 `ResourceFlowCard` 首屏只给结论（当前步、判定文案、
+  `PatchPreviewSummary` 的预检通过 / 错误 / 警告，预检仅 `canWrite` 可见——路由是 admin 专属），
+  9 步明细折叠在原生 `<details>` 里；步骤目录从 `patchFlow.ts` 的 `PATCH_FLOW_STEPS`
+  **单一常量**取，不要在组件里硬编码步骤数组，也不要往卡片里加刷新 / 展开 DBC 记录 /
+  报告查看这类审查交互——逐条审查以 CLI dry-run 计划与校验 / 审计报告为准
+  （`docs/workflows/01` §4.1）。
+- **关联校验只保留列表**（`RelationshipCheckSection` + `RelationshipChain`，表单实时值就地
+  重求值），不要再引入拓扑图；**明细数据**缺省折叠（原生 `<details>`，不要换成 `SectionCard`
+  的按钮头——viewer 下 `fieldset[disabled]` 会把按钮一并禁掉）。
 - **详情页按类型描述器驱动**：分区清单来自 `shared/resourceTypes.ts` 的
   `RESOURCE_TYPE_REGISTRY.detailSections`；基础信息字段、明细数据 tab 与缺省 tab、
   预览占位等类型差异统一配置在 `features/resources/lib/detailDescriptors.ts`，
@@ -158,7 +165,7 @@ npm test             # vitest run（纯函数层测试，同目录 *.test.ts）
 - **宽表与弹层**：横向滚动的数据表外层用 `.table-scroll`（`overflow-x-auto overscroll-x-contain`
   + 单元格不折行，避免窄屏把中文挤成竖排；需折行的单元格加 `whitespace-normal`）；长文本表
   （路径表、Markdown 表格）不要套用。弹层宽度用 `max-w-[calc(100vw-1rem)]` 兜底。
-- **触控等价**：悬停专属交互必须提供点击等价物（如 `RelationshipGraph` 点击固定连线）；
+- **触控等价**：悬停专属交互必须提供点击等价物；
   触控目标 `< lg` 高度不低于 36px，悬停处理用 `pointerType === "mouse"` 限定避免触屏卡死。
 - **文案硬编码中文**，项目没有 i18n 框架；不要引入。
 - **图标统一用 lucide-react**，不要混用字符图标。

@@ -16,7 +16,12 @@ export function selectValue(value: unknown): string | number | undefined {
 }
 
 export function scrollToSection(id: string) {
-  document.getElementById(id)?.scrollIntoView({
+  const el = document.getElementById(id);
+  if (!el) return;
+  // 缺省折叠的分区（明细数据）：导航过去时顺手展开，否则滚到一张合着的卡
+  const details = el.querySelector("details");
+  if (details) details.open = true;
+  el.scrollIntoView({
     behavior: "smooth",
     block: "start",
   });

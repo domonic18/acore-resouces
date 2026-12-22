@@ -39,10 +39,6 @@
   --logo-gold-deep: #8b6914;
   --logo-gold-outline: #6b4e0a;
   --logo-glow: #fff8dc;
-  /* 关系校验图边色（ok / mismatch / missing） */
-  --relationship-ok: #4ade80;
-  --relationship-mismatch: #f87171;
-  --relationship-missing: #9ca3af;
 }
 
 * {

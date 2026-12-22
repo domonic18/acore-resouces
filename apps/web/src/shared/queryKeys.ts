@@ -47,9 +47,6 @@ export const queryKeys = {
     mountJobs: () => ["mount-patch-jobs"] as const,
     preview: (resourceType: string, resourceId: number | null) =>
       ["patch-preview", resourceType, resourceId] as const,
-    jobValidationReport: (jobId: string | null) => ["job-validation-report", jobId] as const,
-    batchValidationReport: (batch: string | null) => ["batch-validation-report", batch] as const,
-    jobArtifacts: (jobId: string | null) => ["job-artifacts", jobId] as const,
   },
   resources: {
     /** 全部资源列表的失效前缀 */
