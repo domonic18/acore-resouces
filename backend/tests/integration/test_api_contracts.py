@@ -196,6 +196,78 @@ def test_file_tree_omits_children_when_exhausted_and_truncated_when_false(
     assert {c["type"] for c in sub["children"]} == {"file"}
 
 
+def test_file_impact_rename_delete_shapes(
+    resource_workspace: dict[str, Path], admin_override: Any
+) -> None:
+    deer = resource_workspace["sources"] / "mounts" / "deer"
+    deer.mkdir(parents=True)
+    (deer / "Deer.m2").write_bytes(b"")
+    write_resource(resource_workspace["resources"], make_mount(1, model_folder="deer"))
+
+    impact = client.get("/api/files/sources/impact", params={"path": "mounts/deer"}).json()
+    assert set(impact) == {
+        "path",
+        "name",
+        "type",
+        "references",
+        "rename_allowed",
+        "rename_block_reason",
+        "delete_allowed",
+        "delete_block_reason",
+    }
+    (ref,) = impact["references"]
+    assert set(ref) == {"resource_type", "resource_id", "resource_name", "kind", "field"}
+    assert impact["rename_allowed"] is True and impact["delete_allowed"] is True
+
+    renamed = client.post(
+        "/api/files/sources/rename", json={"path": "mounts/deer", "new_name": "stag"}
+    ).json()
+    assert set(renamed) == {"old_path", "new_path", "updated", "failed"}
+    assert renamed["new_path"] == "mounts/stag" and renamed["failed"] == []
+    assert set(renamed["updated"][0]) == set(ref)
+
+    deleted = client.post(
+        "/api/files/sources/delete", json={"path": "mounts/stag", "acknowledge": True}
+    ).json()
+    assert set(deleted) == {"path", "trash_path"}
+    assert deleted["trash_path"].startswith("trash/")
+    assert deleted["trash_path"].endswith("/mounts/stag")
+
+
+def test_file_entry_routes_reject_data_root(
+    resource_workspace: dict[str, Path], admin_override: Any
+) -> None:
+    (resource_workspace["resources"] / "mounts").mkdir(exist_ok=True)
+
+    impact = client.get("/api/files/resources/impact", params={"path": "mounts"})
+    assert impact.status_code == 400
+    assert "只读" in impact.json()["detail"]
+    rename = client.post("/api/files/resources/rename", json={"path": "mounts", "new_name": "x"})
+    assert rename.status_code == 400
+    delete = client.post("/api/files/resources/delete", json={"path": "mounts"})
+    assert delete.status_code == 400
+
+
+def test_file_entry_errors_map_to_domain_status_codes(
+    resource_workspace: dict[str, Path], admin_override: Any
+) -> None:
+    (resource_workspace["sources"] / "mounts" / "deer").mkdir(parents=True)
+    write_resource(resource_workspace["resources"], make_mount(1, model_folder="deer"))
+
+    missing = client.get("/api/files/sources/impact", params={"path": "mounts/nope"})
+    assert missing.status_code == 404
+    forbidden = client.get("/api/files/sources/impact", params={"path": "../x"})
+    assert forbidden.status_code == 403
+    invalid = client.post(
+        "/api/files/sources/rename", json={"path": "mounts/deer", "new_name": "bad/name"}
+    )
+    assert invalid.status_code == 400
+    blocked = client.post("/api/files/sources/rename", json={"path": "mounts", "new_name": "x"})
+    assert blocked.status_code == 409
+    unacknowledged = client.post("/api/files/sources/delete", json={"path": "mounts/deer"})
+    assert unacknowledged.status_code == 409
+
+
 # -- MPQ -------------------------------------------------------------------------
 
 

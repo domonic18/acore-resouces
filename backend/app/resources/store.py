@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, cast
 
@@ -89,8 +90,14 @@ def list_resources(resource_type: str | None = None) -> list[Resource]:
     return results
 
 
-def save_resource(resource: Resource, *, filename_suffix: str | None = None) -> Path:
-    """写回 YAML（文件名 {id:04d}-{slug}），随后重建 registry 并同步 SQLite。"""
+def save_resource(
+    resource: Resource, *, filename_suffix: str | None = None, retire: Sequence[Path] | None = None
+) -> Path:
+    """写回 YAML（文件名 {id:04d}-{slug}），随后重建 registry 并同步 SQLite。
+
+    ``retire`` 是该资源改名前的旧 YAML 路径集合：slug 随 model_folder 变化时新文件名
+    不同，写回成功后精确退役旧文件（不用 glob，避免误删同 id 的其他文件）。
+    """
     _ensure_dirs()
     data = resource.model_dump(exclude_none=False, mode="json")
     data.pop("resource_type", None)
@@ -100,6 +107,10 @@ def save_resource(resource: Resource, *, filename_suffix: str | None = None) -> 
     if filename_suffix:
         path = path.with_name(f"{path.stem}-{filename_suffix}{path.suffix}")
     _save_yaml(path, data)
+    if retire:
+        for old in retire:
+            if old.exists() and not old.samefile(path):
+                old.unlink()
     _update_registry()
     _sync_to_sqlite(resource)
     return path
