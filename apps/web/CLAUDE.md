@@ -31,7 +31,7 @@ apps/web/src/
 │   ├── dbc/              # DBC 查看器
 │   ├── mpq/              # MPQ 查看器
 │   ├── dist/             # 分发页（含 lib/constants.ts、styles/ 样式分片，入口 dist-wow.css 只做 @import）
-│   ├── files/            # 资源目录树与预览
+│   ├── files/            # 资源目录树与预览（hooks/ 树视图状态、删除 / 重命名；lib/ 纯函数）
 │   ├── accounts/         # 账号管理（页面逻辑与组件）
 │   ├── auth/             # 登录态（横切层，hooks/useAuth、AuthContext）
 │   ├── dashboard/        # 首页统计卡片
@@ -167,6 +167,12 @@ npm test             # vitest run（纯函数层测试，同目录 *.test.ts）
   （路径表、Markdown 表格）不要套用。弹层宽度用 `max-w-[calc(100vw-1rem)]` 兜底。
 - **触控等价**：悬停专属交互必须提供点击等价物；
   触控目标 `< lg` 高度不低于 36px，悬停处理用 `pointerType === "mouse"` 限定避免触屏卡死。
+- **资源目录树**：展开 / 选中状态由 `features/files/lib/treeViewState.ts` 按根持久化在
+  localStorage（`expanded: null` = 未操作过的「顶层展开」缺省态，首次 toggle / 选中才物化），
+  `FolderTree` 是受控组件（`isExpanded` / `onToggle`），节点内不要再放 `useState(expanded)`。
+  删除 / 重命名只对 `sources` 根 + 管理员开放（`resources/` 数据目录只读），右键菜单必须有
+  「⋯」按钮等价物（顶层条目后端禁止操作，不渲染入口）；成功后经 `treeState.renamed/deleted`
+  同步树状态，并失效目录树与「从 YAML 推导」的资源查询（`useFileEntryMutations` 统一收口）。
 - **文案硬编码中文**，项目没有 i18n 框架；不要引入。
 - **图标统一用 lucide-react**，不要混用字符图标。
 
