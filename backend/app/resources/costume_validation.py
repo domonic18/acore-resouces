@@ -49,7 +49,7 @@ _COSTUME_ENTRY_RULE = RelationshipRule(
 _COSTUME_ICON_RULE = RelationshipRule(
     key="display_icon",
     name="Display ↔ Icon",
-    description="item_template.displayid 必须与 Item.dbc DisplayInfoID 一致（一款一图）",
+    description="item_template.displayid 必须与 Item.dbc DisplayInfoID 一致（全部变装统一图标）",
     fields=[
         _spec("db", "item_template", "displayid"),
         _spec("dbc", "item", "display_id"),

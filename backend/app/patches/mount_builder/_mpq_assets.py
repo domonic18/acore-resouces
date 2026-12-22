@@ -46,8 +46,11 @@ def copy_assets_to_staging(
     written: list[Path] = []
     skipped: list[dict[str, Any]] = []
 
-    source_dir = settings.project_root / (assets.get("source_dir") or "")
-    if source_dir.exists():
+    # source_dir 为空 = 任务没有素材目录（原生外观变装等无模型资源），不复制任何
+    # 模型文件；绝不能退化成从项目根整目录复制（会把整个 sources/ 拖进补丁）。
+    source_dir_rel = assets.get("source_dir")
+    source_dir = settings.project_root / source_dir_rel if source_dir_rel else None
+    if source_dir is not None and source_dir.exists():
         creature_root = staging / "creature"
         creature_root.mkdir(parents=True, exist_ok=True)
         for src, rel in _closure_sources(assets, source_dir):

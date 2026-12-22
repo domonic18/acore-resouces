@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+import io
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from app.core.config import settings
 from app.main import app
-from tests.factories import make_costume, write_m2, write_resource, write_skin
+from tests.factories import make_blp2_paletted, make_costume, write_m2, write_resource, write_skin
 from tests.unit.test_resource_preview import _write_native_dbc
 
 client = TestClient(app)
@@ -40,6 +42,19 @@ def test_preview_blp() -> None:
     assert response.status_code == 200
     assert response.headers["content-type"] == "image/webp"
     assert len(response.content) > 0
+
+
+@_requires_blp_source
+def test_preview_blp_lossless() -> None:
+    """?lossless=true 走独立无损缓存：响应为 VP8L，与有损输出字节不同。"""
+    lossy = client.get(f"/api/preview/blp/{SAMPLE_BLP}")
+    lossless = client.get(f"/api/preview/blp/{SAMPLE_BLP}?lossless=true")
+    assert lossy.status_code == 200
+    assert lossless.status_code == 200
+    assert lossless.headers["content-type"] == "image/webp"
+    assert b"VP8L" in lossless.content[:64]
+    assert b"VP8L" not in lossy.content[:64]
+    assert lossy.content != lossless.content
 
 
 @_requires_blp_source
@@ -124,6 +139,51 @@ def test_account_database_is_outside_preview_roots() -> None:
     with pytest.raises(HTTPException) as exc_info:
         _resolve_source_path("workspace/data/acore_resource.db", suffixes=frozenset({".db"}))
     assert exc_info.value.status_code == 403
+
+
+def test_preview_composite(
+    resource_workspace: dict[str, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """合成端点：按层列表自底向上叠成无损 WebP，缓存落 assets/composite。"""
+    monkeypatch.setattr(settings, "assets_dir", resource_workspace["root"] / "assets")
+    folder = resource_workspace["sources"] / "composite-test"
+    folder.mkdir(parents=True)
+    for name, rgb in (("red.blp", (255, 0, 0)), ("blue.blp", (0, 0, 255))):
+        (folder / name).write_bytes(make_blp2_paletted(2, 2, bytes(4), palette=[rgb] * 256))
+    red = "sources/composite-test/red.blp@0,0,2,2"
+    blue = "sources/composite-test/blue.blp@1,1,2,2"
+
+    response = client.get("/api/preview/composite", params={"w": 4, "h": 4, "layer": [red, blue]})
+
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/webp"
+    assert b"VP8L" in response.content[:64]
+    with Image.open(io.BytesIO(response.content)) as image:
+        assert image.getpixel((0, 0)) == (255, 0, 0, 255)
+        assert image.getpixel((1, 1)) == (0, 0, 255, 255)
+        assert image.getpixel((0, 3)) == (0, 0, 0, 0)
+    cached = list((resource_workspace["root"] / "assets" / "composite").iterdir())
+    assert len(cached) == 1
+
+    assert (
+        client.get("/api/preview/composite", params={"w": 4, "h": 4, "layer": [red, blue]}).content
+        == response.content
+    )
+
+
+def test_preview_composite_validation() -> None:
+    """图层格式错误 / 尺寸非法 422，文件缺失 404，越界路径 403。"""
+    ok = "sources/composite-test/red.blp@0,0,2,2"
+    cases = [
+        ({"w": 4, "h": 4, "layer": ["sources/composite-test/red.blp"]}, 422),
+        ({"w": 4, "h": 4, "layer": ["sources/composite-test/red.blp@0,0,0,2"]}, 422),
+        ({"w": 4, "h": 0, "layer": [ok]}, 422),
+        ({"w": 8192, "h": 4, "layer": [ok]}, 422),
+        ({"w": 4, "h": 4, "layer": ["sources/absent.blp@0,0,2,2"]}, 404),
+        ({"w": 4, "h": 4, "layer": ["../etc/passwd@0,0,2,2"]}, 403),
+    ]
+    for params, expected in cases:
+        assert client.get("/api/preview/composite", params=params).status_code == expected, params
 
 
 def test_preview_resource_native_costume(

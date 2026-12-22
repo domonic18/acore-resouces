@@ -37,6 +37,7 @@ class NativeDisplayInfo:
     texture_variations: tuple[str, str, str]
     model_folder: str
     resource_dir: Path
+    extended_display_info_id: int | None = None
 
 
 def _ensure_schema(dbc_file: str) -> None:
@@ -129,4 +130,5 @@ def resolve_native_display(display_id: int) -> NativeDisplayInfo | None:
         texture_variations=_variation_slots(cdi),
         model_folder=model_folder,
         resource_dir=settings.sources_dir / "costumes" / model_folder,
+        extended_display_info_id=_normalize_int(cdi.get("ExtendedDisplayInfoID")),
     )

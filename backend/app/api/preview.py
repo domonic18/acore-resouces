@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from pathlib import Path
 from typing import Literal
 
@@ -11,6 +12,7 @@ from fastapi.responses import FileResponse
 
 from app.core.config import settings
 from app.preview.asset_resolver import resolve_resource_dir
+from app.preview.composite import CompositeLayer, get_or_create_composite
 from app.preview.icon_index import find_icon_path, refresh_icon_index
 from app.preview.resource_preview import (
     PreviewTarget,
@@ -65,6 +67,7 @@ def _resolve_source_path(path: str, *, suffixes: frozenset[str]) -> Path:
 def preview_blp(
     path: str,
     size: int | None = Query(None, ge=16, le=2048, description="缩略图尺寸"),
+    lossless: bool = Query(False, description="无损 WebP（3D 模型贴图用，文件更大）"),
 ) -> FileResponse:
     """预览 .blp 贴图文件，支持生成指定尺寸的 WebP 缩略图。"""
     source_path = _resolve_source_path(path, suffixes=frozenset({".blp"}))
@@ -74,12 +77,60 @@ def preview_blp(
     try:
         if size is None:
             # 原图输出为 WebP
-            cache_path = get_or_create_thumbnail(source_path, size=(4096, 4096), quality=95)
+            cache_path = get_or_create_thumbnail(
+                source_path, size=(4096, 4096), quality=95, lossless=lossless
+            )
         else:
             cache_path = get_or_create_thumbnail(source_path, size=(size, size))
     except (ValueError, FileNotFoundError) as exc:
         raise HTTPException(status_code=422, detail=f"无法解码 BLP：{exc}") from exc
 
+    return FileResponse(cache_path, media_type="image/webp")
+
+
+_COMPOSITE_MAX_SIZE = 4096
+_COMPOSITE_MAX_LAYERS = 8
+_COMPOSITE_LAYER_PATTERN = re.compile(
+    r"^(?P<path>.+?)@(?P<x>\d+),(?P<y>\d+),(?P<w>\d+),(?P<h>\d+)$"
+)
+
+
+@router.get("/composite")
+def preview_composite(
+    width: int = Query(..., ge=1, le=_COMPOSITE_MAX_SIZE, alias="w"),
+    height: int = Query(..., ge=1, le=_COMPOSITE_MAX_SIZE, alias="h"),
+    layer: list[str] = Query(default=[]),
+) -> FileResponse:
+    """按层列表合成无损 WebP（玩家种族模型的贴图类型槽，配方来自 ``texture_slots``）。
+
+    每层格式 ``{项目根相对 .blp 路径}@{x},{y},{宽},{高}``，自底向上叠放。
+    """
+    if len(layer) > _COMPOSITE_MAX_LAYERS:
+        raise HTTPException(status_code=422, detail="图层数量超过上限")
+    layers: list[CompositeLayer] = []
+    for raw in layer:
+        match = _COMPOSITE_LAYER_PATTERN.match(raw)
+        if match is None or int(match["w"]) < 1 or int(match["h"]) < 1:
+            raise HTTPException(status_code=422, detail=f"图层格式错误：{raw}")
+        source_path = _resolve_source_path(match["path"], suffixes=frozenset({".blp"}))
+        if not source_path.is_file():
+            raise HTTPException(status_code=404, detail=f"文件不存在：{match['path']}")
+        layers.append(
+            CompositeLayer(
+                path=source_path,
+                x=int(match["x"]),
+                y=int(match["y"]),
+                width=int(match["w"]),
+                height=int(match["h"]),
+            )
+        )
+
+    try:
+        cache_path = get_or_create_composite((width, height), tuple(layers))
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=f"文件不存在：{exc}") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=f"无法合成贴图：{exc}") from exc
     return FileResponse(cache_path, media_type="image/webp")
 
 

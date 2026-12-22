@@ -160,7 +160,19 @@ npm test             # vitest run（纯函数层测试，同目录 *.test.ts）
 ### 3D 渲染
 
 - `ModelViewer` 使用 `@react-three/fiber` + `@react-three/drei`，
-  前端原生解析 M2/skin 二进制并直接构建 `THREE.Group` 渲染（不经过 glTF 中间格式）。
+  前端原生解析 M2/skin 二进制并直接构建场景渲染（不经过 glTF 中间格式）；渲染口径与取舍见
+  `docs/arch/04模型与贴图渲染架构.md` §6.3。
+- **材质语义走纯函数**：M2 blendingMode / renderFlags → `lib/m2/material.ts` 的
+  `describeBatchMaterial`（结果驻留，引用稳定）→ `createBatchMaterial`；组件里不要手写
+  `transparent` / `depthWrite` / blending 分支。每个 skin batch 一个 `M2MaterialMesh`，
+  `renderOrder = batch.layer`。
+- **保留 M2 法线**：不要对几何体调 `computeVertexNormals()`（抹平硬边）。
+- **色彩与光照**：`Canvas` 不设 `flat` / `linear`（默认 ACES + sRGB），贴图必须标
+  `SRGBColorSpace` 且走 `getBlpPreviewUrl(path, undefined, true)` 无损端点；IBL / 三点光 /
+  接触阴影在 `SceneLighting.tsx`，参数集中在 `viewer/constants.ts`，不要散落到组件。
+- **取景走 `lib/m2/camera.ts`**：`computeModelBox` + `frameModel`；预设视角按 M2 轴
+  （+X 前 / +Y 左 / +Z 上）定义，不要直接写 Three 空间向量；M2 轴语义见 `lib/m2/coordinates.ts`。
+- 骨骼绑定只在 `[skeleton, rootBone]` 变化时做一次，不要让贴图切换触发重绑。
 - 渲染失败时自动降级为 `AssetFileTree` + `TextureViewer`。
 - 高清贴图异步加载，避免阻塞首屏。
 

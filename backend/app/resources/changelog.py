@@ -69,17 +69,22 @@ def build_context(
             logger.warning("校验报告读取失败，changelog 略过校验摘要：%s", report_path)
 
     mounts: list[dict[str, Any]] = []
+    costume_count = 0
     for ctx in contexts:
         res = ctx.resource
         name = res.official_db.name or ctx.job_id
         drop = _drop_context(res)
+        if res.resource_type == "costume":
+            costume_count += 1
         mounts.append(
             {
                 "job_id": ctx.job_id,
                 "name": name,
-                "mount_type": res.mount_type,
-                "subtype": res.subtype,
-                "star_rating": res.star_rating,
+                "resource_type": res.resource_type,
+                "mount_type": getattr(res, "mount_type", None),
+                "subtype": getattr(res, "subtype", None),
+                "star_rating": getattr(res, "star_rating", None),
+                "costume_type": getattr(res, "costume_type", None),
                 "already_in_game": res.added_status is AddedStatus.OFFICIAL,
                 "item_wowhead_url": res.official_db.item_wowhead_url,
                 "acquisition": drop,
@@ -101,7 +106,8 @@ def build_context(
     return {
         "batch": manifest.get("batch"),
         "generated_at": datetime.now(UTC).isoformat(),
-        "mount_count": len(contexts),
+        "mount_count": len(contexts) - costume_count,
+        "costume_count": costume_count,
         "mounts": mounts,
         "files": {"total": len(manifest.get("files", [])), "by_kind": by_kind},
         "obfuscation": manifest.get("obfuscation"),
@@ -120,7 +126,14 @@ def build_context(
 def _mount_line(mount: dict[str, Any]) -> str:
     parts: list[str] = [f"**{mount['name']}**"]
     tags = [
-        t for t in (mount.get("mount_type"), mount.get("subtype"), mount.get("star_rating")) if t
+        t
+        for t in (
+            mount.get("mount_type"),
+            mount.get("costume_type"),
+            mount.get("subtype"),
+            mount.get("star_rating"),
+        )
+        if t
     ]
     if tags:
         parts.append(f"（{'·'.join(tags)}）")
@@ -149,15 +162,18 @@ def render_template(ctx: dict[str, Any]) -> str:
     all_passed = validation.get("all_passed")
     failed = [j for j in validation.get("failed_jobs", []) if j]
 
+    mount_count = ctx.get("mount_count", 0)
+    costume_count = ctx.get("costume_count", 0)
+    costume_bit = f"｜变装 {costume_count} 件" if costume_count else ""
     lines = [
         f"# 补丁变更日志 {ctx.get('batch') or ''}".rstrip(),
         "",
-        f"> 生成时间：{ctx.get('generated_at', '')}｜坐骑 {ctx.get('mount_count', 0)} 只"
+        f"> 生成时间：{ctx.get('generated_at', '')}｜坐骑 {mount_count} 只{costume_bit}"
         f"｜档案文件 {files.get('total', 0)} 个",
         "",
         "## 玩家公告",
         "",
-        f"本批次补丁包含 {ctx.get('mount_count', 0)} 只坐骑的内容更新，新增坐骑可在游戏内"
+        f"本批次补丁包含 {mount_count} 只坐骑的内容更新，新增坐骑可在游戏内"
         "通过对应获取方式入手，已有坐骑的资源文件随本批次一并刷新。",
         "",
     ]

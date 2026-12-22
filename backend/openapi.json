@@ -2582,6 +2582,85 @@
               "title": "Size"
             },
             "description": "缩略图尺寸"
+          },
+          {
+            "name": "lossless",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "无损 WebP（3D 模型贴图用，文件更大）",
+              "default": false,
+              "title": "Lossless"
+            },
+            "description": "无损 WebP（3D 模型贴图用，文件更大）"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/preview/composite": {
+      "get": {
+        "tags": [
+          "preview"
+        ],
+        "summary": "Preview Composite",
+        "description": "按层列表合成无损 WebP（玩家种族模型的贴图类型槽，配方来自 ``texture_slots``）。\n\n每层格式 ``{项目根相对 .blp 路径}@{x},{y},{宽},{高}``，自底向上叠放。",
+        "operationId": "preview_composite_api_preview_composite_get",
+        "parameters": [
+          {
+            "name": "w",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 4096,
+              "minimum": 1,
+              "title": "W"
+            }
+          },
+          {
+            "name": "h",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 4096,
+              "minimum": 1,
+              "title": "H"
+            }
+          },
+          {
+            "name": "layer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "default": [],
+              "title": "Layer"
+            }
           }
         ],
         "responses": {
@@ -4380,6 +4459,40 @@
         ],
         "title": "BatchCompareResultOut",
         "description": "任选两批次的产物对比结果（基于审计报告的 JSON 归并，不触碰 MPQ）。"
+      },
+      "CompositeLayerOut": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "x": {
+            "type": "integer",
+            "title": "X"
+          },
+          "y": {
+            "type": "integer",
+            "title": "Y"
+          },
+          "width": {
+            "type": "integer",
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "title": "Height"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "x",
+          "y",
+          "width",
+          "height"
+        ],
+        "title": "CompositeLayerOut",
+        "description": "合成贴图的一层：源 .blp（项目根相对路径）与它在画布上的落位（像素，左上原点）。"
       },
       "CostumeOut": {
         "properties": {
@@ -7940,6 +8053,14 @@
             "type": "array",
             "title": "Texture Variations",
             "default": []
+          },
+          "texture_slots": {
+            "items": {
+              "$ref": "#/components/schemas/TextureSlotOut"
+            },
+            "type": "array",
+            "title": "Texture Slots",
+            "default": []
           }
         },
         "type": "object",
@@ -7954,7 +8075,7 @@
           "metadata"
         ],
         "title": "ModelPreviewOut",
-        "description": "前端原生 M2 渲染所需的模型元数据与文件清单。\n\n路由以 ``exclude_unset`` 序列化：``main_m2`` 仅在找到 .m2 时存在，\n``message`` 仅 ``not_found`` 时存在，``texture_variations`` 仅资源级\n预览（``/api/preview/resource/...``）提供（三个替换槽，未配置为空字符串）。"
+        "description": "前端原生 M2 渲染所需的模型元数据与文件清单。\n\n路由以 ``exclude_unset`` 序列化：``main_m2`` 仅在找到 .m2 时存在，\n``message`` 仅 ``not_found`` 时存在，``texture_variations`` 仅资源级\n预览（``/api/preview/resource/...``）提供（三个替换槽，未配置为空字符串），\n``texture_slots`` 仅玩家种族模型且 CharSections 层文件已就位时提供。"
       },
       "MountOut": {
         "properties": {
@@ -10704,6 +10825,38 @@
         ],
         "title": "SystemPaths",
         "description": "settings 解析出的关键路径（本机绝对路径字符串）。"
+      },
+      "TextureSlotOut": {
+        "properties": {
+          "texture_type": {
+            "type": "integer",
+            "title": "Texture Type"
+          },
+          "width": {
+            "type": "integer",
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "title": "Height"
+          },
+          "layers": {
+            "items": {
+              "$ref": "#/components/schemas/CompositeLayerOut"
+            },
+            "type": "array",
+            "title": "Layers",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "texture_type",
+          "width",
+          "height"
+        ],
+        "title": "TextureSlotOut",
+        "description": "玩家种族模型贴图类型槽（1 身体 / 2 面部 / 6 头发 / 7 胡须 / 8 内衣）的合成配方。\n\n前端用 ``GET /api/preview/composite?w=&h=&layer=path@x,y,width,height`` 取合成图；\n``layers`` 为空表示全透明画布（光头 / 无胡须）。"
       },
       "ValidationCheckOut": {
         "properties": {

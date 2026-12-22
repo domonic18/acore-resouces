@@ -267,12 +267,56 @@ def make_batch_dir(
 # -- WDBC（纯 int32 字段，无字符串块）-------------------------------------------
 
 
-def make_wdbc(records: Sequence[Sequence[int]], *, field_count: int = 8) -> bytes:
-    """构造 WDBC 字节流：每条记录全部为 int32 字段，无字符串块。"""
+def make_string_block(*strings: str) -> tuple[bytes, list[int]]:
+    """构造 WDBC 字符串块（偏移 0 恒为空串），返回块字节与各字符串的偏移。"""
+    block = bytearray(b"\x00")
+    offsets: list[int] = []
+    for text in strings:
+        if not text:
+            offsets.append(0)
+            continue
+        offsets.append(len(block))
+        block += text.encode("utf-8") + b"\x00"
+    return bytes(block), offsets
+
+
+def make_wdbc(
+    records: Sequence[Sequence[int]], *, field_count: int = 8, string_block: bytes = b""
+) -> bytes:
+    """构造 WDBC 字节流：每条记录全部为 int32 字段，可带字符串块。"""
     record_size = field_count * 4
     body = b"".join(struct.pack(f"<{field_count}I", *record) for record in records)
-    header = b"WDBC" + struct.pack("<4I", len(records), field_count, record_size, 0)
-    return header + body
+    header = b"WDBC" + struct.pack("<4I", len(records), field_count, record_size, len(string_block))
+    return header + body + string_block
+
+
+def make_blp2_paletted(
+    width: int,
+    height: int,
+    indices: bytes,
+    *,
+    palette: Sequence[tuple[int, int, int]] | None = None,
+    alpha_depth: int = 0,
+    alpha: bytes = b"",
+) -> bytes:
+    """构造 BLP2 调色板编码字节流。
+
+    ``indices`` 是调色板索引平面；``alpha_depth`` 为 1/4/8 时 ``alpha`` 是随后的
+    独立 alpha 平面（位宽见 ``alpha_depth``）。调色板项按 RGB 给出，落盘为 BGRA。
+    """
+    pixel_count = width * height
+    alpha_bytes = (pixel_count * alpha_depth + 7) // 8
+    if len(indices) != pixel_count or len(alpha) != alpha_bytes:
+        raise ValueError("索引平面或 alpha 平面长度与尺寸不符")
+    colors = palette if palette is not None else [(i, i, i) for i in range(256)]
+    palette_block = b"".join(struct.pack("4B", b, g, r, 0) for r, g, b in colors)
+    data_offset = 0x94 + 1024
+    data_size = pixel_count + alpha_bytes
+    header = b"BLP2" + struct.pack("<I4B2I", 1, 1, alpha_depth, 0, 1, width, height)
+    mips = struct.pack("<16I", data_offset, *([0] * 15)) + struct.pack(
+        "<16I", data_size, *([0] * 15)
+    )
+    return header + mips + palette_block.ljust(1024, b"\x00") + indices + alpha
 
 
 # -- M2 / SKIN（最小可解析的 v264 夹具）-------------------------------------------

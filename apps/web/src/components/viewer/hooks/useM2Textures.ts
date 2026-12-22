@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { getBlpPreviewUrl } from "@/shared/resources";
+import { getBlpCompositeUrl, getBlpPreviewUrl } from "@/shared/resources";
 import type { ParsedM2 } from "@/lib/m2/types";
 import type { ModelPreview } from "@/shared/types";
 
@@ -100,8 +100,19 @@ export function useM2Textures(
               return path.toLowerCase().includes(baseName);
             });
           if (candidate) {
-            urls[index] = getBlpPreviewUrl(candidate);
+            urls[index] = getBlpPreviewUrl(candidate, undefined, true);
           }
+        }
+      });
+
+      // 玩家种族模型：贴图类型槽（1 身体 / 2 面部 / 6 头发 / 7 胡须 / 8 内衣）取服务端合成图
+      const textureSlots = preview.texture_slots ?? [];
+      parsed.m2.textures.forEach(function (texture, index) {
+        const slot = textureSlots.find(function (candidate) {
+          return candidate.texture_type === texture.type;
+        });
+        if (slot) {
+          urls[index] = getBlpCompositeUrl(slot.width, slot.height, slot.layers ?? []);
         }
       });
 
@@ -124,7 +135,7 @@ export function useM2Textures(
           if (slot === undefined) return;
           const path = resolveVariationPath(variation, preview.blp_files);
           if (path) {
-            urls[slot] = getBlpPreviewUrl(path);
+            urls[slot] = getBlpPreviewUrl(path, undefined, true);
           }
         });
       } else {
@@ -136,13 +147,13 @@ export function useM2Textures(
         skinTextures.forEach(function (path, arrayIndex) {
           const slot = skinSlots[arrayIndex];
           if (slot !== undefined) {
-            urls[slot] = getBlpPreviewUrl(path);
+            urls[slot] = getBlpPreviewUrl(path, undefined, true);
           }
         });
       }
 
       return urls;
     },
-    [parsed, preview.blp_files, preview.model_folder, selectedTexture, selectedVariations],
+    [parsed, preview, selectedTexture, selectedVariations],
   );
 }
