@@ -39,7 +39,6 @@ export const CONFIGURABLE_COLUMNS = RESOURCE_COLUMNS.filter((c) => !ALWAYS_VISIB
 const DEFAULT_HIDDEN: Record<string, ResourceColumnKey[]> = {
   mount: ["type", "tags", "conflicts", "created_at"],
   pet: ["type", "tags", "conflicts", "created_at"],
-  npc: ["type", "tags", "conflicts", "created_at"],
   costume: ["type", "tier", "tags", "conflicts", "created_at"],
 };
 

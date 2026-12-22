@@ -3125,6 +3125,167 @@
         }
       }
     },
+    "/api/files/{root}/impact": {
+      "get": {
+        "tags": [
+          "files"
+        ],
+        "summary": "Get File Impact",
+        "description": "删除 / 重命名前的影响：引用该路径的资源清单与两条规则的允许态。",
+        "operationId": "get_file_impact_api_files__root__impact_get",
+        "parameters": [
+          {
+            "name": "root",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Root"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "相对 root 的路径，如 mounts/deer",
+              "title": "Path"
+            },
+            "description": "相对 root 的路径，如 mounts/deer"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileImpactOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/files/{root}/rename": {
+      "post": {
+        "tags": [
+          "files"
+        ],
+        "summary": "Rename File Entry",
+        "description": "重命名目录 / 文件并同步改写引用它的 YAML；改写失败的资源在 ``failed`` 中返回。",
+        "operationId": "rename_file_entry_api_files__root__rename_post",
+        "parameters": [
+          {
+            "name": "root",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Root"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FileRenameRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileRenameResultOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/files/{root}/delete": {
+      "post": {
+        "tags": [
+          "files"
+        ],
+        "summary": "Delete File Entry",
+        "description": "把目录 / 文件移入回收站 workspace/trash/{时间戳}/；被资源引用时须 ``acknowledge``。",
+        "operationId": "delete_file_entry_api_files__root__delete_post",
+        "parameters": [
+          {
+            "name": "root",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Root"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FileDeleteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileDeleteResultOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/files/artifact/{path}": {
       "get": {
         "tags": [
@@ -6620,6 +6781,222 @@
         "title": "DuplicateResourceOut",
         "description": "参与 ID 冲突的一个资源；变装原生款没有模型目录，model_folder 可空。"
       },
+      "FileDeleteRequest": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Path"
+          },
+          "acknowledge": {
+            "type": "boolean",
+            "title": "Acknowledge",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "title": "FileDeleteRequest",
+        "description": "删除请求：``acknowledge`` 表示已知悉引用清单仍要移入回收站。"
+      },
+      "FileDeleteResultOut": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "trash_path": {
+            "type": "string",
+            "title": "Trash Path"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "trash_path"
+        ],
+        "title": "FileDeleteResultOut",
+        "description": "删除结果：原路径与回收站内的工作区相对路径。"
+      },
+      "FileImpactOut": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "directory",
+              "file"
+            ],
+            "title": "Type"
+          },
+          "references": {
+            "items": {
+              "$ref": "#/components/schemas/FileRefOut"
+            },
+            "type": "array",
+            "title": "References"
+          },
+          "rename_allowed": {
+            "type": "boolean",
+            "title": "Rename Allowed"
+          },
+          "rename_block_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rename Block Reason"
+          },
+          "delete_allowed": {
+            "type": "boolean",
+            "title": "Delete Allowed"
+          },
+          "delete_block_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delete Block Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "name",
+          "type",
+          "references",
+          "rename_allowed",
+          "delete_allowed"
+        ],
+        "title": "FileImpactOut",
+        "description": "删除 / 重命名前的目标影响：引用清单与两条规则各自的允许态。"
+      },
+      "FileRefOut": {
+        "properties": {
+          "resource_type": {
+            "type": "string",
+            "title": "Resource Type"
+          },
+          "resource_id": {
+            "type": "integer",
+            "title": "Resource Id"
+          },
+          "resource_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resource Name"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "model_folder",
+              "model_name",
+              "texture_variation",
+              "icon"
+            ],
+            "title": "Kind"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field"
+          }
+        },
+        "type": "object",
+        "required": [
+          "resource_type",
+          "resource_id",
+          "kind"
+        ],
+        "title": "FileRefOut",
+        "description": "引用某个 sources 路径的资源及其引用方式。\n\nkind：``model_folder`` 资源模型目录（含变装原生 display 目录）、``model_name``\nCreatureModelData 模型文件、``texture_variation`` 贴图替换槽、``icon`` 官方图标。"
+      },
+      "FileRenameRequest": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Path"
+          },
+          "new_name": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "New Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "new_name"
+        ],
+        "title": "FileRenameRequest",
+        "description": "重命名请求：目标路径与新名称（仅名称，不含路径分隔符）。"
+      },
+      "FileRenameResultOut": {
+        "properties": {
+          "old_path": {
+            "type": "string",
+            "title": "Old Path"
+          },
+          "new_path": {
+            "type": "string",
+            "title": "New Path"
+          },
+          "updated": {
+            "items": {
+              "$ref": "#/components/schemas/FileRefOut"
+            },
+            "type": "array",
+            "title": "Updated"
+          },
+          "failed": {
+            "items": {
+              "$ref": "#/components/schemas/FileUpdateFailureOut"
+            },
+            "type": "array",
+            "title": "Failed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "old_path",
+          "new_path",
+          "updated",
+          "failed"
+        ],
+        "title": "FileRenameResultOut",
+        "description": "重命名结果：新路径、已同步的资源引用与改写失败的资源。"
+      },
       "FileTreeNodeOut": {
         "properties": {
           "name": {
@@ -6666,6 +7043,30 @@
         ],
         "title": "FileTreeNodeOut",
         "description": "目录树节点。\n\n路由以 ``exclude_unset`` 序列化：``children`` 仅目录未达深度上限时存在，\n``truncated`` 仅子项被截断时存在，两者缺省即不输出。"
+      },
+      "FileUpdateFailureOut": {
+        "properties": {
+          "resource_type": {
+            "type": "string",
+            "title": "Resource Type"
+          },
+          "resource_id": {
+            "type": "integer",
+            "title": "Resource Id"
+          },
+          "error": {
+            "type": "string",
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "resource_type",
+          "resource_id",
+          "error"
+        ],
+        "title": "FileUpdateFailureOut",
+        "description": "磁盘改名成功但 YAML 引用改写失败的单条资源。"
       },
       "FlowStepState": {
         "properties": {

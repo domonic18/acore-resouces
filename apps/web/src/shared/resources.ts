@@ -1,6 +1,6 @@
 import { API_BASE, apiFetch, apiGetJson } from "@/shared/api";
 import { getAccessToken } from "@/shared/token";
-import { ALL_RESOURCE_TYPES, type ResourceTypeFilter } from "@/shared/resourceTypes";
+import { MANAGED_RESOURCE_TYPES } from "@/shared/resourceTypes";
 import { paginatedResourcesSchema, resourceSchema } from "@/shared/resourceSchema";
 import type {
   AddedStatus,
@@ -11,6 +11,7 @@ import type {
   PaginatedResources,
   Resource,
   ResourceAssets,
+  ResourceType,
   ResourceUpdate,
   ModelPreview,
 } from "@/shared/types";
@@ -125,10 +126,10 @@ export function getResourceCount(resourceType: string): Promise<number> {
 }
 
 export async function fetchAllResources(
-  resourceType: ResourceTypeFilter,
+  resourceType: ResourceType | "all",
   opts?: { addedOnly?: boolean },
 ): Promise<Resource[]> {
-  const types = resourceType === "all" ? ALL_RESOURCE_TYPES : [resourceType];
+  const types = resourceType === "all" ? MANAGED_RESOURCE_TYPES : [resourceType];
   const all: Resource[] = [];
   await Promise.all(
     types.map(async (type) => {

@@ -79,10 +79,10 @@ def resolve_texture_files(
 
 ### 后端包布局
 
-- `core/`：横切基础 —— `config.py`、`json_io.py`、`errors.py`（`AppError` 基类）、`paths.py`（工作区/发布区路径与批次命名单一来源）、`path_display.py`。
+- `core/`：横切基础 —— `config.py`、`json_io.py`、`errors.py`（`AppError` 基类）、`paths.py`（工作区/发布区路径、回收站 `trash_dir()` 与批次命名单一来源）、`path_display.py`。
 - `dbc/`（叶子）：`registry.py`（DBC 表注册表）、`reader.py`、`query.py`、`record_filter.py`（记录查询单字段过滤）、`annotation.py`、`constants.py`（`CUSTOM_ITEM_MIN_ENTRY`、`DBC_ARCHIVE_DIR`，`Item.dbc` 自定义段下界唯一真相源）。
 - `preview/`：`.m2`/`.blp` 解析与模型/贴图预览（含 `texture_variations.py` 贴图替换槽映射）；不依赖任何业务域。
-- `resources/`：`store.py`（YAML 主存储）、`repository.py`（SQLite 查询缓存）、`update.py`、`validation.py`、`relationships.py`（通用关系校验规则引擎）、`costume_validation.py`（变装 ID 段 / 物品口径 / 形态校验，`docs/arch/08`）、`importer.py`、`import_check.py`、`changelog.py`、`asset_closure.py`。
+- `resources/`：`store.py`（YAML 主存储）、`repository.py`（SQLite 查询缓存）、`update.py`、`validation.py`、`relationships.py`（通用关系校验规则引擎）、`costume_validation.py`（变装 ID 段 / 物品口径 / 形态校验，`docs/arch/08`）、`source_refs.py`（资源 YAML → `sources/` 路径引用索引）、`source_file_errors.py` / `source_file_rules.py` / `source_files.py`（资源目录条目删除 / 重命名：领域异常、目标类型规则与 YAML 改写计划、服务与回收站，`docs/arch/02` §7.3）、`importer.py`、`import_check.py`、`changelog.py`、`asset_closure.py`。
 - `patches/`：补丁域 —— `store.py`（任务/批次索引）、`errors.py`（领域异常）、`context.py`（`JobContext` 与 job 发现）、`constants.py`（`SqlTable` 表名与 DELETE 定位列、正式补丁槽位编号）、`plans.py`、`artifacts.py`、`batches.py`、`lineup.py`、`publisher.py` + `superseded.py` / `preservation.py` / `publish_baseline.py`（旧批次归档 / 行保全校验 / 基线快照收尾）、`dist_site.py`、`workspace_cleaner.py`、`sql_parsing.py`、`build_log.py`、`audit_report.py`、`icon_infra.py`、`mpq_obfuscator.py`；子包 `exporter/`（`templates.py` 字段模板、`dbc_plan.py` / `vehicle_plan.py` / `sql_plan.py` 计划生成、`jobs.py` job CRUD、`assets.py` / `zero_ref.py` 资产快照与除零扫描）、`mount_builder/`（坐骑补丁构建，包内 `_*.py` 只经 `__init__` 门面）、`mpq_inspector/`（`archives.py` / `listing.py` / `extract.py`）、`db_applier/`、`dbc_merge/`、`client_state/`。
 - `audit/`：审计域（只读组合资源与补丁状态）—— 坐骑静态审计 `mount.py` + `issues.py` / `mount_dbc.py` / `mount_textures.py` / `mount_assets.py`、`mount_view.py`、`mount_flow.py`、`patch.py`（审计报告读取）、`compare.py`、`reports.py`（校验报告读取）。
 - `auth/`：`service.py`（账号与令牌）、`sso.py`（lokta 主站 SSO 协议）、`groups.py`（用户组与分组绑定）、`permissions.py`（权限码与生效权限）、`errors.py`、`throttle.py`（登录限流）、`security.py`（JWT 中间件）。
@@ -263,7 +263,11 @@ uv add --group dev <package>
   DBC 行被修剪并以批次 manifest `retired_auto` 自动退役（含发行方基线行保护）。
   `--release` 缺省 `basic` 混淆（正式补丁默认混淆，`--obfuscation none|basic` 覆盖；
   调试构建缺省 `none`），`publish` 拒绝 manifest `obfuscation != basic` 的批次
-  （`--allow-unobfuscated` 显式放行，HTTP 不暴露）。
+  （`--allow-unobfuscated` 显式放行，HTTP 不暴露）。`patch export` 在 CLI 层
+  （`cli/patch/lifecycle.py`）先跑与 `GET /api/patches/preview` 同源的
+  `build_patch_preview`：error 级问题拒绝创建任务（退出码 4，`--json` 带 `issues`，
+  `--force` 放行），warning 只提示；门放在 CLI 而非 `create_patch_job`，因为分层
+  禁止 `patches` 依赖 `audit`，且 `_release.py` 按阵容建任务不走此门。
 - **测试**：`tests/conftest.py` 的 autouse fixture 会剥离 AuthMiddleware，
   中间件行为由 `tests/unit/test_auth_middleware.py` 单独用最小 app 覆盖。
 

@@ -35,9 +35,14 @@ def _fail(
     error: str,
     hint: str | None = None,
     details: dict[str, Any] | None = None,
+    lines: list[str] | None = None,
     code: int = 1,
 ) -> typer.Exit:
-    """失败退出：JSON 模式给结构化错误体，否则红字 + 黄字提示。"""
+    """失败退出：JSON 模式给结构化错误体，否则红字 + 黄字提示。
+
+    ``lines`` 是文本模式下排在错误行之后的明细行（如逐条预检问题）；
+    JSON 模式由 ``details`` 承载同样的信息。
+    """
     if as_json:
         payload: dict[str, Any] = {"ok": False, "error": error, "exit_code": code}
         if hint:
@@ -46,6 +51,8 @@ def _fail(
         _emit_json(payload)
     else:
         console.print(f"[red]{escape(error)}[/red]")
+        for line in lines or []:
+            console.print(f"[red]  {escape(line)}[/red]")
         if hint:
             console.print(f"[yellow]{hint}[/yellow]")
     return typer.Exit(code)

@@ -7,9 +7,12 @@ import { useM2Animation } from "./hooks/useM2Animation";
 import { useModelViewerControls } from "./hooks/useModelViewerControls";
 import { ModelCanvas } from "./ModelCanvas";
 import { ModelViewerToolbar } from "./ModelViewerToolbar";
+import { ModelViewerCompactToolbar } from "./ModelViewerCompactToolbar";
 import type { AnimationState } from "@/lib/m2/animationIds";
 import type { ModelPreview } from "@/shared/types";
 import { DEFAULT_CAMERA_FOV, DEFAULT_CAMERA_POSITION } from "./constants";
+
+export type ModelViewerVariant = "compact" | "full";
 
 interface ModelViewerProps {
   preview: ModelPreview;
@@ -17,6 +20,7 @@ interface ModelViewerProps {
   selectedTexture?: string | null;
   selectedVariations?: [string | null, string | null, string | null];
   scale?: number;
+  variant?: ModelViewerVariant;
 }
 
 export function ModelViewer({
@@ -24,6 +28,7 @@ export function ModelViewer({
   selectedTexture,
   selectedVariations,
   scale = 1,
+  variant = "full",
 }: ModelViewerProps) {
   const [wireframe, setWireframe] = useState(false);
   const [autoRotate, setAutoRotate] = useState(true);
@@ -104,29 +109,38 @@ export function ModelViewer({
           </div>
         )}
       </div>
-      <ModelViewerToolbar
-        parsed={parsed}
-        autoRotate={autoRotate}
-        setAutoRotate={setAutoRotate}
-        wireframe={wireframe}
-        setWireframe={setWireframe}
-        cameraPreset={cameraPreset}
-        setCameraPreset={setCameraPreset}
-        animationState={animationState}
-        setAnimationState={setAnimationState}
-        isPlaying={isPlaying}
-        setIsPlaying={setIsPlaying}
-        playbackRate={playbackRate}
-        setPlaybackRate={setPlaybackRate}
-        customAnimId={customAnimId}
-        setCustomAnimId={setCustomAnimId}
-        debugAnimId={debugAnimId}
-        setDebugAnimId={setDebugAnimId}
-        onZoomIn={handleZoomIn}
-        onZoomOut={handleZoomOut}
-        onReset={handleReset}
-        onFullscreen={handleFullscreen}
-      />
+      {variant === "compact" ? (
+        <ModelViewerCompactToolbar
+          hasSkeleton={!!parsed && parsed.m2.bones.length > 0}
+          isPlaying={isPlaying}
+          setIsPlaying={setIsPlaying}
+          onReset={handleReset}
+        />
+      ) : (
+        <ModelViewerToolbar
+          parsed={parsed}
+          autoRotate={autoRotate}
+          setAutoRotate={setAutoRotate}
+          wireframe={wireframe}
+          setWireframe={setWireframe}
+          cameraPreset={cameraPreset}
+          setCameraPreset={setCameraPreset}
+          animationState={animationState}
+          setAnimationState={setAnimationState}
+          isPlaying={isPlaying}
+          setIsPlaying={setIsPlaying}
+          playbackRate={playbackRate}
+          setPlaybackRate={setPlaybackRate}
+          customAnimId={customAnimId}
+          setCustomAnimId={setCustomAnimId}
+          debugAnimId={debugAnimId}
+          setDebugAnimId={setDebugAnimId}
+          onZoomIn={handleZoomIn}
+          onZoomOut={handleZoomOut}
+          onReset={handleReset}
+          onFullscreen={handleFullscreen}
+        />
+      )}
     </div>
   );
 }

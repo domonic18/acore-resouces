@@ -40,11 +40,6 @@ export default {
           'gold-outline': 'var(--logo-gold-outline)',
           glow: 'var(--logo-glow)',
         },
-        relationship: {
-          ok: 'var(--relationship-ok)',
-          mismatch: 'var(--relationship-mismatch)',
-          missing: 'var(--relationship-missing)',
-        },
         success: 'var(--success)',
         warning: 'var(--warning)',
         danger: 'var(--danger)',

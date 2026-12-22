@@ -24,14 +24,14 @@
 apps/web/src/
 ├── app/                  # 路由壳（router / AppLayout / Sidebar / 鉴权守卫）
 ├── features/
-│   ├── resources/        # 资源业务（列表 / 详情 / 只读补丁流程面板）
+│   ├── resources/        # 资源业务（列表 / 详情 / 只读生产流程卡）
 │   │   ├── components/   # 含 form/ badges/ resource-detail/ 等本域组件
 │   │   ├── hooks/
 │   │   └── lib/          # 业务常量与纯函数（camelCase 文件名）
 │   ├── dbc/              # DBC 查看器
 │   ├── mpq/              # MPQ 查看器
 │   ├── dist/             # 分发页（含 lib/constants.ts、styles/ 样式分片，入口 dist-wow.css 只做 @import）
-│   ├── files/            # 资源目录树与预览
+│   ├── files/            # 资源目录树与预览（hooks/ 树视图状态、删除 / 重命名；lib/ 纯函数）
 │   ├── accounts/         # 账号管理（页面逻辑与组件）
 │   ├── auth/             # 登录态（横切层，hooks/useAuth、AuthContext）
 │   ├── dashboard/        # 首页统计卡片
@@ -133,17 +133,30 @@ npm test             # vitest run（纯函数层测试，同目录 *.test.ts）
   徽标用 `<Badge tone="...">`。不要再手写 `fixed inset-0 z-50` 的遮罩层。
 - **四态齐全**：每个数据区域都要有 loading / empty / error / success 四种表现，
   空态用 `.empty-state`，错误用 `.badge-danger` 风格的边框条。
-- **流程步骤条**：资源详情页 `ResourceFlowStepper` 的步骤从 `patchFlow.ts` 的
-  `PATCH_FLOW_STEPS` **单一常量**取，不要在组件里硬编码步骤数组。
+- **生产流程卡只读观测**：资源详情页 `ResourceFlowCard` 首屏只给结论（当前步、判定文案、
+  `PatchPreviewSummary` 的预检通过 / 错误 / 警告，预检仅 `canWrite` 可见——路由是 admin 专属），
+  9 步明细折叠在原生 `<details>` 里；步骤目录从 `patchFlow.ts` 的 `PATCH_FLOW_STEPS`
+  **单一常量**取，不要在组件里硬编码步骤数组，也不要往卡片里加刷新 / 展开 DBC 记录 /
+  报告查看这类审查交互——逐条审查以 CLI dry-run 计划与校验 / 审计报告为准
+  （`docs/workflows/01` §4.1）。
+- **关联校验只保留列表**（`RelationshipCheckSection` + `RelationshipChain`，表单实时值就地
+  重求值），不要再引入拓扑图；**明细数据**缺省折叠（原生 `<details>`，不要换成 `SectionCard`
+  的按钮头——viewer 下 `fieldset[disabled]` 会把按钮一并禁掉）。
 - **详情页按类型描述器驱动**：分区清单来自 `shared/resourceTypes.ts` 的
   `RESOURCE_TYPE_REGISTRY.detailSections`；基础信息字段、明细数据 tab 与缺省 tab、
   预览占位等类型差异统一配置在 `features/resources/lib/detailDescriptors.ts`，
   组件只按描述器渲染，禁止写 `resource_type === "mount"` 这类内联分支。
+- **资源管理范围 = `MANAGED_RESOURCE_TYPES`**（坐骑 / 宠物 / 变装）：页签、列表计数、仪表盘
+  统计、最近更新、viewer 权限过滤、详情路由守卫一律按它枚举，不要手写类型数组。NPC 不在
+  资源管理露出（预览走资源目录），但仍是后端资源类型：`RESOURCE_TYPE_REGISTRY` /
+  描述器按 `RESOURCE_TYPES` 保留其渲染元数据，wire 行总能渲染。
 - **资源级 3D 预览**：详情页侧栏与 `/preview/:type/:id` 一律走
   `useResourcePreview`（`GET /api/preview/resource/{type}/{id}`），由后端按资源解析
   模型目录与形态（含变装原生 display），不要直接拿 `model_folder` 调
   `getModelPreview`；贴图替换槽用 `resolvePreviewVariations`，缩放用
-  `resourcePreviewScale` / `livePreviewScale`。
+  `resourcePreviewScale` / `livePreviewScale`。工具条分两档：详情页侧栏传
+  `variant="compact"`（只留重置视角 / 播放暂停，固定自动旋转与站立），完整预览页与
+  资源目录页用默认完整分组工具条（视角 / 动画 / 动画 ID）；新控制一律加在完整版，不要往 compact 加。
 - **响应式（移动优先）**：断点沿用 Tailwind 默认（`sm 640 / md 768 / lg 1024 / xl 1280`），
   桌面样式用 `lg:` 还原。`< lg` 侧栏改为抽屉 + 顶部移动栏（`AppLayout` 汉堡按钮），
   多栏布局单列堆叠，3D 画布面板给出确定高度（如 `h-[60vh]`）。`.topbar` / `.content` /
@@ -152,8 +165,14 @@ npm test             # vitest run（纯函数层测试，同目录 *.test.ts）
 - **宽表与弹层**：横向滚动的数据表外层用 `.table-scroll`（`overflow-x-auto overscroll-x-contain`
   + 单元格不折行，避免窄屏把中文挤成竖排；需折行的单元格加 `whitespace-normal`）；长文本表
   （路径表、Markdown 表格）不要套用。弹层宽度用 `max-w-[calc(100vw-1rem)]` 兜底。
-- **触控等价**：悬停专属交互必须提供点击等价物（如 `RelationshipGraph` 点击固定连线）；
+- **触控等价**：悬停专属交互必须提供点击等价物；
   触控目标 `< lg` 高度不低于 36px，悬停处理用 `pointerType === "mouse"` 限定避免触屏卡死。
+- **资源目录树**：展开 / 选中状态由 `features/files/lib/treeViewState.ts` 按根持久化在
+  localStorage（`expanded: null` = 未操作过的「顶层展开」缺省态，首次 toggle / 选中才物化），
+  `FolderTree` 是受控组件（`isExpanded` / `onToggle`），节点内不要再放 `useState(expanded)`。
+  删除 / 重命名只对 `sources` 根 + 管理员开放（`resources/` 数据目录只读），右键菜单必须有
+  「⋯」按钮等价物（顶层条目后端禁止操作，不渲染入口）；成功后经 `treeState.renamed/deleted`
+  同步树状态，并失效目录树与「从 YAML 推导」的资源查询（`useFileEntryMutations` 统一收口）。
 - **文案硬编码中文**，项目没有 i18n 框架；不要引入。
 - **图标统一用 lucide-react**，不要混用字符图标。
 

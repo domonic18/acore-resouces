@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useState } from "react";
-import { Eye, Search, Compass, PawPrint, Users, Bug, ArrowRight } from "lucide-react";
+import { Eye, Search, Compass, PawPrint, VenetianMask, Bug, ArrowRight } from "lucide-react";
 import { ResourceThumb } from "@/components/ResourceThumb";
 import { StatCard } from "@/features/dashboard/components/StatCard";
 import { DistributionCard } from "@/features/dashboard/components/DistributionCard";
@@ -16,7 +16,7 @@ import { resourceCategory, resourceTier } from "@/shared/resourceTypes";
 export function DashboardPage() {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
-  const { data: stats, isLoading: statsLoading } = useResourceStats();
+  const { totalOf, pending, isLoading: statsLoading } = useResourceStats();
   const recent = useRecentResources();
   const { allItems: mounts, isLoading: mountsLoading } = useResourceListData("mount");
   const mountStats = computeMountStats(mounts ?? []);
@@ -30,28 +30,28 @@ export function DashboardPage() {
   const statItems = [
     {
       label: "坐骑资源",
-      value: stats.mount,
+      value: totalOf("mount"),
       to: "/resources?type=mount",
       icon: <Compass className="h-5 w-5" />,
       colorClass: "bg-blue-500/15 text-blue-400",
     },
     {
       label: "宠物资源",
-      value: stats.pet,
+      value: totalOf("pet"),
       to: "/resources?type=pet",
       icon: <PawPrint className="h-5 w-5" />,
       colorClass: "bg-purple-500/15 text-purple-400",
     },
     {
-      label: "NPC 资源",
-      value: stats.npc,
-      to: "/resources?type=npc",
-      icon: <Users className="h-5 w-5" />,
+      label: "变装资源",
+      value: totalOf("costume"),
+      to: "/resources?type=costume",
+      icon: <VenetianMask className="h-5 w-5" />,
       colorClass: "bg-green-500/15 text-green-400",
     },
     {
       label: "待调试资源",
-      value: stats.pending,
+      value: pending,
       to: "/resources?status=pending",
       icon: <Bug className="h-5 w-5" />,
       colorClass: "bg-orange-500/15 text-orange-400",

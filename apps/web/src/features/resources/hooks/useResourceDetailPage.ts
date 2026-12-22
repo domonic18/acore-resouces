@@ -14,7 +14,7 @@ import { uniqueFiles } from "@/shared/utils";
 import {
   RESOURCE_TYPE_REGISTRY,
   getResourceTypeMeta,
-  isResourceType,
+  isManagedResourceType,
   parseResourceType,
   type ResourceDetailSectionId,
 } from "@/shared/resourceTypes";
@@ -28,8 +28,10 @@ export function useResourceDetailPage() {
     id: string;
   }>();
   const resourceId = parseInt(id || "0", 10);
-  // viewer 仅能打开已授权类型的详情；越权访问回列表页
-  const typeAllowed = isAdmin || resourcePermsOf(user).includes(resourceType);
+  // 只打开资源管理范围内的类型（NPC 不在范围）；viewer 还须有该类型权限，否则回列表页
+  const typeAllowed =
+    isManagedResourceType(resourceType) &&
+    (isAdmin || resourcePermsOf(user).includes(resourceType));
   const location = useLocation();
   const listLocation = location.state?.from as { pathname: string; search: string } | undefined;
   const backTo = listLocation
@@ -37,7 +39,7 @@ export function useResourceDetailPage() {
     : "/resources";
   const backState = { restoreScroll: true };
 
-  const detailDescriptor = isResourceType(resourceType)
+  const detailDescriptor = isManagedResourceType(resourceType)
     ? getResourceDetailDescriptor(resourceType)
     : null;
   const rawDataTabs = useMemo(() => detailDescriptor?.rawDataTabs ?? [], [detailDescriptor]);

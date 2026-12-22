@@ -24,7 +24,6 @@ export interface NavGroup {
 const RESOURCE_TYPE_LABEL: Record<string, string> = {
   mount: "坐骑",
   pet: "宠物",
-  npc: "NPC",
   costume: "变装",
 };
 

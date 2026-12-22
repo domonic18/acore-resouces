@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { listPatchJobs } from "@/shared/patches";
 import { STALE_TIME } from "@/shared/queryClient";
 import { queryKeys } from "@/shared/queryKeys";
-import { RESOURCE_TYPE_REGISTRY, isResourceType } from "@/shared/resourceTypes";
+import { RESOURCE_TYPE_REGISTRY, isManagedResourceType } from "@/shared/resourceTypes";
 import type { PatchJob } from "@/shared/types";
 
 const JOBS_PAGE_SIZE = 100;
@@ -37,7 +37,7 @@ export function toJobMap(jobs: PatchJob[]): Map<number, PatchJob> {
   const map = new Map<number, PatchJob>();
   for (const job of jobs) {
     if (
-      isResourceType(job.resource_type) &&
+      isManagedResourceType(job.resource_type) &&
       RESOURCE_TYPE_REGISTRY[job.resource_type].hasPatchJobs
     ) {
       map.set(job.resource_id, job);

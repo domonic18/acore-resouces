@@ -35,16 +35,17 @@ model: sonnet
 
 ## 执行流程
 
-### 1. 筛选并创建任务（单段完整脚本，筛选与导出同源）
+### 1. 筛选并创建任务（筛选一段脚本，导出走 CLI 过预检门）
 
-`patch export` CLI 目前只支持单资源 `--id`，条件筛选暂在 skill 层完成
-（未来筛选参数下沉 CLI 后应改回纯 CLI 调用）。以下脚本按用户给出的条件
-组装过滤器，**筛选与导出在同一段代码里**，避免两步逻辑漂移：
+`patch export` CLI 只支持单资源 `--id`，条件筛选暂在 skill 层完成（未来筛选参数下沉
+CLI 后应改回纯 CLI 调用）。筛选脚本只负责算出候选 ID，创建任务一律走
+`patch export`——它内置与详情页同源的补丁预检，**error 级问题会拒绝创建（退出码 4）
+并逐条打印**，不要绕过它直接调 `create_patch_job`：
 
 ```bash
-cd backend && uv run python -c "
+cd backend && IDS=$(uv run python -c "
+import sys
 from app.resources.store import list_resources
-from app.patches.exporter import create_patch_job
 
 # —— 按用户条件逐项组装（未在命令行给出的条件不要加）——
 STAR  = '四星'        # --star
@@ -63,17 +64,20 @@ if ADDED is not None:
 if MTYPE is not None:
     mounts = [m for m in mounts if m.mount_type == MTYPE]
 
-print(f'匹配坐骑总数: {len(mounts)}')
-for m in mounts[:COUNT]:
-    create_patch_job('mount', m.id)
-    print(f'exported mount_{m.id:04d} {m.star_rating} added={m.added_status} '
-          f'{m.official_db.name if m.official_db else m.model_folder}')
-"
+print(f'匹配坐骑总数: {len(mounts)}', file=sys.stderr)
+print(' '.join(str(m.id) for m in mounts[:COUNT]))
+") && for id in $IDS; do
+  uv run python -m app.cli patch export --type mount --id "$id" \
+    || echo "!! mount_$id 预检未通过，任务未创建（见上方问题清单）"
+done
 ```
 
 - 匹配数为 0：停止并告知用户，不创建任何任务。
-- 创建前会完全重置对应 `mount_{id:04d}` 任务目录，**旧产物会被删除**；
-  对已 `applied` 的任务重建需显式指定 job_ids（`patch build --jobs`）。
+- 预检被拒的坐骑：把问题清单原样报给用户，由用户修 YAML 后重跑；**不要自行加
+  `--force`**，除非用户明确裁定某条 error 无碍（如已知可忽略的资产缺失）。
+- warning 级（已存在的 DBC 记录、`model_folder` 需清理）黄字提示，不阻断，汇总时提一句。
+- 重复导出不丢构建记录：已存在的任务只刷新资源快照，`status` 与 `artifacts` 原样保留；
+  要真正重建在第 7 步 `patch build --force`。
 
 ### 2. 后续构建与发布（衔接 skill）
 
@@ -94,7 +98,7 @@ for m in mounts[:COUNT]:
 ## 注意事项
 
 - 未指定任何筛选条件时，不得执行导出，需请用户补充条件。
-- 导出会重置已有任务目录；`added=true` 的坐骑重复导出没有意义，建议组合
+- 导出不重置已有任务（只刷新快照）；`added=true` 的坐骑重复导出没有意义，建议组合
   `--added false` 使用。
 - SQL 生成按 `item_template.entry` 去重：历史上已生成过 SQL 的坐骑会被构建
   跳过，要刷新必须 `patch build --force`（详见 `/build-mount-patch`）。

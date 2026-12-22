@@ -5,7 +5,9 @@ from __future__ import annotations
 from typing import Any
 
 import typer
+from rich.markup import escape
 
+from app.audit.mount_view import build_patch_preview
 from app.cli.patch._common import (
     _emit_json,
     _fail,
@@ -15,7 +17,7 @@ from app.cli.patch._common import (
 )
 from app.cli.patch_views import console, print_release_result
 from app.patches.constants import PRODUCTION_PATCH_NUMBER
-from app.patches.exporter import create_patch_job
+from app.patches.exporter import create_patch_job, resolve_patch_resource
 from app.patches.mount_builder import (
     BuildOptions,
     DbcConflictError,
@@ -30,19 +32,75 @@ from app.patches.publisher import PatchPublisherError, publish_patches
 def export_patch(
     resource_type: str = typer.Option("mount", "--type", "-t", help="资源类型"),
     resource_id: int = typer.Option(..., "--id", "-i", help="资源 ID"),
+    force: bool = typer.Option(
+        False, "--force", help="预检存在 error 级问题时仍强制创建任务（warning 本就不阻断）"
+    ),
+    json_output: bool = typer.Option(False, "--json", help="以 JSON 输出结果或错误体"),
 ) -> None:
-    """为单个资源创建补丁任务。"""
+    """为单个资源创建补丁任务，创建前先跑与详情页同源的补丁预检。
+
+    预检（``build_patch_preview``）纯读不落盘：关联不一致、ID 重复、必填缺失、
+    除零引用、资产缺失等 error 级问题会阻止创建任务；``--force`` 放行并把问题
+    原样带进输出，供确认无碍的场景使用。warning 级（已存在的 DBC 记录等）只提示。
+
+    退出码：0 成功；1 资源不存在 / 类型不支持；4 预检未通过。
+    """
+    try:
+        resource = resolve_patch_resource(resource_type, resource_id)
+    except ValueError as exc:
+        raise _fail(json_output, error=str(exc)) from exc
+
+    with _progress_to_stderr(json_output):
+        preview = build_patch_preview(resource)
+    errors = [issue for issue in preview.issues if issue.severity == "error"]
+    warnings = [issue for issue in preview.issues if issue.severity == "warning"]
+    if errors and not force:
+        raise _fail(
+            json_output,
+            error=f"预检未通过：{len(errors)} 个错误，未创建任务",
+            hint="修复后重跑；确认无碍可加 --force 强制创建",
+            details={"issues": [issue.model_dump() for issue in errors]},
+            lines=[f"[{issue.code}] {issue.message}" for issue in errors],
+            code=4,
+        )
+
     try:
         manifest = create_patch_job(resource_type, resource_id)
     except ValueError as exc:
-        console.print(f"[red]{exc}[/red]")
-        raise typer.Exit(1) from exc
+        raise _fail(json_output, error=str(exc)) from exc
+
+    if json_output:
+        _emit_json(
+            {
+                "ok": True,
+                "job_id": manifest.job_id,
+                "status": manifest.status,
+                "resource_type": manifest.resource_type,
+                "resource_id": manifest.resource_id,
+                "forced": bool(errors),
+                "preflight": {
+                    "ready": preview.ready,
+                    "errors": [issue.model_dump() for issue in errors],
+                    "warnings": [issue.model_dump() for issue in warnings],
+                },
+            }
+        )
+        return
 
     console.print(f"[green]已创建补丁任务: {manifest.job_id}[/green]")
     console.print(f"任务目录: workspace/patch-jobs/{manifest.job_id}/（仅含 job.json）")
     console.print(
         f"资源真相源: data/resources/{manifest.resource_type}s/{manifest.resource_id:04d}-*.yaml"
     )
+    for label, group in (
+        (f"已按 --force 放行 {len(errors)} 个预检错误：", errors),
+        (f"预检警告 {len(warnings)} 条（不阻断）：", warnings),
+    ):
+        if not group:
+            continue
+        console.print(f"[yellow]{label}[/yellow]")
+        for issue in group:
+            console.print(f"[yellow]  {escape('[' + issue.code + '] ' + issue.message)}[/yellow]")
 
 
 @app.command("build", help="构建坐骑补丁（DBC/SQL/MPQ）；--release 走发布流水线")

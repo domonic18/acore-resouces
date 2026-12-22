@@ -123,7 +123,6 @@ export function DetailSections({ state }: DetailSectionsProps) {
         liveDbc={formState.liveDbc}
         liveDb={formState.liveDb}
         compact
-        onSelectTab={setActiveTab}
       />
     ),
     rawdata: () => (

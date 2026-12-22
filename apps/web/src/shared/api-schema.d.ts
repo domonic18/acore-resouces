@@ -1110,6 +1110,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/files/{root}/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get File Impact
+         * @description 删除 / 重命名前的影响：引用该路径的资源清单与两条规则的允许态。
+         */
+        get: operations["get_file_impact_api_files__root__impact_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/files/{root}/rename": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rename File Entry
+         * @description 重命名目录 / 文件并同步改写引用它的 YAML；改写失败的资源在 ``failed`` 中返回。
+         */
+        post: operations["rename_file_entry_api_files__root__rename_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/files/{root}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete File Entry
+         * @description 把目录 / 文件移入回收站 workspace/trash/{时间戳}/；被资源引用时须 ``acknowledge``。
+         */
+        post: operations["delete_file_entry_api_files__root__delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/files/artifact/{path}": {
         parameters: {
             query?: never;
@@ -2528,6 +2588,100 @@ export interface components {
             name?: string | null;
         };
         /**
+         * FileDeleteRequest
+         * @description 删除请求：``acknowledge`` 表示已知悉引用清单仍要移入回收站。
+         */
+        FileDeleteRequest: {
+            /** Path */
+            path: string;
+            /**
+             * Acknowledge
+             * @default false
+             */
+            acknowledge?: boolean;
+        };
+        /**
+         * FileDeleteResultOut
+         * @description 删除结果：原路径与回收站内的工作区相对路径。
+         */
+        FileDeleteResultOut: {
+            /** Path */
+            path: string;
+            /** Trash Path */
+            trash_path: string;
+        };
+        /**
+         * FileImpactOut
+         * @description 删除 / 重命名前的目标影响：引用清单与两条规则各自的允许态。
+         */
+        FileImpactOut: {
+            /** Path */
+            path: string;
+            /** Name */
+            name: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "directory" | "file";
+            /** References */
+            references: components["schemas"]["FileRefOut"][];
+            /** Rename Allowed */
+            rename_allowed: boolean;
+            /** Rename Block Reason */
+            rename_block_reason?: string | null;
+            /** Delete Allowed */
+            delete_allowed: boolean;
+            /** Delete Block Reason */
+            delete_block_reason?: string | null;
+        };
+        /**
+         * FileRefOut
+         * @description 引用某个 sources 路径的资源及其引用方式。
+         *
+         *     kind：``model_folder`` 资源模型目录（含变装原生 display 目录）、``model_name``
+         *     CreatureModelData 模型文件、``texture_variation`` 贴图替换槽、``icon`` 官方图标。
+         */
+        FileRefOut: {
+            /** Resource Type */
+            resource_type: string;
+            /** Resource Id */
+            resource_id: number;
+            /** Resource Name */
+            resource_name?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "model_folder" | "model_name" | "texture_variation" | "icon";
+            /** Field */
+            field?: string | null;
+        };
+        /**
+         * FileRenameRequest
+         * @description 重命名请求：目标路径与新名称（仅名称，不含路径分隔符）。
+         */
+        FileRenameRequest: {
+            /** Path */
+            path: string;
+            /** New Name */
+            new_name: string;
+        };
+        /**
+         * FileRenameResultOut
+         * @description 重命名结果：新路径、已同步的资源引用与改写失败的资源。
+         */
+        FileRenameResultOut: {
+            /** Old Path */
+            old_path: string;
+            /** New Path */
+            new_path: string;
+            /** Updated */
+            updated: components["schemas"]["FileRefOut"][];
+            /** Failed */
+            failed: components["schemas"]["FileUpdateFailureOut"][];
+        };
+        /**
          * FileTreeNodeOut
          * @description 目录树节点。
          *
@@ -2551,6 +2705,18 @@ export interface components {
              * @default false
              */
             truncated?: boolean;
+        };
+        /**
+         * FileUpdateFailureOut
+         * @description 磁盘改名成功但 YAML 引用改写失败的单条资源。
+         */
+        FileUpdateFailureOut: {
+            /** Resource Type */
+            resource_type: string;
+            /** Resource Id */
+            resource_id: number;
+            /** Error */
+            error: string;
         };
         /**
          * FlowStepState
@@ -6275,6 +6441,110 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FileTreeNodeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_file_impact_api_files__root__impact_get: {
+        parameters: {
+            query: {
+                /** @description 相对 root 的路径，如 mounts/deer */
+                path: string;
+            };
+            header?: never;
+            path: {
+                root: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileImpactOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_file_entry_api_files__root__rename_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                root: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileRenameRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileRenameResultOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_file_entry_api_files__root__delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                root: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileDeleteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileDeleteResultOut"];
                 };
             };
             /** @description Validation Error */

@@ -4,12 +4,12 @@ import { cn } from "@/shared/utils";
 import { PAGE_SIZE } from "@/shared/constants";
 import { useEffect, useMemo } from "react";
 import {
-  ALL_RESOURCE_TYPES,
+  MANAGED_RESOURCE_TYPES,
   RESOURCE_TYPE_REGISTRY,
   getResourceTypeMeta,
   parseResourceType,
+  type ManagedResourceType,
 } from "@/shared/resourceTypes";
-import type { ResourceType } from "@/shared/types";
 import { useResourceListData } from "@/features/resources/hooks/useResourceListData";
 import { useResourceListFilters } from "@/features/resources/hooks/useResourceListFilters";
 import { ResourceFilters } from "@/features/resources/components/ResourceFilters";
@@ -26,11 +26,11 @@ export function ResourceListPage() {
   const location = useLocation();
   const { isAdmin } = useAuth();
   const perms = resourcePermsOf(useAuth().user);
-  // 页签只有具体类型；viewer 仅显示已授权类型
-  const visibleTypes = ALL_RESOURCE_TYPES.filter((key) => isAdmin || perms.includes(key));
-  const allowedKeys: readonly ResourceType[] = isAdmin
-    ? ALL_RESOURCE_TYPES
-    : ALL_RESOURCE_TYPES.filter((k) => perms.includes(k));
+  // 页签只有具体类型（游戏内确定管理的资源）；viewer 仅显示已授权类型
+  const visibleTypes = MANAGED_RESOURCE_TYPES.filter((key) => isAdmin || perms.includes(key));
+  const allowedKeys: readonly ManagedResourceType[] = isAdmin
+    ? MANAGED_RESOURCE_TYPES
+    : MANAGED_RESOURCE_TYPES.filter((k) => perms.includes(k));
   const typeParam = parseResourceType(searchParams.get("type"));
 
   useEffect(() => {
