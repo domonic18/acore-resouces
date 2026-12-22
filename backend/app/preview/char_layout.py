@@ -78,15 +78,15 @@ def _client_file(resource_dir: Path, client_path: str) -> Path | None:
     candidate = resource_dir / relative
     if candidate.is_file():
         return candidate
-    wanted = relative.as_posix().lower()
-    return next(
-        (
-            p
-            for p in resource_dir.rglob(relative.name)
-            if p.relative_to(resource_dir).as_posix().lower() == wanted
-        ),
-        None,
-    )
+    # 磁盘目录名大小写可能与客户端路径不一致；逐级按小写名步进，
+    # 不能用 rglob(name)：pattern 保留原始大小写，在大小写敏感的文件系统上匹配不到
+    current = resource_dir
+    for part in relative.parts:
+        match = next((p for p in current.iterdir() if p.name.lower() == part.lower()), None)
+        if match is None:
+            return None
+        current = match
+    return current if current.is_file() else None
 
 
 def _base_file(resource_dir: Path, client_path: str) -> Path | None:
