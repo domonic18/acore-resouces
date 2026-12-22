@@ -263,7 +263,11 @@ uv add --group dev <package>
   DBC 行被修剪并以批次 manifest `retired_auto` 自动退役（含发行方基线行保护）。
   `--release` 缺省 `basic` 混淆（正式补丁默认混淆，`--obfuscation none|basic` 覆盖；
   调试构建缺省 `none`），`publish` 拒绝 manifest `obfuscation != basic` 的批次
-  （`--allow-unobfuscated` 显式放行，HTTP 不暴露）。
+  （`--allow-unobfuscated` 显式放行，HTTP 不暴露）。`patch export` 在 CLI 层
+  （`cli/patch/lifecycle.py`）先跑与 `GET /api/patches/preview` 同源的
+  `build_patch_preview`：error 级问题拒绝创建任务（退出码 4，`--json` 带 `issues`，
+  `--force` 放行），warning 只提示；门放在 CLI 而非 `create_patch_job`，因为分层
+  禁止 `patches` 依赖 `audit`，且 `_release.py` 按阵容建任务不走此门。
 - **测试**：`tests/conftest.py` 的 autouse fixture 会剥离 AuthMiddleware，
   中间件行为由 `tests/unit/test_auth_middleware.py` 单独用最小 app 覆盖。
 
