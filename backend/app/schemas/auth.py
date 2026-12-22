@@ -15,13 +15,14 @@ class LoginRequest(BaseModel):
 
 
 class LoginOut(BaseModel):
-    """登录成功：JWT 与账号概要。"""
+    """登录成功：JWT 与账号概要（含 wowdb_base_url，前端登录后免再拉 /me）。"""
 
     token: str
     account_id: int
     username: str
     role: str
     permissions: list[str]
+    wowdb_base_url: str | None = None
 
 
 class VerifyRequest(BaseModel):
@@ -41,12 +42,13 @@ class VerifyOut(BaseModel):
 
 
 class MeOut(BaseModel):
-    """当前登录用户信息（前端启动引导用）。"""
+    """当前登录用户信息（前端启动引导用）；wowdb_base_url 为掉落来源跳转的站点根地址。"""
 
     account_id: int
     username: str
     role: str
     permissions: list[str]
+    wowdb_base_url: str | None = None
 
 
 class MessageOut(BaseModel):

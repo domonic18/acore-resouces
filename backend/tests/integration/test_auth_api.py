@@ -13,6 +13,7 @@ from app.auth import service
 from app.auth.errors import AuthServiceError
 from app.auth.security import AuthUser
 from app.auth.throttle import LoginThrottledError
+from app.core.config import settings
 from app.main import app
 
 client = TestClient(app)
@@ -33,6 +34,7 @@ def test_login_returns_token_and_sorted_permissions(monkeypatch: pytest.MonkeyPa
         "username": "player",
         "role": "viewer",
         "permissions": ["dist", "mount"],
+        "wowdb_base_url": settings.wowdb_base_url.rstrip("/"),
     }
 
 
