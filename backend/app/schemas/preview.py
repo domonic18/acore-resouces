@@ -43,12 +43,36 @@ class M2MetadataOut(BaseModel):
     skin_files: list[M2SkinFileOut] = []
 
 
+class CompositeLayerOut(BaseModel):
+    """合成贴图的一层：源 .blp（项目根相对路径）与它在画布上的落位（像素，左上原点）。"""
+
+    path: str
+    x: int
+    y: int
+    width: int
+    height: int
+
+
+class TextureSlotOut(BaseModel):
+    """玩家种族模型贴图类型槽（1 身体 / 2 面部 / 6 头发 / 7 胡须 / 8 内衣）的合成配方。
+
+    前端用 ``GET /api/preview/composite?w=&h=&layer=path@x,y,width,height`` 取合成图；
+    ``layers`` 为空表示全透明画布（光头 / 无胡须）。
+    """
+
+    texture_type: int
+    width: int
+    height: int
+    layers: list[CompositeLayerOut] = []
+
+
 class ModelPreviewOut(BaseModel):
     """前端原生 M2 渲染所需的模型元数据与文件清单。
 
     路由以 ``exclude_unset`` 序列化：``main_m2`` 仅在找到 .m2 时存在，
     ``message`` 仅 ``not_found`` 时存在，``texture_variations`` 仅资源级
-    预览（``/api/preview/resource/...``）提供（三个替换槽，未配置为空字符串）。
+    预览（``/api/preview/resource/...``）提供（三个替换槽，未配置为空字符串），
+    ``texture_slots`` 仅玩家种族模型且 CharSections 层文件已就位时提供。
     """
 
     model_folder: str
@@ -62,3 +86,4 @@ class ModelPreviewOut(BaseModel):
     metadata: M2MetadataOut | None
     message: str | None = None
     texture_variations: list[str] = []
+    texture_slots: list[TextureSlotOut] = []

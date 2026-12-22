@@ -58,3 +58,26 @@ def test_clear_thumbnails(tmp_path: Path) -> None:
         assert not cache.exists()
     finally:
         settings.thumbnails_dir = original_thumbnails_dir
+
+
+@pytest.mark.skipif(not REAL_BLP.exists(), reason="缺少真实 BLP 源文件")
+def test_lossless_cache_is_isolated_from_lossy(tmp_path: Path) -> None:
+    """无损编码落独立缓存目录，不与同尺寸有损缓存互相覆盖。"""
+    from app.core.config import settings
+
+    original_thumbnails_dir = settings.thumbnails_dir
+    settings.thumbnails_dir = tmp_path
+    try:
+        lossy = get_or_create_thumbnail(REAL_BLP, size=(32, 32))
+        lossless = get_or_create_thumbnail(REAL_BLP, size=(32, 32), lossless=True)
+
+        assert lossy.is_relative_to(tmp_path / "32x32")
+        assert lossless.is_relative_to(tmp_path / "32x32-lossless")
+        assert lossy.exists() and lossless.exists()
+        assert b"VP8L" in lossless.read_bytes()[:64]
+        assert b"VP8L" not in lossy.read_bytes()[:64]
+
+        # 有损缓存再生成也不会碰无损文件
+        assert get_thumbnail_path(REAL_BLP, size=(32, 32), lossless=True) == lossless
+    finally:
+        settings.thumbnails_dir = original_thumbnails_dir

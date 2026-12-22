@@ -48,6 +48,7 @@ export function ModelViewer({
     controlsRef,
     cameraPreset,
     setCameraPreset,
+    frameNonce,
     handleZoomIn,
     handleZoomOut,
     handleReset,
@@ -93,6 +94,7 @@ export function ModelViewer({
             controlsRef={controlsRef}
             autoRotate={autoRotate}
             cameraPreset={cameraPreset}
+            frameNonce={frameNonce}
           />
         )}
         {!loading && !error && !parsed && !canRender && (

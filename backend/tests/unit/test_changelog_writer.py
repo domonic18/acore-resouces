@@ -13,6 +13,7 @@ from app.ai.service import EffectiveAiConfig
 from app.core.config import settings
 from app.resources import changelog
 from app.schemas.resource import DropInfo, Mount, OfficialDbInfo
+from tests.factories import make_costume
 
 
 def _mount_ctx(
@@ -82,6 +83,23 @@ def test_build_context_collects_materials(env: Path) -> None:
     assert ctx["files"] == {"total": 3, "by_kind": {"dbc": 1, "asset": 1, "icon": 1}}
     assert ctx["sql_files"] == ["data/sql/mounts/0146_Hippogryph2/0146_mount_add.sql"]
     assert ctx["validation"]["all_passed"] is True
+
+
+def test_build_context_handles_costume_resources(env: Path) -> None:
+    """变装与坐骑混批：坐骑专属字段回落 None、计数分开，模板照常渲染。"""
+    costume = SimpleNamespace(job_id="costume_0001", resource=make_costume(1))
+
+    ctx = changelog.build_context([_mount_ctx(), costume], [], _manifest(), _report(env))
+    text = changelog.render_template(ctx)
+
+    assert ctx["mount_count"] == 1
+    assert ctx["costume_count"] == 1
+    entry = ctx["mounts"][1]
+    assert entry["resource_type"] == "costume"
+    assert entry["mount_type"] is None
+    assert "坐骑 1 只｜变装 1 件" in text
+    assert "**变装1**" in text
+    assert "纳克萨玛斯 · 缝合者 · 3% 掉落" in text
 
 
 def test_render_template_formats_drop_rate_as_percent(env: Path) -> None:

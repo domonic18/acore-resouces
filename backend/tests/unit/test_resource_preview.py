@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from app.core.config import settings
-from app.preview import native_display
+from app.preview import char_sections, native_display
 from app.preview.native_display import resolve_native_display
 from app.preview.resource_preview import (
     build_model_preview,
@@ -18,6 +18,7 @@ from app.preview.resource_preview import (
     variation_slots_from_resource,
 )
 from tests.factories import make_costume, make_mount, write_m2, write_skin
+from tests.unit.test_char_sections import EXTRA_ID, _write_char_dbcs, _write_model_dir
 from tests.unit.test_dbc_reader import _make_string_block, _write_dbc
 
 CDI_RECORD_SIZE = 16 * 4
@@ -27,11 +28,19 @@ CMD_RECORD_SIZE = 28 * 4
 @pytest.fixture(autouse=True)
 def _clear_dbc_cache() -> Iterator[None]:
     native_display._dbc_cache.clear()
+    char_sections._table_cache.clear()
     yield
     native_display._dbc_cache.clear()
+    char_sections._table_cache.clear()
 
 
-def _write_native_dbc(dbc_dir: Path, *, display_id: int = 16174, model_id: int = 156) -> None:
+def _write_native_dbc(
+    dbc_dir: Path,
+    *,
+    display_id: int = 16174,
+    model_id: int = 156,
+    extended_display_info_id: int = 0,
+) -> None:
     """写 mini CreatureDisplayInfo / CreatureModelData：一个带两个贴图变体的形态。"""
     dbc_dir.mkdir(parents=True, exist_ok=True)
     block, offsets = _make_string_block(
@@ -44,7 +53,7 @@ def _write_native_dbc(dbc_dir: Path, *, display_id: int = 16174, model_id: int =
         display_id,
         model_id,
         0,
-        0,
+        extended_display_info_id,
         0x3F800000,
         0,
         offsets["FleshGolemSkinGray1"],
@@ -91,6 +100,7 @@ def test_resolve_native_display_maps_dbc_model_and_variations(preview_workspace:
     assert info.model_id == 156
     assert info.model_name == "Creature\\FleshGolem\\FleshGolem.m2"
     assert info.texture_variations == ("FleshGolemSkinGray1", "FleshGolemSkinGray2", "")
+    assert info.extended_display_info_id == 0
     assert info.model_folder == "native-16174"
     assert info.resource_dir == preview_workspace / "sources" / "costumes" / "native-16174"
 
@@ -200,7 +210,38 @@ def test_build_model_preview_available_with_variations(preview_workspace: Path) 
     assert preview.skin_files == ["sources/mounts/mx/Mx00.skin"]
     assert preview.blp_files == ["sources/mounts/mx/Mx.blp"]
     assert preview.texture_variations == ["v", "", ""]
+    assert preview.texture_slots == []
+    assert "texture_slots" not in preview.model_dump(exclude_unset=True)
     assert preview.metadata is not None
+
+
+def test_build_model_preview_player_race_texture_slots(preview_workspace: Path) -> None:
+    """原生玩家种族变装：按 CDI.ExtendedDisplayInfoID 解析 CharSections 合成配方随响应返回。"""
+    dbc_dir = preview_workspace / "dbc"
+    _write_native_dbc(dbc_dir, extended_display_info_id=EXTRA_ID)
+    _write_char_dbcs(dbc_dir)
+    folder = preview_workspace / "sources" / "costumes" / "native-16174"
+    folder.mkdir(parents=True)
+    write_m2(folder / "FleshGolem.m2", textures=[(1, ""), (6, ""), (2, "")])
+    write_skin(folder / "FleshGolem00.skin")
+    _write_model_dir(folder)
+
+    target = resolve_preview_target(make_costume(1))
+    assert target is not None
+    assert target.extended_display_info_id == EXTRA_ID
+    preview = build_model_preview(target)
+
+    slots = preview.texture_slots
+    assert [(slot.texture_type, slot.width, slot.height) for slot in slots] == [
+        (1, 8, 8),
+        (2, 4, 3),
+        (6, 2, 4),
+    ]
+    assert [(layer.path, layer.x, layer.y) for layer in slots[0].layers[:2]] == [
+        ("sources/costumes/native-16174/Character/Human/Male/HumanMaleSkin00_09.blp", 0, 0),
+        ("sources/costumes/native-16174/Character/Human/Male/HumanMaleFaceUpper01_09.blp", 0, 5),
+    ]
+    assert "texture_slots" in preview.model_dump(exclude_unset=True)
 
 
 def test_build_model_preview_not_found_and_skin_missing(preview_workspace: Path) -> None:

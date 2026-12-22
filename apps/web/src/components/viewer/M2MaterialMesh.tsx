@@ -1,16 +1,14 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import type { BatchMaterialDescriptor } from "@/lib/m2/material";
+import { createBatchMaterial } from "@/lib/m2/material";
 import { useOptionalTexture } from "./hooks/useOptionalTexture";
-import {
-  MATERIAL_DEFAULT_COLOR,
-  MATERIAL_DEFAULT_METALNESS,
-  MATERIAL_DEFAULT_ROUGHNESS,
-  MATERIAL_DEFAULT_SIDE,
-} from "./constants";
 
 interface M2MaterialMeshProps {
   geometry: THREE.BufferGeometry;
+  descriptor: BatchMaterialDescriptor;
   textureUrl: string | null;
+  renderOrder: number;
   wireframe: boolean;
   skeleton: THREE.Skeleton | null;
   rootBone: THREE.Bone | null;
@@ -18,56 +16,41 @@ interface M2MaterialMeshProps {
 
 export function M2MaterialMesh({
   geometry,
+  descriptor,
   textureUrl,
+  renderOrder,
   wireframe,
   skeleton,
   rootBone,
 }: M2MaterialMeshProps) {
   const texture = useOptionalTexture(textureUrl);
   const meshRef = useRef<THREE.SkinnedMesh | THREE.Mesh>(null);
+  const material = useMemo(() => createBatchMaterial(descriptor), [descriptor]);
+
+  useEffect(() => {
+    material.map = texture;
+    material.needsUpdate = true;
+  }, [material, texture]);
+
+  useEffect(() => {
+    material.wireframe = wireframe;
+  }, [material, wireframe]);
+
+  useEffect(() => () => material.dispose(), [material]);
 
   useEffect(() => {
     const mesh = meshRef.current;
-    if (!mesh || !skeleton) return;
-
-    if (mesh instanceof THREE.SkinnedMesh) {
-      console.log(
-        "[M2MaterialMesh] binding SkinnedMesh to skeleton",
-        skeleton.bones.length,
-        "bones",
-      );
-      rootBone?.updateMatrixWorld(true);
-      // Recompute bind-pose inverses now that the bones have valid world matrices.
-      skeleton.calculateInverses();
-      mesh.bind(skeleton);
-    } else {
-      console.log("[M2MaterialMesh] mesh is not SkinnedMesh");
-    }
+    if (!mesh || !skeleton || !(mesh instanceof THREE.SkinnedMesh)) return;
+    rootBone?.updateMatrixWorld(true);
+    // 骨骼世界矩阵就位后按绑定姿态求逆矩阵，再绑定（只能在挂载时做一次，动画开始后重做会漂移）
+    skeleton.calculateInverses();
+    mesh.bind(skeleton);
   }, [skeleton, rootBone]);
 
-  const material = (
-    <meshStandardMaterial
-      color={MATERIAL_DEFAULT_COLOR}
-      roughness={MATERIAL_DEFAULT_ROUGHNESS}
-      metalness={MATERIAL_DEFAULT_METALNESS}
-      side={MATERIAL_DEFAULT_SIDE}
-      wireframe={wireframe}
-      map={texture}
-      transparent={textureUrl !== null}
-    />
-  );
+  const commonProps = { geometry, material, renderOrder };
 
   if (skeleton) {
-    return (
-      <skinnedMesh ref={meshRef as React.RefObject<THREE.SkinnedMesh>} geometry={geometry}>
-        {material}
-      </skinnedMesh>
-    );
+    return <skinnedMesh ref={meshRef as React.RefObject<THREE.SkinnedMesh>} {...commonProps} />;
   }
-
-  return (
-    <mesh ref={meshRef as React.RefObject<THREE.Mesh>} geometry={geometry}>
-      {material}
-    </mesh>
-  );
+  return <mesh ref={meshRef as React.RefObject<THREE.Mesh>} {...commonProps} />;
 }

@@ -110,7 +110,7 @@ export function buildSubmeshGeometry(
   if (indices.length > 0) {
     geometry.setIndex(indices);
   }
-  geometry.computeVertexNormals();
+  // 保留 M2 顶点法线：computeVertexNormals 会抹平硬边与蒙皮平滑组，模型失去雕刻细节
 
   return { geometry, hasSkinning: hasSkinBones };
 }

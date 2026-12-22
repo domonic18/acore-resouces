@@ -4,6 +4,7 @@ import { ALL_RESOURCE_TYPES, type ResourceTypeFilter } from "@/shared/resourceTy
 import { paginatedResourcesSchema, resourceSchema } from "@/shared/resourceSchema";
 import type {
   AddedStatus,
+  CompositeTextureLayer,
   DebugStatus,
   ItemDisplayInfoEntry,
   ItemDisplayInfoPage,
@@ -68,12 +69,26 @@ export function getResourcePreview(resourceType: string, id: number): Promise<Mo
   return apiGetJson(`/api/preview/resource/${encodeURIComponent(resourceType)}/${id}`);
 }
 
-export function getBlpPreviewUrl(path: string, size?: number): string {
+export function getBlpPreviewUrl(path: string, size?: number, lossless = false): string {
   const encoded = encodeURIComponent(path);
-  if (size) {
-    return buildPreviewUrl(`/api/preview/blp/${encoded}?size=${size}`);
-  }
-  return buildPreviewUrl(`/api/preview/blp/${encoded}`);
+  const query = new URLSearchParams();
+  if (size) query.set("size", String(size));
+  if (lossless) query.set("lossless", "true");
+  const search = query.toString();
+  return buildPreviewUrl(`/api/preview/blp/${encoded}${search ? `?${search}` : ""}`);
+}
+
+/** 玩家种族模型贴图类型槽的合成图（配方来自 ModelPreview.texture_slots）。 */
+export function getBlpCompositeUrl(
+  width: number,
+  height: number,
+  layers: readonly CompositeTextureLayer[],
+): string {
+  const query = new URLSearchParams({ w: String(width), h: String(height) });
+  layers.forEach((layer) => {
+    query.append("layer", `${layer.path}@${layer.x},${layer.y},${layer.width},${layer.height}`);
+  });
+  return buildPreviewUrl(`/api/preview/composite?${query.toString()}`);
 }
 
 export function getIconPreviewUrl(iconName: string, size?: number): string {

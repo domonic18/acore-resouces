@@ -1,10 +1,9 @@
 import { useEffect, useMemo } from "react";
 import type * as THREE from "three";
 import type { ParsedM2 } from "@/lib/m2/types";
-import { MAX_BONE_INFLUENCES } from "@/lib/m2/constants";
 import { buildSubmeshGeometry, type SubmeshGeometry } from "@/lib/m2/geometry";
 import { buildSkeleton } from "@/lib/m2/skeleton";
-import { resolveTextureUrl } from "@/lib/m2/material";
+import { describeBatchMaterial, resolveTextureUrl } from "@/lib/m2/material";
 import { M2MaterialMesh } from "./M2MaterialMesh";
 import { useM2AnimationMixer } from "./hooks/useM2AnimationMixer";
 import { MODEL_ROOT_ROTATION_X } from "./constants";
@@ -19,6 +18,14 @@ interface M2SceneProps {
   playbackRate?: number;
 }
 
+interface BatchMeshSpec {
+  key: string;
+  submeshIndex: number;
+  textureUrl: string | null;
+  descriptor: ReturnType<typeof describeBatchMaterial>;
+  renderOrder: number;
+}
+
 export function M2Scene({
   parsed,
   textureUrls,
@@ -31,71 +38,74 @@ export function M2Scene({
   const { m2, skin } = parsed;
 
   const submeshGeometries = useMemo(() => {
-    const geometries: (SubmeshGeometry | null)[] = [];
+    const geometries = new Map<number, SubmeshGeometry>();
     for (let i = 0; i < skin.submeshes.length; i++) {
       try {
-        geometries.push(buildSubmeshGeometry(m2, skin, i));
+        const built = buildSubmeshGeometry(m2, skin, i);
+        if (built && built.geometry.attributes.position?.count) {
+          geometries.set(i, built);
+        }
       } catch (err) {
         console.warn(`Submesh ${i} geometry build failed:`, err);
-        geometries.push(null);
       }
     }
     return geometries;
   }, [m2, skin]);
 
+  // 每个 batch 一张网格：同一 submesh 可叠多层不同混合模式的贴图，按 layer 决定绘制顺序
+  const batchSpecs = useMemo(() => {
+    const specs: BatchMeshSpec[] = [];
+    const covered = new Set<number>();
+    for (const [batchIndex, batch] of skin.batches.entries()) {
+      if (!submeshGeometries.has(batch.submeshIndex)) continue;
+      covered.add(batch.submeshIndex);
+      specs.push({
+        key: `batch-${batchIndex}-${batch.submeshIndex}`,
+        submeshIndex: batch.submeshIndex,
+        textureUrl: resolveTextureUrl(m2, batch, textureUrls),
+        descriptor: describeBatchMaterial(m2.materials[batch.materialIndex], batch.layer),
+        renderOrder: batch.layer,
+      });
+    }
+    // 没有 batch 引用的 submesh 用无贴图默认材质兜底，保证模型完整
+    for (const submeshIndex of submeshGeometries.keys()) {
+      if (covered.has(submeshIndex)) continue;
+      specs.push({
+        key: `submesh-${submeshIndex}`,
+        submeshIndex,
+        textureUrl: null,
+        descriptor: describeBatchMaterial(undefined, 0),
+        renderOrder: 0,
+      });
+    }
+    return specs;
+  }, [m2, skin, submeshGeometries, textureUrls]);
+
   const skeletonResult = useMemo(() => buildSkeleton(m2.bones), [m2.bones]);
   const skeleton = skeletonResult?.skeleton ?? null;
   const rootBone = skeletonResult?.rootBone ?? null;
-
-  console.log(
-    "[M2Scene] skinBoneIndices=",
-    skin.skinBoneIndices.length / MAX_BONE_INFLUENCES,
-    "skeleton bones=",
-    skeleton?.bones.length,
-  );
 
   useM2AnimationMixer(rootBone, skeleton, animationClip, isPlaying, playbackRate);
 
   useEffect(() => {
     return () => {
-      submeshGeometries.forEach((item) => item?.geometry.dispose());
+      submeshGeometries.forEach((item) => item.geometry.dispose());
     };
   }, [submeshGeometries]);
 
   return (
     <group rotation={[MODEL_ROOT_ROTATION_X, 0, 0]} scale={[scale, scale, scale]}>
       {rootBone && <primitive object={rootBone} />}
-      {skin.submeshes.map((submesh, index) => {
-        const item = submeshGeometries[index];
-        if (!item || item.geometry.attributes.position?.count === 0) {
-          return null;
-        }
-
-        const submeshBatches = skin.batches.filter(
-          (batch) => batch.submeshIndex === index || batch.submeshIndex2 === index,
-        );
-
-        const batch = submeshBatches[0];
-        const textureUrl = batch ? resolveTextureUrl(m2, batch, textureUrls) : null;
-
-        console.log(
-          "[M2Scene] submesh",
-          index,
-          "partID",
-          submesh.partID,
-          "batches",
-          submeshBatches.length,
-          "textureLookup",
-          batch?.textureLookup,
-          "textureUrl",
-          textureUrl,
-        );
-
+      {batchSpecs.map((spec) => {
+        const item = submeshGeometries.get(spec.submeshIndex);
+        if (!item) return null;
         return (
           <M2MaterialMesh
-            key={`submesh-${index}-${submesh.partID}`}
+            key={spec.key}
             geometry={item.geometry}
-            textureUrl={textureUrl}
+            descriptor={spec.descriptor}
+            textureUrl={spec.textureUrl}
+            renderOrder={spec.renderOrder}
             wireframe={wireframe}
             skeleton={item.hasSkinning ? skeleton : null}
             rootBone={item.hasSkinning ? rootBone : null}
