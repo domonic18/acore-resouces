@@ -43,6 +43,7 @@ SQLITE_EXTRA_COLUMNS = (
     "pet_type",
     "npc_type",
     "costume_type",
+    "item_type",
     "tags",
 )
 
@@ -91,18 +92,25 @@ def list_resources(resource_type: str | None = None) -> list[Resource]:
 
 
 def save_resource(
-    resource: Resource, *, filename_suffix: str | None = None, retire: Sequence[Path] | None = None
+    resource: Resource,
+    *,
+    filename_suffix: str | None = None,
+    retire: Sequence[Path] | None = None,
+    data: dict[str, Any] | None = None,
 ) -> Path:
     """写回 YAML（文件名 {id:04d}-{slug}），随后重建 registry 并同步 SQLite。
 
+    ``data`` 为预渲染的紧凑载荷（如物品建档 ``item_adoption.to_yaml_dict``），
+    缺省按全字段、别名（``class``）口径导出并剔除运行时派生键。
     ``retire`` 是该资源改名前的旧 YAML 路径集合：slug 随 model_folder 变化时新文件名
     不同，写回成功后精确退役旧文件（不用 glob，避免误删同 id 的其他文件）。
     """
     _ensure_dirs()
-    data = resource.model_dump(exclude_none=False, mode="json")
-    data.pop("resource_type", None)
-    data.pop("created_at", None)
-    data.pop("updated_at", None)
+    if data is None:
+        data = resource.model_dump(by_alias=True, exclude_none=False, mode="json")
+        data.pop("resource_type", None)
+        data.pop("created_at", None)
+        data.pop("updated_at", None)
     path = _yaml_path(resource.resource_type, resource.id, resource_slug(resource))
     if filename_suffix:
         path = path.with_name(f"{path.stem}-{filename_suffix}{path.suffix}")

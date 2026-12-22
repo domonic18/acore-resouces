@@ -183,8 +183,8 @@ def get_resource_flow(
     resource = resource_store.load_resource(resource_type, resource_id)
     if resource is None:
         raise HTTPException(404, f"未找到 {resource_type} ID={resource_id}")
-    if resource.resource_type not in ("mount", "costume"):
-        raise HTTPException(400, "流程状态仅支持 mount / costume 类型")
+    if resource.resource_type not in ("mount", "costume", "item"):
+        raise HTTPException(400, "流程状态仅支持 mount / costume / item 类型")
     return get_mount_flow_state(resource)
 
 

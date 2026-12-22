@@ -40,7 +40,7 @@ TOKEN_HEADER = "Authorization"
 TOKEN_QUERY = "token"
 
 # 资源查看权限码（与 PERMISSION_CODES 中的资源子集对应），viewer 按前缀路由
-RESOURCE_PERM_CODES = ("mount", "pet", "npc", "costume")
+RESOURCE_PERM_CODES = ("mount", "pet", "npc", "costume", "item")
 
 # 允许 ?token= 兜底鉴权的路由前缀（浏览器原生下载 / 图片链接）
 QUERY_TOKEN_PREFIXES = (

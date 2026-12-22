@@ -130,6 +130,8 @@ PET_SPELL_TEMPLATE: dict[str, Any] = {
 
 # 补丁任务支持的资源类型；npc 无召唤法术/物品链，不支持（变装走 Item.dbc + 模块 costume 表）。
 SUPPORTED_PATCH_RESOURCE_TYPES: tuple[str, ...] = ("mount", "pet", "costume")
+# 补丁预览可查看的类型：物品在导入器建档后即可预检（构建任务待发布链接线 Phase 3 接入）。
+PREVIEW_RESOURCE_TYPES: tuple[str, ...] = (*SUPPORTED_PATCH_RESOURCE_TYPES, "item")
 
 # 速度百分比覆盖：YAML 字段 → 光环类型，写入对应效果槽位的 EffectBasePoints（值 - 1）
 SPELL_SPEED_AURA_FIELDS: dict[str, int] = {

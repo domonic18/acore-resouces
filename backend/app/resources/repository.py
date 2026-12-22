@@ -17,8 +17,9 @@ from typing import Any, NamedTuple, cast
 import yaml
 
 from app.core.config import settings
-from app.models.resource import Costume, Mount, Npc, Pet
+from app.models.resource import Costume, Item, Mount, Npc, Pet
 from app.schemas.resource import Costume as CostumeSchema
+from app.schemas.resource import Item as ItemSchema
 from app.schemas.resource import Mount as MountSchema
 from app.schemas.resource import Npc as NpcSchema
 from app.schemas.resource import Pet as PetSchema
@@ -29,6 +30,7 @@ RESOURCE_TYPE_MAP: dict[str, tuple[Any, type]] = {
     "pets": (Pet, PetSchema),
     "npcs": (Npc, NpcSchema),
     "costumes": (Costume, CostumeSchema),
+    "items": (Item, ItemSchema),
 }
 
 TYPE_TO_DIR = {
@@ -36,13 +38,14 @@ TYPE_TO_DIR = {
     "pet": "pets",
     "npc": "npcs",
     "costume": "costumes",
+    "item": "items",
 }
 
-ALL_RESOURCE_TYPES: tuple[str, ...] = ("mount", "pet", "npc", "costume")
+ALL_RESOURCE_TYPES: tuple[str, ...] = ("mount", "pet", "npc", "costume", "item")
 
 
 def resource_slug(resource: Resource) -> str:
-    """文件名 / 目录名用的短名：模型目录名；变装无模型目录时回落 ASCII slug → 目标名 → 编号。"""
+    """文件名 / 目录名短名：模型目录；变装 / 物品无模型目录时回落 slug → 名称 → 编号。"""
     if isinstance(resource, CostumeSchema):
         return (
             resource.slug
@@ -50,6 +53,8 @@ def resource_slug(resource: Resource) -> str:
             or resource.official_db.name
             or f"costume{resource.id:04d}"
         )
+    if isinstance(resource, ItemSchema):
+        return resource.slug or resource.official_db.name or f"item{resource.id:04d}"
     return resource.model_folder
 
 

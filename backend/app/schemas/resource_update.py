@@ -9,6 +9,7 @@ from __future__ import annotations
 from pydantic import BaseModel
 
 from app.schemas.dbc import CreatureDisplayInfo, CreatureModelData, Item, Spell
+from app.schemas.item import AcquisitionChannel, LootContent
 from app.schemas.resource import AddedStatus, DebugStatus
 from app.schemas.sql import CreatureTemplate, ItemTemplate
 from app.schemas.vehicle import VehicleConfig
@@ -66,6 +67,10 @@ class ResourceUpdateRequest(BaseModel):
     costume_type: str | None = None
     costume: CostumeUpdate | None = None
     vendor: VendorUpdate | None = None
+    item_type: str | None = None
+    external_sql_owner: str | None = None
+    acquisition: list[AcquisitionChannel] | None = None
+    contents: list[LootContent] | None = None
     tags: list[str] | None = None
     drop: DropUpdate | None = None
     dbc_item: Item | None = None

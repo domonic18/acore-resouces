@@ -10,6 +10,10 @@ from app.resources.costume_validation import (
     COSTUME_REQUIRED_FIELD_DEFS,
     check_costume_relationships,
 )
+from app.resources.item_validation import (
+    ITEM_REQUIRED_FIELD_DEFS,
+    check_item_relationships,
+)
 from app.resources.relationships import (
     RelationshipCheck,
     check_mount_relationships,
@@ -31,7 +35,7 @@ from app.schemas.flow import (
 from app.schemas.resource import Resource
 
 # 在 YAML 里声明全局唯一 ID（CMD / CDI / 物品）的类型：重复检查跨类型进行
-ID_CHECKED_RESOURCE_TYPES: frozenset[str] = frozenset({"mount", "costume"})
+ID_CHECKED_RESOURCE_TYPES: frozenset[str] = frozenset({"mount", "costume", "item"})
 
 
 def check_resource_relationships(resource: Resource) -> list[RelationshipCheck]:
@@ -42,6 +46,8 @@ def check_resource_relationships(resource: Resource) -> list[RelationshipCheck]:
         return check_pet_relationships(resource)
     if resource.resource_type == "costume":
         return check_costume_relationships(resource)
+    if resource.resource_type == "item":
+        return check_item_relationships(resource)
     return []
 
 
@@ -149,6 +155,13 @@ def compute_required_fields(resource: Resource) -> RequiredFieldsReport:
             missing.append(
                 MissingRequiredField(path="drop", label="获取渠道（掉落或商人至少一个）")
             )
+        return RequiredFieldsReport(missing=missing, ok=not missing)
+    if resource.resource_type == "item":
+        missing = [
+            MissingRequiredField(path=def_["path"], label=def_["label"])
+            for def_ in ITEM_REQUIRED_FIELD_DEFS
+            if _is_required_empty(_get_field_value_by_path(resource, def_["path"]))
+        ]
         return RequiredFieldsReport(missing=missing, ok=not missing)
     if resource.resource_type != "mount":
         return RequiredFieldsReport(missing=[], ok=True)

@@ -17,8 +17,9 @@ from typing import Any
 
 from app.resources.store import list_resources, load_resource, save_resource
 from app.resources.validation import check_duplicate_resource_ids
-from app.schemas.dbc import CreatureDisplayInfo, CreatureModelData, Item, Spell
-from app.schemas.resource import AddedStatus, Costume, DebugStatus, Resource, VendorInfo
+from app.schemas.dbc import CreatureDisplayInfo, CreatureModelData, Spell
+from app.schemas.dbc import Item as DbcItemRecord
+from app.schemas.resource import AddedStatus, Costume, DebugStatus, Item, Resource, VendorInfo
 from app.schemas.resource_update import (
     CostumeUpdate,
     DropUpdate,
@@ -116,6 +117,7 @@ def _normalize_display_info_value(key: str, value: Any) -> Any:
 _MOUNT_ONLY = frozenset({"mount"})
 _PET_AND_NPC = frozenset({"pet", "npc"})
 _COSTUME_ONLY = frozenset({"costume"})
+_ITEM_ONLY = frozenset({"item"})
 _ALL_TYPES = frozenset({"mount", "pet", "npc", "costume"})
 # 假值回落表意：``fallback`` 为该哨兵时请求值原样写入（含 None），否则 ``value or fallback``。
 _DIRECT = object()
@@ -154,6 +156,8 @@ _FIELD_RULES: tuple[_FieldRule, ...] = (
     _FieldRule("pet_type", types=frozenset({"pet"})),
     _FieldRule("npc_type", types=frozenset({"npc"})),
     _FieldRule("costume_type", types=_COSTUME_ONLY),
+    _FieldRule("item_type", types=_ITEM_ONLY),
+    _FieldRule("external_sql_owner", types=_ITEM_ONLY),
     _FieldRule("tags", fallback=[]),
     _FieldRule("debug_status", fallback=DebugStatus.PENDING),
     _FieldRule("added_status", fallback=AddedStatus.NOT_ADDED),
@@ -223,11 +227,21 @@ def _merge_nested_block(
     return merged
 
 
+def _apply_item_blocks(resource: Resource, body: ResourceUpdateRequest) -> None:
+    """物品渠道与容器内容物：整表替换（请求为 None 时回落空列表）。"""
+    if not isinstance(resource, Item):
+        return
+    if "acquisition" in body.model_fields_set:
+        resource.acquisition = list(body.acquisition or [])
+    if "contents" in body.model_fields_set:
+        resource.contents = list(body.contents or [])
+
+
 def _apply_dbc(resource: Resource, body: ResourceUpdateRequest) -> None:
     """DBC 四件套：item/spell 整块替换，creature_model_data/creature_display_info 键级合并。"""
     provided = body.model_fields_set
     if "dbc_item" in provided:
-        resource.dbc.item = body.dbc_item or Item()
+        resource.dbc.item = body.dbc_item or DbcItemRecord()
     if "dbc_spell" in provided:
         resource.dbc.spell = body.dbc_spell or Spell()
     if "dbc_creature_model_data" in provided:
@@ -300,6 +314,7 @@ def update_resource_fields(
     _apply_drop(resource, body)
     _apply_costume(resource, body)
     _apply_vendor(resource, body)
+    _apply_item_blocks(resource, body)
     _apply_dbc(resource, body)
     _apply_db_templates(resource, body)
     # setattr 路径不触发 pydantic 校验：落盘前整体重验，避免写出加载时会报错的 YAML

@@ -70,12 +70,15 @@ def build_context(
 
     mounts: list[dict[str, Any]] = []
     costume_count = 0
+    item_count = 0
     for ctx in contexts:
         res = ctx.resource
         name = res.official_db.name or ctx.job_id
         drop = _drop_context(res)
         if res.resource_type == "costume":
             costume_count += 1
+        elif res.resource_type == "item":
+            item_count += 1
         mounts.append(
             {
                 "job_id": ctx.job_id,
@@ -85,6 +88,7 @@ def build_context(
                 "subtype": getattr(res, "subtype", None),
                 "star_rating": getattr(res, "star_rating", None),
                 "costume_type": getattr(res, "costume_type", None),
+                "item_type": getattr(res, "item_type", None),
                 "already_in_game": res.added_status is AddedStatus.OFFICIAL,
                 "item_wowhead_url": res.official_db.item_wowhead_url,
                 "acquisition": drop,
@@ -106,8 +110,9 @@ def build_context(
     return {
         "batch": manifest.get("batch"),
         "generated_at": datetime.now(UTC).isoformat(),
-        "mount_count": len(contexts) - costume_count,
+        "mount_count": len(contexts) - costume_count - item_count,
         "costume_count": costume_count,
+        "item_count": item_count,
         "mounts": mounts,
         "files": {"total": len(manifest.get("files", [])), "by_kind": by_kind},
         "obfuscation": manifest.get("obfuscation"),
@@ -130,6 +135,7 @@ def _mount_line(mount: dict[str, Any]) -> str:
         for t in (
             mount.get("mount_type"),
             mount.get("costume_type"),
+            mount.get("item_type"),
             mount.get("subtype"),
             mount.get("star_rating"),
         )
@@ -164,11 +170,13 @@ def render_template(ctx: dict[str, Any]) -> str:
 
     mount_count = ctx.get("mount_count", 0)
     costume_count = ctx.get("costume_count", 0)
+    item_count = ctx.get("item_count", 0)
     costume_bit = f"｜变装 {costume_count} 件" if costume_count else ""
+    item_bit = f"｜物品 {item_count} 件" if item_count else ""
     lines = [
         f"# 补丁变更日志 {ctx.get('batch') or ''}".rstrip(),
         "",
-        f"> 生成时间：{ctx.get('generated_at', '')}｜坐骑 {mount_count} 只{costume_bit}"
+        f"> 生成时间：{ctx.get('generated_at', '')}｜坐骑 {mount_count} 只{costume_bit}{item_bit}"
         f"｜档案文件 {files.get('total', 0)} 个",
         "",
         "## 玩家公告",

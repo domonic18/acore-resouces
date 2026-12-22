@@ -20,6 +20,7 @@ from app.schemas.resource import (
     DEBUG_STATUS_LABELS,
     AddedStatus,
     Costume,
+    Item,
     Mount,
     Resource,
 )
@@ -38,7 +39,7 @@ def get_mount_flow_state(resource: Resource) -> ResourceFlowStateOut:
     """推导资源在 9 步生产流程中的位置与各步状态。
 
     Args:
-        resource: 目标资源（坐骑 / 变装）。
+        resource: 目标资源（坐骑 / 变装 / 物品）。
 
     Returns:
         流程状态，包含每一步的完成情况与当前所处步骤。
@@ -95,9 +96,11 @@ def get_mount_flow_state(resource: Resource) -> ResourceFlowStateOut:
 
 
 def _assets_step(preview: MountPatchPreviewOut, resource: Resource) -> StepResult:
-    """第 2 步：模型与贴图文件就位；变装原生 display 款无模型文件，直接视为就位。"""
+    """第 2 步：模型与贴图文件就位；变装原生 display 款 / 物品无模型文件，直接视为就位。"""
     if isinstance(resource, Costume) and resource.model_folder is None:
         return True, "原生 display 款，无模型文件"
+    if isinstance(resource, Item):
+        return True, "物品无模型文件"
     assets = preview.assets
     completed = bool(assets.exists and assets.m2_files and assets.matched_textures)
     message = (
@@ -121,7 +124,12 @@ def _yaml_step(resource: Resource) -> StepResult:
 def _official_step(resource: Resource) -> StepResult:
     """第 4 步：官方数据已补全，或显式标记「无官方数据」。"""
     official = resource.official_db
-    has_data = bool(official.name and official.spell_wowhead_url and official.item_wowhead_url)
+    # 物品没有召唤法术，只要求名称与物品 Wowhead 链接
+    has_data = bool(
+        official.name
+        and official.item_wowhead_url
+        and (isinstance(resource, Item) or official.spell_wowhead_url)
+    )
     exempted = NO_OFFICIAL_DATA_TAG in resource.tags
     message = (
         "已补全" if has_data else ("已标记无官方数据" if exempted else "缺少名称或 Wowhead 链接")
