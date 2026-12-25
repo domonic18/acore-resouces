@@ -9,6 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from app.resources import update as update_svc
 from app.resources.store import load_resource
@@ -116,6 +117,13 @@ def test_drop_partial_update_keeps_other_fields(resource_workspace: dict[str, Pa
     assert updated.drop.entry == 12345
     assert updated.drop.instance == "奥杜尔"
     assert updated.drop.boss == "XT"
+    assert updated.drop.set_lootid is False
+
+    # set_lootid 单独可开；挂点没有 entry 时被 DropInfo 校验拒绝
+    toggled = _update("mount", 1, drop={"set_lootid": True})
+    assert toggled.drop.set_lootid is True
+    with pytest.raises(ValidationError, match="set_lootid"):
+        _update("mount", 1, drop={"entry": None})
 
 
 def test_dbc_item_and_spell_whole_replace_and_reset(

@@ -30,6 +30,7 @@ BuildOptions）。
 包结构：
 - `_dbc`             DBC 计划汇总、冲突检查与源 DBC 编辑
 - `_sql`             坐骑 SQL 文件生成
+- `_sql_delete`      DELETE 定位：按表推断 WHERE 子句、自定义物品边界、SQL 字面量
 - `_mpq`             MPQ 打包与 manifest / readme（`MpqBuildRequest` 参数对象）
 - `_mpq_assets`      各任务资产闭包复制进 staging 与闭包完整性校验
 - `_checks`          校验结果数据类与 sql-plan 查询小助手
@@ -84,11 +85,10 @@ from ._reports import (
 from ._sql import (
     SqlFileResult,
     SqlGenResult,
-    build_delete_where_clause,
     generate_sql,
-    is_custom_item,
     job_item_entry,
 )
+from ._sql_delete import build_delete_where_clause, is_custom_item
 from ._validation import validate_job
 
 __all__ = [

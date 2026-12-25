@@ -12,7 +12,8 @@ import pytest
 from app.ai.service import EffectiveAiConfig
 from app.core.config import settings
 from app.resources import changelog
-from app.schemas.resource import DropInfo, Mount, OfficialDbInfo
+from app.schemas.drop import DropInfo
+from app.schemas.resource import Mount, OfficialDbInfo
 from tests.factories import make_costume
 
 

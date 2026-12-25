@@ -9,6 +9,7 @@ import pytest
 
 from app.core.config import settings
 from app.patches import db_applier as applier
+from app.patches import sql_parsing
 from app.patches.db_applier import job_apply, module_apply, mysql
 
 
@@ -166,13 +167,33 @@ def test_collect_job_sql_files_sorted_and_validated(
             applier.collect_job_sql_files(bad)
 
 
-def test_extract_delete_statements_skips_inserts_and_comments(tmp_path: Path) -> None:
+def test_extract_revert_statements_skips_inserts_and_comments(tmp_path: Path) -> None:
     sql = tmp_path / "a.sql"
     sql.write_text(_ADD_SQL, encoding="utf-8")
 
-    assert applier.extract_delete_statements(sql) == [
+    assert applier.extract_revert_statements(sql) == [
         "DELETE FROM `creature_template` WHERE `entry` = 914001;",
         "DELETE FROM `item_template` WHERE `entry` = 91001;",
+    ]
+
+
+def test_extract_revert_statements_restores_lootid_backfill(tmp_path: Path) -> None:
+    """loot 文件含 lootid 回填：回滚语句 = DELETE + 还原 UPDATE（导入语句本身不跑）。"""
+    sql = tmp_path / "0001_mount_loot.sql"
+    sql.write_text(
+        _LOOT_SQL + "-- 尸体掉落开关\n" + sql_parsing.render_lootid_backfill(1853) + "\n",
+        encoding="utf-8",
+    )
+
+    statements = applier.extract_revert_statements(sql)
+
+    assert statements[:3] == [
+        "DELETE FROM `creature_loot_template` WHERE `Item` = 91001;",
+        "DELETE FROM `gameobject_loot_template` WHERE `Item` = 91001;",
+        "DELETE FROM `item_loot_template` WHERE `Item` = 91001;",
+    ]
+    assert statements[3:] == [
+        "UPDATE `creature_template` SET `lootid` = 0 WHERE `entry` = 1853 AND `lootid` = 1853;"
     ]
 
 

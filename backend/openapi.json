@@ -6675,6 +6675,11 @@
               }
             ],
             "title": "Rate"
+          },
+          "set_lootid": {
+            "type": "boolean",
+            "title": "Set Lootid",
+            "default": false
           }
         },
         "type": "object",
@@ -6726,11 +6731,22 @@
               }
             ],
             "title": "Rate"
+          },
+          "set_lootid": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Set Lootid"
           }
         },
         "type": "object",
         "title": "DropUpdate",
-        "description": "掉落挂点（副本 / Boss / 掉率）。"
+        "description": "掉落挂点（副本 / Boss / 掉率 / lootid 回填开关）。"
       },
       "DuplicateIssueOut": {
         "properties": {

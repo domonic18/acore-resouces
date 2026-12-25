@@ -7,6 +7,7 @@ from app.schemas.dbc import (
     Item,
     Spell,
 )
+from app.schemas.drop import DropInfo
 from app.schemas.patch import (
     DbcPlan,
     DbcPlanFile,
@@ -20,7 +21,6 @@ from app.schemas.patch import (
 from app.schemas.resource import (
     DbcInfo,
     DbInfo,
-    DropInfo,
     Mount,
     Npc,
     OfficialDbInfo,

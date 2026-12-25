@@ -6,10 +6,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from pydantic import ValidationError
 
 from app.patches import mount_builder as mpb
 from app.patches.exporter import build_dbc_plan, build_sql_plan
 from app.patches.mount_builder import _costume_checks, _validation
+from app.schemas.drop import DropInfo
 from app.schemas.patch import SqlPlan
 from tests.factories import make_costume, make_job_context
 from tests.unit.test_mount_builder_plans import (
@@ -183,6 +185,37 @@ def test_generate_sql_vendor_row_in_add_file(
     text = result.files[0].read_text(encoding="utf-8")
     assert "DELETE FROM `npc_vendor` WHERE `entry` = 32216 AND `item` = 97001;" in text
     assert "INSERT INTO `npc_vendor`" in text
+
+
+def test_generate_sql_set_lootid_appends_backfill_to_loot_file(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """阵营首领款（drop.set_lootid）：loot 文件尾部回填 creature_template.lootid = entry。"""
+    _patch_sql_dirs(tmp_path, monkeypatch)
+    resource = make_costume(
+        1, drop={"entry": 4968, "boss": "吉安娜", "rate": 0.005, "set_lootid": True}
+    )
+    ctx = make_job_context(tmp_path / "patch-jobs" / "costume_0001", resource, monkeypatch)
+
+    result = mpb.generate_sql(ctx)
+
+    add_text, loot_text = (p.read_text(encoding="utf-8") for p in result.files)
+    backfill = (
+        "UPDATE `creature_template` SET `lootid` = `entry` WHERE `entry` = 4968 AND `lootid` = 0;"
+    )
+    assert backfill in loot_text
+    assert loot_text.index("INSERT INTO `creature_loot_template`") < loot_text.index(backfill)
+    assert "lootid" not in add_text
+
+
+def test_drop_set_lootid_requires_creature_entry() -> None:
+    """set_lootid 只对 source=creature 且已填 entry 的挂点有效（YAML 与 API 同一校验）。"""
+    assert DropInfo(entry=4968, set_lootid=True).set_lootid is True
+    with pytest.raises(ValidationError, match="set_lootid"):
+        DropInfo(set_lootid=True)
+    with pytest.raises(ValidationError, match="set_lootid"):
+        DropInfo(source="gameobject", entry=21764, set_lootid=True)
 
 
 def test_generate_sql_module_dir_uses_slug(
