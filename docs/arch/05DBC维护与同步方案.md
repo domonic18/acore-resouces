@@ -96,7 +96,7 @@ uv run --project backend python -m app.cli patch <command> [options]
 | `patch audit` | 查看批次审计报告 | `{job_id\|timestamp}`、`--json` |
 | `patch delete` | 删除补丁任务记录 | `{job_id}`、`--yes`（默认二次确认，见 §十三） |
 | `patch clean` | 清理任务与中间产物（默认 dry-run） | `--execute`、`--older-than N`、`--include-published`、`--include-jobs`（默认不含任务记录）、`--keep-latest N`（默认 1，见 §十三） |
-| `patch db-apply` | 模块 SQL：对比仓库与线上 `updates` 并导入（默认 dry-run）。`--job mount_NNNN`：直连导入调试任务的 `sql/`（不登记 `updates`）；`--revert` 只执行各文件 DELETE、文件倒序 | `--id`、`--job`、`--revert`、`--execute`、`--include-changed`、`--json`（见 §6.2） |
+| `patch db-apply` | 模块 SQL：对比仓库与线上 `updates` 并导入（默认 dry-run）。`--job mount_NNNN`：直连导入调试任务的 `sql/`（不登记 `updates`）；`--revert` 只执行各文件 DELETE 与 lootid 回填还原、文件倒序 | `--id`、`--job`、`--revert`、`--execute`、`--include-changed`、`--json`（见 §6.2） |
 | `patch lineup` | 只读：列出发布阵容内外坐骑与判定依据 | `--json` |
 | `patch status` | 只读：一只坐骑在哪一层——stage、所在批次 mode、是否在现役发布批次、测试服 SQL 是否已导入、DBC 行在工作区还是子模块 HEAD | `--id N`、`--json` |
 | `patch list` | 分页列出补丁任务 | `--status`、`--type`、`--limit` |
@@ -118,7 +118,7 @@ uv run --project backend python -m app.cli patch export --type mount --id 3
 #    DBC 就地写 wow-dbc 工作区，不提交）
 uv run --project backend python -m app.cli patch build --jobs mount_0003,mount_0004
 uv run --project backend python -m app.cli patch db-apply --job mount_0003 --execute
-#   调试不通过：patch db-apply --job mount_0003 --revert --execute（只跑 DELETE）
+#   调试不通过：patch db-apply --job mount_0003 --revert --execute（只跑 DELETE 与 lootid 回填还原）
 #   实测通过：YAML 翻 debug_status=passed + added_status=testing（进发布阵容）
 
 # 4. 发布构建：先看计划（零写入），再实跑；预检列出「现役补丁里有、阵容里没有」
@@ -214,7 +214,7 @@ requested ──patch build──▶ generated ──人工应用 SQL/MPQ──�
 | 范围 | 命令 | 行为 |
 |------|------|------|
 | 调试任务 SQL | `patch db-apply --job mount_NNNN --execute` | 直连 `docker exec -i acore-mysql mysql` 导入 `workspace/patch-jobs/<job>/sql/*.sql`，**不登记 `updates` 账本**；默认 dry-run 只列待导入清单 |
-| 调试回滚 | `patch db-apply --job mount_NNNN --revert --execute` | 只执行各文件的 DELETE 行、按文件倒序；add 文件里 `item_template` entry < 60000（复用官方物品）时拒绝并提示需从备份恢复 |
+| 调试回滚 | `patch db-apply --job mount_NNNN --revert --execute` | 只执行各文件的 DELETE 行与 lootid 回填的还原 UPDATE、按文件倒序；add 文件里 `item_template` entry < 60000（复用官方物品）时拒绝并提示需从备份恢复 |
 | 模块 SQL | `patch db-apply [--id N] --execute` | 经 `acore-update-db.sh` 导入并登记 `updates`；依赖的 updates 自动加载机制与本机容器环境不匹配，**本机不可用时一律手工导入** |
 
 手工导入（模块 SQL 的兜底；`-e MYSQL_PWD` 不带值 = 从当前环境透传，密码不进 argv 与历史）：
