@@ -1,0 +1,130 @@
+id: 7
+slug: expedition-supply-pack
+item_type: 容器
+debug_status: passed
+added_status: official
+acquisition:
+- channel: quest_reward
+  quest_id: 11354
+  slot: 2
+- channel: quest_reward
+  quest_id: 11362
+  slot: 2
+- channel: quest_reward
+  quest_id: 11363
+  slot: 2
+- channel: quest_reward
+  quest_id: 11368
+  slot: 2
+- channel: quest_reward
+  quest_id: 11369
+  slot: 2
+- channel: quest_reward
+  quest_id: 11370
+  slot: 2
+- channel: quest_reward
+  quest_id: 11372
+  slot: 2
+- channel: quest_reward
+  quest_id: 11373
+  slot: 2
+- channel: quest_reward
+  quest_id: 11374
+  slot: 2
+- channel: quest_reward
+  quest_id: 11375
+  slot: 2
+- channel: quest_reward
+  quest_id: 11378
+  slot: 2
+- channel: quest_reward
+  quest_id: 11382
+  slot: 2
+- channel: quest_reward
+  quest_id: 11384
+  slot: 2
+- channel: quest_reward
+  quest_id: 11386
+  slot: 2
+- channel: quest_reward
+  quest_id: 11388
+  slot: 2
+- channel: quest_reward
+  quest_id: 11499
+  slot: 2
+contents:
+- item: 22829
+  chance: 100.0
+  max_count: 2
+- item: 22832
+  chance: 97.2
+  max_count: 2
+- item: 87777
+  chance: 0.03
+- item: 90100
+  chance: 100.0
+  min_count: 2
+  max_count: 2
+official_db:
+  name: 远征补给包
+  icon_name: inv_misc_bag_36
+dbc:
+  item:
+    id: 90007
+    class: 0
+    subclass: 0
+    material: 4
+    display_id: 105775
+    inventory_type: 0
+    sheath: 0
+db:
+  item_template:
+    entry: 90007
+    name: 远征补给包
+    class: 0
+    subclass: 0
+    displayid: 105775
+    spellid_1: 0
+    spelltrigger_1: 0
+    spellcharges_1: 0
+    spellppmRate_1: 0
+    spellcooldown_1: -1
+    spellcategory_1: 0
+    spellcategorycooldown_1: -1
+    spellid_2: 0
+    spelltrigger_2: 0
+    spellcharges_2: 0
+    spellppmRate_2: 0
+    spellcooldown_2: -1
+    spellcategory_2: 0
+    spellcategorycooldown_2: -1
+    Quality: 4
+    AllowableClass: -1
+    AllowableRace: -1
+    BuyCount: 1
+    BuyPrice: 0
+    SellPrice: 0
+    InventoryType: 0
+    ItemLevel: 0
+    RequiredLevel: 0
+    RequiredSkill: 0
+    RequiredSkillRank: 0
+    bonding: 1
+    Flags: 4
+    Material: 4
+    sheath: 0
+    stackable: 1
+    maxcount: 0
+    description: 包裹透着淡淡的星光，据说是来自熊猫人的宝物
+    delay: 1000
+    holy_res: 0
+    fire_res: 0
+    nature_res: 0
+    frost_res: 0
+    shadow_res: 0
+    arcane_res: 0
+    sound_override_subclass: -1
+    flags_extra: 0
+    bag_family: 0
+    container_slots: 0
+    VerifiedBuild: 0

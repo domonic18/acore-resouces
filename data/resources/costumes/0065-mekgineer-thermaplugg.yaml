@@ -1,39 +1,41 @@
-id: 1
-slug: abomination
+id: 65
+slug: mekgineer-thermaplugg
 debug_status: pending
 added_status: not_added
 notes: |-
-  迁入自 mod-costumes 实验行 97001（伪装宝珠(憎恶)），按 docs/arch/08 §2.1 规范化为背包道具口径。
-costume_type: 天灾
+  2026-12-22 旧世五人本/野外批（方案 B）：原生 display 6980（诺莫瑞根尾王），专属模型 GnomePounder（蜘蛛坦克，人机一体），原始体型 7.6 码。
+  叠挂：坐骑「黑色骑乘山羊」同 Boss，按正常表 1%。
+costume_type: 机械
 costume:
-  display_id: 16174
-  sound_id: 8910
+  display_id: 6980
+  sound_id: 0
   scale: 1.0
   duration: 3600
   cooldown: 30
 drop:
-  entry: 16028
-  instance: 纳克萨玛斯
-  boss: 缝合者
-  rate: 0.03
+  source: creature
+  entry: 7800
+  instance: 诺莫瑞根
+  boss: 机械师瑟玛普拉格
+  rate: 0.01
 official_db:
-  name: 伪装宝珠·憎恶
-  icon_name: inv_scroll_14
+  name: 伪装宝珠·机械师瑟玛普拉格
+  icon_name: INV_Misc_Orb_02
 dbc:
   item:
-    id: 97001
+    id: 97065
     class: 0
     subclass: 4
     material: 7
-    display_id: 62832
+    display_id: 6506
     inventory_type: 0
 db:
   item_template:
-    entry: 97001
-    name: 伪装宝珠·憎恶
+    entry: 97065
+    name: 伪装宝珠·机械师瑟玛普拉格
     class: 0
     subclass: 4
-    displayid: 62832
+    displayid: 6506
     spellid_1: 18282
     spelltrigger_1: 0
     spellcharges_1: 0
@@ -62,5 +64,5 @@ db:
     sheath: 0
     stackable: 1
     maxcount: 1
-    description: 使用：变成憎恶的外形。
+    description: 使用：变成机械师瑟玛普拉格的外形。
 resource_type: costume

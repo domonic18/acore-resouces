@@ -46,7 +46,7 @@ db:
     spellcooldown_2: -1
     spellcategory_2: 0
     spellcategorycooldown_2: -1
-    Quality: 3
+    Quality: 4
     AllowableClass: -1
     AllowableRace: -1
     BuyCount: 1

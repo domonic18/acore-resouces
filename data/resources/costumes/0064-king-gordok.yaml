@@ -1,0 +1,68 @@
+id: 64
+slug: king-gordok
+debug_status: pending
+added_status: not_added
+notes: |-
+  2026-12-22 旧世五人本/野外批（方案 B）：原生 display 11583（厄运之槌北尾王），专属模型 OgreWarlord ×2.8，原始体型 13.3 码，scale 0.9 压到 ~12。
+  叠挂：坐骑「金色骑乘牦牛」同 Boss，按正常表 1%。
+costume_type: 人物
+costume:
+  display_id: 11583
+  sound_id: 0
+  scale: 0.9
+  duration: 3600
+  cooldown: 30
+drop:
+  source: creature
+  entry: 11501
+  instance: 厄运之槌
+  boss: 戈多克大王
+  rate: 0.01
+official_db:
+  name: 伪装宝珠·戈多克大王
+  icon_name: INV_Misc_Orb_02
+dbc:
+  item:
+    id: 97064
+    class: 0
+    subclass: 4
+    material: 7
+    display_id: 6506
+    inventory_type: 0
+db:
+  item_template:
+    entry: 97064
+    name: 伪装宝珠·戈多克大王
+    class: 0
+    subclass: 4
+    displayid: 6506
+    spellid_1: 18282
+    spelltrigger_1: 0
+    spellcharges_1: 0
+    spellcooldown_1: -1
+    spellcategory_1: 0
+    spellcategorycooldown_1: -1
+    spellid_2: 0
+    spelltrigger_2: 0
+    spellcharges_2: 0
+    spellcooldown_2: -1
+    spellcategory_2: 0
+    spellcategorycooldown_2: -1
+    Quality: 3
+    AllowableClass: -1
+    AllowableRace: -1
+    BuyCount: 1
+    BuyPrice: 0
+    SellPrice: 0
+    InventoryType: 0
+    ItemLevel: 1
+    RequiredLevel: 0
+    RequiredSkill: 0
+    RequiredSkillRank: 0
+    bonding: 1
+    Material: 7
+    sheath: 0
+    stackable: 1
+    maxcount: 1
+    description: 使用：变成戈多克大王的外形。
+resource_type: costume

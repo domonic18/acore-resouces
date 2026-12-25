@@ -1,0 +1,68 @@
+id: 25
+slug: kaelthas
+debug_status: pending
+added_status: not_added
+notes: |-
+  2026-12-22 旧世/TBC 经典人物批（方案 C）：原生 display 20023，风暴要塞尾王专属模型 Kaelthas，客户端自带，零资产。
+  体型 14 码（bbox 含法杖/披风波及），可接受。掉落挂风暴要塞尾王（坐骑「帝王骑乘仙鹤」在魔导师平台英雄尾王 24664，不同 entry 不叠挂）。
+costume_type: 人物
+costume:
+  display_id: 20023
+  sound_id: 0
+  scale: 1.0
+  duration: 3600
+  cooldown: 30
+drop:
+  source: creature
+  entry: 19622
+  instance: 风暴要塞
+  boss: 凯尔萨斯·逐日者
+  rate: 0.03
+official_db:
+  name: 伪装宝珠·凯尔萨斯·逐日者
+  icon_name: INV_Misc_Orb_02
+dbc:
+  item:
+    id: 97025
+    class: 0
+    subclass: 4
+    material: 7
+    display_id: 6506
+    inventory_type: 0
+db:
+  item_template:
+    entry: 97025
+    name: 伪装宝珠·凯尔萨斯·逐日者
+    class: 0
+    subclass: 4
+    displayid: 6506
+    spellid_1: 18282
+    spelltrigger_1: 0
+    spellcharges_1: 0
+    spellcooldown_1: -1
+    spellcategory_1: 0
+    spellcategorycooldown_1: -1
+    spellid_2: 0
+    spelltrigger_2: 0
+    spellcharges_2: 0
+    spellcooldown_2: -1
+    spellcategory_2: 0
+    spellcategorycooldown_2: -1
+    Quality: 4
+    AllowableClass: -1
+    AllowableRace: -1
+    BuyCount: 1
+    BuyPrice: 0
+    SellPrice: 0
+    InventoryType: 0
+    ItemLevel: 1
+    RequiredLevel: 0
+    RequiredSkill: 0
+    RequiredSkillRank: 0
+    bonding: 1
+    Material: 7
+    sheath: 0
+    stackable: 1
+    maxcount: 1
+    description: 使用：变成凯尔萨斯·逐日者的外形。
+resource_type: costume

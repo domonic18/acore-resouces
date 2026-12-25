@@ -1,0 +1,68 @@
+id: 56
+slug: bloodlord-mandokir
+debug_status: pending
+added_status: not_added
+notes: |-
+  2026-12-22 旧世五人本/野外批（方案 B）：原生 display 11288（祖尔格拉布血领主），TrollMale ×1.4，玩家种族模型（3D 预览需 CharSections 提取），体型 ~3 码。
+  20 人团本费率 5%（用户裁定）。
+costume_type: 人物
+costume:
+  display_id: 11288
+  sound_id: 0
+  scale: 1.0
+  duration: 3600
+  cooldown: 30
+drop:
+  source: creature
+  entry: 11382
+  instance: 祖尔格拉布
+  boss: 血领主曼多基尔
+  rate: 0.05
+official_db:
+  name: 伪装宝珠·血领主曼多基尔
+  icon_name: INV_Misc_Orb_02
+dbc:
+  item:
+    id: 97056
+    class: 0
+    subclass: 4
+    material: 7
+    display_id: 6506
+    inventory_type: 0
+db:
+  item_template:
+    entry: 97056
+    name: 伪装宝珠·血领主曼多基尔
+    class: 0
+    subclass: 4
+    displayid: 6506
+    spellid_1: 18282
+    spelltrigger_1: 0
+    spellcharges_1: 0
+    spellcooldown_1: -1
+    spellcategory_1: 0
+    spellcategorycooldown_1: -1
+    spellid_2: 0
+    spelltrigger_2: 0
+    spellcharges_2: 0
+    spellcooldown_2: -1
+    spellcategory_2: 0
+    spellcategorycooldown_2: -1
+    Quality: 4
+    AllowableClass: -1
+    AllowableRace: -1
+    BuyCount: 1
+    BuyPrice: 0
+    SellPrice: 0
+    InventoryType: 0
+    ItemLevel: 1
+    RequiredLevel: 0
+    RequiredSkill: 0
+    RequiredSkillRank: 0
+    bonding: 1
+    Material: 7
+    sheath: 0
+    stackable: 1
+    maxcount: 1
+    description: 使用：变成血领主曼多基尔的外形。
+resource_type: costume
