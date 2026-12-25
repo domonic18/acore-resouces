@@ -2546,10 +2546,15 @@ export interface components {
             boss?: string | null;
             /** Rate */
             rate?: number | null;
+            /**
+             * Set Lootid
+             * @default false
+             */
+            set_lootid?: boolean;
         };
         /**
          * DropUpdate
-         * @description 掉落挂点（副本 / Boss / 掉率）。
+         * @description 掉落挂点（副本 / Boss / 掉率 / lootid 回填开关）。
          */
         DropUpdate: {
             /** Entry */
@@ -2560,6 +2565,8 @@ export interface components {
             boss?: string | null;
             /** Rate */
             rate?: number | null;
+            /** Set Lootid */
+            set_lootid?: boolean | null;
         };
         /**
          * DuplicateIssueOut

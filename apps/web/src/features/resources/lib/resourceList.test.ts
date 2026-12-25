@@ -78,6 +78,7 @@ describe("掉落文案格式化", () => {
     instance,
     boss,
     rate: null,
+    set_lootid: false,
   });
   it("拼接副本与 Boss，缺省回落破折号", () => {
     expect(formatDrop(drop("纳克萨玛斯", "克尔苏加德"))).toBe("纳克萨玛斯 · 克尔苏加德");

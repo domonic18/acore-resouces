@@ -40,6 +40,7 @@ const dropInfoSchema: z.ZodType<ResourceWire["drop"]> = z.looseObject({
   instance: z.string().nullable(),
   boss: z.string().nullable(),
   rate: z.number().nullable(),
+  set_lootid: z.boolean(),
 });
 
 const officialDbSchema: z.ZodType<ResourceWire["official_db"]> = z.looseObject({
