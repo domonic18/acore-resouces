@@ -9,6 +9,13 @@ notes: |-
     对照官方截图（金甲+绿皮）改为 TV1=mushanbeastmount1gold、TV2=mushanbeastmount2green。
   ## 投放（2026-12-20）
   - 古达克 5H 迦尔达拉（31368）掉落 1%，替换 #196 地精挖掘机。
+  ## 🔧 修复（2026-12-21）
+  - 实机「难看」：金甲橙褐底+灰白锯齿炸白、绿皮偏暗发灰。根因 = 两份 skin 所有 texN=2 批次
+    带全权重 env-map（金甲 smoothreflect、绿皮 armorreflect_hard），Mod2x 调制压暗/炸白，
+    与 0242/0243/0244 塑料感同因（贴图映射/蒙皮/UV 均核对无误）。
+    修法：00.skin batch[0]/[2]、01.skin batch[0]/[2]/[4] texN 2→1（只动 batch +0x0E 的 u16），
+    贴图/模型/DBC 未动；原文件备份 workspace/m2-repair-backup/20261221_mushanbeastmount_0287/。
+    批次 20261221_135528 已推测试客户端，2026-12-22 实机验证通过（批次 20261222_111007）。
   ## 官方信息
   - **版本**：熊猫人之谜（5.0，世界首领加隆）
   - **获取**：待查
