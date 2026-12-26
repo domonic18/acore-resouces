@@ -6680,11 +6680,83 @@
             "type": "boolean",
             "title": "Set Lootid",
             "default": false
+          },
+          "additional": {
+            "items": {
+              "$ref": "#/components/schemas/DropSpot"
+            },
+            "type": "array",
+            "title": "Additional"
           }
         },
         "type": "object",
         "title": "DropInfo",
-        "description": "掉落挂点：来源类型、生物/对象 entry、副本、Boss 与掉率。"
+        "description": "主掉落挂点；``additional`` 追加挂点（同一 Boss 多难度 entry 各挂一条，如 10N / 25N）。"
+      },
+      "DropSpot": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "creature",
+              "gameobject"
+            ],
+            "title": "Source",
+            "default": "creature"
+          },
+          "entry": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entry"
+          },
+          "instance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instance"
+          },
+          "boss": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Boss"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate"
+          },
+          "set_lootid": {
+            "type": "boolean",
+            "title": "Set Lootid",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "DropSpot",
+        "description": "单个掉落挂点：来源类型、生物/对象 entry、副本、Boss 与掉率。"
       },
       "DropUpdate": {
         "properties": {

@@ -4,7 +4,6 @@ import {
   DEFAULT_SORT,
   computeResourceTags,
   formatDateInputValue,
-  formatDrop,
   getEndOfDay,
   getStartOfDay,
   hasOfficialItemData,
@@ -68,30 +67,6 @@ describe("URL 查询参数解析", () => {
       "no_official_data",
     ]);
     expect(parseResourceTagList(null)).toEqual([]);
-  });
-});
-
-describe("掉落文案格式化", () => {
-  const drop = (instance: string | null, boss: string | null, entry: number | null = null) => ({
-    source: "creature" as const,
-    entry,
-    instance,
-    boss,
-    rate: null,
-    set_lootid: false,
-  });
-  it("拼接副本与 Boss，缺省回落破折号", () => {
-    expect(formatDrop(drop("纳克萨玛斯", "克尔苏加德"))).toBe("纳克萨玛斯 · 克尔苏加德");
-    expect(formatDrop(drop("纳克萨玛斯", null))).toBe("纳克萨玛斯");
-    expect(formatDrop(drop(null, null))).toBe("—");
-  });
-
-  it("有 entry 时在 Boss 后追加 (#entry)，Boss 为空只显 #entry", () => {
-    expect(formatDrop(drop("纳克萨玛斯", "克尔苏加德", 15990))).toBe(
-      "纳克萨玛斯 · 克尔苏加德 (#15990)",
-    );
-    expect(formatDrop(drop(null, null, 15990))).toBe("#15990");
-    expect(formatDrop(drop("纳克萨玛斯", "克尔苏加德", 0))).toBe("纳克萨玛斯 · 克尔苏加德");
   });
 });
 

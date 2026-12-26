@@ -3,6 +3,7 @@ import { z } from "zod";
 import { ADDED_STATUS_OPTIONS, DEBUG_STATUS_OPTIONS } from "@/shared/resourceStatus";
 import { compareTier, resourceFeatures, resourceTier } from "@/shared/resourceTypes";
 import { extractWowheadId } from "./idOrigin";
+import { formatDrop } from "./dropFormat";
 import { getMissingRequiredFields } from "../requiredFields";
 import { SPECIAL_FEATURE_META } from "./specialFeatures";
 
@@ -89,13 +90,6 @@ export function parseResourceTagList(value: string | null): ResourceTagValue[] {
     .split(",")
     .map((v) => v.trim())
     .filter((v): v is ResourceTagValue => resourceTagValueSchema.safeParse(v).success);
-}
-
-/** 掉落文案：「副本 · Boss (#entry)」；缺 Boss 或 entry 自动降级，全空回落破折号。 */
-export function formatDrop(drop: Resource["drop"]): string {
-  const entry = drop.entry && drop.entry > 0 ? drop.entry : null;
-  const boss = drop.boss ? `${drop.boss}${entry ? ` (#${entry})` : ""}` : entry ? `#${entry}` : "";
-  return [drop.instance, boss].filter(Boolean).join(" · ") || "—";
 }
 
 export function formatDateInputValue(date: Date): string {

@@ -12,7 +12,8 @@ import { MissingRequiredBadge } from "./MissingRequiredBadge";
 import { SpecialFeatureBadges } from "./SpecialFeatureBadges";
 import { ItemCell } from "../ItemCell";
 import { DropSourceLink } from "../DropSourceLink";
-import { formatDrop, type SortKey, type SortOrder } from "../../lib/resourceList";
+import { formatDrop } from "../../lib/dropFormat";
+import type { SortKey, SortOrder } from "../../lib/resourceList";
 import type { ResourceColumnKey } from "../../lib/tableColumns";
 import type { PatchJob, Resource } from "@/shared/types";
 

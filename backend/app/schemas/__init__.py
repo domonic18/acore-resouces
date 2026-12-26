@@ -7,7 +7,7 @@ from app.schemas.dbc import (
     Item,
     Spell,
 )
-from app.schemas.drop import DropInfo
+from app.schemas.drop import DropInfo, DropSpot
 from app.schemas.patch import (
     DbcPlan,
     DbcPlanFile,
@@ -48,6 +48,7 @@ __all__ = [
     "DbcPlanOperation",
     "DbcRecord",
     "DropInfo",
+    "DropSpot",
     "Item",
     "ItemTemplate",
     "Mount",

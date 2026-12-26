@@ -218,6 +218,61 @@ def test_drop_set_lootid_requires_creature_entry() -> None:
         DropInfo(source="gameobject", entry=21764, set_lootid=True)
 
 
+def test_drop_additional_requires_entry() -> None:
+    """additional 追加挂点缺 entry 直接报校验错误。"""
+    with pytest.raises(ValidationError, match="additional"):
+        DropInfo(entry=15990, additional=[{"boss": "克尔苏加德（25N）"}])
+
+
+def test_generate_sql_additional_drop_emits_two_loot_rows(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """additional 追加挂点（同 Boss 多难度 entry）各生成一条 loot INSERT。"""
+    _patch_sql_dirs(tmp_path, monkeypatch)
+    resource = make_costume(
+        1,
+        drop={
+            "entry": 15990,
+            "boss": "克尔苏加德（10N）",
+            "rate": 0.02,
+            "additional": [{"entry": 30061, "boss": "克尔苏加德（25N）", "rate": 0.03}],
+        },
+    )
+    ctx = make_job_context(tmp_path / "patch-jobs" / "costume_0001", resource, monkeypatch)
+
+    result = mpb.generate_sql(ctx)
+
+    _, loot_text = (p.read_text(encoding="utf-8") for p in result.files)
+    assert "VALUES (15990, 97001, 0, 2.0, 0, 1, 0, 1, 1);" in loot_text
+    assert "VALUES (30061, 97001, 0, 3.0, 0, 1, 0, 1, 1);" in loot_text
+    assert loot_text.count("DELETE FROM `creature_loot_template` WHERE `Item` = 97001;") == 1
+
+
+def test_generate_sql_additional_set_lootid_backfills_each_entry(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """主挂点与 additional 挂点各自 set_lootid 时逐条回填 lootid。"""
+    _patch_sql_dirs(tmp_path, monkeypatch)
+    resource = make_costume(
+        1,
+        drop={
+            "entry": 4968,
+            "rate": 0.05,
+            "set_lootid": True,
+            "additional": [{"entry": 4950, "rate": 0.05, "set_lootid": True}],
+        },
+    )
+    ctx = make_job_context(tmp_path / "patch-jobs" / "costume_0001", resource, monkeypatch)
+
+    result = mpb.generate_sql(ctx)
+
+    _, loot_text = (p.read_text(encoding="utf-8") for p in result.files)
+    assert "WHERE `entry` = 4968 AND `lootid` = 0;" in loot_text
+    assert "WHERE `entry` = 4950 AND `lootid` = 0;" in loot_text
+
+
 def test_generate_sql_module_dir_uses_slug(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

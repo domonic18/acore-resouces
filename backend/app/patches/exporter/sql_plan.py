@@ -49,7 +49,7 @@ def _creature_tables(
         _creature_template_model_table(resource),
         _spellclick_table(resource, vehicle),
         _accessory_table(resource, vehicle),
-        _loot_table(resource),
+        *_loot_tables(resource),
     ]
 
 
@@ -69,13 +69,13 @@ def _costume_tables(costume: Costume) -> list[SqlPlanTable | None]:
         _item_template_table(costume),
         _costume_table(costume),
         _vendor_table(costume),
-        _loot_table(costume),
+        *_loot_tables(costume),
     ]
 
 
 def _item_tables(item: Item) -> list[SqlPlanTable | None]:
     """物品：item_template + 掉落表。"""
-    return [_item_template_table(item), _loot_table(item)]
+    return [_item_template_table(item), *_loot_tables(item)]
 
 
 _SQL_TABLE_BUILDERS: dict[str, Callable[[Any], list[SqlPlanTable | None]]] = {
@@ -265,32 +265,34 @@ def _accessory_table(resource: Resource, vehicle: VehicleConfig | None) -> SqlPl
     )
 
 
-def _loot_table(resource: Resource) -> SqlPlanTable | None:
+def _loot_tables(resource: Resource) -> list[SqlPlanTable]:
     """掉率表行（creature/gameobject_loot_template）。
 
-    仅当 DropInfo 提供掉落来源 entry 时生成。
+    主挂点与 ``additional`` 追加挂点各出一行（同一 Boss 多难度 entry 各挂一条），
+    按来源表归组进同一 SqlPlanTable 的 records；没有 entry 的挂点跳过。
     DropInfo.rate 为小数表示（0.01 = 1%），而 *_loot_template.Chance
     字段是 0-100 的百分比（参考 LootMgr.cpp:318 _chance >= 100.0f 视为必掉），
     因此生成 SQL 时需把 rate 乘以 100；round 消除浮点噪声（如 0.035*100）。
     """
     drop = resource.drop
     it_full = resource.db.item_template.model_dump(by_alias=True, exclude_none=False)
-    if not (drop and drop.entry and it_full and it_full.get("entry")):
-        return None
+    if not (it_full and it_full.get("entry")):
+        return []
     item_entry = int(it_full["entry"])
-    chance = round(drop.rate * 100.0, 4) if drop.rate is not None else 100.0
-    try:
-        loot_table = LOOT_TABLE_BY_SOURCE[drop.source]
-    except KeyError:
-        raise ValueError(
-            f"掉落来源 {drop.source!r} 没有登记掉落表（LOOT_TABLE_BY_SOURCE），拒绝生成 SQL"
-        ) from None
-    return SqlPlanTable(
-        name=loot_table,
-        operation="insert",
-        records=[
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    for spot in (drop, *drop.additional):
+        if not spot.entry:
+            continue
+        try:
+            loot_table = LOOT_TABLE_BY_SOURCE[spot.source]
+        except KeyError:
+            raise ValueError(
+                f"掉落来源 {spot.source!r} 没有登记掉落表（LOOT_TABLE_BY_SOURCE），拒绝生成 SQL"
+            ) from None
+        chance = round(spot.rate * 100.0, 4) if spot.rate is not None else 100.0
+        grouped.setdefault(loot_table, []).append(
             {
-                "Entry": int(drop.entry),
+                "Entry": int(spot.entry),
                 "Item": item_entry,
                 "Reference": 0,
                 "Chance": chance,
@@ -300,5 +302,8 @@ def _loot_table(resource: Resource) -> SqlPlanTable | None:
                 "MinCount": 1,
                 "MaxCount": 1,
             }
-        ],
-    )
+        )
+    return [
+        SqlPlanTable(name=loot_table, operation="insert", records=records)
+        for loot_table, records in grouped.items()
+    ]

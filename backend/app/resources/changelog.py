@@ -57,14 +57,26 @@ def _format_rate_percent(rate: Any) -> str:
 
 
 def _drop_context(res: Any) -> dict[str, Any] | None:
-    """提取非空的获取方式，rate 转为公告可读的百分数文案。"""
+    """提取非空的获取方式，rate 转为公告可读的百分数文案（含 additional 追加挂点）。"""
     if res.drop is None:
         return None
-    values = {k: v for k, v in res.drop.model_dump().items() if v not in (None, "", 0)}
+    values = {k: v for k, v in res.drop.model_dump().items() if v not in (None, "", 0, [])}
     if not values:
         return None
     if values.get("rate") is not None:
         values["rate"] = _format_rate_percent(values["rate"])
+    if values.get("additional"):
+        values["additional"] = [
+            {
+                **spot,
+                **(
+                    {"rate": _format_rate_percent(spot["rate"])}
+                    if spot.get("rate") is not None
+                    else {}
+                ),
+            }
+            for spot in values["additional"]
+        ]
     return values
 
 

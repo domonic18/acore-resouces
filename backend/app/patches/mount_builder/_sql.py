@@ -153,13 +153,22 @@ def render_add_sql(ctx: JobContext, tables: list[dict[str, Any]] | None = None) 
 
 
 def _lootid_backfill_lines(resource: Resource) -> list[str]:
-    """drop.set_lootid：生物 lootid = 0 时回填为自身 entry，loot 文件的掉落行才会生效。"""
+    """drop.set_lootid：生物 lootid = 0 时回填为自身 entry，loot 文件的掉落行才会生效。
+
+    主挂点与 ``additional`` 追加挂点逐条出语句（按 entry 去重）。
+    """
     drop = resource.drop
-    if not (drop.set_lootid and drop.source == "creature" and drop.entry):
+    entries: list[int] = []
+    for spot in (drop, *drop.additional):
+        if spot.set_lootid and spot.source == "creature" and spot.entry:
+            entry = int(spot.entry)
+            if entry not in entries:
+                entries.append(entry)
+    if not entries:
         return []
     return [
         "-- 尸体掉落开关：该生物 lootid = 0（没有尸体掉落表），回填为自身 entry 使上面的掉落行生效",
-        render_lootid_backfill(int(drop.entry)),
+        *(render_lootid_backfill(entry) for entry in entries),
         "",
     ]
 
