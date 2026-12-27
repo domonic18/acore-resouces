@@ -4,7 +4,7 @@
     "mounts": 417,
     "pets": 107,
     "npcs": 226,
-    "costumes": 62,
+    "costumes": 33,
     "items": 9
   },
   "mounts": [
@@ -6023,86 +6023,6 @@
       "added_status": "not_added"
     },
     {
-      "id": 4,
-      "name": "伪装宝珠·克里斯塔鲁斯",
-      "model_folder": null,
-      "file": "data/resources/costumes/0004-krystallus.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
-    },
-    {
-      "id": 5,
-      "name": "伪装宝珠·看门者克里克",
-      "model_folder": null,
-      "file": "data/resources/costumes/0005-krikthir.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
-    },
-    {
-      "id": 6,
-      "name": "伪装宝珠·告解者帕蕾丝",
-      "model_folder": null,
-      "file": "data/resources/costumes/0006-paletress.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
-    },
-    {
-      "id": 7,
-      "name": "伪装宝珠·风暴巨人埃玛隆",
-      "model_folder": null,
-      "file": "data/resources/costumes/0007-emalon.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
-    },
-    {
-      "id": 8,
-      "name": "伪装宝珠·XT-002 拆解者",
-      "model_folder": null,
-      "file": "data/resources/costumes/0008-xt002.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
-    },
-    {
-      "id": 9,
-      "name": "伪装宝珠·加拉克苏斯大王",
-      "model_folder": null,
-      "file": "data/resources/costumes/0009-jaraxxus.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
-    },
-    {
-      "id": 11,
-      "name": "伪装宝珠·玛洛加尔领主",
-      "model_folder": null,
-      "file": "data/resources/costumes/0011-marrowgar.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
-    },
-    {
-      "id": 14,
-      "name": "伪装宝珠·死亡使者萨鲁法尔",
-      "model_folder": null,
-      "file": "data/resources/costumes/0014-saurfang.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
-    },
-    {
-      "id": 16,
-      "name": "伪装宝珠·鲜血女王兰娜瑟尔",
-      "model_folder": null,
-      "file": "data/resources/costumes/0016-lanathel.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
-    },
-    {
-      "id": 17,
-      "name": "伪装宝珠·辛达苟萨",
-      "model_folder": null,
-      "file": "data/resources/costumes/0017-sindragosa.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
-    },
-    {
       "id": 18,
       "name": "伪装宝珠·霍格",
       "model_folder": null,
@@ -6127,50 +6047,10 @@
       "added_status": "not_added"
     },
     {
-      "id": 21,
-      "name": "伪装宝珠·提里奥·弗丁",
-      "model_folder": null,
-      "file": "data/resources/costumes/0021-tirion.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
-    },
-    {
-      "id": 22,
-      "name": "伪装宝珠·阿克蒙德",
-      "model_folder": null,
-      "file": "data/resources/costumes/0022-archimonde.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
-    },
-    {
-      "id": 23,
-      "name": "伪装宝珠·基尔加丹",
-      "model_folder": null,
-      "file": "data/resources/costumes/0023-kiljaeden.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
-    },
-    {
-      "id": 24,
-      "name": "伪装宝珠·阿尔加隆",
-      "model_folder": null,
-      "file": "data/resources/costumes/0024-algalon.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
-    },
-    {
       "id": 25,
       "name": "伪装宝珠·凯尔萨斯·逐日者",
       "model_folder": null,
       "file": "data/resources/costumes/0025-kaelthas.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
-    },
-    {
-      "id": 26,
-      "name": "伪装宝珠·卡雷苟斯",
-      "model_folder": null,
-      "file": "data/resources/costumes/0026-kalecgos-human.yaml",
       "debug_status": "pending",
       "added_status": "not_added"
     },
@@ -6183,50 +6063,10 @@
       "added_status": "not_added"
     },
     {
-      "id": 28,
-      "name": "伪装宝珠·阿尔萨斯·米奈希尔",
-      "model_folder": null,
-      "file": "data/resources/costumes/0028-arthas.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
-    },
-    {
       "id": 29,
       "name": "伪装宝珠·埃兰",
       "model_folder": null,
       "file": "data/resources/costumes/0029-aran.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
-    },
-    {
-      "id": 33,
-      "name": "伪装宝珠·莉亚德琳",
-      "model_folder": null,
-      "file": "data/resources/costumes/0033-liadrin.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
-    },
-    {
-      "id": 34,
-      "name": "伪装宝珠·维伦",
-      "model_folder": null,
-      "file": "data/resources/costumes/0034-velen.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
-    },
-    {
-      "id": 36,
-      "name": "伪装宝珠·安纳塞隆",
-      "model_folder": null,
-      "file": "data/resources/costumes/0036-anetheron.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
-    },
-    {
-      "id": 38,
-      "name": "伪装宝珠·巴纳扎尔",
-      "model_folder": null,
-      "file": "data/resources/costumes/0038-balnazzar.yaml",
       "debug_status": "pending",
       "added_status": "not_added"
     },
@@ -6279,14 +6119,6 @@
       "added_status": "not_added"
     },
     {
-      "id": 48,
-      "name": "伪装宝珠·舰队司令菲拉隆",
-      "model_folder": null,
-      "file": "data/resources/costumes/0048-fleet-master-firallon.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
-    },
-    {
       "id": 49,
       "name": "伪装宝珠·达格兰·索瑞森大帝",
       "model_folder": null,
@@ -6299,38 +6131,6 @@
       "name": "伪装宝珠·茉艾拉·铜须公主",
       "model_folder": null,
       "file": "data/resources/costumes/0050-princess-moira.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
-    },
-    {
-      "id": 51,
-      "name": "伪装宝珠·加兹鲁维",
-      "model_folder": null,
-      "file": "data/resources/costumes/0051-gazlowe.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
-    },
-    {
-      "id": 52,
-      "name": "伪装宝珠·里维加兹男爵",
-      "model_folder": null,
-      "file": "data/resources/costumes/0052-baron-revilgaz.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
-    },
-    {
-      "id": 53,
-      "name": "伪装宝珠·马林·诺格弗格",
-      "model_folder": null,
-      "file": "data/resources/costumes/0053-marin-noggenfogger.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
-    },
-    {
-      "id": 54,
-      "name": "伪装宝珠·大工匠梅卡托克",
-      "model_folder": null,
-      "file": "data/resources/costumes/0054-high-tinker-mekkatorque.yaml",
       "debug_status": "pending",
       "added_status": "not_added"
     },
@@ -6399,14 +6199,6 @@
       "added_status": "not_added"
     },
     {
-      "id": 65,
-      "name": "伪装宝珠·机械师瑟玛普拉格",
-      "model_folder": null,
-      "file": "data/resources/costumes/0065-mekgineer-thermaplugg.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
-    },
-    {
       "id": 68,
       "name": "伪装宝珠·雷德·黑手",
       "model_folder": null,
@@ -6415,34 +6207,10 @@
       "added_status": "not_added"
     },
     {
-      "id": 72,
-      "name": "伪装宝珠·静水船长",
-      "model_folder": null,
-      "file": "data/resources/costumes/0072-captain-stillwater.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
-    },
-    {
       "id": 83,
       "name": "伪装宝珠·高阶祭司塞卡尔",
       "model_folder": null,
       "file": "data/resources/costumes/0083-high-priest-thekal.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
-    },
-    {
-      "id": 84,
-      "name": "伪装宝珠·拉贾克斯将军",
-      "model_folder": null,
-      "file": "data/resources/costumes/0084-general-rajaxx.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
-    },
-    {
-      "id": 86,
-      "name": "伪装宝珠·卡扎克领主",
-      "model_folder": null,
-      "file": "data/resources/costumes/0086-lord-kazzak.yaml",
       "debug_status": "pending",
       "added_status": "not_added"
     },
