@@ -5,57 +5,10 @@ debug_status: passed
 added_status: official
 acquisition:
 - channel: quest_reward
-  quest_id: 13240
+  quest_id: 24788
   slot: 2
-- channel: quest_reward
-  quest_id: 13241
-  slot: 2
-- channel: quest_reward
-  quest_id: 13243
-  slot: 2
-- channel: quest_reward
-  quest_id: 13244
-  slot: 2
-- channel: quest_reward
-  quest_id: 13245
-  slot: 2
-- channel: quest_reward
-  quest_id: 13246
-  slot: 2
-- channel: quest_reward
-  quest_id: 13247
-  slot: 2
-- channel: quest_reward
-  quest_id: 13248
-  slot: 2
-- channel: quest_reward
-  quest_id: 13249
-  slot: 2
-- channel: quest_reward
-  quest_id: 13250
-  slot: 2
-- channel: quest_reward
-  quest_id: 13251
-  slot: 2
-- channel: quest_reward
-  quest_id: 13252
-  slot: 2
-- channel: quest_reward
-  quest_id: 13253
-  slot: 2
-- channel: quest_reward
-  quest_id: 13254
-  slot: 2
-- channel: quest_reward
-  quest_id: 13255
-  slot: 2
-- channel: quest_reward
-  quest_id: 13256
-  slot: 2
-- channel: quest_reward
-  quest_id: 14199
-  slot: 2
-  detach: true
+  count: 1
+  note: LFD 每日首个随机英雄本（lfg_dungeon_rewards 262 → firstQuestId）；普通本 24790 不挂
 contents:
 - item: 22829
   chance: 100.0
