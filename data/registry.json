@@ -5,7 +5,7 @@
     "pets": 107,
     "npcs": 226,
     "costumes": 33,
-    "items": 9
+    "items": 10
   },
   "mounts": [
     {
@@ -6351,6 +6351,14 @@
       "file": "data/resources/items/0009-trading-post-coin.yaml",
       "debug_status": "passed",
       "added_status": "official"
+    },
+    {
+      "id": 10,
+      "name": "80级硬核模式奖励包",
+      "model_folder": null,
+      "file": "data/resources/items/0010-hardcore-level-80-reward-pack.yaml",
+      "debug_status": "pending",
+      "added_status": "not_added"
     }
   ]
 }
