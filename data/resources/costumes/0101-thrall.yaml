@@ -4,21 +4,18 @@ debug_status: pending
 added_status: not_added
 notes: |-
   docs/arch/08 §九 阵营首领掉落裁定（2026-12-22 落地）：原生 display 4527，客户端自带模型，零资产。
-  部落首领萨尔（奥格瑞玛，entry 4949）；首领 lootid=0 → drop.set_lootid 回填，掉率 5%。
+  部落首领萨尔（奥格瑞玛，entry 4949）；§九 2026-12-27 裁定：首领掉落（5%）获取过难，改回商栈币购买——
+  坐骑商贩 32216，EC 20000（×500 商栈币，与玛维同档）；首领 lootid 回填与刷新调整同步退役。
 costume_type: 人物
 costume:
   display_id: 4527
   sound_id: 0
   scale: 1.0
-  duration: 3600
-  cooldown: 30
-drop:
-  source: creature
-  entry: 4949
-  instance: 奥格瑞玛
-  boss: 萨尔（部落）
-  rate: 0.05
-  set_lootid: true
+  duration: 1800
+  cooldown: 300
+vendor:
+  npc_entry: 32216
+  extended_cost: 20000
 official_db:
   name: 伪装宝珠·萨尔
   icon_name: INV_Misc_Orb_02

@@ -10,8 +10,8 @@ costume:
   display_id: 11288
   sound_id: 0
   scale: 1.0
-  duration: 3600
-  cooldown: 30
+  duration: 1800
+  cooldown: 300
 drop:
   source: creature
   entry: 11382

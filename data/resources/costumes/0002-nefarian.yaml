@@ -9,8 +9,8 @@ costume:
   display_id: 9472
   sound_id: 8279
   scale: 1.0
-  duration: 3600
-  cooldown: 30
+  duration: 1800
+  cooldown: 300
 drop:
   entry: 11583
   instance: 黑翼之巢
