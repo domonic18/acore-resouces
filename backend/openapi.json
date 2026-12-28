@@ -4878,12 +4878,12 @@
           "duration": {
             "type": "integer",
             "title": "Duration",
-            "default": 3600
+            "default": 1800
           },
           "cooldown": {
             "type": "integer",
             "title": "Cooldown",
-            "default": 30
+            "default": 300
           }
         },
         "type": "object",
@@ -8229,7 +8229,7 @@
             "title": "Arcane Res",
             "default": 0
           },
-          "sound_override_subclass": {
+          "SoundOverrideSubclass": {
             "anyOf": [
               {
                 "type": "integer"
@@ -8238,9 +8238,9 @@
                 "type": "null"
               }
             ],
-            "title": "Sound Override Subclass"
+            "title": "Soundoverridesubclass"
           },
-          "flags_extra": {
+          "FlagsExtra": {
             "anyOf": [
               {
                 "type": "integer"
@@ -8249,9 +8249,9 @@
                 "type": "null"
               }
             ],
-            "title": "Flags Extra"
+            "title": "Flagsextra"
           },
-          "bag_family": {
+          "BagFamily": {
             "anyOf": [
               {
                 "type": "integer"
@@ -8260,9 +8260,9 @@
                 "type": "null"
               }
             ],
-            "title": "Bag Family"
+            "title": "Bagfamily"
           },
-          "container_slots": {
+          "ContainerSlots": {
             "anyOf": [
               {
                 "type": "integer"
@@ -8271,7 +8271,7 @@
                 "type": "null"
               }
             ],
-            "title": "Container Slots"
+            "title": "Containerslots"
           },
           "VerifiedBuild": {
             "anyOf": [

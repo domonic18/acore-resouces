@@ -1,6 +1,7 @@
 """坐骑补丁涉及的核心 SQL 表记录 Pydantic 模型。
 
-这些模型表示资源 YAML 中存储的 SQL 数据（字段名为 snake_case），
+这些模型表示资源 YAML 中存储的 SQL 数据（字段名即表的真实列名，`class` 等
+Python 关键字列用 alias），
 用于替代 `dict[str, Any]`，在 schema 层提供字段类型保证。
 服务层仍可通过 `model_dump()` 转回 dict 以保持兼容性。
 """
@@ -155,8 +156,8 @@ class ItemTemplate(SqlRecord):
     shadow_res: int | None = Field(default=0)
     arcane_res: int | None = Field(default=0)
     # 物品资源使用的通用列（坐骑模板不写出）：声音子类覆盖 / 额外标志 / 包族 / 容器格数
-    sound_override_subclass: int | None = Field(default=None)
-    flags_extra: int | None = Field(default=None)
-    bag_family: int | None = Field(default=None)
-    container_slots: int | None = Field(default=None)
+    SoundOverrideSubclass: int | None = Field(default=None)
+    FlagsExtra: int | None = Field(default=None)
+    BagFamily: int | None = Field(default=None)
+    ContainerSlots: int | None = Field(default=None)
     VerifiedBuild: int | None = Field(default=12340)

@@ -65,8 +65,8 @@ db:
     frost_res: 0
     shadow_res: 0
     arcane_res: 0
-    sound_override_subclass: -1
-    flags_extra: 0
-    bag_family: 0
-    container_slots: 0
+    SoundOverrideSubclass: -1
+    FlagsExtra: 0
+    BagFamily: 0
+    ContainerSlots: 0
     VerifiedBuild: 0

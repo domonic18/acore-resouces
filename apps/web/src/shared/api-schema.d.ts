@@ -1864,12 +1864,12 @@ export interface components {
             scale?: number;
             /**
              * Duration
-             * @default 3600
+             * @default 1800
              */
             duration?: number;
             /**
              * Cooldown
-             * @default 30
+             * @default 300
              */
             cooldown?: number;
         };
@@ -3167,14 +3167,14 @@ export interface components {
              * @default 0
              */
             arcane_res?: number | null;
-            /** Sound Override Subclass */
-            sound_override_subclass?: number | null;
-            /** Flags Extra */
-            flags_extra?: number | null;
-            /** Bag Family */
-            bag_family?: number | null;
-            /** Container Slots */
-            container_slots?: number | null;
+            /** Soundoverridesubclass */
+            SoundOverrideSubclass?: number | null;
+            /** Flagsextra */
+            FlagsExtra?: number | null;
+            /** Bagfamily */
+            BagFamily?: number | null;
+            /** Containerslots */
+            ContainerSlots?: number | null;
             /**
              * Verifiedbuild
              * @default 12340

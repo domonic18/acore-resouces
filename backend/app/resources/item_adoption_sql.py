@@ -17,18 +17,9 @@ from app.schemas.item import (
 )
 from app.schemas.sql import ItemTemplate
 
-# ItemTemplate 字段名与 item_template 列名不一致的蛇形字段（其余列名即字段名或 alias）
-_SQL_COLUMN_BY_FIELD = {
-    "sound_override_subclass": "SoundOverrideSubclass",
-    "flags_extra": "FlagsExtra",
-    "bag_family": "BagFamily",
-    "container_slots": "ContainerSlots",
-}
-
-# item_template 读取列 → ItemTemplate 字段名（按 ItemTemplate 字段声明顺序派生）
+# item_template 读取列 → ItemTemplate 字段名（按字段声明顺序派生；字段名即列名，class 走 alias）
 ITEM_TEMPLATE_COLUMNS: tuple[tuple[str, str], ...] = tuple(
-    (_SQL_COLUMN_BY_FIELD.get(name, field.alias or name), name)
-    for name, field in ItemTemplate.model_fields.items()
+    (field.alias or name, name) for name, field in ItemTemplate.model_fields.items()
 )
 
 _TEXT_TEMPLATE_FIELDS = frozenset({"name", "description"})
