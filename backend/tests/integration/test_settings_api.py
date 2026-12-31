@@ -159,3 +159,39 @@ def test_test_endpoint_without_saved_config_400(
     resp = client.post("/api/settings/ai-config/test")
     assert resp.status_code == 400
     assert "尚未保存" in resp.json()["detail"]
+
+
+# -- 站点级配置（数据库站地址，值存 SQLite，不走环境变量） -----------------------------
+
+
+def test_site_config_initial_empty(client: TestClient, db_session: Session) -> None:
+    resp = client.get("/api/settings/site-config")
+    assert resp.status_code == 200
+    assert resp.json() == {"wowdb_base_url": ""}
+
+
+def test_site_config_round_trip_reaches_auth_me(client: TestClient, db_session: Session) -> None:
+    from app.api.deps import get_current_user
+    from app.auth.security import AuthUser
+
+    admin = AuthUser(account_id=1, username="admin", role="admin", permissions=frozenset())
+    app.dependency_overrides[get_current_user] = lambda: admin
+    try:
+        assert client.get("/api/auth/me").json()["wowdb_base_url"] is None
+        resp = client.put(
+            "/api/settings/site-config", json={"wowdb_base_url": "https://db.example.com/"}
+        )
+        assert resp.status_code == 200
+        assert resp.json() == {"wowdb_base_url": "https://db.example.com"}
+        assert client.get("/api/auth/me").json()["wowdb_base_url"] == "https://db.example.com"
+        # 留空 = 不接入，前端不再出跳转链接
+        client.put("/api/settings/site-config", json={"wowdb_base_url": ""})
+        assert client.get("/api/auth/me").json()["wowdb_base_url"] is None
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)
+
+
+def test_site_config_rejects_invalid_url(client: TestClient, db_session: Session) -> None:
+    resp = client.put("/api/settings/site-config", json={"wowdb_base_url": "db.example.com"})
+    assert resp.status_code == 422
+    assert client.get("/api/settings/site-config").json() == {"wowdb_base_url": ""}

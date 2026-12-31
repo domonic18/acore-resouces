@@ -17,7 +17,6 @@ from app.auth.errors import AccountNotFoundError, AuthServiceError, GroupNotFoun
 from app.auth.security import AuthError, AuthUser
 from app.auth.service import LocalAccount
 from app.auth.throttle import LoginThrottledError
-from app.core.config import settings
 from app.schemas.auth import (
     AccountCreateRequest,
     AccountOut,
@@ -31,6 +30,7 @@ from app.schemas.auth import (
     VerifyOut,
     VerifyRequest,
 )
+from app.site import service as site_service
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -77,7 +77,7 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> LoginOut:
         username=user.username,
         role=user.role,
         permissions=sorted(user.permissions),
-        wowdb_base_url=settings.wowdb_base_url.rstrip("/") or None,
+        wowdb_base_url=site_service.wowdb_base_url(db),
     )
 
 
@@ -108,14 +108,14 @@ def logout(user: AuthUser = Depends(get_current_user), db: Session = Depends(get
 
 
 @router.get("/me", response_model=MeOut)
-def me(user: AuthUser = Depends(get_current_user)) -> MeOut:
+def me(user: AuthUser = Depends(get_current_user), db: Session = Depends(get_db)) -> MeOut:
     """当前登录用户信息（前端启动引导用）；permissions 为实时生效权限。"""
     return MeOut(
         account_id=user.account_id,
         username=user.username,
         role=user.role,
         permissions=sorted(user.permissions),
-        wowdb_base_url=settings.wowdb_base_url.rstrip("/") or None,
+        wowdb_base_url=site_service.wowdb_base_url(db),
     )
 
 
