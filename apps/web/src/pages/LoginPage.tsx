@@ -161,7 +161,7 @@ export function LoginPage() {
         </form>
         <p className="mt-4 text-center text-xs text-text-tertiary">
           {ssoEnabled
-            ? "主站账号首次登录会自动创建本地账号；需管理员绑定用户组后才会获得查看权限；如需切换主站账号请先在 lokta.cn 退出登录"
+            ? "主站账号首次登录会自动创建本地账号；需管理员绑定用户组后才会获得查看权限；如需切换主站账号请先在主站退出登录"
             : "本地管理员账号为应急登录入口；配置 lokta 主站 SSO 后普通账号走主站登录"}
         </p>
       </div>

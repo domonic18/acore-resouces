@@ -1,4 +1,4 @@
-"""系统设置 API：AI 服务配置。"""
+"""系统设置 API：AI 服务配置与站点级配置（数据库站地址等，值存 SQLite）。"""
 
 from __future__ import annotations
 
@@ -10,8 +10,25 @@ from sqlalchemy.orm import Session
 from app.ai import service
 from app.api.deps import get_db
 from app.schemas.ai_config import AiConfigOut, AiConfigTestOut, AiConfigUpdateRequest
+from app.schemas.site_config import SiteConfigOut, SiteConfigUpdateRequest
+from app.site import service as site_service
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
+
+
+@router.get("/site-config", response_model=SiteConfigOut)
+def read_site_config(db: Session = Depends(get_db)) -> SiteConfigOut:
+    """读取站点级配置（数据库站地址；未配置回空串）。"""
+    return SiteConfigOut(wowdb_base_url=site_service.wowdb_base_url(db) or "")
+
+
+@router.put("/site-config", response_model=SiteConfigOut)
+def update_site_config(
+    payload: SiteConfigUpdateRequest, db: Session = Depends(get_db)
+) -> SiteConfigOut:
+    """保存站点级配置；写操作由 AuthMiddleware 统一限管理员，留空 = 不接入该站。"""
+    row = site_service.upsert(db, payload)
+    return SiteConfigOut(wowdb_base_url=str(row.wowdb_base_url or ""))
 
 
 @router.get("/ai-config", response_model=AiConfigOut)

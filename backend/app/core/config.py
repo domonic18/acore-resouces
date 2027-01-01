@@ -78,8 +78,8 @@ class Settings(BaseSettings):
     auth_bootstrap_admin_password: str = ""
     auth_delegation_key: str = ""
 
-    # lokta 主站单点登录（SSO）：portal_url / shared_secret / redirect_uri 三项
-    # 齐全才启用，缺省整体禁用。portal_url 为主站根地址（如 https://lokta.cn）；
+    # 主站单点登录（SSO）：portal_url / shared_secret / redirect_uri 三项
+    # 齐全才启用，缺省整体禁用。portal_url 为主站根地址（如 https://portal.example.com）；
     # shared_secret 与主站 RESOURCES_SSO_SECRET 相同（HS256 断言签名）；
     # redirect_uri 是本系统回调地址（须与主站 RESOURCES_SSO_ORIGIN 白名单匹配）；
     # frontend_url 为回调后前端落点（缺省取 redirect_uri 的协议+主机）。
@@ -88,9 +88,10 @@ class Settings(BaseSettings):
     auth_sso_redirect_uri: str = ""
     auth_sso_frontend_url: str = ""
 
-    # acore-wowdb 站点根地址：资源页的掉落来源（creature / gameobject entry）跳转
-    # wowdb 的 /npc/{entry} / /object/{entry}；经 GET /api/auth/me 下发给前端，空 = 不出链接。
-    wowdb_base_url: str = "https://db.lokta.cn"
+    # 游戏数据库站根地址（资源页掉落来源 creature / gameobject entry 跳转 /npc/{entry}
+    # 与 /object/{entry}）不在此处配置：站点地址属业务配置，不写代码默认值、不走环境变量，
+    # 值存 SQLite 的 site_config 表，经 /api/settings/site-config 读写，
+    # 随 GET /api/auth/me 与登录响应下发给前端；库内为空 = 前端不出跳转链接。
 
     def model_post_init(self, __context: Any) -> None:
         """把相对路径解析到 project_root 下，并推导 SQLite 连接串。"""

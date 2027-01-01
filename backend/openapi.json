@@ -3895,6 +3895,68 @@
         }
       }
     },
+    "/api/settings/site-config": {
+      "get": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Read Site Config",
+        "description": "读取站点级配置（数据库站地址；未配置回空串）。",
+        "operationId": "read_site_config_api_settings_site_config_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteConfigOut"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Update Site Config",
+        "description": "保存站点级配置；写操作由 AuthMiddleware 统一限管理员，留空 = 不接入该站。",
+        "operationId": "update_site_config_api_settings_site_config_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteConfigUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteConfigOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/settings/ai-config": {
       "get": {
         "tags": [
@@ -11474,6 +11536,31 @@
         ],
         "title": "ScriptAcquisition",
         "description": "脚本发放渠道：无 SQL，由外部模块脚本发放（仅记录）。"
+      },
+      "SiteConfigOut": {
+        "properties": {
+          "wowdb_base_url": {
+            "type": "string",
+            "title": "Wowdb Base Url",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "SiteConfigOut",
+        "description": "站点级配置对外视图（无敏感字段，原样回显）。"
+      },
+      "SiteConfigUpdateRequest": {
+        "properties": {
+          "wowdb_base_url": {
+            "type": "string",
+            "title": "Wowdb Base Url",
+            "description": "游戏数据库站根地址（如 https://db.example.com）；留空 = 不接入",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "SiteConfigUpdateRequest",
+        "description": "更新站点级配置；数据库站地址留空 = 前端不出跳转链接。"
       },
       "Spell": {
         "properties": {

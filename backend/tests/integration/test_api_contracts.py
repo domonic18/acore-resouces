@@ -24,6 +24,7 @@ from app.core.config import settings
 from app.main import app
 from app.patches import mpq_inspector
 from app.schemas.resource import Item, Mount, Pet, ResourceBase
+from app.site import service as site_service
 from tests.factories import (
     make_batch_dir,
     make_item,
@@ -678,10 +679,12 @@ def test_auth_verify_shape_with_and_without_credentials(monkeypatch: pytest.Monk
     assert accepted["valid"] is True
 
 
-def test_auth_message_and_me_shapes(admin_override: Any) -> None:
+def test_auth_message_and_me_shapes(admin_override: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    # 数据库站地址由库内配置下发（site_config 表），替身固定取值，不依赖开发库
+    monkeypatch.setattr(site_service, "wowdb_base_url", lambda db: "https://db.example.com")
     me = client.get("/api/auth/me").json()
     assert set(me) == {"account_id", "username", "role", "permissions", "wowdb_base_url"}
-    assert me["wowdb_base_url"] == settings.wowdb_base_url
+    assert me["wowdb_base_url"] == "https://db.example.com"
     assert client.post("/api/auth/logout").json() == {"detail": "admin 已登出"}
     assert client.delete("/api/auth/accounts/2").json() == {"detail": "账号已删除"}
     assert client.put(
