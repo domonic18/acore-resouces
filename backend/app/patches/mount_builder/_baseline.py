@@ -1,14 +1,14 @@
 """patch-5 全量内容基线进包。
 
 patch-zhCN-5 是 1 年前自制的 MCC 全量内容包（29441 文件约 1GB：发行方图标
-库、历史坐骑资产、Map/CurrencyTypes 等 18 张 DBC）。自 patch-6 起每次发版在
-它基础上打包：整包解进 staging 底层，管线文件（DBC 合并结果 / 图标 / 资产
-闭包）按同路径覆盖——产物单补丁自足，玩家可删掉 patch-5 只留最新补丁。
+库、历史坐骑资产、Map/CurrencyTypes 等 18 张 DBC）。每次发版在它基础上打包：
+整包解进 staging 底层，管线文件（DBC 合并结果 / 图标 / 资产闭包）按同路径
+覆盖——产物以同名 5 号发布覆盖玩家手动安装的旧 5 号，单补丁自足不丢内容。
 
 与打包配套，patch-5 还以发行方档案身份（PUBLISHER 槽位 5）注册进
-client_state（见 ``client_state.get_client_state``）：我们发布的重合表经
-dbc_merge 并入它的独有行（Spell 80267 / CMD 104267 / CDI 140267 等），整表
-覆盖不删内容。
+client_state（见 ``client_state.get_client_state``）：我们的正式补丁同为 5 号，
+角色组 OURS 压过 PUBLISHER，但重合表仍须经 dbc_merge 并入它的独有行
+（Spell 80267 / CMD 104267 / CDI 140267 等），整表覆盖不删内容。
 """
 
 from __future__ import annotations
@@ -31,8 +31,8 @@ _MPQ_INTERNAL_FILES = ("(listfile)", "(attributes)")
 def stage_patch5_baseline(staging: Path) -> dict[str, Any]:
     """把 patch-5 基线整包解进 staging 底层。
 
-    基线补丁是发版的必选输入（patch-6 ⊇ patch-5 约定），缺失直接报错而不
-    静默跳过——静默会让玩家删掉 patch-5 后丢一整年的历史内容。
+    基线补丁是发版的必选输入（产物 ⊇ 旧 patch-5 约定），缺失直接报错而不
+    静默跳过——产物同名覆盖玩家的旧 5 号，少了基线就丢一整年的历史内容。
 
     Returns:
         manifest 摘要：mpq 文件名、sha256、体积、解包文件数、随包 DBC 表清单。

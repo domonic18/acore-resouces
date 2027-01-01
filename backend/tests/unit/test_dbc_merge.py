@@ -266,7 +266,7 @@ class TestVerifyMpqPreservesClientRows:
         baseline_table = _write(
             tmp_path, Path("baseline") / "Item.dbc", make_wdbc([_item_row(1), _item_row(90007)])
         )
-        baseline_copy = self._copy("/b/baseline.mpq", "patch-zhCN-6.mpq", "DBFilesClient\\Item.dbc")
+        baseline_copy = self._copy("/b/baseline.mpq", "patch-zhCN-5.mpq", "DBFilesClient\\Item.dbc")
 
         class _State:
             available = False
@@ -486,7 +486,7 @@ class TestRetiredRows:
             make_wdbc([_item_row(1), *(_item_row(rid) for rid in extra_ids)]),
         )
         baseline_copy = TestVerifyMpqPreservesClientRows._copy(
-            "/b/baseline.mpq", "patch-zhCN-6.mpq", "DBFilesClient\\Item.dbc"
+            "/b/baseline.mpq", "patch-zhCN-5.mpq", "DBFilesClient\\Item.dbc"
         )
 
         class _State:

@@ -28,7 +28,8 @@ class ClientState:
     """客户端当前生效内容的只读视图。
 
     档案链 = patch-5 全量内容基线（发行方，槽位 5）+ 正式补丁快照 / dist
-    现存批次（OURS，见 :meth:`published_archives`）。典型用法::
+    现存批次（OURS，同为 5 号、同名覆盖发行方 5 号，见 :meth:`published_archives`）。
+    典型用法::
 
         state = get_client_state()
         resolved = state.resolve_dbc("Item.dbc")
@@ -150,7 +151,8 @@ class ClientState:
         """档案链：patch-5 全量内容基线（发行方，槽位 5）。
 
         客户端卷扫描已移除（2026-12-01）：链上的发行方内容只来自自存的
-        patch-5 原版；我们已发布的补丁走 :meth:`published_archives`。
+        patch-5 原版；我们已发布的补丁走 :meth:`published_archives`（同为 5 号，
+        客户端侧同名覆盖它，但它的独有行仍须经 dbc_merge 并入我们发布的表）。
         """
         found: list[ClientArchive] = []
         if self.full_baseline_mpq is not None and self.full_baseline_mpq.is_file():

@@ -233,7 +233,8 @@ uv add --group dev <package>
   做一次等价 bcrypt 校验，不泄露「账号是否存在」的时序信号。
 - **补丁分发**（`patches/dist_site.py` + `api/dist.py`）：发布即上架——`publish`
   把 MPQ 移入 `workspace/dist/{批次}/` 并写 manifest 补丁编号（正式补丁统一
-  `patch-zhCN-6.mpq`，严禁 7/8/9；`publish` 只接受 `patch build --release` 产出的
+  `patch-zhCN-5.mpq`、同名覆盖玩家手动安装的旧 5 号（产物以旧 5 全量包整包打底），
+  `--start-number` 对 6–9 硬拒绝（高号会压住 5 号且与玩家自装补丁冲突）；`publish` 只接受 `patch build --release` 产出的
   `mode: production` 批次，调试批次与无 mode 的历史批次一律拒绝；未发布的发布批次
   多于一个必须 `--batch` 指定；dist 里
   同号/高号旧批次自动归档到 `workspace/dist-superseded/`，`patch clean` 只保留最近

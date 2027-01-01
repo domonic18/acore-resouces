@@ -97,8 +97,8 @@ class TestBatchManifest:
                     "mode": "production",
                     "obfuscation": "basic",
                     "generated_at": "2026-12-18T00:00:00+00:00",
-                    "patch_number": 6,
-                    "patch_file": "patch-zhCN-6.mpq",
+                    "patch_number": 5,
+                    "patch_file": "patch-zhCN-5.mpq",
                     "files": [{"path": "DBFilesClient/Item.dbc"}, "junk", 3],
                     "retired_auto": {"Item.dbc": [91003, 91004], "Spell.dbc": "bad"},
                 }
@@ -113,8 +113,8 @@ class TestBatchManifest:
         assert manifest.mode == "production"
         assert manifest.obfuscation == "basic"
         assert manifest.generated_at == "2026-12-18T00:00:00+00:00"
-        assert manifest.patch_number == 6
-        assert manifest.patch_file == "patch-zhCN-6.mpq"
+        assert manifest.patch_number == 5
+        assert manifest.patch_file == "patch-zhCN-5.mpq"
         assert manifest.files == [{"path": "DBFilesClient/Item.dbc"}]
         assert manifest.retired_auto == {"Item.dbc": [91003, 91004]}
         assert manifest.get("unknown", "fallback") == "fallback"

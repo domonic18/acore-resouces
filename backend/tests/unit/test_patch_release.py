@@ -243,7 +243,7 @@ def test_release_preflight_blocks_on_lineup_shrink(env: _Env) -> None:
     """现役补丁含非阵容 job：默认中止（零写入），确认后才放行并记录收缩。"""
     stale = env.dist_dir / "20260101_000000"
     stale.mkdir(parents=True)
-    (stale / "patch-zhCN-6.mpq").touch()
+    (stale / "patch-zhCN-5.mpq").touch()
     (stale / "manifest.json").write_text(
         json.dumps({"jobs": ["mount_0001", "mount_0003"]}), encoding="utf-8"
     )

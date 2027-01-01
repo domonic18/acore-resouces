@@ -45,7 +45,7 @@ def mpq_dir(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
 def _make_published_batch(
     dist: Path,
     name: str = "20261123_040000",
-    number: int = 6,
+    number: int = 5,
     changelog: str = "## 公告",
 ) -> Path:
     batch = dist / name
@@ -83,7 +83,7 @@ def test_list_batches_maps_patch_fields(dist_dir: Path) -> None:
     assert len(items) == 1
     meta = items[0]
     assert meta["batch"] == "20261123_040000"
-    assert meta["patch_number"] == 6
+    assert meta["patch_number"] == 5
     assert meta["size_bytes"] == len(b"MPQ\x1a fake")
     assert meta["md5"] == hashlib.md5(b"MPQ\x1a fake").hexdigest()
     assert meta["sha256"] == hashlib.sha256(b"MPQ\x1a fake").hexdigest()
@@ -155,7 +155,7 @@ def test_update_batch_meta_updates_manifest_fields(dist_dir: Path) -> None:
     )
     assert manifest_data["mount_count"] == 9
     assert manifest_data["file_count"] == 200
-    assert manifest_data["patch_number"] == 6
+    assert manifest_data["patch_number"] == 5
 
 
 def test_update_batch_meta_requires_existing_batch(dist_dir: Path) -> None:
@@ -194,18 +194,18 @@ def test_build_dist_tree_lists_published_batches_with_files(dist_dir: Path) -> N
     assert len(tree["children"]) == 1
     batch_node = tree["children"][0]
     assert batch_node["name"] == "20261123_040000"
-    assert batch_node["meta"]["patch_number"] == 6
+    assert batch_node["meta"]["patch_number"] == 5
     names = {child["name"]: child for child in batch_node["children"]}
-    assert set(names) == {"patch-zhCN-6.mpq", "readme.txt"}
-    mpq_node = names["patch-zhCN-6.mpq"]
-    assert mpq_node["path"] == "20261123_040000/patch-zhCN-6.mpq"
+    assert set(names) == {"patch-zhCN-5.mpq", "readme.txt"}
+    mpq_node = names["patch-zhCN-5.mpq"]
+    assert mpq_node["path"] == "20261123_040000/patch-zhCN-5.mpq"
     assert mpq_node["meta"]["md5"] == hashlib.md5(b"MPQ\x1a fake").hexdigest()
 
 
 def test_resolve_download_allows_mpq_inside_dist(dist_dir: Path) -> None:
     _make_published_batch(dist_dir)
-    target = resolve_download("20261123_040000/patch-zhCN-6.mpq")
-    assert target.name == "patch-zhCN-6.mpq"
+    target = resolve_download("20261123_040000/patch-zhCN-5.mpq")
+    assert target.name == "patch-zhCN-5.mpq"
     assert target.is_relative_to(dist_dir.resolve())
 
 

@@ -91,7 +91,7 @@ uv run --project backend python -m app.cli patch <command> [options]
 | `patch export` | 为单个资源创建补丁任务；创建前先跑与 `GET /api/patches/preview` 同源的补丁预检，error 级问题拒绝创建（逐条打印，warning 只提示） | `--type`、`--id`；`--force`（放行 error 强制创建）；`--json`（结果带 `preflight`）；退出码 4 = 预检未过 |
 | `patch build` | 调试构建：批量构建 DBC/SQL/MPQ，批次 `mode: staging`；SQL 只写 `workspace/patch-jobs/{job}/sql/`，不进模块 | `--all-requested` 或 `--jobs`（可重复或逗号分隔）；`--dry-run`；`--force`（已存在 DBC 记录按计划重写）；`--json` |
 | `patch build --release` | 发布构建：按 YAML 发布阵容（`debug passed ∧ added testing/official`）重建发布区——模块 SQL 重生成、模块 `mounts/` 非阵容目录清理、wow-dbc 非阵容行修剪——并产出 `mode: production` 批次（[arch/06](./06坐骑调试与发布分层方案.md)） | `--dry-run`（结构化计划 `workspace/reports/release-plan-<时间>.json`，零写入）；`--accept-lineup-shrink`（预检「现役补丁 − 阵容」非空时确认收缩）；`--json`；退出码 3 = 预检未过 |
-| `patch publish` | 发布到 `workspace/dist/`（落盘即上架）。**只接受 `mode: production` 批次**；调试批次与分层前无 `mode` 的历史批次一律拒绝（显式 `--batch` 也拒） | `--batch`（未发布的发布批次多于一个时必填）、`--start-number`（缺省 6，正式补丁统一占 6 号槽位，见 §16.3）、`--dry-run`、`--json` |
+| `patch publish` | 发布到 `workspace/dist/`（落盘即上架）。**只接受 `mode: production` 批次**；调试批次与分层前无 `mode` 的历史批次一律拒绝（显式 `--batch` 也拒） | `--batch`（未发布的发布批次多于一个时必填）、`--start-number`（缺省 5，正式补丁统一占 5 号槽位、同名覆盖旧 5，6–9 硬拒绝，见 §16.3）、`--dry-run`、`--json` |
 | `patch distro-push` | 推送 dist MPQ 到分发端（不可逆、对玩家可见） | `--all`、`--batch`、`--base-url`、`--api-key`（见 §十六） |
 | `patch audit` | 查看批次审计报告 | `{job_id\|timestamp}`、`--json` |
 | `patch delete` | 删除补丁任务记录 | `{job_id}`、`--yes`（默认二次确认，见 §十三） |
@@ -128,7 +128,7 @@ uv run --project backend python -m app.cli patch build --release
 #    → 模块 SQL / wow-dbc 工作区 / 模块 mounts/ 目录 == 发布阵容；
 #      核对三棵树的 git 差异与 reports/release-<批次>.json 一致后提交
 
-# 5. 发布（只接受 --release 产出的 production 批次；正式补丁统一 6 号槽位，
+# 5. 发布（只接受 --release 产出的 production 批次；正式补丁统一 5 号槽位、同名覆盖旧 5，
 #    dist 里的同号/高号旧批次自动归档到 dist-superseded/，详见 §16.2/§16.3）
 uv run --project backend python -m app.cli patch publish --dry-run
 uv run --project backend python -m app.cli patch publish
@@ -489,7 +489,7 @@ DBC 合并（补丁表必须是客户端生效表的超集，否则整表覆盖�
 
 | 位置 | 内容 | 角色 |
 |------|------|------|
-| `workspace/patch5-baseline/patch-zhCN-5.mpq` | 1 年前自制 MCC 全量内容包（29441 文件：发行方图标库、历史坐骑资产、18 张 DBC），路径形态 DBC | **发行方档案**（槽位 5）——DBC 合并的发行方基线；自 patch-6 起每次发版整包铺进 staging 打底，产物单补丁自足（玩家删掉 patch-5 不丢内容） |
+| `workspace/patch5-baseline/patch-zhCN-5.mpq` | 1 年前自制 MCC 全量内容包（29441 文件：发行方图标库、历史坐骑资产、18 张 DBC），路径形态 DBC | **发行方档案**（槽位 5）——DBC 合并的发行方基线；每次发版整包铺进 staging 打底，产物以同名 `patch-zhCN-5.mpq` 发布覆盖它（单补丁自足，不丢内容） |
 | `data/wow-dbc/` 子模块 | 我们维护的行（源基线） | 补丁内容的出发点 |
 | `workspace/baseline/` | `baseline.mpq` + `baseline.json`（patch_file/patch_number） | **正式补丁基线**：publish 成功时滚动快照；dist 批次被下线删除后仍存活 |
 | `workspace/dist/` 现存批次 | 已上架正式补丁 | 快照缺失时兜底（如老版本升级上来还没跑过新 publish） |
@@ -549,7 +549,7 @@ DBC 合并（补丁表必须是客户端生效表的超集，否则整表覆盖�
   #0385 pending/testing 自然退出阵容）。
   > 修剪与名单都看不见「没有 YAML 声明的行」：2026-12-18 清点源表有 43 行自定义 ID 行
   > 不归属任何 YAML（CDI 7 / Spell 9 / Item 27），其中 42 行是 patch-5 发行方基线里的
-  > 早期历史坐骑行（行保全必须保留、发行方行禁入名单）；Item 90008 只存在于 patch-6 基线，
+  > 早期历史坐骑行（行保全必须保留、发行方行禁入名单）；Item 90008 只存在于正式补丁基线，
   > 它是盲盒「冰封远征补给包」的手写渠道物品行（MCC `2026_12_01_01_mcc_wlk_blind_box_90008.sql`，
   > 渠道与掉率以飞书「WLK 掉落总表」为准），**必须保留、禁止入名单**——入名单会让
   > 补丁删掉玩家客户端的这个物品。
@@ -558,19 +558,27 @@ DBC 合并（补丁表必须是客户端生效表的超集，否则整表覆盖�
 > （整档案重命名 `File%08d.dbc`），为此实现过按 ID 双向重合的数字形态识别；
 > 卷加载移除后链上只有路径形态档案，识别逻辑（`table_identity` 等）一并删除。
 
-### 16.3 编号规则（3.3.5 客户端硬上限 9；正式补丁统一 6 号）
+### 16.3 编号规则（3.3.5 客户端硬上限 9；正式补丁统一 5 号）
 
-- **2026-12-13 定案：所有正式补丁统一为 `patch-zhCN-6.mpq`，严禁新增 7/8/9 号。**
-  发版 = 全量重建所有未剔除任务（patch-6 以 patch-5 整包打底、单补丁自足，见 §16.2），
-  publish 时 dist 里的同号/高号旧批次自动归档到 `dist-superseded/`，新批次占用 6 号。
-  客户端高编号会压住低编号：一旦发过 7/8/9，之后的 6 号更新在玩家机器上永远不生效，
-  且残留高号包极难让玩家清理干净（「重下补丁仍崩」即此因）。
-- 编号不再自动续接：`--start-number` 缺省 6，直接作为本次发布编号（响应
+- **2026-12-29 改定：所有正式补丁统一为 `patch-zhCN-5.mpq`，同名覆盖玩家手动安装的旧 5 号；
+  `publish --start-number` 对 6–9 硬拒绝。** 玩家会自行安装反和谐等高编号补丁，我们每多占
+  一个编号，玩家就得调整自己的补丁序号；而玩家早就熟悉 5 号这一个槽位（旧 5 号是 1 年前
+  自制的 MCC 全量包，玩家手动安装、启动器不管），所以正式补丁只占 5 号。发版 = 全量重建
+  所有阵容任务（旧 5 号整包铺底 + DBC 行合并，产物 ⊇ 旧 5，见 §16.2），publish 时 dist 里
+  编号 ≥ 5 的旧批次（含切换前发的 6 号批次）自动归档到 `dist-superseded/`，新批次占用 5 号。
+- **为什么 6 号是陷阱**：客户端按编号大覆盖小，一旦发过 6 号，之后的 5 号更新在玩家机器上
+  永远不生效，且残留高号包极难让玩家清理干净（「重下补丁仍崩」即此因）。切换前的 6 号
+  从未对玩家发布（玩家手里没有），测试机上的 6 号须手工删除。
+- 编号不再自动续接：`--start-number` 缺省 5，直接作为本次发布编号（响应
   `next_number` 与之相同）；超出 1–9（Wow.exe 12340 硬编码加载名单，10 号起
-  **静默不加载**——2026-11-24 雷龙事故、2026-11-25 载具座位事故两次实锤）直接拒绝。
-- 5 号是 1 年前自制的旧补丁（玩家客户端仍保留），不用作发布槽位。
-- 发版后须公告玩家：**删除客户端 `Data/` 下残留的 `patch-zhCN-7/8/9.mpq`**，只保留 6 号
-  （批次 `changelog.md` 已含此说明）。
+  **静默不加载**——2026-11-24 雷龙事故、2026-11-25 载具座位事故两次实锤）或高于 5
+  均直接拒绝。
+- 1–4 号是官方发行方的槽位，我们从不占用；`client_state` 里我们的 5 号（角色组 OURS）
+  压过发行方基线的 5 号（PUBLISHER），但它的独有行仍须经 DBC 合并并入。
+- 发版后须公告玩家：把 `patch-zhCN-5.mpq` 放进 `Data/zhCN/` **同名直接覆盖**旧 5 号；
+  **删除客户端 `Data/zhCN/` 下任何 `patch-zhCN-6/7/8/9.mpq`**（会压住 5 号）；
+  官方发行方的 `patch-zhCN.MPQ`…`patch-zhCN-4.MPQ` **必须保留**（批次 `changelog.md`
+  已含此说明）。
 - 安全值查询：`GET /api/dist/batches`（admin）现有批次的 `patch_number`。
 
 ### 16.4 分发端外推（可选，旧两层模型）

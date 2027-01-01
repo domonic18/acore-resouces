@@ -88,13 +88,13 @@ def _make_tree(cleaner_dirs: dict[str, Path]) -> None:
     _batch(cleaner_dirs["mpq"], "20260102_130000", size=50)
     dist_batch = cleaner_dirs["dist"] / "20260102_130000"
     dist_batch.mkdir()
-    (dist_batch / "patch-zhCN-6.mpq").write_bytes(b"z")
+    (dist_batch / "patch-zhCN-5.mpq").write_bytes(b"z")
     (cleaner_dirs["mpq"] / "notes.txt").write_text("x", encoding="utf-8")
     (cleaner_dirs["reports"] / "duplicate-id-report").mkdir()
 
     for name in ("20260101_080000", "20260101_080500", "20260101_081000"):
         archived = _batch(cleaner_dirs["superseded"], name, size=10)
-        (archived / "patch-zhCN-6.mpq").write_bytes(b"old")
+        (archived / "patch-zhCN-5.mpq").write_bytes(b"old")
 
 
 def _reasons(result: dict, *, skipped: bool = False) -> dict[str, str]:
@@ -262,7 +262,7 @@ def test_include_published_cleans_published_batch(cleaner_dirs: dict[str, Path])
 
     assert not (cleaner_dirs["mpq"] / "20260102_130000").exists()
     # dist 中的发布产物仍然保留；最新未发布批次仍受保护
-    assert (cleaner_dirs["dist"] / "20260102_130000" / "patch-zhCN-6.mpq").exists()
+    assert (cleaner_dirs["dist"] / "20260102_130000" / "patch-zhCN-5.mpq").exists()
     assert (cleaner_dirs["mpq"] / "20260101_120000").exists()
 
 
@@ -276,7 +276,7 @@ def test_production_batch_is_never_cleaned(cleaner_dirs: dict[str, Path]) -> Non
     (cleaner_dirs["reports"] / "20260104_150000").mkdir()
     dist_batch = cleaner_dirs["dist"] / "20260104_150000"
     dist_batch.mkdir()
-    (dist_batch / "patch-zhCN-6.mpq").write_bytes(b"z")
+    (dist_batch / "patch-zhCN-5.mpq").write_bytes(b"z")
 
     result = clean_workspace(execute=True, include_published=True, keep_latest=0)
 
@@ -301,7 +301,7 @@ def test_production_batch_detected_via_dist_manifest(cleaner_dirs: dict[str, Pat
     """mpq/ 侧批次目录没有 manifest 时沿 dist/ 回查，三处判定一致。"""
     dist_batch = cleaner_dirs["dist"] / "20260103_140000"
     dist_batch.mkdir()
-    (dist_batch / "patch-zhCN-6.mpq").write_bytes(b"z")
+    (dist_batch / "patch-zhCN-5.mpq").write_bytes(b"z")
     (dist_batch / "manifest.json").write_text(
         json.dumps({"batch": "20260103_140000", "mode": "production"}), encoding="utf-8"
     )

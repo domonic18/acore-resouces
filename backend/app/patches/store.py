@@ -179,7 +179,7 @@ class BatchManifest:
 
     @property
     def patch_file(self) -> str | None:
-        """发布时回写的 MPQ 文件名（如 patch-zhCN-6.mpq）；未发布 → None。"""
+        """发布时回写的 MPQ 文件名（如 patch-zhCN-5.mpq）；未发布 → None。"""
         value = self.data.get("patch_file")
         return value if isinstance(value, str) and value else None
 
