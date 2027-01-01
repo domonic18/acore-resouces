@@ -57,14 +57,26 @@ def _format_rate_percent(rate: Any) -> str:
 
 
 def _drop_context(res: Any) -> dict[str, Any] | None:
-    """提取非空的获取方式，rate 转为公告可读的百分数文案。"""
+    """提取非空的获取方式，rate 转为公告可读的百分数文案（含 additional 追加挂点）。"""
     if res.drop is None:
         return None
-    values = {k: v for k, v in res.drop.model_dump().items() if v not in (None, "", 0)}
+    values = {k: v for k, v in res.drop.model_dump().items() if v not in (None, "", 0, [])}
     if not values:
         return None
     if values.get("rate") is not None:
         values["rate"] = _format_rate_percent(values["rate"])
+    if values.get("additional"):
+        values["additional"] = [
+            {
+                **spot,
+                **(
+                    {"rate": _format_rate_percent(spot["rate"])}
+                    if spot.get("rate") is not None
+                    else {}
+                ),
+            }
+            for spot in values["additional"]
+        ]
     return values
 
 
@@ -214,14 +226,13 @@ def render_template(ctx: dict[str, Any]) -> str:
     else:
         lines.append("- SQL：无新增（所有坐骑 SQL 均已存在）")
     lines += [
-        "- MPQ 应用：把 `patch-zhCN-*.mpq` 放进客户端 `Data/zhCN/` 目录",
-        "- 清理旧补丁：删掉 `Data/zhCN/` 下**我们之前发的**旧补丁（7/8 号，"
-        "以及从我们这里下载过的 6 号）；**官方发行方的 `patch-zhCN.MPQ`、"
-        "`patch-zhCN-2.MPQ`…`patch-zhCN-6.mpq` 必须保留**"
+        "- MPQ 应用：把本次的 `patch-zhCN-5.mpq` 放进客户端 `Data/zhCN/` 目录，"
+        "**同名直接覆盖**旧的 5 号（本补丁已含其全部内容）",
+        "- 清理旧补丁：删掉 `Data/zhCN/` 下任何 `patch-zhCN-6/7/8/9.mpq`"
+        "（高编号会压住 5 号，留着本次更新就不生效）；"
+        "**官方发行方的 `patch-zhCN.MPQ`、`patch-zhCN-2.MPQ`…`patch-zhCN-4.MPQ` 必须保留**"
         "（游戏原有自定义物品的行在这些补丁里，删了会丢图标）",
-        "- 若 `patch-zhCN-6.mpq` 位置上是我们旧的同名补丁，删掉它后启动一次游戏，"
-        "启动器会自动重新下载官方 6 号",
-        "- 重新下载本次补丁（同名覆盖），必要时清 `Data/cache/` 后重启客户端",
+        "- 必要时清 `Data/cache/` 后重启客户端",
         "",
     ]
     return "\n".join(lines)

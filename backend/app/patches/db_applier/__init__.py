@@ -18,7 +18,7 @@ docs/arch/03Agent交互架构.md 的约定一致），导入成功后把文件�
 调试构建（docs/arch/06）的 SQL 只落任务目录 ``workspace/patch-jobs/<job>/sql/``，
 实机调试前经 ``apply_job_sql`` 直连导入测试库：不经过导入脚本、不登记
 ``updates``（账本按 basename 记模块文件，登记了会搅乱正式导入的状态）；
-``revert`` 只跑文件里的 DELETE 语句、按文件倒序。
+``revert`` 只跑文件里的 DELETE 与 lootid 回填的还原 UPDATE、按文件倒序。
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ from app.patches.db_applier.job_apply import (
     JobApplyReport,
     apply_job_sql,
     collect_job_sql_files,
-    extract_delete_statements,
+    extract_revert_statements,
 )
 from app.patches.db_applier.module_apply import (
     STATUS_APPLIED,
@@ -63,7 +63,7 @@ __all__ = [
     "classify_files",
     "collect_job_sql_files",
     "collect_sql_files",
-    "extract_delete_statements",
+    "extract_revert_statements",
     "fetch_applied_updates",
     "file_hash",
     "import_sql_file",

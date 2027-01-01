@@ -282,7 +282,7 @@ def test_query_param_token_fallback(
     accounts[VIEWER_ID] = ("viewer", 0, _perms("dist"))
     token = _token(secret, "viewer", _perms("dist"))
     assert (
-        client.get(f"/api/dist/download/20261123_040000/patch-zhCN-6.mpq?token={token}").status_code
+        client.get(f"/api/dist/download/20261123_040000/patch-zhCN-5.mpq?token={token}").status_code
         == 200
     )
     assert client.get("/api/dist/download/x.mpq", params={"token": "not-a-jwt"}).status_code == 401

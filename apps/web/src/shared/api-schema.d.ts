@@ -1888,12 +1888,12 @@ export interface components {
             scale?: number;
             /**
              * Duration
-             * @default 3600
+             * @default 1800
              */
             duration?: number;
             /**
              * Cooldown
-             * @default 30
+             * @default 300
              */
             cooldown?: number;
         };
@@ -2553,7 +2553,7 @@ export interface components {
         };
         /**
          * DropInfo
-         * @description 掉落挂点：来源类型、生物/对象 entry、副本、Boss 与掉率。
+         * @description 主掉落挂点；``additional`` 追加挂点（同一 Boss 多难度 entry 各挂一条，如 10N / 25N）。
          */
         DropInfo: {
             /**
@@ -2570,10 +2570,42 @@ export interface components {
             boss?: string | null;
             /** Rate */
             rate?: number | null;
+            /**
+             * Set Lootid
+             * @default false
+             */
+            set_lootid?: boolean;
+            /** Additional */
+            additional?: components["schemas"]["DropSpot"][];
+        };
+        /**
+         * DropSpot
+         * @description 单个掉落挂点：来源类型、生物/对象 entry、副本、Boss 与掉率。
+         */
+        DropSpot: {
+            /**
+             * Source
+             * @default creature
+             * @enum {string}
+             */
+            source?: "creature" | "gameobject";
+            /** Entry */
+            entry?: number | null;
+            /** Instance */
+            instance?: string | null;
+            /** Boss */
+            boss?: string | null;
+            /** Rate */
+            rate?: number | null;
+            /**
+             * Set Lootid
+             * @default false
+             */
+            set_lootid?: boolean;
         };
         /**
          * DropUpdate
-         * @description 掉落挂点（副本 / Boss / 掉率）。
+         * @description 掉落挂点（副本 / Boss / 掉率 / lootid 回填开关）。
          */
         DropUpdate: {
             /** Entry */
@@ -2584,6 +2616,8 @@ export interface components {
             boss?: string | null;
             /** Rate */
             rate?: number | null;
+            /** Set Lootid */
+            set_lootid?: boolean | null;
         };
         /**
          * DuplicateIssueOut
@@ -3157,14 +3191,14 @@ export interface components {
              * @default 0
              */
             arcane_res?: number | null;
-            /** Sound Override Subclass */
-            sound_override_subclass?: number | null;
-            /** Flags Extra */
-            flags_extra?: number | null;
-            /** Bag Family */
-            bag_family?: number | null;
-            /** Container Slots */
-            container_slots?: number | null;
+            /** Soundoverridesubclass */
+            SoundOverrideSubclass?: number | null;
+            /** Flagsextra */
+            FlagsExtra?: number | null;
+            /** Bagfamily */
+            BagFamily?: number | null;
+            /** Containerslots */
+            ContainerSlots?: number | null;
             /**
              * Verifiedbuild
              * @default 12340

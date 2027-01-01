@@ -34,12 +34,23 @@ type PaginatedResourcesWire = Pick<PaginatedResources, "total" | "page" | "page_
   items: ResourceWire[];
 };
 
+const dropSpotSchema = z.looseObject({
+  source: z.enum(["creature", "gameobject"]),
+  entry: z.number().nullable(),
+  instance: z.string().nullable(),
+  boss: z.string().nullable(),
+  rate: z.number().nullable(),
+  set_lootid: z.boolean(),
+});
+
 const dropInfoSchema: z.ZodType<ResourceWire["drop"]> = z.looseObject({
   source: z.enum(["creature", "gameobject"]),
   entry: z.number().nullable(),
   instance: z.string().nullable(),
   boss: z.string().nullable(),
   rate: z.number().nullable(),
+  set_lootid: z.boolean(),
+  additional: z.array(dropSpotSchema),
 });
 
 const officialDbSchema: z.ZodType<ResourceWire["official_db"]> = z.looseObject({

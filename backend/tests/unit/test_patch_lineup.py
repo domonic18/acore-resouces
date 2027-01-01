@@ -37,7 +37,7 @@ def _write_batch(
     if mode is not None:
         manifest["mode"] = mode
     return make_batch_dir(
-        root, batch_id, archive="patch-zhCN-6.mpq" if mpq else None, manifest=manifest
+        root, batch_id, archive="patch-zhCN-5.mpq" if mpq else None, manifest=manifest
     )
 
 

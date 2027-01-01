@@ -86,7 +86,7 @@ def test_mpq_entry_with_published_copy_and_batch_meta(workspace_dirs: dict[str, 
         manifest={"jobs": [JOB_ID], "mode": "staging"},
         files={"changelog.md": "# 变更"},
     )
-    make_batch_dir(root / "dist", BATCH, archive="patch-zhCN-6.mpq")
+    make_batch_dir(root / "dist", BATCH, archive="patch-zhCN-5.mpq")
     mpq = f"mpq/{BATCH}/patch-mounts.mpq"
     write_job(workspace_dirs["patch_jobs"], JOB_ID, status="applied", output={"mpq": mpq})
 
@@ -97,9 +97,9 @@ def test_mpq_entry_with_published_copy_and_batch_meta(workspace_dirs: dict[str, 
     assert built.path == mpq
     assert built.exists and built.size_bytes == len(FAKE_MPQ_BYTES)
     (published,) = _by_kind(result, "mpq_published")
-    assert published.path == f"dist/{BATCH}/patch-zhCN-6.mpq"
+    assert published.path == f"dist/{BATCH}/patch-zhCN-5.mpq"
     assert published.exists
-    assert published.url == f"/api/preview/file/dist/{BATCH}/patch-zhCN-6.mpq"
+    assert published.url == f"/api/preview/file/dist/{BATCH}/patch-zhCN-5.mpq"
     meta = {entry.path: entry for entry in _by_kind(result, "batch_meta")}
     assert set(meta) == {
         f"mpq/{BATCH}/{name}" for name in ("manifest.json", "changelog.md", "readme.txt")

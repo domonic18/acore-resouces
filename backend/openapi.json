@@ -4940,12 +4940,12 @@
           "duration": {
             "type": "integer",
             "title": "Duration",
-            "default": 3600
+            "default": 1800
           },
           "cooldown": {
             "type": "integer",
             "title": "Cooldown",
-            "default": 30
+            "default": 300
           }
         },
         "type": "object",
@@ -6737,11 +6737,88 @@
               }
             ],
             "title": "Rate"
+          },
+          "set_lootid": {
+            "type": "boolean",
+            "title": "Set Lootid",
+            "default": false
+          },
+          "additional": {
+            "items": {
+              "$ref": "#/components/schemas/DropSpot"
+            },
+            "type": "array",
+            "title": "Additional"
           }
         },
         "type": "object",
         "title": "DropInfo",
-        "description": "掉落挂点：来源类型、生物/对象 entry、副本、Boss 与掉率。"
+        "description": "主掉落挂点；``additional`` 追加挂点（同一 Boss 多难度 entry 各挂一条，如 10N / 25N）。"
+      },
+      "DropSpot": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "creature",
+              "gameobject"
+            ],
+            "title": "Source",
+            "default": "creature"
+          },
+          "entry": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entry"
+          },
+          "instance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instance"
+          },
+          "boss": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Boss"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate"
+          },
+          "set_lootid": {
+            "type": "boolean",
+            "title": "Set Lootid",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "DropSpot",
+        "description": "单个掉落挂点：来源类型、生物/对象 entry、副本、Boss 与掉率。"
       },
       "DropUpdate": {
         "properties": {
@@ -6788,11 +6865,22 @@
               }
             ],
             "title": "Rate"
+          },
+          "set_lootid": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Set Lootid"
           }
         },
         "type": "object",
         "title": "DropUpdate",
-        "description": "掉落挂点（副本 / Boss / 掉率）。"
+        "description": "掉落挂点（副本 / Boss / 掉率 / lootid 回填开关）。"
       },
       "DuplicateIssueOut": {
         "properties": {
@@ -8203,7 +8291,7 @@
             "title": "Arcane Res",
             "default": 0
           },
-          "sound_override_subclass": {
+          "SoundOverrideSubclass": {
             "anyOf": [
               {
                 "type": "integer"
@@ -8212,9 +8300,9 @@
                 "type": "null"
               }
             ],
-            "title": "Sound Override Subclass"
+            "title": "Soundoverridesubclass"
           },
-          "flags_extra": {
+          "FlagsExtra": {
             "anyOf": [
               {
                 "type": "integer"
@@ -8223,9 +8311,9 @@
                 "type": "null"
               }
             ],
-            "title": "Flags Extra"
+            "title": "Flagsextra"
           },
-          "bag_family": {
+          "BagFamily": {
             "anyOf": [
               {
                 "type": "integer"
@@ -8234,9 +8322,9 @@
                 "type": "null"
               }
             ],
-            "title": "Bag Family"
+            "title": "Bagfamily"
           },
-          "container_slots": {
+          "ContainerSlots": {
             "anyOf": [
               {
                 "type": "integer"
@@ -8245,7 +8333,7 @@
                 "type": "null"
               }
             ],
-            "title": "Container Slots"
+            "title": "Containerslots"
           },
           "VerifiedBuild": {
             "anyOf": [

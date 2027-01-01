@@ -4,7 +4,8 @@
     "mounts": 417,
     "pets": 107,
     "npcs": 226,
-    "costumes": 2
+    "costumes": 33,
+    "items": 10
   },
   "mounts": [
     {
@@ -6014,18 +6015,348 @@
   ],
   "costumes": [
     {
-      "id": 1,
-      "name": "伪装宝珠·憎恶",
-      "model_folder": null,
-      "file": "data/resources/costumes/0001-abomination.yaml",
-      "debug_status": "pending",
-      "added_status": "not_added"
-    },
-    {
       "id": 2,
       "name": "伪装宝珠·奈法里奥人形",
       "model_folder": null,
       "file": "data/resources/costumes/0002-nefarian.yaml",
+      "debug_status": "pending",
+      "added_status": "not_added"
+    },
+    {
+      "id": 18,
+      "name": "伪装宝珠·霍格",
+      "model_folder": null,
+      "file": "data/resources/costumes/0018-hogger.yaml",
+      "debug_status": "pending",
+      "added_status": "not_added"
+    },
+    {
+      "id": 19,
+      "name": "伪装宝珠·无头骑士",
+      "model_folder": null,
+      "file": "data/resources/costumes/0019-headless-horseman.yaml",
+      "debug_status": "pending",
+      "added_status": "not_added"
+    },
+    {
+      "id": 20,
+      "name": "伪装宝珠·瓦里安·乌瑞恩",
+      "model_folder": null,
+      "file": "data/resources/costumes/0020-varian.yaml",
+      "debug_status": "pending",
+      "added_status": "not_added"
+    },
+    {
+      "id": 25,
+      "name": "伪装宝珠·凯尔萨斯·逐日者",
+      "model_folder": null,
+      "file": "data/resources/costumes/0025-kaelthas.yaml",
+      "debug_status": "pending",
+      "added_status": "not_added"
+    },
+    {
+      "id": 27,
+      "name": "伪装宝珠·玛维·影歌",
+      "model_folder": null,
+      "file": "data/resources/costumes/0027-maiev.yaml",
+      "debug_status": "pending",
+      "added_status": "not_added"
+    },
+    {
+      "id": 29,
+      "name": "伪装宝珠·埃兰",
+      "model_folder": null,
+      "file": "data/resources/costumes/0029-aran.yaml",
+      "debug_status": "pending",
+      "added_status": "not_added"
+    },
+    {
+      "id": 40,
+      "name": "伪装宝珠·瓦丝琪",
+      "model_folder": null,
+      "file": "data/resources/costumes/0040-vashj.yaml",
+      "debug_status": "pending",
+      "added_status": "not_added"
+    },
+    {
+      "id": 41,
+      "name": "伪装宝珠·祖尔金",
+      "model_folder": null,
+      "file": "data/resources/costumes/0041-zuljin.yaml",
+      "debug_status": "pending",
+      "added_status": "not_added"
+    },
+    {
+      "id": 42,
+      "name": "伪装宝珠·伊利丹·怒风",
+      "model_folder": null,
+      "file": "data/resources/costumes/0042-illidan.yaml",
+      "debug_status": "pending",
+      "added_status": "not_added"
+    },
+    {
+      "id": 43,
+      "name": "伪装宝珠·克尔苏加德",
+      "model_folder": null,
+      "file": "data/resources/costumes/0043-kelthuzad.yaml",
+      "debug_status": "pending",
+      "added_status": "not_added"
+    },
+    {
+      "id": 44,
+      "name": "伪装宝珠·血色指挥官莫格莱尼",
+      "model_folder": null,
+      "file": "data/resources/costumes/0044-scarlet-commander-mograine.yaml",
+      "debug_status": "pending",
+      "added_status": "not_added"
+    },
+    {
+      "id": 45,
+      "name": "伪装宝珠·大检察官怀特迈恩",
+      "model_folder": null,
+      "file": "data/resources/costumes/0045-high-inquisitor-whitemane.yaml",
+      "debug_status": "pending",
+      "added_status": "not_added"
+    },
+    {
+      "id": 49,
+      "name": "伪装宝珠·达格兰·索瑞森大帝",
+      "model_folder": null,
+      "file": "data/resources/costumes/0049-emperor-dagran-thaurissan.yaml",
+      "debug_status": "pending",
+      "added_status": "not_added"
+    },
+    {
+      "id": 50,
+      "name": "伪装宝珠·茉艾拉·铜须公主",
+      "model_folder": null,
+      "file": "data/resources/costumes/0050-princess-moira.yaml",
+      "debug_status": "pending",
+      "added_status": "not_added"
+    },
+    {
+      "id": 55,
+      "name": "伪装宝珠·麦格尼·铜须国王",
+      "model_folder": null,
+      "file": "data/resources/costumes/0055-king-magni-bronzebeard.yaml",
+      "debug_status": "pending",
+      "added_status": "not_added"
+    },
+    {
+      "id": 56,
+      "name": "伪装宝珠·血领主曼多基尔",
+      "model_folder": null,
+      "file": "data/resources/costumes/0056-bloodlord-mandokir.yaml",
+      "debug_status": "pending",
+      "added_status": "not_added"
+    },
+    {
+      "id": 57,
+      "name": "伪装宝珠·乌科尔兹·沙顶酋长",
+      "model_folder": null,
+      "file": "data/resources/costumes/0057-chief-ukorz-sandscalp.yaml",
+      "debug_status": "pending",
+      "added_status": "not_added"
+    },
+    {
+      "id": 59,
+      "name": "伪装宝珠·艾德温·范克里夫",
+      "model_folder": null,
+      "file": "data/resources/costumes/0059-edwin-vancleef.yaml",
+      "debug_status": "pending",
+      "added_status": "not_added"
+    },
+    {
+      "id": 60,
+      "name": "伪装宝珠·大法师阿鲁高",
+      "model_folder": null,
+      "file": "data/resources/costumes/0060-archmage-arugal.yaml",
+      "debug_status": "pending",
+      "added_status": "not_added"
+    },
+    {
+      "id": 61,
+      "name": "伪装宝珠·瑞文戴尔男爵",
+      "model_folder": null,
+      "file": "data/resources/costumes/0061-baron-rivendare.yaml",
+      "debug_status": "pending",
+      "added_status": "not_added"
+    },
+    {
+      "id": 62,
+      "name": "伪装宝珠·黑暗院长加丁",
+      "model_folder": null,
+      "file": "data/resources/costumes/0062-darkmaster-gandling.yaml",
+      "debug_status": "pending",
+      "added_status": "not_added"
+    },
+    {
+      "id": 64,
+      "name": "伪装宝珠·戈多克大王",
+      "model_folder": null,
+      "file": "data/resources/costumes/0064-king-gordok.yaml",
+      "debug_status": "pending",
+      "added_status": "not_added"
+    },
+    {
+      "id": 68,
+      "name": "伪装宝珠·雷德·黑手",
+      "model_folder": null,
+      "file": "data/resources/costumes/0068-warchief-rend-blackhand.yaml",
+      "debug_status": "pending",
+      "added_status": "not_added"
+    },
+    {
+      "id": 83,
+      "name": "伪装宝珠·高阶祭司塞卡尔",
+      "model_folder": null,
+      "file": "data/resources/costumes/0083-high-priest-thekal.yaml",
+      "debug_status": "pending",
+      "added_status": "not_added"
+    },
+    {
+      "id": 87,
+      "name": "伪装宝珠·缝合怪",
+      "model_folder": null,
+      "file": "data/resources/costumes/0087-stitches.yaml",
+      "debug_status": "pending",
+      "added_status": "not_added"
+    },
+    {
+      "id": 98,
+      "name": "伪装宝珠·吉安娜·普罗德摩尔",
+      "model_folder": null,
+      "file": "data/resources/costumes/0098-jaina.yaml",
+      "debug_status": "pending",
+      "added_status": "not_added"
+    },
+    {
+      "id": 99,
+      "name": "伪装宝珠·凯恩·血蹄",
+      "model_folder": null,
+      "file": "data/resources/costumes/0099-cairne-bloodhoof.yaml",
+      "debug_status": "pending",
+      "added_status": "not_added"
+    },
+    {
+      "id": 100,
+      "name": "伪装宝珠·泰兰德·语风",
+      "model_folder": null,
+      "file": "data/resources/costumes/0100-tyrande.yaml",
+      "debug_status": "pending",
+      "added_status": "not_added"
+    },
+    {
+      "id": 101,
+      "name": "伪装宝珠·萨尔",
+      "model_folder": null,
+      "file": "data/resources/costumes/0101-thrall.yaml",
+      "debug_status": "pending",
+      "added_status": "not_added"
+    },
+    {
+      "id": 102,
+      "name": "伪装宝珠·希尔瓦娜斯·风行者",
+      "model_folder": null,
+      "file": "data/resources/costumes/0102-sylvanas.yaml",
+      "debug_status": "pending",
+      "added_status": "not_added"
+    },
+    {
+      "id": 103,
+      "name": "伪装宝珠·沃金",
+      "model_folder": null,
+      "file": "data/resources/costumes/0103-voljin.yaml",
+      "debug_status": "pending",
+      "added_status": "not_added"
+    },
+    {
+      "id": 104,
+      "name": "伪装宝珠·洛瑟玛·塞隆",
+      "model_folder": null,
+      "file": "data/resources/costumes/0104-lor-themar.yaml",
+      "debug_status": "pending",
+      "added_status": "not_added"
+    }
+  ],
+  "items": [
+    {
+      "id": 1,
+      "name": "经验加成合剂",
+      "model_folder": null,
+      "file": "data/resources/items/0001-experience-elixir.yaml",
+      "debug_status": "passed",
+      "added_status": "official"
+    },
+    {
+      "id": 2,
+      "name": "强效幻化精华",
+      "model_folder": null,
+      "file": "data/resources/items/0002-transmog-essence.yaml",
+      "debug_status": "passed",
+      "added_status": "official"
+    },
+    {
+      "id": 3,
+      "name": "硬核挑战凭证",
+      "model_folder": null,
+      "file": "data/resources/items/0003-hardcore-challenge-token.yaml",
+      "debug_status": "passed",
+      "added_status": "official"
+    },
+    {
+      "id": 4,
+      "name": "硬核挑战荣誉勋章",
+      "model_folder": null,
+      "file": "data/resources/items/0004-hardcore-challenge-medal.yaml",
+      "debug_status": "passed",
+      "added_status": "official"
+    },
+    {
+      "id": 5,
+      "name": "硬核模式奖励包",
+      "model_folder": null,
+      "file": "data/resources/items/0005-hardcore-mode-reward-pack.yaml",
+      "debug_status": "passed",
+      "added_status": "official"
+    },
+    {
+      "id": 6,
+      "name": "70级硬核模式奖励包",
+      "model_folder": null,
+      "file": "data/resources/items/0006-hardcore-level-70-reward-pack.yaml",
+      "debug_status": "passed",
+      "added_status": "official"
+    },
+    {
+      "id": 7,
+      "name": "远征补给包",
+      "model_folder": null,
+      "file": "data/resources/items/0007-expedition-supply-pack.yaml",
+      "debug_status": "passed",
+      "added_status": "official"
+    },
+    {
+      "id": 8,
+      "name": "冰封远征补给包",
+      "model_folder": null,
+      "file": "data/resources/items/0008-frozen-expedition-supply-pack.yaml",
+      "debug_status": "passed",
+      "added_status": "official"
+    },
+    {
+      "id": 9,
+      "name": "商栈币",
+      "model_folder": null,
+      "file": "data/resources/items/0009-trading-post-coin.yaml",
+      "debug_status": "passed",
+      "added_status": "official"
+    },
+    {
+      "id": 10,
+      "name": "80级硬核模式奖励包",
+      "model_folder": null,
+      "file": "data/resources/items/0010-hardcore-level-80-reward-pack.yaml",
       "debug_status": "pending",
       "added_status": "not_added"
     }

@@ -29,8 +29,8 @@ class CostumeParams(BaseModel):
     display_id: int
     sound_id: int = 0
     scale: float = 1.0
-    duration: int = 3600
-    cooldown: int = 30
+    duration: int = 1800
+    cooldown: int = 300
 
     @model_validator(mode="before")
     @classmethod

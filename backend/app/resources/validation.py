@@ -142,7 +142,11 @@ _REQUIRED_FIELD_DEFS_BY_TYPE: dict[str, Sequence[dict[str, str]]] = {
 def _costume_channel_missing(resource: Resource) -> list[MissingRequiredField]:
     """变装要求掉落 / 商人至少一个获取渠道。"""
     vendor = resource.vendor if isinstance(resource, Costume) else None
-    has_channel = bool(normalize_int(resource.drop.entry) or (vendor is not None))
+    has_channel = bool(
+        normalize_int(resource.drop.entry)
+        or any(normalize_int(spot.entry) for spot in resource.drop.additional)
+        or (vendor is not None)
+    )
     if has_channel:
         return []
     return [MissingRequiredField(path="drop", label="获取渠道（掉落或商人至少一个）")]

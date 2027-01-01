@@ -1,0 +1,67 @@
+id: 42
+slug: illidan
+debug_status: pending
+added_status: not_added
+notes: |-
+  2026-12-22 旧世/TBC 经典人物批（方案 C）：原生 display 21135（黑暗神庙伊利丹，专属模型 Illidan），原始体型 52 码（bbox 含双翼波及，躯干约 34×1.5），scale 0.5 压到 ~26。叠挂：坐骑「腐化恐翼鸦」同在伊利丹 22917（用户裁定叠挂按正常表）。
+costume_type: 恶魔
+costume:
+  display_id: 21135
+  sound_id: 0
+  scale: 0.5
+  duration: 1800
+  cooldown: 300
+drop:
+  source: creature
+  entry: 22917
+  instance: 黑暗神庙
+  boss: 伊利丹·怒风
+  rate: 0.03
+official_db:
+  name: 伪装宝珠·伊利丹·怒风
+  icon_name: INV_Misc_Orb_02
+dbc:
+  item:
+    id: 97042
+    class: 0
+    subclass: 4
+    material: 7
+    display_id: 6506
+    inventory_type: 0
+db:
+  item_template:
+    entry: 97042
+    name: 伪装宝珠·伊利丹·怒风
+    class: 0
+    subclass: 4
+    displayid: 6506
+    spellid_1: 18282
+    spelltrigger_1: 0
+    spellcharges_1: 0
+    spellcooldown_1: -1
+    spellcategory_1: 0
+    spellcategorycooldown_1: -1
+    spellid_2: 0
+    spelltrigger_2: 0
+    spellcharges_2: 0
+    spellcooldown_2: -1
+    spellcategory_2: 0
+    spellcategorycooldown_2: -1
+    Quality: 4
+    AllowableClass: -1
+    AllowableRace: -1
+    BuyCount: 1
+    BuyPrice: 0
+    SellPrice: 0
+    InventoryType: 0
+    ItemLevel: 1
+    RequiredLevel: 0
+    RequiredSkill: 0
+    RequiredSkillRank: 0
+    bonding: 1
+    Material: 7
+    sheath: 0
+    stackable: 1
+    maxcount: 1
+    description: 使用：变成伊利丹·怒风的外形。
+resource_type: costume

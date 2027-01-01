@@ -3,6 +3,7 @@ import { FormGroup } from "@/features/resources/components/form/FormGroup";
 import { FieldHint } from "@/features/resources/components/form/FieldHint";
 import { DropSourceLink } from "@/features/resources/components/DropSourceLink";
 import { normalizeInt } from "@/features/resources/lib/detailHelpers";
+import { formatDropSpot } from "@/features/resources/lib/dropFormat";
 import { cn } from "@/shared/utils";
 import type { Resource } from "@/shared/types";
 import type { FormState } from "../../hooks/useResourceForm";
@@ -82,6 +83,30 @@ export function DropSection({ resource, form, updateField, compact }: DropSectio
           />
         </FormGroup>
       </div>
+      {resource.drop.additional.length > 0 && (
+        <div className="mt-3 space-y-1">
+          <p className="text-[11px] text-text-tertiary">
+            追加挂点（additional，同 Boss 其他难度 entry，仅 YAML 维护）
+          </p>
+          {resource.drop.additional.map((spot, index) => (
+            <div
+              key={`${spot.entry ?? 0}-${index}`}
+              className="flex flex-wrap items-center gap-1 text-[11px] text-text-secondary"
+            >
+              <span>{formatDropSpot(spot) || "（未填副本/Boss）"}</span>
+              {spot.rate !== null && <span>· {Math.round(spot.rate * 10000) / 100}%</span>}
+              {spot.entry !== null && spot.entry > 0 && (
+                <DropSourceLink
+                  source={spot.source}
+                  entry={spot.entry}
+                  label="wowdb"
+                  className="inline-flex items-center text-accent hover:text-accent-hover"
+                />
+              )}
+            </div>
+          ))}
+        </div>
+      )}
     </SectionCard>
   );
 }

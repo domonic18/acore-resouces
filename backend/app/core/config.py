@@ -37,10 +37,10 @@ class Settings(BaseSettings):
     wow_dbc_dir: Path = Path("data/wow-dbc/src/dbc")
 
     # patch-5 全量内容基线（1 年前自制 MCC 全量内容包，29441 文件：发行方图标
-    # 库、历史坐骑资产、Map/CurrencyTypes 等 18 张 DBC）。自 patch-6 起每次发版
-    # 在它基础上打包：整包文件铺进 staging 底层 + 以发行方档案身份并入 DBC
-    # 合并链——产物单补丁自足，玩家删掉 patch-5 不丢内容。客户端卷加载逻辑
-    # 已移除：发行方内容只来自这份自存基线，不扫描 /Volumes 客户端目录。
+    # 库、历史坐骑资产、Map/CurrencyTypes 等 18 张 DBC）。每次发版在它基础上
+    # 打包：整包文件铺进 staging 底层 + 以发行方档案身份并入 DBC 合并链——产物
+    # 以同名 patch-zhCN-5.mpq 发布覆盖旧 5，单补丁自足不丢内容。客户端卷加载
+    # 逻辑已移除：发行方内容只来自这份自存基线，不扫描 /Volumes 客户端目录。
     patch5_baseline_mpq: Path = Path("workspace/patch5-baseline/patch-zhCN-5.mpq")
 
     # 构建收尾自动修剪：workspace/mpq 与 reports 只保留最新 N 个未发布批次

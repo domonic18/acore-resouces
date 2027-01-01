@@ -18,19 +18,19 @@ model: sonnet
 
 ### 0. 先排「跑在旧包 / 残留高号补丁」假回归（最优先）
 
-很多「修完仍然崩溃」实际上是客户端加载了旧补丁或磁盘残留的 `patch-zhCN-7/8/9.mpq`（MPQ 同路径按大号覆盖小号，无任何报错）。动代码前先核对 Windows 客户端与本地现役 dist：
+很多「修完仍然崩溃」实际上是客户端加载了旧补丁或磁盘残留的 `patch-zhCN-6/7/8/9.mpq`（正式补丁统一 5 号；MPQ 同路径按大号覆盖小号，无任何报错）。动代码前先核对 Windows 客户端与本地现役 dist：
 
 ```bash
 # 本地现役 dist 指纹
-LOCAL_MPQ=$(ls workspace/dist/*/patch-zhCN-6.mpq)
+LOCAL_MPQ=$(ls workspace/dist/*/patch-zhCN-5.mpq)
 shasum -a 256 "$LOCAL_MPQ"
 stat -f "%z bytes  %N" "$LOCAL_MPQ"
 
 # Windows 测试机补丁清单与 SHA256
-ssh win 'powershell -NoProfile -Command "[Console]::OutputEncoding=[Text.UTF8Encoding]::new(); Get-ChildItem \"E:\魔兽世界\_classic_\Data\zhCN\patch-zhCN-*.mpq\" | Select-Object Name,Length,LastWriteTime; if (Test-Path \"E:\魔兽世界\_classic_\Data\zhCN\patch-zhCN-6.mpq\") { (Get-FileHash \"E:\魔兽世界\_classic_\Data\zhCN\patch-zhCN-6.mpq\" -Algorithm SHA256).Hash }"'
+ssh win 'powershell -NoProfile -Command "[Console]::OutputEncoding=[Text.UTF8Encoding]::new(); Get-ChildItem \"E:\魔兽世界\_classic_\Data\zhCN\patch-zhCN-*.mpq\" | Select-Object Name,Length,LastWriteTime; if (Test-Path \"E:\魔兽世界\_classic_\Data\zhCN\patch-zhCN-5.mpq\") { (Get-FileHash \"E:\魔兽世界\_classic_\Data\zhCN\patch-zhCN-5.mpq\" -Algorithm SHA256).Hash }"'
 ```
 
-- 若存在 `patch-zhCN-7/8/9.mpq` 或 6 号包 SHA256 与本地不一致，直接先走 `/deploy-mount-test --client-only` 清理并重测。
+- 若存在 `patch-zhCN-6/7/8/9.mpq` 或 5 号包 SHA256 与本地不一致，直接先走 `/deploy-mount-test --client-only` 清理并重测。
 
 ### 1. 若「登录即崩」：清理 `acore_characters.character_aura` 解锁
 
@@ -200,7 +200,7 @@ PYTHONPATH=tools python3 -m m2conv repair-anim-stand sources
 
 1. 修改任何 `.m2` / `.skin` / `.anim` 源文件前，**先备份原件**到 `/tmp/<文件名>.orig` 并记录原始 SHA256。
 2. 跑 `/verify-model mount <mount-id>` 确认未引入新问题。
-3. 走 `/deploy-mount-test <mount-id>` 全量重建并按单槽位策略覆盖为 `patch-zhCN-6.mpq`（**严禁另存 7/8/9 号**）。
+3. 走 `/deploy-mount-test <mount-id>` 全量重建并按单槽位策略同名覆盖为 `patch-zhCN-5.mpq`（**严禁另存 6/7/8/9 号**）。
 4. **实机复验必须覆盖两项**，才允许把坐骑重新标为 `passed`：
    - 连续多次与其他坐骑来回切换召唤 / 下马（验证加载与销毁双路径）；
    - 保持该坐骑骑乘光环小退并重新登录（验证带永久光环重登不崩）。

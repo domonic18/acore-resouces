@@ -1,0 +1,68 @@
+id: 19
+slug: headless-horseman
+debug_status: pending
+added_status: not_added
+notes: |-
+  docs/arch/08 附录 A 原生外观款（2026-12-22 落地）：原生 display 22351，客户端自带模型，零资产。
+  附录 A 表 D：取骑乘形态（display 22351，人马一体模型）；坐骑在南瓜袋，不同表不叠挂。
+costume_type: 趣味
+costume:
+  display_id: 22351
+  sound_id: 0
+  scale: 1.0
+  duration: 1800
+  cooldown: 300
+drop:
+  source: creature
+  entry: 23682
+  instance: 万圣节
+  boss: 无头骑士
+  rate: 0.02
+official_db:
+  name: 伪装宝珠·无头骑士
+  icon_name: INV_Misc_Orb_02
+dbc:
+  item:
+    id: 97019
+    class: 0
+    subclass: 4
+    material: 7
+    display_id: 6506
+    inventory_type: 0
+db:
+  item_template:
+    entry: 97019
+    name: 伪装宝珠·无头骑士
+    class: 0
+    subclass: 4
+    displayid: 6506
+    spellid_1: 18282
+    spelltrigger_1: 0
+    spellcharges_1: 0
+    spellcooldown_1: -1
+    spellcategory_1: 0
+    spellcategorycooldown_1: -1
+    spellid_2: 0
+    spelltrigger_2: 0
+    spellcharges_2: 0
+    spellcooldown_2: -1
+    spellcategory_2: 0
+    spellcategorycooldown_2: -1
+    Quality: 3
+    AllowableClass: -1
+    AllowableRace: -1
+    BuyCount: 1
+    BuyPrice: 0
+    SellPrice: 0
+    InventoryType: 0
+    ItemLevel: 1
+    RequiredLevel: 0
+    RequiredSkill: 0
+    RequiredSkillRank: 0
+    bonding: 1
+    Material: 7
+    sheath: 0
+    stackable: 1
+    maxcount: 1
+    description: 使用：变成无头骑士的外形。
+resource_type: costume

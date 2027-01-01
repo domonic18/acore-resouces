@@ -2,7 +2,7 @@
 name: deploy-mount-test
 description: >
   坐骑改动后的全链路测试部署闭环：按现役 workspace/dist 权威任务清单全量重建补丁
-  （patch build --force）→ 按单槽位策略发布为 patch-zhCN-6.mpq（publish 自动归档旧 dist
+  （patch build --force）→ 按单槽位策略发布为 patch-zhCN-5.mpq（同名覆盖旧 5；publish 自动归档旧 dist
   到 dist-superseded/） →
   同步 DBC/SQL 到本地 acore-deploy 测试服并重启 ac-worldserver → 推送 MPQ 到
   Windows 测试客户端（ssh win），清理残留高号补丁并做 SHA256/字节数核对。
@@ -17,17 +17,17 @@ model: sonnet
 
 ## 硬规则（先读这里）
 
-1. **单槽位 `patch-zhCN-6.mpq` 策略（严禁新增 7/8/9 号）**：所有正式发布与调试复验一律全量重建并覆盖为 `patch-zhCN-6.mpq`。高号残留包（如测试期随手放的 `patch-zhCN-9.mpq`）在客户端会静默覆盖后续所有 6 号包。
+1. **单槽位 `patch-zhCN-5.mpq` 策略（2026-12-29 改定；`--start-number` 对 6–9 硬拒绝）**：所有正式发布与调试复验一律全量重建并以 `patch-zhCN-5.mpq` 同名覆盖（产物以旧 5 号全量包整包打底，自足）。客户端残留的高号包（`patch-zhCN-6/7/8/9.mpq`）会静默压住 5 号，推送前先删。
 2. **权威任务清单来源**：全量重建的任务列表必须取自当前现役 `workspace/dist/<批次>/manifest.json` 的 `jobs`（新坐骑再并入），**严禁扫 `ls workspace/patch-jobs/`**（里面混有已剔除或搁置的任务）。
 3. **构建/发布并发互斥**：同一时间只能由一个会话执行 `patch build`、`patch publish`、`ac-worldserver` 重启和 Windows 推送；执行前确认无其他同类进程在跑。
 4. **凭据零硬编码**：测试服 SQL 导入一律从 `~/Workspace/acore-deploy/.env` 的 `AC_WORLD_DATABASE_INFO` 动态解析，严禁把密码写进命令历史日志、文档或脚本。
-5. **不静默强杀游戏**：若 Windows 测试机 `Wow.exe` 正在运行并锁定 `patch-zhCN-6.mpq`，先提醒用户退出客户端再覆盖（仅在用户明确允许时才结束进程）。
+5. **不静默强杀游戏**：若 Windows 测试机 `Wow.exe` 正在运行并锁定 `patch-zhCN-5.mpq`，先提醒用户退出客户端再覆盖（仅在用户明确允许时才结束进程）。
 
 ## 参数说明
 
 - `<mount-id>`：本次改动的坐骑编号（如 `24`、`266`），用于确保任务存在、定位要导入的 SQL 文件并打印验收 GM 命令；不传时按现役清单全量重发。
 - `--sql-only`：仅把指定坐骑最新 SQL 导入测试服并重启 `ac-worldserver`（不重建/发布 MPQ，不推 Windows）。
-- `--client-only`：跳过重建与服务端同步，只把现役 `workspace/dist/*/patch-zhCN-6.mpq` 推送并校验到 Windows 客户端。
+- `--client-only`：跳过重建与服务端同步，只把现役 `workspace/dist/*/patch-zhCN-5.mpq` 推送并校验到 Windows 客户端。
 - `--skip-win`：只做构建、单槽位发布与测试服同步，不推送 Windows 客户端。
 
 ## 执行流程
@@ -76,13 +76,13 @@ PY
 - 新批次名（`workspace/mpq/<新批次>/patch-mounts.mpq`）
 - 本次改动坐骑生成的 SQL 路径（`data/sql/azerothcore-updates/mounts/...`）
 
-### 2. 单槽位发布为 `patch-zhCN-6.mpq`（自动归档旧 dist；`--sql-only` / `--client-only` 时跳过）
+### 2. 单槽位发布为 `patch-zhCN-5.mpq`（自动归档旧 dist；`--sql-only` / `--client-only` 时跳过）
 
-`patch publish` 不再自动续接编号：`--start-number 6` 就是最终编号，dist 里编号 ≥ 6 的旧批次由发布流程**自动归档**到 `workspace/dist-superseded/`（回滚点，`patch clean` 只留最近 2 份），**不要再手工 `mv`**。
+`patch publish` 不自动续接编号：缺省 `--start-number 5` 就是最终编号（6–9 硬拒绝），dist 里编号 ≥ 5 的旧批次由发布流程**自动归档**到 `workspace/dist-superseded/`（回滚点，`patch clean` 只留最近 2 份；首次发 5 号会把切换前的 6 号现役批次归档，属预期），**不要再手工 `mv`**。
 
 ```bash
 # 必传 --batch <新批次>：未发布批次多于一个时后端直接拒绝，避免扫进历史调试目录
-uv run --project backend python -m app.cli patch publish --start-number 6 --batch <新批次>
+uv run --project backend python -m app.cli patch publish --batch <新批次>
 ```
 
 - **失败回滚**：行保全校验在归档之前执行——若报错且输出未出现「已归档旧批次」，dist 未被动过，直接修复后重发；若已归档后续步骤失败（dist 缺 `patch-zhCN-*.mpq`），立刻恢复旧批次避免玩家下载页空白：
@@ -91,7 +91,7 @@ uv run --project backend python -m app.cli patch publish --start-number 6 --batc
   ```
 - **记录本地指纹**（用于步骤 4 与 Windows 对账）：
   ```bash
-  LOCAL_MPQ="workspace/dist/<新批次>/patch-zhCN-6.mpq"
+  LOCAL_MPQ="workspace/dist/<新批次>/patch-zhCN-5.mpq"
   shasum -a 256 "$LOCAL_MPQ"
   stat -f "%z bytes  %N" "$LOCAL_MPQ"
   ```
@@ -166,7 +166,7 @@ uv run --project backend python -m app.cli verify db
 
 ### 4. 推送 MPQ 到 Windows 测试客户端并校验（`--sql-only` / `--skip-win` 时跳过）
 
-测试客户端位于 `ssh win`（`~/.ssh/config` 已配置 `Host win`）：`E:\魔兽世界\_classic_\Data\zhCN\patch-zhCN-6.mpq`。
+测试客户端位于 `ssh win`（`~/.ssh/config` 已配置 `Host win`）：`E:\魔兽世界\_classic_\Data\zhCN\patch-zhCN-5.mpq`。
 
 #### 4.1 检查游戏进程与残留高号补丁
 
@@ -175,9 +175,9 @@ ssh win 'powershell -NoProfile -Command "[Console]::OutputEncoding=[Text.UTF8Enc
 ```
 
 - 若 `Wow` 进程存在，先请用户退出游戏客户端，避免覆盖时报文件被占用。
-- 若存在 `patch-zhCN-7.mpq` / `8.mpq` / `9.mpq`，先删除它们（保留官方 `patch-zhCN.MPQ`~`-4`；`-5` 可保留或删除，6 号已整包自足）：
+- 若存在 `patch-zhCN-6.mpq` / `7.mpq` / `8.mpq` / `9.mpq`，先删除它们——高编号会压住我们的 5 号（保留官方 `patch-zhCN.MPQ`~`-4`，删了会丢游戏原有自定义物品的图标；旧 5 号直接被本次推送同名覆盖）：
   ```bash
-  ssh win 'powershell -NoProfile -Command "[Console]::OutputEncoding=[Text.UTF8Encoding]::new(); Remove-Item \"E:\魔兽世界\_classic_\Data\zhCN\patch-zhCN-[789].mpq\" -ErrorAction SilentlyContinue -Verbose"'
+  ssh win 'powershell -NoProfile -Command "[Console]::OutputEncoding=[Text.UTF8Encoding]::new(); Remove-Item \"E:\魔兽世界\_classic_\Data\zhCN\patch-zhCN-[6789].mpq\" -ErrorAction SilentlyContinue -Verbose"'
   ```
 
 #### 4.2 经 ASCII 临时路径传输并校验 SHA256
@@ -185,12 +185,12 @@ ssh win 'powershell -NoProfile -Command "[Console]::OutputEncoding=[Text.UTF8Enc
 **不要把含中文的远端路径直接传给 `scp`**（容易触发字符编码错位），先传到 ASCII 路径，校验哈希后再覆盖目标：
 
 ```bash
-LOCAL_MPQ="workspace/dist/<新批次>/patch-zhCN-6.mpq"
+LOCAL_MPQ="workspace/dist/<新批次>/patch-zhCN-5.mpq"
 LOCAL_SHA=$(shasum -a 256 "$LOCAL_MPQ" | awk '{print toupper($1)}')
 
-scp "$LOCAL_MPQ" win:C:/Users/deadwalk/p6.tmp
+scp "$LOCAL_MPQ" win:C:/Users/deadwalk/p5.tmp
 
-ssh win "powershell -NoProfile -Command \"[Console]::OutputEncoding=[Text.UTF8Encoding]::new(); \$h=(Get-FileHash 'C:\Users\deadwalk\p6.tmp' -Algorithm SHA256).Hash; Write-Output ('REMOTE_SHA=' + \$h); if (\$h -ne '$LOCAL_SHA') { throw 'SHA256 mismatch' }; Move-Item -Force 'C:\Users\deadwalk\p6.tmp' 'E:\魔兽世界\_classic_\Data\zhCN\patch-zhCN-6.mpq'; Get-Item 'E:\魔兽世界\_classic_\Data\zhCN\patch-zhCN-6.mpq' | Select-Object Name,Length,LastWriteTime\""
+ssh win "powershell -NoProfile -Command \"[Console]::OutputEncoding=[Text.UTF8Encoding]::new(); \$h=(Get-FileHash 'C:\Users\deadwalk\p5.tmp' -Algorithm SHA256).Hash; Write-Output ('REMOTE_SHA=' + \$h); if (\$h -ne '$LOCAL_SHA') { throw 'SHA256 mismatch' }; Move-Item -Force 'C:\Users\deadwalk\p5.tmp' 'E:\魔兽世界\_classic_\Data\zhCN\patch-zhCN-5.mpq'; Get-Item 'E:\魔兽世界\_classic_\Data\zhCN\patch-zhCN-5.mpq' | Select-Object Name,Length,LastWriteTime\""
 ```
 
 #### 4.3 清理客户端缓存（改了物品/法术/NPC 名称或属性时）
@@ -200,18 +200,18 @@ ssh win "powershell -NoProfile -Command \"[Console]::OutputEncoding=[Text.UTF8En
 ## 输出汇总模板
 
 完成部署后，向用户简明汇报：
-- **补丁批次**：`<新批次>`（含 N 个任务），`patch-zhCN-6.mpq` 字节数与 SHA256 前 12 位（本地 = 远端）
+- **补丁批次**：`<新批次>`（含 N 个任务），`patch-zhCN-5.mpq` 字节数与 SHA256 前 12 位（本地 = 远端）
 - **测试服状态**：DBC 同步结果、已导入 SQL 文件、`ac-worldserver` 启动日志核对
-- **Windows 客户端**：目标路径已更新、无 `patch-zhCN-7/8/9.mpq` 残留、是否需要清缓存
+- **Windows 客户端**：目标路径已更新、无 `patch-zhCN-6/7/8/9.mpq` 残留、是否需要清缓存
 - **验收 GM 命令**：从坐骑 YAML 读出的 `.additem <item_id>` / `.learn <spell_id>`
 
 ## 失败处理
 
 | 现象 | 原因与处理 |
 |------|-----------|
-| `patch publish` 报「待发布批次多于一个」或编号超 9 | 漏传 `--batch`（历史调试批次还在 `workspace/mpq/`）或 `--start-number` 给了 >9；显式传 `--start-number 6 --batch <新批次>`，历史批次用 `patch clean` 清理 |
+| `patch publish` 报「待发布批次多于一个」或编号被拒 | 漏传 `--batch`（历史调试批次还在 `workspace/mpq/`）或 `--start-number` 给了 >5 / >9；显式传 `--batch <新批次>`（编号缺省 5），历史批次用 `patch clean` 清理 |
 | `patch publish` 报「归档目录已存在同名批次」 | `dist-superseded/` 里有残留同名目录；确认无用后删除/改名再发（dist 未被动过） |
 | `patch publish` 报行保全校验失败 | 新包 DBC 少了客户端基线行；校验在归档之前，dist 未被动过，检查 `jobs` 清单是否遗漏或 `data/wow-dbc` 缺失自定义行；若输出已出现「已归档旧批次」才需把旧批次从 `dist-superseded/` 移回 `dist/` |
 | Windows `Move-Item` 报文件被占用 | `Wow.exe` 未退出；请用户关闭游戏后重跑 `Move-Item` 与校验 |
-| `ssh win` 连接超时 | 测试机休眠或 IP 变动；核对 `~/.ssh/config` 的 `Host win` 并让用户唤醒测试机，或告知玩家直接从资源系统「补丁下载」页下载最新 `patch-zhCN-6.mpq` |
+| `ssh win` 连接超时 | 测试机休眠或 IP 变动；核对 `~/.ssh/config` 的 `Host win` 并让用户唤醒测试机，或告知玩家直接从资源系统「补丁下载」页下载最新 `patch-zhCN-5.mpq` |
 | 服务端进游戏看不到新坐骑/载具无效 | 核对 SQL 是否真正导入（`verify db`）且 `ac-worldserver` 已在导入**之后**重启 |

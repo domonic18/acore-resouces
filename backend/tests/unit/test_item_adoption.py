@@ -164,11 +164,17 @@ def test_sql_builders_cover_expected_tables() -> None:
 
 
 def test_item_template_columns_cover_model_fields() -> None:
-    """列映射派生自 ItemTemplate：字段全覆盖、随声明顺序、class 走别名列、列名无重复。"""
+    """列映射派生自 ItemTemplate：字段全覆盖、随声明顺序、仅 alias 列与字段名不同、列名无重复。"""
     fields = [field for _, field in ITEM_TEMPLATE_COLUMNS]
     assert fields == list(ItemTemplate.model_fields)
     assert ("class", "class_") in ITEM_TEMPLATE_COLUMNS
-    assert ("FlagsExtra", "flags_extra") in ITEM_TEMPLATE_COLUMNS
+    # 物品通用列必须按 item_template 真实列名声明（CamelCase），不得再引入蛇形字段名
+    assert ("FlagsExtra", "FlagsExtra") in ITEM_TEMPLATE_COLUMNS
+    assert {"SoundOverrideSubclass", "FlagsExtra", "BagFamily", "ContainerSlots"} <= set(
+        ItemTemplate.model_fields
+    )
+    aliased = {field.alias for field in ItemTemplate.model_fields.values() if field.alias}
+    assert {column for column, field in ITEM_TEMPLATE_COLUMNS if column != field} == aliased
     columns = [column for column, _ in ITEM_TEMPLATE_COLUMNS]
     assert len(columns) == len(set(columns))
 

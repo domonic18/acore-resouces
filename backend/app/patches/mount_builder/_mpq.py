@@ -235,7 +235,7 @@ def _write_readme(mpq_dir: Path, request: MpqBuildRequest) -> None:
         f"Patch: {paths.MPQ_FILENAME}\n"
         f"Generated: {datetime.now(UTC).isoformat()}\n"
         f"Mode: {request.mode}\n"
-        f"Baseline: patch-zhCN-5.mpq（全量内容基线，本补丁已含其全部内容）\n"
+        f"Baseline: 旧 patch-zhCN-5 全量内容包（本补丁已含其全部内容，发布时同名覆盖）\n"
         f"{sql_section}\n"
         f"Jobs: {', '.join(ctx.job_id for ctx in request.contexts)}\n"
         f"Mounts: {mount_names}\n",
@@ -265,9 +265,9 @@ def build_mpq(
     mpq_dir.mkdir(parents=True, exist_ok=True)
     staging = mpq_dir / "staging"
     state = request.client_state if request.client_state is not None else get_client_state()
-    # patch-6 在 patch-5 全量内容基线上打包：基线文件先铺满 staging，管线文件
-    # （DBC 合并结果 / 图标 / 资产闭包）按同路径覆盖。玩家删掉 patch-5 后
-    # 最新补丁单包自足，1 年的 MCC 历史内容不丢。
+    # 补丁在 patch-5 全量内容基线上打包：基线文件先铺满 staging，管线文件
+    # （DBC 合并结果 / 图标 / 资产闭包）按同路径覆盖。产物以同名 5 号覆盖
+    # 玩家手动安装的旧 5 号，单包自足，1 年的 MCC 历史内容不丢。
     manifest["patch5_baseline"] = stage_patch5_baseline(staging)
     tables = _merge_dbc_tables(request, staging, state)
     manifest["client_state"] = _client_state_section(state, tables)

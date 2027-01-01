@@ -276,13 +276,17 @@ def test_publish_refusal_emits_json_error(monkeypatch: pytest.MonkeyPatch) -> No
     payload = _stdout_json(result)
     assert payload["ok"] is False and "patch build --release" in payload["error"]
 
-    monkeypatch.setattr(
-        lifecycle,
-        "publish_patches",
-        lambda **_kwargs: {"archived": [], "published": [], "preview": [], "skipped": []},
-    )
+    captured: list[dict[str, Any]] = []
+
+    def _capture(**kwargs: Any) -> dict[str, Any]:
+        captured.append(kwargs)
+        return {"archived": [], "published": [], "preview": [], "skipped": []}
+
+    monkeypatch.setattr(lifecycle, "publish_patches", _capture)
     result = runner.invoke(patch_cli.app, ["publish", "--json"])
     assert result.exit_code == 0 and _stdout_json(result)["ok"] is True
+    # 缺省编号钉住正式槽位：正式补丁统一 5 号，同名覆盖旧 5
+    assert captured[0]["start_number"] == 5
 
 
 # ------------------------------------------------------------------ db-apply

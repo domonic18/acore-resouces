@@ -6,10 +6,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from pydantic import ValidationError
 
 from app.patches import mount_builder as mpb
 from app.patches.exporter import build_dbc_plan, build_sql_plan
 from app.patches.mount_builder import _costume_checks, _validation
+from app.schemas.drop import DropInfo
 from app.schemas.patch import SqlPlan
 from tests.factories import make_costume, make_job_context
 from tests.unit.test_mount_builder_plans import (
@@ -183,6 +185,92 @@ def test_generate_sql_vendor_row_in_add_file(
     text = result.files[0].read_text(encoding="utf-8")
     assert "DELETE FROM `npc_vendor` WHERE `entry` = 32216 AND `item` = 97001;" in text
     assert "INSERT INTO `npc_vendor`" in text
+
+
+def test_generate_sql_set_lootid_appends_backfill_to_loot_file(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """阵营首领款（drop.set_lootid）：loot 文件尾部回填 creature_template.lootid = entry。"""
+    _patch_sql_dirs(tmp_path, monkeypatch)
+    resource = make_costume(
+        1, drop={"entry": 4968, "boss": "吉安娜", "rate": 0.005, "set_lootid": True}
+    )
+    ctx = make_job_context(tmp_path / "patch-jobs" / "costume_0001", resource, monkeypatch)
+
+    result = mpb.generate_sql(ctx)
+
+    add_text, loot_text = (p.read_text(encoding="utf-8") for p in result.files)
+    backfill = (
+        "UPDATE `creature_template` SET `lootid` = `entry` WHERE `entry` = 4968 AND `lootid` = 0;"
+    )
+    assert backfill in loot_text
+    assert loot_text.index("INSERT INTO `creature_loot_template`") < loot_text.index(backfill)
+    assert "lootid" not in add_text
+
+
+def test_drop_set_lootid_requires_creature_entry() -> None:
+    """set_lootid 只对 source=creature 且已填 entry 的挂点有效（YAML 与 API 同一校验）。"""
+    assert DropInfo(entry=4968, set_lootid=True).set_lootid is True
+    with pytest.raises(ValidationError, match="set_lootid"):
+        DropInfo(set_lootid=True)
+    with pytest.raises(ValidationError, match="set_lootid"):
+        DropInfo(source="gameobject", entry=21764, set_lootid=True)
+
+
+def test_drop_additional_requires_entry() -> None:
+    """additional 追加挂点缺 entry 直接报校验错误。"""
+    with pytest.raises(ValidationError, match="additional"):
+        DropInfo(entry=15990, additional=[{"boss": "克尔苏加德（25N）"}])
+
+
+def test_generate_sql_additional_drop_emits_two_loot_rows(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """additional 追加挂点（同 Boss 多难度 entry）各生成一条 loot INSERT。"""
+    _patch_sql_dirs(tmp_path, monkeypatch)
+    resource = make_costume(
+        1,
+        drop={
+            "entry": 15990,
+            "boss": "克尔苏加德（10N）",
+            "rate": 0.02,
+            "additional": [{"entry": 30061, "boss": "克尔苏加德（25N）", "rate": 0.03}],
+        },
+    )
+    ctx = make_job_context(tmp_path / "patch-jobs" / "costume_0001", resource, monkeypatch)
+
+    result = mpb.generate_sql(ctx)
+
+    _, loot_text = (p.read_text(encoding="utf-8") for p in result.files)
+    assert "VALUES (15990, 97001, 0, 2.0, 0, 1, 0, 1, 1);" in loot_text
+    assert "VALUES (30061, 97001, 0, 3.0, 0, 1, 0, 1, 1);" in loot_text
+    assert loot_text.count("DELETE FROM `creature_loot_template` WHERE `Item` = 97001;") == 1
+
+
+def test_generate_sql_additional_set_lootid_backfills_each_entry(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """主挂点与 additional 挂点各自 set_lootid 时逐条回填 lootid。"""
+    _patch_sql_dirs(tmp_path, monkeypatch)
+    resource = make_costume(
+        1,
+        drop={
+            "entry": 4968,
+            "rate": 0.05,
+            "set_lootid": True,
+            "additional": [{"entry": 4950, "rate": 0.05, "set_lootid": True}],
+        },
+    )
+    ctx = make_job_context(tmp_path / "patch-jobs" / "costume_0001", resource, monkeypatch)
+
+    result = mpb.generate_sql(ctx)
+
+    _, loot_text = (p.read_text(encoding="utf-8") for p in result.files)
+    assert "WHERE `entry` = 4968 AND `lootid` = 0;" in loot_text
+    assert "WHERE `entry` = 4950 AND `lootid` = 0;" in loot_text
 
 
 def test_generate_sql_module_dir_uses_slug(

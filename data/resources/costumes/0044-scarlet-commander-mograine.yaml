@@ -1,0 +1,68 @@
+id: 44
+slug: scarlet-commander-mograine
+debug_status: pending
+added_status: not_added
+notes: |-
+  2026-12-22 旧世五人本/野外批（方案 B）：原生 display 2042（血色修道院教堂莫格莱尼），HumanMale ×1.2，玩家种族模型（3D 预览需 CharSections 提取），体型 ~2.4 码。
+  与怀特迈恩为「狗男女」组合款。
+costume_type: 人物
+costume:
+  display_id: 2042
+  sound_id: 0
+  scale: 1.0
+  duration: 1800
+  cooldown: 300
+drop:
+  source: creature
+  entry: 3976
+  instance: 血色修道院
+  boss: 血色指挥官莫格莱尼
+  rate: 0.01
+official_db:
+  name: 伪装宝珠·血色指挥官莫格莱尼
+  icon_name: INV_Misc_Orb_02
+dbc:
+  item:
+    id: 97044
+    class: 0
+    subclass: 4
+    material: 7
+    display_id: 6506
+    inventory_type: 0
+db:
+  item_template:
+    entry: 97044
+    name: 伪装宝珠·血色指挥官莫格莱尼
+    class: 0
+    subclass: 4
+    displayid: 6506
+    spellid_1: 18282
+    spelltrigger_1: 0
+    spellcharges_1: 0
+    spellcooldown_1: -1
+    spellcategory_1: 0
+    spellcategorycooldown_1: -1
+    spellid_2: 0
+    spelltrigger_2: 0
+    spellcharges_2: 0
+    spellcooldown_2: -1
+    spellcategory_2: 0
+    spellcategorycooldown_2: -1
+    Quality: 3
+    AllowableClass: -1
+    AllowableRace: -1
+    BuyCount: 1
+    BuyPrice: 0
+    SellPrice: 0
+    InventoryType: 0
+    ItemLevel: 1
+    RequiredLevel: 0
+    RequiredSkill: 0
+    RequiredSkillRank: 0
+    bonding: 1
+    Material: 7
+    sheath: 0
+    stackable: 1
+    maxcount: 1
+    description: 使用：变成血色指挥官莫格莱尼的外形。
+resource_type: costume

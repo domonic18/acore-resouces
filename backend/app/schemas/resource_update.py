@@ -22,12 +22,13 @@ class IconUpdateRequest(BaseModel):
 
 
 class DropUpdate(BaseModel):
-    """掉落挂点（副本 / Boss / 掉率）。"""
+    """掉落挂点（副本 / Boss / 掉率 / lootid 回填开关）。"""
 
     entry: int | None = None
     instance: str | None = None
     boss: str | None = None
     rate: float | None = None
+    set_lootid: bool | None = None
 
 
 class CostumeUpdate(BaseModel):

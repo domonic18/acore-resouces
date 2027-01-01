@@ -19,7 +19,8 @@ from app.patches.exporter import (
     build_sql_plan,
 )
 from app.patches.mount_builder import _feature_checks, _sql, _validation
-from app.schemas.resource import AddedStatus, DebugStatus, DropInfo, Mount
+from app.schemas.drop import DropInfo
+from app.schemas.resource import AddedStatus, DebugStatus, Mount
 from app.schemas.vehicle import VehicleAccessory, VehicleConfig
 from tests.factories import make_item, make_job_context, make_npc, write_resource_job
 
@@ -1074,6 +1075,8 @@ def test_generate_sql_custom_item_loot_deletes_by_item(
     assert "`Entry` = 1853 AND `Item` = 91000" not in loot_content
     # 按 Item 的 DELETE 必须出现在 INSERT 之前
     assert loot_content.index("WHERE `Item` = 91000;") < loot_content.index("INSERT INTO")
+    # 未开 set_lootid 的款不回填 creature_template.lootid
+    assert "lootid" not in loot_content
 
     add_content = add_file.read_text(encoding="utf-8")
     assert "creature_loot_template" not in add_content
@@ -1153,6 +1156,30 @@ def test_generate_sql_tombstone_when_drop_removed(
     # 墓碑一旦产生长期保留：再次生成 unchanged
     ctx = make_job_context(job_dir, sample_mount, monkeypatch)
     assert _sql_status(mpb.generate_sql(ctx, output="module"), loot_file) == "unchanged"
+
+
+def test_tombstone_restores_lootid_backfill(
+    sample_mount: Mount,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """set_lootid 的款移除 drop 后：墓碑把 creature_template.lootid 还原为 0，且不再含回填语句。"""
+    _patch_sql_dirs(tmp_path, monkeypatch)
+    sample_mount.drop = DropInfo(entry=1853, rate=0.02, set_lootid=True)
+    job_dir = tmp_path / "patch-jobs" / "mount_0003"
+    ctx = make_job_context(job_dir, sample_mount, monkeypatch)
+    loot_file = mpb.generate_sql(ctx, output="module").files[1]
+
+    sample_mount.drop = DropInfo()
+    ctx = make_job_context(job_dir, sample_mount, monkeypatch)
+    assert _sql_status(mpb.generate_sql(ctx, output="module"), loot_file) == "tombstone"
+
+    tombstone = loot_file.read_text(encoding="utf-8")
+    assert (
+        "UPDATE `creature_template` SET `lootid` = 0 WHERE `entry` = 1853 AND `lootid` = 1853;"
+        in tombstone
+    )
+    assert "SET `lootid` = `entry`" not in tombstone
 
 
 def test_tombstone_from_legacy_file_keeps_official_pair_deletes(

@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from app.schemas.costume import COSTUME_TYPES, CostumeParams, VendorInfo
 from app.schemas.dbc import CreatureDisplayInfo, CreatureModelData, Spell
 from app.schemas.dbc import Item as DbcItemRecord
+from app.schemas.drop import DropInfo
 from app.schemas.field_normalize import normalize_dict_values
 from app.schemas.item import ITEM_TYPES, AcquisitionChannel, LootContent
 from app.schemas.sql import CreatureModelInfo, CreatureTemplate, ItemTemplate
@@ -54,21 +55,6 @@ STAGE_LABELS: dict[ResourceStage, str] = {
     "retired": "已下架",
     "eliminated": "已淘汰",
 }
-
-
-class DropInfo(BaseModel):
-    """掉落挂点：来源类型、生物/对象 entry、副本、Boss 与掉率。"""
-
-    source: Literal["creature", "gameobject"] = "creature"
-    entry: int | None = None
-    instance: str | None = None
-    boss: str | None = None
-    rate: float | None = None
-
-    @model_validator(mode="before")
-    @classmethod
-    def _normalize_unset_values(cls, data: Any) -> Any:
-        return normalize_dict_values(data, cls) if isinstance(data, dict) else data
 
 
 class OfficialDbInfo(BaseModel):

@@ -82,7 +82,9 @@ def db_apply(
         "与 --id 互斥",
     ),
     revert: bool = typer.Option(
-        False, "--revert", help="配合 --job：回滚该任务 SQL（只跑各文件 DELETE、文件倒序）"
+        False,
+        "--revert",
+        help="配合 --job：回滚该任务 SQL（只跑各文件 DELETE 与 lootid 还原、文件倒序）",
     ),
     execute: bool = typer.Option(False, "--execute", help="真正导入数据库（默认仅预览待导入清单）"),
     include_changed: bool = typer.Option(

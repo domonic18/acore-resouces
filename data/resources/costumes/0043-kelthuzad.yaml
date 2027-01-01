@@ -1,0 +1,73 @@
+id: 43
+slug: kelthuzad
+debug_status: pending
+added_status: not_added
+notes: |-
+  2026-12-22 旧世/TBC 经典人物批（方案 C）：原生 display 15945（纳克萨玛斯克尔苏加德，专属模型 KelThuzad），原始体型 53 码（浮空+法杖+披风波及，躯干约 13×4），scale 0.25 压到 ~13。叠挂：坐骑「月狼」(10N 15990)/「炉石天马」(25N 30061) 同 Boss，本款主挂 10N base、additional 追加 25N（2026-12-26 用户反馈 10N/25N 都应掉，掉率按团本档 10N 2% · 25N 3%）。
+costume_type: 天灾
+costume:
+  display_id: 15945
+  sound_id: 0
+  scale: 0.25
+  duration: 1800
+  cooldown: 300
+drop:
+  source: creature
+  entry: 15990
+  instance: 纳克萨玛斯
+  boss: 克尔苏加德（10N）
+  rate: 0.02
+  additional:
+    - source: creature
+      entry: 30061
+      instance: 纳克萨玛斯
+      boss: 克尔苏加德（25N）
+      rate: 0.03
+official_db:
+  name: 伪装宝珠·克尔苏加德
+  icon_name: INV_Misc_Orb_02
+dbc:
+  item:
+    id: 97043
+    class: 0
+    subclass: 4
+    material: 7
+    display_id: 6506
+    inventory_type: 0
+db:
+  item_template:
+    entry: 97043
+    name: 伪装宝珠·克尔苏加德
+    class: 0
+    subclass: 4
+    displayid: 6506
+    spellid_1: 18282
+    spelltrigger_1: 0
+    spellcharges_1: 0
+    spellcooldown_1: -1
+    spellcategory_1: 0
+    spellcategorycooldown_1: -1
+    spellid_2: 0
+    spelltrigger_2: 0
+    spellcharges_2: 0
+    spellcooldown_2: -1
+    spellcategory_2: 0
+    spellcategorycooldown_2: -1
+    Quality: 4
+    AllowableClass: -1
+    AllowableRace: -1
+    BuyCount: 1
+    BuyPrice: 0
+    SellPrice: 0
+    InventoryType: 0
+    ItemLevel: 1
+    RequiredLevel: 0
+    RequiredSkill: 0
+    RequiredSkillRank: 0
+    bonding: 1
+    Material: 7
+    sheath: 0
+    stackable: 1
+    maxcount: 1
+    description: 使用：变成克尔苏加德的外形。
+resource_type: costume

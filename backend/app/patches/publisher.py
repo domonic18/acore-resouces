@@ -4,8 +4,10 @@
 `workspace/dist/{batch_name}/` 下，并将 MPQ 文件重命名为魔兽世界客户端
 补丁命名方式 `patch-zhCN-{number}.mpq`。
 
-编号策略（2026-12-13 定案）：正式补丁统一 6 号，严禁 7/8/9。编号不再自动
-续接——客户端高编号后加载会压住低编号，dist 里编号 ≥ 目标编号的现存批次
+编号策略（2026-12-29 改定）：正式补丁统一 5 号，同名覆盖玩家手动安装的旧 5 号
+（产物已含其全部内容）；6–9 硬拒绝——玩家自装高号补丁（反和谐等）各自占号，
+我们多占一个号玩家就得改自己的补丁序号，且发过高号后 5 号更新永远不生效。
+编号不再自动续接：dist 里编号 ≥ 目标编号的现存批次
 先归档到 `workspace/dist-superseded/{batch}/`（同卷重命名，不删），再以目标
 编号发布；归档的留存数由 ``patch clean`` 执行。一次只发布一个批次：
 `workspace/mpq/` 下有多个未发布批次而不指定 `--batch` 时直接拒绝，避免把
@@ -171,11 +173,19 @@ def _unobfuscated_refused(batch_dir: Path) -> PatchPublisherError:
 
 
 def _validate_number(start_number: int) -> None:
-    """补丁编号必须落在客户端加载名单范围内。"""
+    """补丁编号必须落在客户端加载名单内，且不得高于正式槽位。"""
     if not 1 <= start_number <= MAX_LOADABLE_PATCH_NUMBER:
         raise ValueError(
             f"补丁编号 {start_number} 超出 3.3.5 客户端加载名单范围 "
             f"1-{MAX_LOADABLE_PATCH_NUMBER}（更大编号客户端静默不加载）。"
+        )
+    if start_number > PRODUCTION_PATCH_NUMBER:
+        raise ValueError(
+            f"补丁编号 {start_number} 被拒绝：正式补丁只占 {PRODUCTION_PATCH_NUMBER} 号槽位，"
+            f"严禁 {PRODUCTION_PATCH_NUMBER + 1}-{MAX_LOADABLE_PATCH_NUMBER} 号"
+            "——客户端按编号大覆盖小，发过高号后 "
+            f"{PRODUCTION_PATCH_NUMBER} 号更新永远不生效，"
+            "且玩家自装的高号补丁会与之冲突。"
         )
 
 
@@ -261,8 +271,9 @@ def publish_patches(
     """发布 MPQ 补丁到分发目录（单批次、固定编号）。
 
     Args:
-        start_number: 补丁编号（缺省 6，正式补丁统一 6 号）。dist 里编号
-            ≥ 该值的现存批次先归档到 dist-superseded，再以该编号发布。
+        start_number: 补丁编号（缺省 5，正式补丁统一 5 号、同名覆盖旧 5；6–9
+            硬拒绝）。dist 里编号 ≥ 该值的现存批次先归档到 dist-superseded，再以
+            该编号发布。
         dry_run: 为 True 时只预览（含将要归档的旧批次），不执行。
         batch_ids: 指定要发布的批次；未发布批次多于一个时必须指定。
             选中的批次必须是 production 构建，调试批次直接拒绝。
@@ -276,7 +287,8 @@ def publish_patches(
         （next_number = 本次使用的编号：槽位复用，下次发布仍用它）。
 
     Raises:
-        ValueError: 编号超出 1..9（3.3.5 客户端加载名单范围）。
+        ValueError: 编号超出 1..9（3.3.5 客户端加载名单范围），或高于正式
+            槽位 5 号（6–9 一律拒绝）。
         PatchPublisherError: 选中调试批次、只有调试批次、待发布批次多于一个、
             批次未混淆，或归档/发布失败。
     """

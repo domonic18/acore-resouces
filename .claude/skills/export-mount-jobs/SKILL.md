@@ -85,7 +85,7 @@ done
 
 - 构建 → `/build-mount-patch`（先 `--dry-run` 审查计划再正式构建；
   改过已构建坐骑时记得 `--force`）。
-- 发布 → `/publish-patch`（必须显式指定 `--start-number`，见该 skill 的编号规则）。
+- 发布 → `/publish-patch`（显式传 `--batch`；编号缺省 5 号槽位，6–9 硬拒绝，见该 skill 的编号规则）。
 - 构建前建议先跑 `/verify-model` 层 A 审计，白模/贴图缺失问题在构建前挡住。
 
 ## 输出产物

@@ -177,14 +177,14 @@ def print_release_result(result: dict[str, Any]) -> None:
 
 
 def print_job_apply(report: JobApplyReport) -> None:
-    """调试任务 SQL 导入 / 回滚；回滚逐条列出将执行的 DELETE。"""
+    """调试任务 SQL 导入 / 回滚；回滚逐条列出将执行的回滚语句。"""
     action = "回滚" if report.revert else "导入"
     console.print(
         f"[bold]{action}调试任务 {escape(report.job_id)}：{len(report.files)} 个文件[/bold]"
     )
     for path, statements in report.files:
         if statements:
-            console.print(f"  [cyan]{escape(path.name)}[/cyan]（{len(statements)} 条 DELETE）")
+            console.print(f"  [cyan]{escape(path.name)}[/cyan]（{len(statements)} 条回滚语句）")
             for statement in statements:
                 console.print(f"      {escape(statement)}")
         else:

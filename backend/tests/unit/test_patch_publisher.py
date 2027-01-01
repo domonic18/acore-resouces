@@ -64,16 +64,16 @@ def test_publish_batch_moves_mpq_and_copies_metadata(pub_dirs: dict[str, Path]) 
     """发布为移动语义：MPQ 移动改名，元数据随附复制，构建侧目录清理。"""
     batch = _make_batch(pub_dirs["mpq"])
 
-    target = publish_batch(batch, pub_dirs["dist"], 6)
+    target = publish_batch(batch, pub_dirs["dist"], 5)
 
     dist_batch = pub_dirs["dist"] / "20260907_024029"
-    assert target == dist_batch / "patch-zhCN-6.mpq"
+    assert target == dist_batch / "patch-zhCN-5.mpq"
     assert target.read_bytes() == b"MPQ\x1a fake"
     # dist 侧 manifest 回写发布信息：序号/文件名/大小/校验和
     stamped = json.loads((dist_batch / "manifest.json").read_text(encoding="utf-8"))
     assert stamped["obfuscation"] == "basic"
-    assert stamped["patch_number"] == 6
-    assert stamped["patch_file"] == "patch-zhCN-6.mpq"
+    assert stamped["patch_number"] == 5
+    assert stamped["patch_file"] == "patch-zhCN-5.mpq"
     assert stamped["patch_size_bytes"] == len(b"MPQ\x1a fake")
     assert stamped["patch_sha256"] == hashlib.sha256(b"MPQ\x1a fake").hexdigest()
     assert stamped["patch_md5"] == hashlib.md5(b"MPQ\x1a fake").hexdigest()
@@ -105,7 +105,7 @@ def test_publish_batch_marks_jobs_applied(
         ),
     )
 
-    publish_batch(batch, pub_dirs["dist"], 6)
+    publish_batch(batch, pub_dirs["dist"], 5)
 
     assert [(job_id, status) for job_id, status, _ in marked] == [
         ("mount_0003", "applied"),
@@ -120,7 +120,7 @@ def test_publish_batch_without_mpq_raises_before_write(pub_dirs: dict[str, Path]
     (batch / "manifest.json").write_text("{}", encoding="utf-8")
 
     with pytest.raises(PatchPublisherError):
-        publish_batch(batch, pub_dirs["dist"], 6)
+        publish_batch(batch, pub_dirs["dist"], 5)
 
     assert not (pub_dirs["dist"] / "20260908_000000").exists()
 
@@ -129,12 +129,12 @@ def test_publish_batches_end_to_end(pub_dirs: dict[str, Path]) -> None:
     """完整发布流程：按指定编号发布（槽位复用，不自动递增），构建侧清理。"""
     _make_batch(pub_dirs["mpq"])
 
-    result = publish_patches(start_number=6)
+    result = publish_patches(start_number=5)
 
     assert [item["batch"] for item in result["published"]] == ["20260907_024029"]
-    assert result["next_number"] == 6
+    assert result["next_number"] == 5
     assert result["archived"] == []
-    assert (pub_dirs["dist"] / "20260907_024029" / "patch-zhCN-6.mpq").exists()
+    assert (pub_dirs["dist"] / "20260907_024029" / "patch-zhCN-5.mpq").exists()
     assert not (pub_dirs["mpq"] / "20260907_024029").exists()
 
 
@@ -143,37 +143,42 @@ def test_publish_archives_superseded_batches(pub_dirs: dict[str, Path]) -> None:
 
     客户端高编号后加载会压住低编号——同号旧批次会被新包覆盖同名文件，更高
     编号的旧批次会把新包整个压住；两种都不能留在 dist。编号不再自动续接
-    （2026-12-13 定案：正式补丁统一 6 号，严禁 7/8/9）。
+    （2026-12-29 改定：正式补丁统一 5 号，严禁 6–9）。dist 里的 6 号批次模拟
+    切换槽位前的遗留现役批次：首次发 5 号时被归档。
     """
     _make_batch(pub_dirs["mpq"])
     same_slot = pub_dirs["dist"] / "20260903_010709"
     same_slot.mkdir()
-    (same_slot / "patch-zhCN-6.mpq").write_bytes(b"z")
+    (same_slot / "patch-zhCN-5.mpq").write_bytes(b"z")
     higher = pub_dirs["dist"] / "20260904_010709"
     higher.mkdir()
-    (higher / "patch-zhCN-7.mpq").write_bytes(b"z")
+    (higher / "patch-zhCN-6.mpq").write_bytes(b"z")
 
-    result = publish_patches(start_number=6)
+    result = publish_patches(start_number=5)
 
     assert result["archived"] == ["20260903_010709", "20260904_010709"]
-    assert (pub_dirs["superseded"] / "20260903_010709" / "patch-zhCN-6.mpq").exists()
-    assert (pub_dirs["superseded"] / "20260904_010709" / "patch-zhCN-7.mpq").exists()
+    assert (pub_dirs["superseded"] / "20260903_010709" / "patch-zhCN-5.mpq").exists()
+    assert (pub_dirs["superseded"] / "20260904_010709" / "patch-zhCN-6.mpq").exists()
     assert not same_slot.exists() and not higher.exists()
-    assert (pub_dirs["dist"] / "20260907_024029" / "patch-zhCN-6.mpq").exists()
-    assert result["next_number"] == 6
+    assert (pub_dirs["dist"] / "20260907_024029" / "patch-zhCN-5.mpq").exists()
+    assert result["next_number"] == 5
 
 
 def test_publish_keeps_lower_numbered_batches(pub_dirs: dict[str, Path]) -> None:
-    """编号低于目标值的 dist 批次不受影响（客户端后加载的 6 号覆盖它）。"""
+    """编号低于目标值的 dist 批次不受影响（客户端后加载的 5 号覆盖它）。
+
+    用合成的 4 号批次钉住归档的 ``>=`` 边界；实际 dist 不会出现 <5 的批次
+    （1–4 是官方发行方的槽位，我们从不占用）。
+    """
     _make_batch(pub_dirs["mpq"])
     lower = pub_dirs["dist"] / "20260903_010709"
     lower.mkdir()
-    (lower / "patch-zhCN-5.mpq").write_bytes(b"z")
+    (lower / "patch-zhCN-4.mpq").write_bytes(b"z")
 
-    result = publish_patches(start_number=6)
+    result = publish_patches(start_number=5)
 
     assert result["archived"] == []
-    assert (lower / "patch-zhCN-5.mpq").exists()
+    assert (lower / "patch-zhCN-4.mpq").exists()
     assert not pub_dirs["superseded"].exists()
 
 
@@ -182,15 +187,15 @@ def test_archive_refuses_when_archive_dir_has_same_batch(pub_dirs: dict[str, Pat
     batch = _make_batch(pub_dirs["mpq"], "20260107_024029")
     current = pub_dirs["dist"] / "20260103_010709"
     current.mkdir()
-    (current / "patch-zhCN-6.mpq").write_bytes(b"z")
+    (current / "patch-zhCN-5.mpq").write_bytes(b"z")
     clash = pub_dirs["superseded"] / "20260103_010709"
     clash.mkdir(parents=True)
-    (clash / "patch-zhCN-6.mpq").write_bytes(b"old")
+    (clash / "patch-zhCN-5.mpq").write_bytes(b"old")
 
     with pytest.raises(PatchPublisherError, match="归档目录已存在同名批次"):
-        publish_patches(start_number=6)
+        publish_patches(start_number=5)
 
-    assert (current / "patch-zhCN-6.mpq").exists()
+    assert (current / "patch-zhCN-5.mpq").exists()
     assert (batch / "patch-mounts.mpq").exists()
 
 
@@ -199,13 +204,13 @@ def test_publish_dry_run_previews_archive(pub_dirs: dict[str, Path]) -> None:
     _make_batch(pub_dirs["mpq"])
     current = pub_dirs["dist"] / "20260903_010709"
     current.mkdir()
-    (current / "patch-zhCN-6.mpq").write_bytes(b"z")
+    (current / "patch-zhCN-5.mpq").write_bytes(b"z")
 
-    result = publish_patches(start_number=6, dry_run=True)
+    result = publish_patches(start_number=5, dry_run=True)
 
     assert result["archived"] == ["20260903_010709"]
     assert result["published"] == []
-    assert (current / "patch-zhCN-6.mpq").exists()
+    assert (current / "patch-zhCN-5.mpq").exists()
     assert not pub_dirs["superseded"].exists()
 
 
@@ -215,7 +220,7 @@ def test_publish_refuses_multiple_pending_batches(pub_dirs: dict[str, Path]) -> 
     _make_batch(pub_dirs["mpq"], "20260101_000001")
 
     with pytest.raises(PatchPublisherError, match="待发布批次多于一个"):
-        publish_patches(start_number=6)
+        publish_patches(start_number=5)
 
     assert not (pub_dirs["dist"] / "20260101_000000").exists()
     assert not (pub_dirs["dist"] / "20260101_000001").exists()
@@ -232,7 +237,7 @@ class TestBatchModeGuard:
         batch = _make_batch(pub_dirs["mpq"], "20260101_000000", mode="staging")
 
         with pytest.raises(PatchPublisherError, match="patch build --release"):
-            publish_patches(start_number=6, batch_ids=[batch.name])
+            publish_patches(start_number=5, batch_ids=[batch.name])
 
         assert (batch / "patch-mounts.mpq").exists()
         assert not (pub_dirs["dist"] / batch.name).exists()
@@ -242,7 +247,7 @@ class TestBatchModeGuard:
         batch = _make_batch(pub_dirs["mpq"], "20260101_000000", mode=None)
 
         with pytest.raises(PatchPublisherError, match="拒绝发布"):
-            publish_patches(start_number=6, batch_ids=[batch.name])
+            publish_patches(start_number=5, batch_ids=[batch.name])
 
         assert (batch / "patch-mounts.mpq").exists()
 
@@ -252,7 +257,7 @@ class TestBatchModeGuard:
         _make_batch(pub_dirs["mpq"], "20260101_000001", mode=None)
 
         with pytest.raises(PatchPublisherError) as exc_info:
-            publish_patches(start_number=6)
+            publish_patches(start_number=5)
 
         assert "20260101_000000" in str(exc_info.value)
         assert "20260101_000001" in str(exc_info.value)
@@ -263,7 +268,7 @@ class TestBatchModeGuard:
         staging = _make_batch(pub_dirs["mpq"], "20260101_000000", mode="staging")
         production = _make_batch(pub_dirs["mpq"], "20260101_000001")
 
-        result = publish_patches(start_number=6)
+        result = publish_patches(start_number=5)
 
         assert [item["batch"] for item in result["published"]] == [production.name]
         assert (staging / "patch-mounts.mpq").exists()
@@ -275,7 +280,7 @@ class TestBatchModeGuard:
         _make_batch(pub_dirs["mpq"], "20260101_000002")
 
         with pytest.raises(PatchPublisherError, match="待发布批次多于一个") as exc_info:
-            publish_patches(start_number=6)
+            publish_patches(start_number=5)
 
         assert "20260101_000000" not in str(exc_info.value)
         assert "20260101_000001" in str(exc_info.value)
@@ -292,7 +297,7 @@ class TestObfuscationGuard:
         batch = _make_batch(pub_dirs["mpq"], "20260101_000000", obfuscation="none")
 
         with pytest.raises(PatchPublisherError, match="未混淆"):
-            publish_patches(start_number=6)
+            publish_patches(start_number=5)
 
         assert (batch / "patch-mounts.mpq").exists()
         assert not (pub_dirs["dist"] / batch.name).exists()
@@ -302,7 +307,7 @@ class TestObfuscationGuard:
         _make_batch(pub_dirs["mpq"], "20260101_000000", obfuscation=None)
 
         with pytest.raises(PatchPublisherError, match="未混淆"):
-            publish_patches(start_number=6, dry_run=True)
+            publish_patches(start_number=5, dry_run=True)
 
         assert not any(pub_dirs["dist"].iterdir())
 
@@ -310,16 +315,16 @@ class TestObfuscationGuard:
         batch = _make_batch(pub_dirs["mpq"], "20260101_000000", obfuscation="none")
 
         with pytest.raises(PatchPublisherError, match="--allow-unobfuscated"):
-            publish_patches(start_number=6, batch_ids=[batch.name])
+            publish_patches(start_number=5, batch_ids=[batch.name])
 
     def test_allow_unobfuscated_publishes(self, pub_dirs: dict[str, Path]) -> None:
         """显式放行才发未混淆包。"""
         batch = _make_batch(pub_dirs["mpq"], "20260101_000000", obfuscation="none")
 
-        result = publish_patches(start_number=6, allow_unobfuscated=True)
+        result = publish_patches(start_number=5, allow_unobfuscated=True)
 
         assert [item["batch"] for item in result["published"]] == [batch.name]
-        assert (pub_dirs["dist"] / batch.name / "patch-zhCN-6.mpq").exists()
+        assert (pub_dirs["dist"] / batch.name / "patch-zhCN-5.mpq").exists()
 
 
 def test_publish_rejects_number_beyond_client_max(pub_dirs: dict[str, Path]) -> None:
@@ -332,6 +337,25 @@ def test_publish_rejects_number_beyond_client_max(pub_dirs: dict[str, Path]) -> 
     assert (pub_dirs["mpq"] / "20260907_024029" / "patch-mounts.mpq").exists()
 
 
+@pytest.mark.parametrize("number", [6, 7, 9])
+def test_publish_rejects_slots_above_production(pub_dirs: dict[str, Path], number: int) -> None:
+    """6–9 一律拒绝：发过高号后，之后的 5 号更新在玩家机器上永远不生效。
+
+    守卫必须在挑选批次、归档之前生效——dist 零写入，mpq 侧批次原样不动。
+    """
+    batch = _make_batch(pub_dirs["mpq"])
+    current = pub_dirs["dist"] / "20260903_010709"
+    current.mkdir()
+    (current / "patch-zhCN-5.mpq").write_bytes(b"z")
+
+    with pytest.raises(ValueError, match="正式补丁只占 5 号"):
+        publish_patches(start_number=number)
+
+    assert (current / "patch-zhCN-5.mpq").exists()
+    assert not pub_dirs["superseded"].exists()
+    assert (batch / "patch-mounts.mpq").exists()
+
+
 def test_preservation_failure_leaves_dist_untouched(
     pub_dirs: dict[str, Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -339,7 +363,7 @@ def test_preservation_failure_leaves_dist_untouched(
     _make_batch(pub_dirs["mpq"])
     current = pub_dirs["dist"] / "20260903_010709"
     current.mkdir()
-    (current / "patch-zhCN-6.mpq").write_bytes(b"z")
+    (current / "patch-zhCN-5.mpq").write_bytes(b"z")
 
     def _fail(*_a: object, **_k: object) -> list[str]:
         raise PatchPublisherError("补丁会让客户端丢失内容")
@@ -347,9 +371,9 @@ def test_preservation_failure_leaves_dist_untouched(
     monkeypatch.setattr(publisher, "check_client_preservation", _fail)
 
     with pytest.raises(PatchPublisherError, match="丢失内容"):
-        publish_patches(start_number=6)
+        publish_patches(start_number=5)
 
-    assert (current / "patch-zhCN-6.mpq").exists()
+    assert (current / "patch-zhCN-5.mpq").exists()
     assert not pub_dirs["superseded"].exists()
 
 
@@ -394,14 +418,14 @@ def test_publish_dry_run_reports_preview(pub_dirs: dict[str, Path]) -> None:
     """
     batch = _make_batch(pub_dirs["mpq"], "20260101_000000")
 
-    result = publish_patches(start_number=7, dry_run=True, batch_ids=[batch.name])
+    result = publish_patches(start_number=5, dry_run=True, batch_ids=[batch.name])
 
     assert result["published"] == []
     assert result["preview"], "干跑必须返回将要发布的批次"
     preview = result["preview"][0]
     assert preview["batch"] == batch.name
-    assert preview["patch_number"] == 7
-    assert preview["path"].endswith("patch-zhCN-7.mpq")
+    assert preview["patch_number"] == 5
+    assert preview["path"].endswith("patch-zhCN-5.mpq")
     # 干跑不能移动任何文件
     assert batch.exists()
     assert not (pub_dirs["dist"] / batch.name).exists()
@@ -412,7 +436,7 @@ def test_publish_batch_filter_limits_scope(pub_dirs: dict[str, Path]) -> None:
     wanted = _make_batch(pub_dirs["mpq"], "20260101_000000")
     other = _make_batch(pub_dirs["mpq"], "20260101_000001")
 
-    result = publish_patches(start_number=7, dry_run=True, batch_ids=[wanted.name])
+    result = publish_patches(start_number=5, dry_run=True, batch_ids=[wanted.name])
 
     assert [item["batch"] for item in result["preview"]] == [wanted.name]
     assert other.name not in [item["batch"] for item in result["preview"]]
@@ -422,12 +446,14 @@ def test_publish_returns_same_shape_when_no_batches(pub_dirs: dict[str, Path]) -
     """没有可发布批次时，返回的字段集必须与正常路径一致。
 
     早期实现在这个提前返回里漏了 preview，前端读 preview.length 会崩。
+    不传 start_number 钉住缺省：正式补丁统一 5 号。
     """
-    result = publish_patches(start_number=6, dry_run=True)
+    result = publish_patches(dry_run=True)
 
     assert set(result) == {"published", "skipped", "archived", "preview", "next_number"}
     assert result["preview"] == []
     assert result["archived"] == []
+    assert result["next_number"] == 5
 
 
 def test_publish_rejects_unknown_batch(pub_dirs: dict[str, Path]) -> None:
@@ -438,7 +464,7 @@ def test_publish_rejects_unknown_batch(pub_dirs: dict[str, Path]) -> None:
     batch = _make_batch(pub_dirs["mpq"])
 
     with pytest.raises(PatchPublisherError, match="指定的批次不存在"):
-        publish_patches(start_number=6, batch_ids=["20260101_999999"])
+        publish_patches(start_number=5, batch_ids=["20260101_999999"])
 
     assert batch.exists()
     assert not (pub_dirs["dist"] / batch.name).exists()
@@ -448,11 +474,11 @@ def test_dist_batch_number_takes_max(pub_dirs: dict[str, Path]) -> None:
     """同目录残留多个编号时取最大——客户端高编号覆盖低编号，那才是真实风险。"""
     leftover = pub_dirs["dist"] / "20260903_010709"
     leftover.mkdir()
+    (leftover / "patch-zhCN-5.mpq").write_bytes(b"z")
     (leftover / "patch-zhCN-6.mpq").write_bytes(b"z")
-    (leftover / "patch-zhCN-8.mpq").write_bytes(b"z")
 
-    assert superseded.dist_batch_number(leftover) == 8
-    assert [b.name for b in superseded.superseded_conflicts(pub_dirs["dist"], 7)] == [
+    assert superseded.dist_batch_number(leftover) == 6
+    assert [b.name for b in superseded.superseded_conflicts(pub_dirs["dist"], 5)] == [
         "20260903_010709"
     ]
 
@@ -464,7 +490,7 @@ def test_publish_failure_rolls_back_archived_batches(
     _make_batch(pub_dirs["mpq"])
     current = pub_dirs["dist"] / "20260903_010709"
     current.mkdir()
-    (current / "patch-zhCN-6.mpq").write_bytes(b"z")
+    (current / "patch-zhCN-5.mpq").write_bytes(b"z")
 
     def _boom(*_a: object, **_k: object) -> Path:
         raise OSError("磁盘写满")
@@ -472,9 +498,9 @@ def test_publish_failure_rolls_back_archived_batches(
     monkeypatch.setattr(publisher, "publish_batch", _boom)
 
     with pytest.raises(OSError, match="磁盘写满"):
-        publish_patches(start_number=6)
+        publish_patches(start_number=5)
 
-    assert (current / "patch-zhCN-6.mpq").exists()
+    assert (current / "patch-zhCN-5.mpq").exists()
     assert not (pub_dirs["superseded"] / current.name).exists()
 
 
@@ -508,11 +534,11 @@ def test_publish_batch_updates_mpq_path_registration(
         ),
     )
 
-    publish_batch(batch, pub_dirs["dist"], 6)
+    publish_batch(batch, pub_dirs["dist"], 5)
 
     assert captured, "应更新产物登记"
     assert captured[0] is not None
-    assert captured[0]["mpq"].endswith("patch-zhCN-6.mpq")
+    assert captured[0]["mpq"].endswith("patch-zhCN-5.mpq")
     assert "dist" in captured[0]["mpq"]
 
 
@@ -698,11 +724,11 @@ class TestBaselineSnapshot:
         baseline_dir = pub_dirs["dist"].parent / "baseline"
         batch = _make_batch(pub_dirs["mpq"])
 
-        publish_batch(batch, pub_dirs["dist"], 6)
+        publish_batch(batch, pub_dirs["dist"], 5)
 
         assert (baseline_dir / "baseline.mpq").read_bytes() == b"MPQ\x1a fake"
         meta = json.loads((baseline_dir / "baseline.json").read_text(encoding="utf-8"))
-        assert meta == {"patch_file": "patch-zhCN-6.mpq", "patch_number": 6}
+        assert meta == {"patch_file": "patch-zhCN-5.mpq", "patch_number": 5}
 
     def test_snapshot_failure_does_not_block_publish(
         self, monkeypatch: pytest.MonkeyPatch, pub_dirs: dict[str, Path]
@@ -712,7 +738,7 @@ class TestBaselineSnapshot:
         occupied.write_text("occupied", encoding="utf-8")
         batch = _make_batch(pub_dirs["mpq"])
 
-        mpq_target = publish_batch(batch, pub_dirs["dist"], 6)
+        mpq_target = publish_batch(batch, pub_dirs["dist"], 5)
 
         assert mpq_target.exists()
-        assert (pub_dirs["dist"] / batch.name / "patch-zhCN-6.mpq").exists()
+        assert (pub_dirs["dist"] / batch.name / "patch-zhCN-5.mpq").exists()

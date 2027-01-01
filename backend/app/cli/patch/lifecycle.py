@@ -201,7 +201,9 @@ def build_patch(
 @app.command("publish", help="发布 MPQ 补丁到分发目录")
 def publish_patch(
     start_number: int = typer.Option(
-        PRODUCTION_PATCH_NUMBER, "--start-number", help="补丁编号（正式补丁统一 6 号，严禁 7/8/9）"
+        PRODUCTION_PATCH_NUMBER,
+        "--start-number",
+        help="补丁编号（正式补丁统一 5 号，同名覆盖旧 5；6–9 硬拒绝）",
     ),
     dry_run: bool = typer.Option(False, "--dry-run", help="仅预览，不执行发布"),
     batch: list[str] = typer.Option(

@@ -219,6 +219,27 @@ class TestResolveDbc:
         assert state.resolve_dbc("Item.dbc") is None
         assert state.resolve_dbc_copies("Item.dbc") == []
 
+    def test_ours_same_slot_outranks_publisher_baseline(self) -> None:
+        """正式补丁与发行方基线同为 5 号（同名覆盖）：角色组 OURS 必须压过 PUBLISHER。
+
+        2026-12-29 起正式补丁统一 5 号——链上第一次出现同号档案，排序若只看
+        编号，发行方旧 5 号就会跟我们的 5 号并列甚至压过它，生效副本解析反了
+        会把我们的合并结果当成「客户端已有」而整表丢弃。
+        """
+        publisher = _archive("patch-zhCN-5.mpq", role=ArchiveRole.PUBLISHER, priority=5)
+        ours = _archive("patch-zhCN-5.mpq", role=ArchiveRole.OURS, priority=5)
+        chain = sorted([publisher, ours], key=lambda a: a.order_key)
+        assert chain[-1] is ours
+
+        state = _FakeState(
+            chain,
+            {
+                "patch-zhCN-5.mpq": {"dbfilesclient\\item.dbc": "DBFilesClient\\Item.dbc"},
+            },
+        )
+        copies = state.resolve_dbc_copies("Item.dbc", scope="all")
+        assert [c.archive.role for c in copies] == [ArchiveRole.OURS, ArchiveRole.PUBLISHER]
+
 
 def _write_baseline_snapshot(
     baseline_dir: Path, *, number: int = 9, patch_file: str = "patch-zhCN-9.mpq"
@@ -338,23 +359,23 @@ class TestPublishedBaseline:
         # 混淆基线：剥了 (listfile) 后清单只剩占位名，按路径形态显式探测
         # 仍要能取到表——否则合并丢行、行保全校验空转（2026-12-13 实锤）
         baseline, _ = self._patched_roots(monkeypatch, tmp_path)
-        _write_baseline_snapshot(baseline, number=6, patch_file="patch-zhCN-6.mpq")
+        _write_baseline_snapshot(baseline, number=5, patch_file="patch-zhCN-5.mpq")
         state = _FakeState(
             [],
-            {"patch-zhCN-6.mpq": {"file00000001.dbc": "File00000001.dbc"}},
+            {"patch-zhCN-5.mpq": {"file00000001.dbc": "File00000001.dbc"}},
             contents={"DBFilesClient\\Item.dbc": make_wdbc([_item_row(1)])},
         )
         copies = state.baseline_table_copies("Item.dbc")
         assert [(c.archive.label, c.form, c.inner_path) for c in copies] == [
-            ("patch-zhCN-6.mpq", "path", "DBFilesClient\\Item.dbc")
+            ("patch-zhCN-5.mpq", "path", "DBFilesClient\\Item.dbc")
         ]
 
     def test_probe_miss_when_obfuscated_archive_lacks_table(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
         baseline, _ = self._patched_roots(monkeypatch, tmp_path)
-        _write_baseline_snapshot(baseline, number=6, patch_file="patch-zhCN-6.mpq")
-        state = _FakeState([], {"patch-zhCN-6.mpq": {"file00000001.blp": "File00000001.blp"}})
+        _write_baseline_snapshot(baseline, number=5, patch_file="patch-zhCN-5.mpq")
+        state = _FakeState([], {"patch-zhCN-5.mpq": {"file00000001.blp": "File00000001.blp"}})
         assert state.baseline_table_copies("Item.dbc") == []
 
 
@@ -394,16 +415,16 @@ class TestCacheEviction:
     def test_same_label_archives_keep_their_own_variants(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
-        # 快照 baseline.mpq 与 dist 批次的 label 都是 patch-zhCN-6.mpq：
+        # 快照 baseline.mpq 与 dist 批次的 label 都是 patch-zhCN-5.mpq：
         # 两者的现行缓存都要保住，只淘汰哪个都对不上的旧键
         baseline = tmp_path / "workspace" / "baseline"
         dist = tmp_path / "workspace" / "dist"
         monkeypatch.setattr(settings, "workspace_dir", tmp_path / "workspace")
-        _write_baseline_snapshot(baseline, number=6, patch_file="patch-zhCN-6.mpq")
-        _write_dist_batch(dist, 6)
+        _write_baseline_snapshot(baseline, number=5, patch_file="patch-zhCN-5.mpq")
+        _write_dist_batch(dist, 5)
         listings = tmp_path / "workspace" / "client-state" / "listings"
         listings.mkdir(parents=True)
-        stale = listings / "patch-zhCN-6.mpq-1-1.txt"
+        stale = listings / "patch-zhCN-5.mpq-1-1.txt"
         stale.write_text("stale", encoding="utf-8")
         monkeypatch.setattr(cs_cache, "mpq_listing", lambda _p: {"x": "X"})
 
@@ -428,8 +449,8 @@ class TestCacheEviction:
         baseline = tmp_path / "workspace" / "baseline"
         dist = tmp_path / "workspace" / "dist"
         monkeypatch.setattr(settings, "workspace_dir", tmp_path / "workspace")
-        _write_baseline_snapshot(baseline, number=6, patch_file="patch-zhCN-6.mpq")
-        _write_dist_batch(dist, 6)
+        _write_baseline_snapshot(baseline, number=5, patch_file="patch-zhCN-5.mpq")
+        _write_dist_batch(dist, 5)
         listings = tmp_path / "workspace" / "client-state" / "listings"
         listings.mkdir(parents=True)
         monkeypatch.setattr(cs_cache, "mpq_listing", lambda _p: {"x": "X"})

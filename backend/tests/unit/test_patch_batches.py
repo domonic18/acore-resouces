@@ -137,7 +137,7 @@ def test_groups_jobs_by_mpq_batch(batch_dirs: Path) -> None:
 def test_batch_mode_reads_dist_fallback_and_legacy_is_none(batch_dirs: Path) -> None:
     """发布后构建侧目录已清理：mode 回退读 dist/ 的 manifest 副本；
     分层上线前的历史批次（无 mode）→ None，按 staging 对待。"""
-    _write_job(batch_dirs, "mount_0003", mpq=f"workspace/dist/{BATCH_TS}/patch-zhCN-6.mpq")
+    _write_job(batch_dirs, "mount_0003", mpq=f"workspace/dist/{BATCH_TS}/patch-zhCN-5.mpq")
     _write_batch_artifacts()
     (paths.mpq_dir() / BATCH_TS / "manifest.json").unlink()
     dist_manifest = paths.dist_dir() / BATCH_TS / "manifest.json"
