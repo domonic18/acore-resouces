@@ -3,11 +3,11 @@ import { getWowdbEntryUrl } from "./resources";
 
 describe("getWowdbEntryUrl", () => {
   it("creature → /npc/{entry}，gameobject → /object/{entry}", () => {
-    expect(getWowdbEntryUrl("https://db.lokta.cn", "creature", 15990)).toBe(
-      "https://db.lokta.cn/npc/15990",
+    expect(getWowdbEntryUrl("https://db.example.com", "creature", 15990)).toBe(
+      "https://db.example.com/npc/15990",
     );
-    expect(getWowdbEntryUrl("https://db.lokta.cn", "gameobject", 181246)).toBe(
-      "https://db.lokta.cn/object/181246",
+    expect(getWowdbEntryUrl("https://db.example.com", "gameobject", 181246)).toBe(
+      "https://db.example.com/object/181246",
     );
   });
 
@@ -15,8 +15,8 @@ describe("getWowdbEntryUrl", () => {
     expect(getWowdbEntryUrl(null, "creature", 15990)).toBeNull();
     expect(getWowdbEntryUrl("", "creature", 15990)).toBeNull();
     expect(getWowdbEntryUrl(undefined, "creature", 15990)).toBeNull();
-    expect(getWowdbEntryUrl("https://db.lokta.cn", "creature", null)).toBeNull();
-    expect(getWowdbEntryUrl("https://db.lokta.cn", "creature", undefined)).toBeNull();
-    expect(getWowdbEntryUrl("https://db.lokta.cn", "creature", 0)).toBeNull();
+    expect(getWowdbEntryUrl("https://db.example.com", "creature", null)).toBeNull();
+    expect(getWowdbEntryUrl("https://db.example.com", "creature", undefined)).toBeNull();
+    expect(getWowdbEntryUrl("https://db.example.com", "creature", 0)).toBeNull();
   });
 });

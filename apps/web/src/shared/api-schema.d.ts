@@ -1393,6 +1393,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings/site-config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Site Config
+         * @description 读取站点级配置（数据库站地址；未配置回空串）。
+         */
+        get: operations["read_site_config_api_settings_site_config_get"];
+        /**
+         * Update Site Config
+         * @description 保存站点级配置；写操作由 AuthMiddleware 统一限管理员，留空 = 不接入该站。
+         */
+        put: operations["update_site_config_api_settings_site_config_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/settings/ai-config": {
         parameters: {
             query?: never;
@@ -4399,6 +4423,29 @@ export interface components {
             note?: string | null;
         };
         /**
+         * SiteConfigOut
+         * @description 站点级配置对外视图（无敏感字段，原样回显）。
+         */
+        SiteConfigOut: {
+            /**
+             * Wowdb Base Url
+             * @default
+             */
+            wowdb_base_url?: string;
+        };
+        /**
+         * SiteConfigUpdateRequest
+         * @description 更新站点级配置；数据库站地址留空 = 前端不出跳转链接。
+         */
+        SiteConfigUpdateRequest: {
+            /**
+             * Wowdb Base Url
+             * @description 游戏数据库站根地址（如 https://db.example.com）；留空 = 不接入
+             * @default
+             */
+            wowdb_base_url?: string;
+        };
+        /**
          * Spell
          * @description Spell.dbc 记录对应的资源数据。
          */
@@ -7138,6 +7185,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobAuditOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_site_config_api_settings_site_config_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteConfigOut"];
+                };
+            };
+        };
+    };
+    update_site_config_api_settings_site_config_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteConfigUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteConfigOut"];
                 };
             };
             /** @description Validation Error */

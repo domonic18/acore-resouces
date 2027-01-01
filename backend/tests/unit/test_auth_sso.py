@@ -19,8 +19,8 @@ from app.models.user_group import UserGroup
 
 JWT_SECRET = "unit-test-secret-0123456789abcdef-32bytes!"
 SHARED_SECRET = "sso-shared-secret-0123456789abcdef"
-PORTAL_URL = "https://lokta.cn"
-REDIRECT_URI = "https://dl.lokta.cn/api/auth/sso/callback"
+PORTAL_URL = "https://portal.example.com"
+REDIRECT_URI = "https://dl.example.com/api/auth/sso/callback"
 
 
 @pytest.fixture
@@ -86,11 +86,11 @@ def test_sso_requires_all_three_settings(
 def test_sso_config_derives_frontend_url_and_respects_override(
     sso_settings: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    assert _config().frontend_url == "https://dl.lokta.cn"
+    assert _config().frontend_url == "https://dl.example.com"
     monkeypatch.setattr(settings, "auth_sso_frontend_url", "http://localhost:5173/")
     assert _config().frontend_url == "http://localhost:5173"
-    monkeypatch.setattr(settings, "auth_sso_portal_url", "https://lokta.cn/")
-    assert _config().portal_url == "https://lokta.cn"
+    monkeypatch.setattr(settings, "auth_sso_portal_url", "https://portal.example.com/")
+    assert _config().portal_url == "https://portal.example.com"
 
 
 # ---------- next 路径净化 ----------
@@ -241,12 +241,12 @@ def test_redirect_targets(sso_settings: None) -> None:
     config = _config()
     success = sso.callback_redirect(config, "jwt-token", "/resources")
     parts = urlsplit(success)
-    assert f"{parts.scheme}://{parts.netloc}{parts.path}" == "https://dl.lokta.cn/sso/callback"
+    assert f"{parts.scheme}://{parts.netloc}{parts.path}" == "https://dl.example.com/sso/callback"
     fragment = parse_qs(parts.fragment)
     assert fragment == {"token": ["jwt-token"], "next": ["/resources"]}
     unsafe = sso.callback_redirect(config, "jwt-token", "//evil.example")
     assert parse_qs(urlsplit(unsafe).fragment)["next"] == ["/"]
     error = sso.error_redirect(config, "state")
     parts = urlsplit(error)
-    assert f"{parts.scheme}://{parts.netloc}{parts.path}" == "https://dl.lokta.cn/login"
+    assert f"{parts.scheme}://{parts.netloc}{parts.path}" == "https://dl.example.com/login"
     assert parse_qs(parts.query) == {"local": ["1"], "sso_error": ["state"]}

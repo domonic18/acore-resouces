@@ -22,8 +22,8 @@ from app.models.user_group import UserGroup
 
 JWT_SECRET = "unit-test-secret-0123456789abcdef-32bytes!"
 SHARED_SECRET = "sso-shared-secret-0123456789abcdef"
-PORTAL_URL = "https://lokta.cn"
-REDIRECT_URI = "https://dl.lokta.cn/api/auth/sso/callback"
+PORTAL_URL = "https://portal.example.com"
+REDIRECT_URI = "https://dl.example.com/api/auth/sso/callback"
 
 
 @pytest.fixture
@@ -125,7 +125,9 @@ def test_sso_callback_creates_account_and_redirects_with_token(
     assert response.status_code == 302
     assert response.headers["cache-control"] == "no-store"
     target = urlsplit(response.headers["location"])
-    assert f"{target.scheme}://{target.netloc}{target.path}" == "https://dl.lokta.cn/sso/callback"
+    assert (
+        f"{target.scheme}://{target.netloc}{target.path}" == "https://dl.example.com/sso/callback"
+    )
     fragment = parse_qs(target.fragment)
     assert fragment["next"] == ["/dist?tab=1"]
     token = fragment["token"][0]

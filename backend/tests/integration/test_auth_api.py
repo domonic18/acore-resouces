@@ -13,8 +13,8 @@ from app.auth import service
 from app.auth.errors import AuthServiceError
 from app.auth.security import AuthUser
 from app.auth.throttle import LoginThrottledError
-from app.core.config import settings
 from app.main import app
+from app.site import service as site_service
 
 client = TestClient(app)
 
@@ -26,6 +26,8 @@ def test_login_returns_token_and_sorted_permissions(monkeypatch: pytest.MonkeyPa
         account_id=7, username="player", role="viewer", permissions=frozenset({"mount", "dist"})
     )
     monkeypatch.setattr(service, "login", lambda db, username, password: ("jwt-token", user))
+    # 数据库站地址来自库内配置（site_config 表），此处用替身避免依赖开发库内容
+    monkeypatch.setattr(site_service, "wowdb_base_url", lambda db: "https://db.example.com")
     response = client.post("/api/auth/login", json=PAYLOAD)
     assert response.status_code == 200
     assert response.json() == {
@@ -34,8 +36,17 @@ def test_login_returns_token_and_sorted_permissions(monkeypatch: pytest.MonkeyPa
         "username": "player",
         "role": "viewer",
         "permissions": ["dist", "mount"],
-        "wowdb_base_url": settings.wowdb_base_url.rstrip("/"),
+        "wowdb_base_url": "https://db.example.com",
     }
+
+
+def test_login_without_site_config_gives_null_wowdb_url(monkeypatch: pytest.MonkeyPatch) -> None:
+    user = AuthUser(account_id=7, username="player", role="viewer", permissions=frozenset())
+    monkeypatch.setattr(service, "login", lambda db, username, password: ("jwt-token", user))
+    monkeypatch.setattr(site_service, "wowdb_base_url", lambda db: None)
+    response = client.post("/api/auth/login", json=PAYLOAD)
+    assert response.status_code == 200
+    assert response.json()["wowdb_base_url"] is None
 
 
 def test_login_throttled_maps_to_429_with_retry_after(monkeypatch: pytest.MonkeyPatch) -> None:
